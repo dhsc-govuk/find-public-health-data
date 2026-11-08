@@ -1589,7 +1589,17 @@ components:
           example: Smoking
         type:
           type: string
-          enum: [topic, subtopic, indicator-type, population, inequality, framework, life-stage]
+          enum:
+            [
+              topic,
+              subtopic,
+              indicator-type,
+              population,
+              inequality,
+              framework,
+              life-stage,
+              risk-factor,
+            ]
         parent:
           oneOf:
             - $ref: "#/components/schemas/Slug"
