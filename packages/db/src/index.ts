@@ -58,11 +58,13 @@ export {
   periodLengthSql,
   trendSummarySql,
 } from './observation-series-sql.ts';
+export type { TagRow } from './reference-repository.ts';
 export {
   type AreaRepository,
   createRepositories,
   createRepositoriesOn,
   type IndicatorRepository,
+  type ReferenceRepository,
   type Repositories,
   type RunRead,
   type TopicRepository,
