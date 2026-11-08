@@ -834,6 +834,13 @@
       "when": 1796920138390,
       "tag": "0118_public-dimension-names",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1796920258162,
+      "tag": "0119_area-levels",
+      "breakpoints": true
     }
   ]
 }
