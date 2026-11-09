@@ -237,6 +237,10 @@ export const publishedNoteType = publishedSchema
   })
   .existing();
 
+export const publishedNoteTypePublic = publishedSchema
+  .view('note_type_public', { id: uuid('id').notNull(), code: text('code').notNull() })
+  .existing();
+
 function observationView(schema: PgSchema<string>) {
   const view = schema.view('observation', {
     id: uuid('id').notNull(),
