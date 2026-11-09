@@ -17,6 +17,7 @@ it('holds complete lookup rows under unique stable ids and names', () => {
     deprivationSchemes: 55,
     areaLevels: 40,
     noteTypes: 236,
+    noteTypesPublic: 236,
   });
 });
 
