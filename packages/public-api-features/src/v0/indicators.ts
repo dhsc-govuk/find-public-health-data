@@ -78,6 +78,8 @@ export function toIndicatorDetail(entry: CatalogueEntry) {
   const { detail } = entry;
   return {
     ...summaryOf(entry),
+    firstPublishedAt: detail.firstPublishedAt,
+    lastPublishedAt: detail.lastPublishedAt,
     definition: detail.definition,
     rationale: detail.rationale,
     methodology: detail.methodology,
@@ -87,6 +89,8 @@ export function toIndicatorDetail(entry: CatalogueEntry) {
     numeratorDisclosureControl: detail.numeratorDisclosureControl,
     denominatorDisclosureControl: detail.denominatorDisclosureControl,
     dataSource: detail.dataSource,
+    numeratorSources: detail.numeratorSources,
+    denominatorSources: detail.denominatorSources,
     ciMethod: detail.ciMethod,
     comparatorMethod: detail.comparatorMethod,
     tags: tagsOf(entry),
