@@ -39,8 +39,8 @@ export async function readOwnSessions(sql: postgres.Sql): Promise<OwnSession[]> 
 
 /**
  * Ends one session and waits for it to exit, so its transaction has rolled back and its locks
- * are released by the time this returns true. Returns false if the session was still running
- * when the wait ran out, or had already gone.
+ * are released by the time this returns true. A session that had already gone counts as ended.
+ * Returns false only if the session was still there when the wait ran out.
  */
 export async function terminateSession(
   sql: postgres.Sql,
@@ -50,5 +50,9 @@ export async function terminateSession(
   const [row] = await sql<{ terminated: boolean }[]>`
     SELECT pg_terminate_backend(${pid}::int, ${waitMilliseconds}::bigint) AS terminated
   `;
-  return row?.terminated ?? false;
+  if (row?.terminated) return true;
+  const [remaining] = await sql<{ count: number }[]>`
+    SELECT count(*)::int AS count FROM pg_stat_activity WHERE pid = ${pid}
+  `;
+  return remaining?.count === 0;
 }

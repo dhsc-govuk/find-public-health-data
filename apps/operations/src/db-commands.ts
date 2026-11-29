@@ -439,13 +439,18 @@ export async function diagnose({ sql, logger }: CommandContext, indicator?: stri
   logger.info({ indicatorId, statements }, 'Read model plans explained');
 }
 
-/** A short id is what the rebuild progress lines and Fingertips show, so either is accepted. */
+/**
+ * A short id is what the rebuild progress lines and Fingertips show, so either is accepted. An id
+ * that matches no indicator is refused: explaining it would plan writes that touch no rows.
+ */
 async function resolveIndicatorId(sql: CommandContext['sql'], indicator: string): Promise<string> {
-  if (!/^[0-9]+$/.test(indicator)) return indicator;
-  const [row] = await sql<{ id: string }[]>`
-    SELECT id FROM indicator WHERE short_id = ${Number(indicator)}
-  `;
-  if (row === undefined) throw new Error(`No indicator has short id ${indicator}`);
+  const byShortId = /^[0-9]+$/.test(indicator);
+  const [row] = byShortId
+    ? await sql<{ id: string }[]>`SELECT id FROM indicator WHERE short_id = ${Number(indicator)}`
+    : await sql<{ id: string }[]>`SELECT id FROM indicator WHERE id = ${indicator}`;
+  if (row === undefined) {
+    throw new Error(`No indicator has ${byShortId ? 'short id' : 'id'} ${indicator}`);
+  }
   return row.id;
 }
 
@@ -464,11 +469,7 @@ export async function terminateSessions({ sql, logger }: CommandContext): Promis
     logger.info(session, 'Terminating session');
     const terminated = await terminateSession(sql, session.pid);
     if (terminated) ended += 1;
-    else
-      logger.warn(
-        { pid: session.pid },
-        'Session was still running when the wait ran out, or had already gone',
-      );
+    else logger.warn({ pid: session.pid }, 'Session was still running when the wait ran out');
   }
   logger.info({ found: sessions.length, ended }, 'Sessions terminated');
   if (ended < sessions.length) {

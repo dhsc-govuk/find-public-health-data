@@ -45,6 +45,10 @@ describe('terminateSession', () => {
     );
   });
 
+  it('counts a session that has already gone as ended', async () => {
+    expect(await terminateSession(database.sql, 2_000_000_000)).toBe(true);
+  });
+
   it('does not list its own session', async () => {
     const [{ pid } = { pid: -1 }] = await database.sql<{ pid: number }[]>`
       SELECT pg_backend_pid() AS pid

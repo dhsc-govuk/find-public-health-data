@@ -115,7 +115,13 @@ describe('readTableStats', () => {
     const stats = await readTableStats(database.sql);
 
     expect(stats.map(({ table }) => table)).toEqual(
-      expect.arrayContaining(['observation', 'observation_series', 'available_data']),
+      expect.arrayContaining([
+        'observation',
+        'dimension_value',
+        'dimension_value_age_range',
+        'observation_series',
+        'available_data',
+      ]),
     );
     const observation = stats.find(({ table }) => table === 'observation');
     expect(observation?.totalBytes).toBeGreaterThan(0);

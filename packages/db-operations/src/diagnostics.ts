@@ -37,8 +37,12 @@ const DIAGNOSED_TABLES = [
   'observation',
   'observation_dimension',
   'observation_note',
+  'indicator',
   'indicator_version',
   'area',
+  'dimension_type',
+  'dimension_value',
+  'dimension_value_age_range',
   ...READ_MODEL_TABLES,
 ] as const;
 

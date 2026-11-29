@@ -122,6 +122,7 @@ describe('rebuildReadModelTables progress', () => {
       'available_data',
       'observation_range',
       'observation_series',
+      'observation_series_batch',
       'complete',
     ]);
     const started = events.filter((event) => event.state === 'started');

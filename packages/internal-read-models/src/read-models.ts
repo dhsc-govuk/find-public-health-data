@@ -22,7 +22,7 @@ export const READ_MODEL_TABLES = [
 ] as const;
 
 export interface ReadModelTiming {
-  table: 'available_data' | 'observation_range' | 'observation_series';
+  table: (typeof READ_MODEL_TABLES)[number];
   milliseconds: number;
 }
 
@@ -166,9 +166,13 @@ export async function replaceReadModelRows(
   }
   onTiming?.({ table: 'observation_range', milliseconds: performance.now() - started });
 
-  started = performance.now();
-  await replaceObservationSeries(tx, indicatorId, uploadBatchId ?? undefined, publishedFrom);
-  onTiming?.({ table: 'observation_series', milliseconds: performance.now() - started });
+  await replaceObservationSeries(
+    tx,
+    indicatorId,
+    uploadBatchId ?? undefined,
+    publishedFrom,
+    onTiming,
+  );
 }
 
 /**

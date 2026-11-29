@@ -29,7 +29,7 @@ import {
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 
 import { visibleObservations } from './observation-visibility.ts';
-import type { Transaction } from './read-models.ts';
+import type { ReadModelTiming, Transaction } from './read-models.ts';
 
 const {
   area,
@@ -447,12 +447,17 @@ export async function replaceObservationSeries(
   indicatorId: string,
   uploadBatchId: string | undefined,
   publishedFrom: string | null,
+  onTiming?: (timing: ReadModelTiming) => void,
 ): Promise<void> {
+  let started = performance.now();
   await tx.delete(observationSeries).where(eq(observationSeries.indicatorId, indicatorId));
   await tx
     .delete(observationSeriesBatch)
     .where(eq(observationSeriesBatch.indicatorId, indicatorId));
-  if (!uploadBatchId) return;
+  if (!uploadBatchId) {
+    onTiming?.({ table: 'observation_series', milliseconds: performance.now() - started });
+    return;
+  }
 
   // Resolving these populations once keeps series-election row estimates accurate, including
   // batches with no cumulative data.
@@ -483,10 +488,15 @@ export async function replaceObservationSeries(
       )
     : undefined;
   await insertSeries(tx, indicatorId, uploadBatchId, publishedFrom, periodFilter);
+  onTiming?.({ table: 'observation_series', milliseconds: performance.now() - started });
+
+  // The batch row's England trend is a query of its own, so it is timed apart from the series.
+  started = performance.now();
   await tx.insert(observationSeriesBatch).values({
     uploadBatchId,
     indicatorId,
     trend: await englandTrend(tx, indicatorId, uploadBatchId, publishedFrom, periodFilter),
     version: OBSERVATION_SERIES_VERSION,
   });
+  onTiming?.({ table: 'observation_series_batch', milliseconds: performance.now() - started });
 }
