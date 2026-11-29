@@ -75,8 +75,43 @@ export async function readRunningStatements(sql: postgres.Sql): Promise<RunningS
   return rows;
 }
 
-export async function readTableStats(sql: postgres.Sql): Promise<TableStats[]> {
-  return sql<TableStats[]>`
+/** A table a diagnostic reads was locked against it for longer than its lock timeout. */
+export class TableLockedError extends Error {}
+
+/**
+ * Runs diagnostic reads in a read-only transaction that gives up on a lock after
+ * `lockTimeout`. A dead job can leave a session holding a lock that blocks even reads, such
+ * as an import's `TRUNCATE`, and a diagnostic stuck behind it would report nothing.
+ */
+async function readWithLockTimeout<T>(
+  sql: postgres.Sql,
+  lockTimeout: string,
+  read: (tx: postgres.TransactionSql) => Promise<T>,
+): Promise<T> {
+  try {
+    // postgres.js types the result as an unwrapped promise array; `read` returns plain rows.
+    return (await sql.begin('read only', async (tx) => {
+      await tx`SELECT set_config('lock_timeout', ${lockTimeout}, true)`;
+      return read(tx);
+    })) as T;
+  } catch (error) {
+    if (!isLockTimeout(error)) throw error;
+    throw new TableLockedError(
+      `A table this reads has been locked by another session for over ${lockTimeout}; the running statements show which`,
+      { cause: error },
+    );
+  }
+}
+
+/** Sizing a table takes a lock on it, so this gives up quickly when another session holds one. */
+export function readTableStats(
+  sql: postgres.Sql,
+  { lockTimeout = '5s' } = {},
+): Promise<TableStats[]> {
+  return readWithLockTimeout(
+    sql,
+    lockTimeout,
+    (tx) => tx<TableStats[]>`
     SELECT relname AS "table",
       n_live_tup::float8 AS "liveRows",
       n_dead_tup::float8 AS "deadRows",
@@ -86,7 +121,25 @@ export async function readTableStats(sql: postgres.Sql): Promise<TableStats[]> {
     FROM pg_stat_user_tables
     WHERE schemaname = 'public' AND relname = ANY(${DIAGNOSED_TABLES as unknown as string[]})
     ORDER BY relname
-  `;
+  `,
+  );
+}
+
+/**
+ * The id of the indicator with this UUID or short id, or undefined if there is none. A short id
+ * is what the rebuild progress lines and Fingertips show, so either is accepted.
+ */
+export async function findIndicatorId(
+  sql: postgres.Sql,
+  indicator: string,
+  { lockTimeout = '5s' } = {},
+): Promise<string | undefined> {
+  const [row] = await readWithLockTimeout(sql, lockTimeout, (tx) =>
+    /^[0-9]+$/.test(indicator)
+      ? tx<{ id: string }[]>`SELECT id FROM indicator WHERE short_id = ${Number(indicator)}`
+      : tx<{ id: string }[]>`SELECT id FROM indicator WHERE id = ${indicator}`,
+  );
+  return row?.id;
 }
 
 const WRITE_STATEMENT = /^\s*(?:insert|update|delete)\b/i;

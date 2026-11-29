@@ -43,9 +43,11 @@ export {
 export {
   type ExplainedStatement,
   explainIndicatorReadModels,
+  findIndicatorId,
   type RunningStatement,
   readRunningStatements,
   readTableStats,
+  TableLockedError,
   type TableStats,
 } from './diagnostics.ts';
 export type { IndicatorTopicFile } from './indicator-topic-file.ts';

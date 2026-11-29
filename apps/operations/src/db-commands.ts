@@ -14,6 +14,7 @@ import {
   type DatabaseRole,
   type EntraPrincipal,
   explainIndicatorReadModels,
+  findIndicatorId,
   importCoreData as importCoreDataFromFiles,
   READ_MODEL_TABLES,
   type ReadModelRebuildEvent,
@@ -29,6 +30,7 @@ import {
   SEEDED_TABLES,
   seedDummyTables,
   seedPublishedTables,
+  TableLockedError,
   terminateSession,
 } from '@fphd/db-operations';
 
@@ -429,29 +431,22 @@ export async function diagnose({ sql, logger }: CommandContext, indicator?: stri
   for (const statement of running) logger.info(statement, 'Running statement');
   logger.info({ count: running.length }, 'Running statements');
 
-  for (const stats of await readTableStats(sql)) logger.info(stats, 'Table statistics');
+  try {
+    for (const stats of await readTableStats(sql)) logger.info(stats, 'Table statistics');
+  } catch (error) {
+    // The running statements above already name the session holding the lock.
+    if (!(error instanceof TableLockedError)) throw error;
+    logger.warn({ err: error }, 'Table statistics skipped');
+  }
 
   if (indicator === undefined) return;
-  const indicatorId = await resolveIndicatorId(sql, indicator);
+  const indicatorId = await findIndicatorId(sql, indicator);
+  if (indicatorId === undefined)
+    throw new Error(`No indicator has the id or short id ${indicator}`);
   const statements = await explainIndicatorReadModels(sql, indicatorId, ({ statement, plan }) =>
     logger.info({ indicatorId, statement, plan }, 'Read model statement plan'),
   );
   logger.info({ indicatorId, statements }, 'Read model plans explained');
-}
-
-/**
- * A short id is what the rebuild progress lines and Fingertips show, so either is accepted. An id
- * that matches no indicator is refused: explaining it would plan writes that touch no rows.
- */
-async function resolveIndicatorId(sql: CommandContext['sql'], indicator: string): Promise<string> {
-  const byShortId = /^[0-9]+$/.test(indicator);
-  const [row] = byShortId
-    ? await sql<{ id: string }[]>`SELECT id FROM indicator WHERE short_id = ${Number(indicator)}`
-    : await sql<{ id: string }[]>`SELECT id FROM indicator WHERE id = ${indicator}`;
-  if (row === undefined) {
-    throw new Error(`No indicator has ${byShortId ? 'short id' : 'id'} ${indicator}`);
-  }
-  return row.id;
 }
 
 /**

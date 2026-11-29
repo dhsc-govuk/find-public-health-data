@@ -4,8 +4,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type ExplainedStatement,
   explainIndicatorReadModels,
+  findIndicatorId,
   readRunningStatements,
   readTableStats,
+  TableLockedError,
 } from './diagnostics.ts';
 import { rebuildReadModelTables } from './read-models.ts';
 
@@ -23,6 +25,30 @@ async function readModelRowCounts(): Promise<Record<string, number>> {
   `;
   if (!counts) throw new Error('Expected read-model row counts');
   return counts;
+}
+
+/** Holds an ACCESS EXCLUSIVE lock on the table from another session while `check` runs. */
+async function withTableLocked(table: string, check: () => Promise<void>): Promise<void> {
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let locked: () => void = () => {};
+  const lockTaken = new Promise<void>((resolve) => {
+    locked = resolve;
+  });
+  const holder = database.connect().begin(async (tx) => {
+    await tx.unsafe(`LOCK TABLE "${table}" IN ACCESS EXCLUSIVE MODE`);
+    locked();
+    await held;
+  });
+  await lockTaken;
+  try {
+    await check();
+  } finally {
+    release();
+    await holder;
+  }
 }
 
 beforeAll(async () => {
@@ -125,5 +151,31 @@ describe('readTableStats', () => {
     );
     const observation = stats.find(({ table }) => table === 'observation');
     expect(observation?.totalBytes).toBeGreaterThan(0);
+  });
+
+  it('gives up quickly while another session holds a table locked against reads', async () => {
+    await withTableLocked('observation', async () => {
+      await expect(readTableStats(database.sql, { lockTimeout: '200ms' })).rejects.toBeInstanceOf(
+        TableLockedError,
+      );
+    });
+  });
+});
+
+describe('findIndicatorId', () => {
+  it('finds an indicator by its UUID or its short id, and nothing for an unknown one', async () => {
+    expect(await findIndicatorId(database.sql, indicatorId)).toBe(indicatorId);
+    expect(await findIndicatorId(database.sql, '108')).toBe(indicatorId);
+    expect(await findIndicatorId(database.sql, '0b6f5c1e-3a52-4c8e-9d1f-6f2a7b8c9d0e')).toBe(
+      undefined,
+    );
+  });
+
+  it('gives up quickly while another session holds the indicator table locked', async () => {
+    await withTableLocked('indicator', async () => {
+      await expect(
+        findIndicatorId(database.sql, '108', { lockTimeout: '200ms' }),
+      ).rejects.toBeInstanceOf(TableLockedError);
+    });
   });
 });
