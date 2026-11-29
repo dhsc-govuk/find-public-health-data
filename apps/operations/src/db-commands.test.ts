@@ -369,7 +369,7 @@ describe('importPublishedSnapshot', () => {
 
     expect(mocks.seedPublished).toHaveBeenCalledWith(tx, '/tmp/fixture');
     expect(tx.unsafe).toHaveBeenCalledTimes(SEEDED_TABLES.length + 5);
-    expect(mocks.rebuild).toHaveBeenCalledWith(tx);
+    expect(mocks.rebuild).toHaveBeenCalledWith(tx, expect.any(Function));
     expect(wasCommitted()).toBe(true);
     expect(mocks.analyze).toHaveBeenCalledWith(context.sql);
     expect(cleanup).toHaveBeenCalledOnce();
@@ -440,7 +440,7 @@ describe('migrateLiveData', () => {
         'indicator_version_classification',
       ].map((table) => `ANALYZE "${table}"`),
     );
-    expect(mocks.rebuild).toHaveBeenCalledWith(tx);
+    expect(mocks.rebuild).toHaveBeenCalledWith(tx, expect.any(Function));
     expect(mocks.analyze).toHaveBeenCalledWith(context.sql);
     expect(wasCommitted()).toBe(true);
     expect(cleanup).toHaveBeenCalledOnce();

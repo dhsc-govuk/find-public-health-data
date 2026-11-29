@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { commands, resolveCommand, UsageError, usage } from './commands.ts';
+import {
+  type Command,
+  type CommandContext,
+  commands,
+  resolveCommand,
+  UsageError,
+  usage,
+} from './commands.ts';
 
 describe('resolveCommand', () => {
   it('resolves a command from its words', () => {
@@ -19,6 +26,41 @@ describe('resolveCommand', () => {
   it('rejects no arguments at all, rather than defaulting to something', () => {
     expect(() => resolveCommand([])).toThrow(UsageError);
   });
+
+  it('passes the argument of a command that takes one', async () => {
+    const run = vi.spyOn(commands['db diagnose'] as Command, 'run').mockResolvedValue();
+    const id = '0b6f5c1e-3a52-4c8e-9d1f-6f2a7b8c9d0e';
+    const context = {} as CommandContext;
+
+    await resolveCommand(['db', 'diagnose', id]).run(context);
+
+    expect(run).toHaveBeenCalledWith(context, id);
+    run.mockRestore();
+  });
+
+  it('accepts a short id as well as a UUID', async () => {
+    const run = vi.spyOn(commands['db diagnose'] as Command, 'run').mockResolvedValue();
+    const context = {} as CommandContext;
+
+    await resolveCommand(['db', 'diagnose', '108']).run(context);
+
+    expect(run).toHaveBeenCalledWith(context, '108');
+    run.mockRestore();
+  });
+
+  it('runs a command that takes an argument without one', () => {
+    expect(resolveCommand(['db', 'diagnose'])).toBe(commands['db diagnose']);
+  });
+
+  it('rejects an argument that is not the kind the command takes', () => {
+    expect(() => resolveCommand(['db', 'diagnose', 'nope'])).toThrow(/indicator-id, not nope/);
+  });
+
+  it('rejects an argument to a command that takes none', () => {
+    expect(() => resolveCommand(['db', 'migrate', '0b6f5c1e-3a52-4c8e-9d1f-6f2a7b8c9d0e'])).toThrow(
+      UsageError,
+    );
+  });
 });
 
 describe('commands', () => {
@@ -32,6 +74,7 @@ describe('commands', () => {
       'db import-published-snapshot',
       'db migrate-live-data',
       'db rebuild-read-models',
+      'db diagnose',
       'db reset',
     ]);
   });

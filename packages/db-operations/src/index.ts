@@ -4,6 +4,7 @@
  * of it, nor the migrations and data files it reads.
  */
 
+export type { ReadModelRebuildEvent } from '@fphd/internal-read-models';
 export { READ_MODEL_TABLES } from '@fphd/internal-read-models';
 export {
   API_ROLES,
@@ -39,6 +40,14 @@ export {
   dataMigrationRelationshipsSchema,
   parseDataMigrationRelationships,
 } from './data-migration-relationships.ts';
+export {
+  type ExplainedStatement,
+  explainIndicatorReadModels,
+  type RunningStatement,
+  readRunningStatements,
+  readTableStats,
+  type TableStats,
+} from './diagnostics.ts';
 export type { IndicatorTopicFile } from './indicator-topic-file.ts';
 export type { IndicatorTopicImportSummary } from './indicator-topic-import.ts';
 export {

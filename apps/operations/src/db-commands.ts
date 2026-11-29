@@ -13,10 +13,14 @@ import {
   createOwnerGroup,
   type DatabaseRole,
   type EntraPrincipal,
+  explainIndicatorReadModels,
   importCoreData as importCoreDataFromFiles,
   READ_MODEL_TABLES,
+  type ReadModelRebuildEvent,
   readAppliedMigrations,
   readLocalMigrations,
+  readRunningStatements,
+  readTableStats,
   rebuildReadModels as rebuildReadModelsFromCanonical,
   rebuildReadModelTables,
   resetDatabase,
@@ -25,6 +29,8 @@ import {
   seedDummyTables,
   seedPublishedTables,
 } from '@fphd/db-operations';
+
+import type { Logger } from '@fphd/logger';
 
 import type { CommandContext } from './commands.ts';
 import { downloadDataMigration } from './data-migration-package.ts';
@@ -227,7 +233,7 @@ export async function seedDummyData({ sql, config, logger }: CommandContext): Pr
 
   const { tables, relationships } = await sql.begin(async (tx) => {
     const seeded = await seedDummyTables(tx);
-    await rebuildReadModelTables(tx);
+    await rebuildReadModelTables(tx, logRebuildProgress(logger));
     return seeded;
   });
   await analyzeReadModels(sql);
@@ -301,7 +307,7 @@ export async function importPublishedSnapshot({
       // The dummy seed's planner statistics would give the full-data
       // read-model rebuild a misleading plan. Analyze before those large queries.
       for (const table of IMPORTED_TABLES) await tx.unsafe(`ANALYZE "${table}"`);
-      await rebuildReadModelTables(tx);
+      await rebuildReadModelTables(tx, logRebuildProgress(logger));
       return result;
     });
     await analyzeReadModels(sql);
@@ -340,7 +346,7 @@ export async function migrateLiveData({ sql, config, logger }: CommandContext): 
       );
       if (!applied.applied) return applied;
       for (const table of IMPORTED_TABLES) await tx.unsafe(`ANALYZE "${table}"`);
-      await rebuildReadModelTables(tx);
+      await rebuildReadModelTables(tx, logRebuildProgress(logger));
       return applied;
     });
     if (result.applied) await analyzeReadModels(sql);
@@ -399,4 +405,44 @@ export async function status({ sql, logger }: CommandContext): Promise<void> {
   logger.info({ total: reports.length, ...counts }, 'Migration status');
 
   assertMigratable(reports);
+}
+
+/**
+ * Logs a whole-table rebuild as it goes. The rebuild runs inside the command's transaction and
+ * otherwise logs nothing until it commits, so these lines name the indicator and table a slow
+ * rebuild is on.
+ */
+function logRebuildProgress(logger: Logger) {
+  return (event: ReadModelRebuildEvent) => logger.info(event, 'Read model rebuild progress');
+}
+
+/**
+ * Reports what the database is doing, read-only: other sessions' running statements and
+ * what blocks them, then planner statistics for the tables a rebuild uses. Given an
+ * indicator's id or short id, it also logs the plan for each write that indicator's
+ * read-model refresh makes, without making them.
+ */
+export async function diagnose({ sql, logger }: CommandContext, indicator?: string): Promise<void> {
+  const running = await readRunningStatements(sql);
+  for (const statement of running) logger.info(statement, 'Running statement');
+  logger.info({ count: running.length }, 'Running statements');
+
+  for (const stats of await readTableStats(sql)) logger.info(stats, 'Table statistics');
+
+  if (indicator === undefined) return;
+  const indicatorId = await resolveIndicatorId(sql, indicator);
+  const statements = await explainIndicatorReadModels(sql, indicatorId, ({ statement, plan }) =>
+    logger.info({ indicatorId, statement, plan }, 'Read model statement plan'),
+  );
+  logger.info({ indicatorId, statements }, 'Read model plans explained');
+}
+
+/** A short id is what the rebuild progress lines and Fingertips show, so either is accepted. */
+async function resolveIndicatorId(sql: CommandContext['sql'], indicator: string): Promise<string> {
+  if (!/^[0-9]+$/.test(indicator)) return indicator;
+  const [row] = await sql<{ id: string }[]>`
+    SELECT id FROM indicator WHERE short_id = ${Number(indicator)}
+  `;
+  if (row === undefined) throw new Error(`No indicator has short id ${indicator}`);
+  return row.id;
 }

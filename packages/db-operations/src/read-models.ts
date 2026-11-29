@@ -1,5 +1,6 @@
 import { createDbFromTransaction, schema } from '@fphd/db';
 import {
+  type ReadModelRebuildEvent,
   type ReadModelTiming,
   rebuildReadModelTables as rebuildTables,
   refreshIndicatorReadModels,
@@ -49,8 +50,11 @@ export async function rebuildReadModels(
 }
 
 /** The transaction-aware body, so a caller can commit a seed and this rebuild as one. */
-export function rebuildReadModelTables(tx: postgres.TransactionSql): Promise<void> {
-  return rebuildTables(createDbFromTransaction(tx));
+export function rebuildReadModelTables(
+  tx: postgres.TransactionSql,
+  onProgress?: (event: ReadModelRebuildEvent) => void,
+): Promise<void> {
+  return rebuildTables(createDbFromTransaction(tx), onProgress);
 }
 
 export async function analyzeReadModels(sql: postgres.Sql): Promise<void> {

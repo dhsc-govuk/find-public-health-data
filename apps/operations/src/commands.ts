@@ -4,6 +4,7 @@ import type { Logger } from '@fphd/logger';
 
 import {
   bootstrap,
+  diagnose,
   importCoreData,
   importPublishedSnapshot,
   migrateLiveData,
@@ -26,7 +27,9 @@ export interface CommandContext {
 
 export interface Command {
   description: string;
-  run(context: CommandContext): Promise<void>;
+  /** The one optional argument a command takes, checked before the command runs. */
+  argument?: { name: string; pattern: RegExp };
+  run(context: CommandContext, argument?: string): Promise<void>;
 }
 
 /**
@@ -74,6 +77,15 @@ export const commands: Record<string, Command> = {
     description: 'Rebuild the read models from the published views',
     run: rebuildReadModels,
   },
+  'db diagnose': {
+    description:
+      "Report running statements and table statistics, read-only; with an indicator's id or short id, explain its read-model refresh",
+    argument: {
+      name: 'indicator-id',
+      pattern: /^(?:[0-9]{1,9}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i,
+    },
+    run: diagnose,
+  },
   'db reset': {
     description:
       'Reset the database to its freshly created state so `db migrate` rebuilds from empty',
@@ -84,10 +96,12 @@ export const commands: Record<string, Command> = {
 export class UsageError extends Error {}
 
 export function usage(): string {
-  const width = Math.max(...Object.keys(commands).map((name) => name.length));
-  const lines = Object.entries(commands).map(
-    ([name, { description }]) => `  ${name.padEnd(width)}  ${description}`,
+  const entries = Object.entries(commands).map(
+    ([name, { argument, description }]) =>
+      [argument ? `${name} [${argument.name}]` : name, description] as const,
   );
+  const width = Math.max(...entries.map(([name]) => name.length));
+  const lines = entries.map(([name, description]) => `  ${name.padEnd(width)}  ${description}`);
 
   return ['Usage: operations <command>', '', 'Commands:', ...lines].join('\n');
 }
@@ -95,10 +109,18 @@ export function usage(): string {
 export function resolveCommand(argv: readonly string[]): Command {
   const requested = argv.join(' ');
   const command = commands[requested];
+  if (command !== undefined) return command;
 
-  if (command === undefined) {
-    throw new UsageError(requested === '' ? 'No command given' : `Unknown command: ${requested}`);
+  // A command that takes an argument is the words before it.
+  const value = argv.at(-1);
+  const name = argv.slice(0, -1).join(' ');
+  const withArgument = commands[name];
+  if (withArgument?.argument !== undefined && value !== undefined) {
+    if (!withArgument.argument.pattern.test(value)) {
+      throw new UsageError(`${name} takes an ${withArgument.argument.name}, not ${value}`);
+    }
+    return { ...withArgument, run: (context) => withArgument.run(context, value) };
   }
 
-  return command;
+  throw new UsageError(requested === '' ? 'No command given' : `Unknown command: ${requested}`);
 }
