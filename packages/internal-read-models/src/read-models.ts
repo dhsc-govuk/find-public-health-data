@@ -22,13 +22,27 @@ export const READ_MODEL_TABLES = [
 ] as const;
 
 export interface ReadModelTiming {
-  table: 'available_data' | 'observation_range' | 'observation_series';
+  table: (typeof READ_MODEL_TABLES)[number];
   milliseconds: number;
 }
 
 type OnTiming = (timing: ReadModelTiming) => void;
 
-async function replaceReadModelRows(
+/**
+ * What a whole-table rebuild reports as it goes. A rebuild runs in one long transaction, so
+ * these events are the only way to see which indicator and table a slow rebuild is on.
+ */
+export type ReadModelRebuildEvent =
+  | { state: 'started'; indicatorId: string; shortId: number; position: number; total: number }
+  | ({ state: 'table'; indicatorId: string } & ReadModelTiming)
+  | { state: 'complete'; indicatorId: string; milliseconds: number };
+
+/**
+ * Replaces one indicator's read-model rows without the indicator lock that
+ * `refreshIndicatorReadModels` takes. Callers either hold a stronger lock already or, as the
+ * diagnostics do, run it in a read-only transaction whose writes are only explained.
+ */
+export async function replaceReadModelRows(
   tx: Database | Transaction,
   indicatorId: string,
   onTiming?: OnTiming,
@@ -152,9 +166,13 @@ async function replaceReadModelRows(
   }
   onTiming?.({ table: 'observation_range', milliseconds: performance.now() - started });
 
-  started = performance.now();
-  await replaceObservationSeries(tx, indicatorId, uploadBatchId ?? undefined, publishedFrom);
-  onTiming?.({ table: 'observation_series', milliseconds: performance.now() - started });
+  await replaceObservationSeries(
+    tx,
+    indicatorId,
+    uploadBatchId ?? undefined,
+    publishedFrom,
+    onTiming,
+  );
 }
 
 /**
@@ -182,7 +200,10 @@ export async function refreshIndicatorReadModels(
  * readers through but holds back a per-indicator refresh until the rebuild commits, so none can
  * commit between the rebuild's DELETE and its INSERT and collide with it on a primary key.
  */
-export async function rebuildReadModelTables(tx: Database | Transaction): Promise<void> {
+export async function rebuildReadModelTables(
+  tx: Database | Transaction,
+  onProgress?: (event: ReadModelRebuildEvent) => void,
+): Promise<void> {
   await tx.execute(
     sql`LOCK TABLE ${sql.raw(READ_MODEL_TABLES.join(', '))} IN SHARE ROW EXCLUSIVE MODE`,
   );
@@ -194,10 +215,30 @@ export async function rebuildReadModelTables(tx: Database | Transaction): Promis
   ]) {
     await tx.delete(table);
   }
+  // The short id is logged with each indicator, so a rebuild that rolls back still names it in
+  // a form that can be found in Fingertips or the package.
   const published = await tx
-    .select({ indicatorId: schema.currentPublishedVersion.indicatorId })
-    .from(schema.currentPublishedVersion);
-  for (const { indicatorId } of published) {
-    await replaceReadModelRows(tx, indicatorId);
+    .select({
+      indicatorId: schema.currentPublishedVersion.indicatorId,
+      shortId: schema.indicator.shortId,
+    })
+    .from(schema.currentPublishedVersion)
+    .innerJoin(
+      schema.indicator,
+      eq(schema.indicator.id, schema.currentPublishedVersion.indicatorId),
+    );
+  for (const [index, { indicatorId, shortId }] of published.entries()) {
+    onProgress?.({
+      state: 'started',
+      indicatorId,
+      shortId,
+      position: index + 1,
+      total: published.length,
+    });
+    const started = performance.now();
+    await replaceReadModelRows(tx, indicatorId, (timing) =>
+      onProgress?.({ state: 'table', indicatorId, ...timing }),
+    );
+    onProgress?.({ state: 'complete', indicatorId, milliseconds: performance.now() - started });
   }
 }

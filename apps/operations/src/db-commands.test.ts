@@ -17,6 +17,7 @@ import {
   migrateLiveData,
   principalsToBootstrap,
   rolesToBootstrap,
+  terminateSessions,
 } from './db-commands.ts';
 import type { Config } from './load-config.ts';
 import type { PublishedManifest } from './published-snapshot.ts';
@@ -33,6 +34,8 @@ const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
   bootstrapEntra: vi.fn(),
   createOwnerGroup: vi.fn(),
+  readOwnSessions: vi.fn(),
+  terminateSession: vi.fn(),
 }));
 
 vi.mock('./published-snapshot.ts', () => ({ downloadPublishedSnapshot: mocks.download }));
@@ -49,6 +52,8 @@ vi.mock('@fphd/db-operations', async (importOriginal) => ({
   applyDataMigration: mocks.migrationApply,
   bootstrapEntraPrincipals: mocks.bootstrapEntra,
   createOwnerGroup: mocks.createOwnerGroup,
+  readOwnSessions: mocks.readOwnSessions,
+  terminateSession: mocks.terminateSession,
 }));
 vi.mock('@fphd/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@fphd/db')>()),
@@ -369,7 +374,7 @@ describe('importPublishedSnapshot', () => {
 
     expect(mocks.seedPublished).toHaveBeenCalledWith(tx, '/tmp/fixture');
     expect(tx.unsafe).toHaveBeenCalledTimes(SEEDED_TABLES.length + 5);
-    expect(mocks.rebuild).toHaveBeenCalledWith(tx);
+    expect(mocks.rebuild).toHaveBeenCalledWith(tx, expect.any(Function));
     expect(wasCommitted()).toBe(true);
     expect(mocks.analyze).toHaveBeenCalledWith(context.sql);
     expect(cleanup).toHaveBeenCalledOnce();
@@ -440,7 +445,7 @@ describe('migrateLiveData', () => {
         'indicator_version_classification',
       ].map((table) => `ANALYZE "${table}"`),
     );
-    expect(mocks.rebuild).toHaveBeenCalledWith(tx);
+    expect(mocks.rebuild).toHaveBeenCalledWith(tx, expect.any(Function));
     expect(mocks.analyze).toHaveBeenCalledWith(context.sql);
     expect(wasCommitted()).toBe(true);
     expect(cleanup).toHaveBeenCalledOnce();
@@ -480,5 +485,43 @@ describe('migrateLiveData', () => {
     expect(mocks.rebuild).not.toHaveBeenCalled();
     expect(mocks.analyze).not.toHaveBeenCalled();
     expect(cleanup).toHaveBeenCalledOnce();
+  });
+});
+
+describe('terminateSessions', () => {
+  const session = (pid: number) => ({
+    pid,
+    application: null,
+    state: 'active',
+    transactionSeconds: 60,
+    statementSeconds: 60,
+    query: 'INSERT INTO observation_series SELECT 1',
+  });
+  const context = { sql: {} as SqlClient, logger } as CommandContext;
+
+  it('ends each session of its role and succeeds when all have exited', async () => {
+    mocks.readOwnSessions.mockResolvedValue([session(101), session(102)]);
+    mocks.terminateSession.mockResolvedValue(true);
+
+    await terminateSessions(context);
+
+    expect(mocks.terminateSession.mock.calls.map(([, pid]) => pid)).toEqual([101, 102]);
+  });
+
+  it('fails when a session is not confirmed ended, so the run shows red', async () => {
+    mocks.readOwnSessions.mockResolvedValue([session(101), session(102)]);
+    mocks.terminateSession.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+    await expect(terminateSessions(context)).rejects.toThrow(
+      '1 of 2 sessions were not confirmed ended',
+    );
+  });
+
+  it('succeeds with nothing to end', async () => {
+    mocks.readOwnSessions.mockResolvedValue([]);
+
+    await terminateSessions(context);
+
+    expect(mocks.terminateSession).not.toHaveBeenCalled();
   });
 });

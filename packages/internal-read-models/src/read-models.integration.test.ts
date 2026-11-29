@@ -5,6 +5,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  type ReadModelRebuildEvent,
   rebuildReadModelTables,
   refreshIndicatorReadModels,
   type Transaction,
@@ -100,6 +101,36 @@ async function tableLockWaiters(): Promise<number> {
   `)) as unknown as { waiting: number }[];
   return row?.waiting ?? 0;
 }
+
+describe('rebuildReadModelTables progress', () => {
+  it('reports each indicator as it starts, each table it writes and when it is done', async () => {
+    const events: ReadModelRebuildEvent[] = [];
+    await expect(
+      db.transaction(async (tx) => {
+        await rebuildReadModelTables(tx, (event) => events.push(event));
+        throw new RolledBack();
+      }),
+    ).rejects.toBeInstanceOf(RolledBack);
+
+    const [first] = events;
+    if (first?.state !== 'started') throw new Error('Expected the first event to start one');
+    const steps = events
+      .filter(({ indicatorId }) => indicatorId === first.indicatorId)
+      .map((event) => (event.state === 'table' ? event.table : event.state));
+    expect(steps).toEqual([
+      'started',
+      'available_data',
+      'observation_range',
+      'observation_series',
+      'observation_series_batch',
+      'complete',
+    ]);
+    const started = events.filter((event) => event.state === 'started');
+    expect(started.map(({ position }) => position)).toEqual(started.map((_, index) => index + 1));
+    expect(started.every(({ total }) => total === started.length)).toBe(true);
+    expect(started.every(({ shortId }) => Number.isInteger(shortId))).toBe(true);
+  });
+});
 
 describe('refreshIndicatorReadModels', () => {
   it("leaves the indicator's rows as a whole rebuild would", async () => {

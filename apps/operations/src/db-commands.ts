@@ -13,10 +13,16 @@ import {
   createOwnerGroup,
   type DatabaseRole,
   type EntraPrincipal,
+  explainIndicatorReadModels,
+  findIndicatorId,
   importCoreData as importCoreDataFromFiles,
   READ_MODEL_TABLES,
+  type ReadModelRebuildEvent,
   readAppliedMigrations,
   readLocalMigrations,
+  readOwnSessions,
+  readRunningStatements,
+  readTableStats,
   rebuildReadModels as rebuildReadModelsFromCanonical,
   rebuildReadModelTables,
   resetDatabase,
@@ -24,7 +30,11 @@ import {
   SEEDED_TABLES,
   seedDummyTables,
   seedPublishedTables,
+  TableLockedError,
+  terminateSession,
 } from '@fphd/db-operations';
+
+import type { Logger } from '@fphd/logger';
 
 import type { CommandContext } from './commands.ts';
 import { downloadDataMigration } from './data-migration-package.ts';
@@ -227,7 +237,7 @@ export async function seedDummyData({ sql, config, logger }: CommandContext): Pr
 
   const { tables, relationships } = await sql.begin(async (tx) => {
     const seeded = await seedDummyTables(tx);
-    await rebuildReadModelTables(tx);
+    await rebuildReadModelTables(tx, logRebuildProgress(logger));
     return seeded;
   });
   await analyzeReadModels(sql);
@@ -301,7 +311,7 @@ export async function importPublishedSnapshot({
       // The dummy seed's planner statistics would give the full-data
       // read-model rebuild a misleading plan. Analyze before those large queries.
       for (const table of IMPORTED_TABLES) await tx.unsafe(`ANALYZE "${table}"`);
-      await rebuildReadModelTables(tx);
+      await rebuildReadModelTables(tx, logRebuildProgress(logger));
       return result;
     });
     await analyzeReadModels(sql);
@@ -340,7 +350,7 @@ export async function migrateLiveData({ sql, config, logger }: CommandContext): 
       );
       if (!applied.applied) return applied;
       for (const table of IMPORTED_TABLES) await tx.unsafe(`ANALYZE "${table}"`);
-      await rebuildReadModelTables(tx);
+      await rebuildReadModelTables(tx, logRebuildProgress(logger));
       return applied;
     });
     if (result.applied) await analyzeReadModels(sql);
@@ -399,4 +409,67 @@ export async function status({ sql, logger }: CommandContext): Promise<void> {
   logger.info({ total: reports.length, ...counts }, 'Migration status');
 
   assertMigratable(reports);
+}
+
+/**
+ * Logs a whole-table rebuild as it goes. The rebuild runs inside the command's transaction and
+ * otherwise logs nothing until it commits, so these lines name the indicator and table a slow
+ * rebuild is on.
+ */
+function logRebuildProgress(logger: Logger) {
+  return (event: ReadModelRebuildEvent) => logger.info(event, 'Read model rebuild progress');
+}
+
+/**
+ * Reports what the database is doing, read-only: other sessions' running statements and
+ * what blocks them, then planner statistics for the tables a rebuild uses. Given an
+ * indicator's id or short id, it also logs the plan for each write that indicator's
+ * read-model refresh makes, without making them.
+ */
+export async function diagnose({ sql, logger }: CommandContext, indicator?: string): Promise<void> {
+  const running = await readRunningStatements(sql);
+  for (const statement of running) logger.info(statement, 'Running statement');
+  logger.info({ count: running.length }, 'Running statements');
+
+  try {
+    for (const stats of await readTableStats(sql)) logger.info(stats, 'Table statistics');
+  } catch (error) {
+    // The running statements above already name the session holding the lock.
+    if (!(error instanceof TableLockedError)) throw error;
+    logger.warn({ err: error }, 'Table statistics skipped');
+  }
+
+  if (indicator === undefined) return;
+  const indicatorId = await findIndicatorId(sql, indicator);
+  if (indicatorId === undefined)
+    throw new Error(`No indicator has the id or short id ${indicator}`);
+  const statements = await explainIndicatorReadModels(sql, indicatorId, ({ statement, plan }) =>
+    logger.info({ indicatorId, statement, plan }, 'Read model statement plan'),
+  );
+  logger.info({ indicatorId, statements }, 'Read model plans explained');
+}
+
+/**
+ * Ends the other sessions that logged in as this job's role, and waits for each to exit. A job
+ * that dies mid-statement can leave its session running, holding its transaction and locks,
+ * because Postgres notices a lost client only when it next reads from or writes to it.
+ *
+ * Every session of this role is an operations job's, so this is safe only while no other
+ * operations job is running. The db-ops workflow's concurrency group makes sure of that.
+ */
+export async function terminateSessions({ sql, logger }: CommandContext): Promise<void> {
+  const sessions = await readOwnSessions(sql);
+  let ended = 0;
+  for (const session of sessions) {
+    logger.info(session, 'Terminating session');
+    const terminated = await terminateSession(sql, session.pid);
+    if (terminated) ended += 1;
+    else logger.warn({ pid: session.pid }, 'Session was still running when the wait ran out');
+  }
+  logger.info({ found: sessions.length, ended }, 'Sessions terminated');
+  if (ended < sessions.length) {
+    throw new Error(
+      `${sessions.length - ended} of ${sessions.length} sessions were not confirmed ended`,
+    );
+  }
 }

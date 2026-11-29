@@ -323,6 +323,7 @@ describe('the read-model rebuild', () => {
           'available_data',
           'observation_range',
           'observation_series',
+          'observation_series_batch',
         ]);
         throw stopped;
       }),
