@@ -17,8 +17,15 @@ const QUERY_TEXT_LIMIT = 4000;
 const TERMINATE_WAIT_MILLISECONDS = 60_000;
 
 /**
- * The other sessions in this database that logged in as the same role as this one. A role can
- * end its own sessions without `pg_signal_backend`, so this needs no extra grant.
+ * The database console's `psql` sessions set this application name. They sign in as the
+ * operations job's role too, but belong to a person, so they are left alone.
+ */
+export const CONSOLE_APPLICATION_NAME = 'fphd-console';
+
+/**
+ * The other sessions in this database that logged in as the same role as this one, apart from
+ * database console sessions. A role can end its own sessions without `pg_signal_backend`, so
+ * this needs no extra grant.
  */
 export async function readOwnSessions(sql: postgres.Sql): Promise<OwnSession[]> {
   return sql<OwnSession[]>`
@@ -33,6 +40,7 @@ export async function readOwnSessions(sql: postgres.Sql): Promise<OwnSession[]> 
       AND usename = session_user
       AND pid <> pg_backend_pid()
       AND backend_type = 'client backend'
+      AND application_name IS DISTINCT FROM ${CONSOLE_APPLICATION_NAME}
     ORDER BY backend_start
   `;
 }

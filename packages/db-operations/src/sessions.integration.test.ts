@@ -49,6 +49,16 @@ describe('terminateSession', () => {
     expect(await terminateSession(database.sql, 2_000_000_000)).toBe(true);
   });
 
+  it('leaves database console sessions out', async () => {
+    const consoleSession = database.connect({ max: 1 });
+    const [{ pid } = { pid: -1 }] = await consoleSession<{ pid: number }[]>`
+      SELECT pg_backend_pid() AS pid, set_config('application_name', 'fphd-console', false)
+    `;
+
+    expect((await readOwnSessions(database.sql)).map((session) => session.pid)).not.toContain(pid);
+    await consoleSession.end();
+  });
+
   it('does not list its own session', async () => {
     const [{ pid } = { pid: -1 }] = await database.sql<{ pid: number }[]>`
       SELECT pg_backend_pid() AS pid
