@@ -13,6 +13,7 @@ export {
   type SqlClient,
 } from './client.ts';
 export { dimensionKey } from './dimension-key.ts';
+export { entraTokenPassword } from './entra-token.ts';
 export {
   checkDbLogin,
   type DbLogin,
