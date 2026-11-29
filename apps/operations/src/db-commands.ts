@@ -19,6 +19,7 @@ import {
   type ReadModelRebuildEvent,
   readAppliedMigrations,
   readLocalMigrations,
+  readOwnSessions,
   readRunningStatements,
   readTableStats,
   rebuildReadModels as rebuildReadModelsFromCanonical,
@@ -28,6 +29,7 @@ import {
   SEEDED_TABLES,
   seedDummyTables,
   seedPublishedTables,
+  terminateSession,
 } from '@fphd/db-operations';
 
 import type { Logger } from '@fphd/logger';
@@ -445,4 +447,33 @@ async function resolveIndicatorId(sql: CommandContext['sql'], indicator: string)
   `;
   if (row === undefined) throw new Error(`No indicator has short id ${indicator}`);
   return row.id;
+}
+
+/**
+ * Ends the other sessions that logged in as this job's role, and waits for each to exit. A job
+ * that dies mid-statement can leave its session running, holding its transaction and locks,
+ * because Postgres notices a lost client only when it next reads from or writes to it.
+ *
+ * Every session of this role is an operations job's, so this is safe only while no other
+ * operations job is running. The db-ops workflow's concurrency group makes sure of that.
+ */
+export async function terminateSessions({ sql, logger }: CommandContext): Promise<void> {
+  const sessions = await readOwnSessions(sql);
+  let ended = 0;
+  for (const session of sessions) {
+    logger.info(session, 'Terminating session');
+    const terminated = await terminateSession(sql, session.pid);
+    if (terminated) ended += 1;
+    else
+      logger.warn(
+        { pid: session.pid },
+        'Session was still running when the wait ran out, or had already gone',
+      );
+  }
+  logger.info({ found: sessions.length, ended }, 'Sessions terminated');
+  if (ended < sessions.length) {
+    throw new Error(
+      `${sessions.length - ended} of ${sessions.length} sessions were not confirmed ended`,
+    );
+  }
 }

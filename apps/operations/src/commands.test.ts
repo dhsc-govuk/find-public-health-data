@@ -75,6 +75,7 @@ describe('commands', () => {
       'db migrate-live-data',
       'db rebuild-read-models',
       'db diagnose',
+      'db terminate-sessions',
       'db reset',
     ]);
   });

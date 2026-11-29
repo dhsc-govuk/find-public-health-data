@@ -12,6 +12,7 @@ import {
   reset,
   seedDummyData,
   status,
+  terminateSessions,
 } from './db-commands.ts';
 import type { Config } from './load-config.ts';
 
@@ -85,6 +86,11 @@ export const commands: Record<string, Command> = {
       pattern: /^(?:[0-9]{1,9}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i,
     },
     run: diagnose,
+  },
+  'db terminate-sessions': {
+    description:
+      "End this role's other sessions, such as one a job left running when it died; run it only while no other operations job is running",
+    run: terminateSessions,
   },
   'db reset': {
     description:
