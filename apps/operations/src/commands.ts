@@ -2,6 +2,7 @@ import type { SqlClient } from '@fphd/db';
 import { migrateToLatest } from '@fphd/db-operations';
 import type { Logger } from '@fphd/logger';
 
+import { openConsole } from './console.ts';
 import {
   bootstrap,
   diagnose,
@@ -91,6 +92,10 @@ export const commands: Record<string, Command> = {
     description:
       "End this role's other sessions, such as one a job left running when it died; run it only while no other operations job is running",
     run: terminateSessions,
+  },
+  'db console': {
+    description: 'Open psql on the database, for interactive use in the database console container',
+    run: openConsole,
   },
   'db reset': {
     description:

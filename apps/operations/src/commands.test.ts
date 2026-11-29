@@ -76,6 +76,7 @@ describe('commands', () => {
       'db rebuild-read-models',
       'db diagnose',
       'db terminate-sessions',
+      'db console',
       'db reset',
     ]);
   });
