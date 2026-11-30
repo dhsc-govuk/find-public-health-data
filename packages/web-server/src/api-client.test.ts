@@ -8,7 +8,6 @@ import {
   ApiTimeoutError,
   apiPath,
   createApiClient,
-  forwardedCookieHeaders,
 } from './api-client.ts';
 
 const schema = z.array(z.object({ slug: z.string() }));
@@ -820,23 +819,5 @@ describe('API call logging', () => {
 
     await expect(client.get('/queued', schema)).rejects.toBe(browser.signal.reason);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('forwardedCookieHeaders', () => {
-  it('carries only the named cookie, not the rest of the browser header', () => {
-    expect(
-      forwardedCookieHeaders(
-        'analytics=1; fphd-internal-session=a-token; other-service=secret',
-        'fphd-internal-session',
-      ),
-    ).toEqual({ cookie: 'fphd-internal-session=a-token' });
-  });
-
-  it.each([
-    ['no header', undefined],
-    ['a header without the cookie', 'analytics=1'],
-  ])('sends no cookie at all for %s', (_case, header) => {
-    expect(forwardedCookieHeaders(header, 'fphd-internal-session')).toEqual({});
   });
 });

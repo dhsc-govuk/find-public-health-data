@@ -1,6 +1,5 @@
 import { EventEmitter } from 'node:events';
 
-import { createJwtSessionService } from '@fphd/auth/jwt-session';
 import { request } from '@fphd/express/testing';
 import express, { type Request, type Response } from 'express';
 import type { RouterContextProvider } from 'react-router';
@@ -41,14 +40,6 @@ import { loggerContext } from './logger-context.ts';
 import { nonceContext } from './nonce-context.ts';
 import { createReactRouterApp } from './react-router-app.ts';
 
-const session = createJwtSessionService({
-  audience: 'fphd-internal',
-  cookieName: 'fphd-internal-session',
-  issuer: 'fphd-auth',
-  secret: 'a-jwt-session-secret-that-is-long-enough-for-tests',
-  secure: false,
-});
-
 const logger = { name: 'test-web' };
 
 /** An Express response as far as the load context reads it: its locals and its events. */
@@ -72,7 +63,7 @@ describe('createReactRouterApp', () => {
       () => {
         throw new Error('build should not load while asserting app settings');
       },
-      { session, trustedProxyHops: 2 },
+      { signsIn: true, trustedProxyHops: 2 },
     );
 
     expect(app.disabled('x-powered-by')).toBe(true);
@@ -83,7 +74,7 @@ describe('createReactRouterApp', () => {
       () => {
         throw new Error('build should not load while asserting context wiring');
       },
-      { session, trustedProxyHops: 2 },
+      { signsIn: true, trustedProxyHops: 2 },
     );
 
     expect(loadContext('test-nonce').get(nonceContext)).toBe('test-nonce');
@@ -105,7 +96,7 @@ describe('createReactRouterApp', () => {
       () => {
         throw new Error('build should not load while asserting context wiring');
       },
-      { session, trustedProxyHops: 2 },
+      { signsIn: true, trustedProxyHops: 2 },
     );
 
     expect(loadContext('test-nonce').get(loggerContext)).toBe(logger);
@@ -117,7 +108,7 @@ describe('createReactRouterApp', () => {
         throw new Error('build should not load while asserting context wiring');
       },
       {
-        session,
+        signsIn: true,
         trustedProxyHops: 2,
         extendContext: (context) => {
           context.set(nonceContext, `${context.get(nonceContext)}-extended`);
@@ -136,7 +127,7 @@ describe('createReactRouterApp', () => {
           throw new Error('build should not load while asserting context wiring');
         },
         {
-          session,
+          signsIn: true,
           trustedProxyHops: 2,
           extendContext: (_context, _request, given) => {
             signal = given;
@@ -186,7 +177,7 @@ describe('createReactRouterApp', () => {
           () => {
             throw new Error('build should not load while asserting forwarded headers');
           },
-          { session, trustedProxyHops },
+          { signsIn: true, trustedProxyHops },
         ),
       );
       host.use((_request, response) => {

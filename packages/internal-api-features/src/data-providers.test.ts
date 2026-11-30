@@ -7,8 +7,8 @@ import {
   createFakeInternalRepositories,
   createRouterTestApp,
   type FakeInternalRepositoryOverrides,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const path = '/api/internal/data-providers';
@@ -26,7 +26,7 @@ function createTestApp(overrides: FakeInternalRepositoryOverrides['dataProviders
   const repositories = createFakeInternalRepositories({ dataProviders: overrides });
 
   return createRouterTestApp(
-    internalDataProvidersRouter(repositories.dataProviders, testSessionVerifier),
+    internalDataProvidersRouter(repositories.dataProviders, testAuthenticator),
   );
 }
 
@@ -34,7 +34,7 @@ describe('GET /api/internal/data-providers', () => {
   it('lists every provider with its sources in the order the repository gives, in the shape the contract describes', async () => {
     const response = await request(createTestApp({ list: vi.fn().mockResolvedValue(providers) }))
       .get(path)
-      .set('Cookie', await testSessionCookie(['data-publisher']));
+      .set('Authorization', await testAuthorization(['data-publisher']));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(providers);
@@ -50,7 +50,7 @@ describe('GET /api/internal/data-providers', () => {
   it('rejects a signed-in non-publisher', async () => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await testSessionCookie([]));
+      .set('Authorization', await testAuthorization([]));
 
     expect(response.status).toBe(403);
   });

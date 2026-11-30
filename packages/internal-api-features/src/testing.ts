@@ -1,6 +1,13 @@
-import { createApiApp } from '@fphd/api-server';
-import { apiRolesOf, FAKE_USER_IDS, ROLE_GROUPS, type RoleGroup, TEAM_IDS } from '@fphd/auth';
-import { createJwtSessionService, createJwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { createApiApp, createBearerAuthenticator, DIRECTORY_REPORT } from '@fphd/api-server';
+import { createTestTokens, TEST_TOKEN_AUDIENCE, TEST_TOKEN_ISSUER } from '@fphd/api-server/testing';
+import {
+  apiRolesOf,
+  FAKE_USER_IDS,
+  FAKE_USER_OIDS,
+  ROLE_GROUPS,
+  type RoleGroup,
+  TEAM_IDS,
+} from '@fphd/auth';
 import { schema } from '@fphd/db';
 import type { Actor } from '@fphd/db/audit-log';
 import { nullColumns, withThrowingDefaults } from '@fphd/db/testing';
@@ -34,26 +41,32 @@ export function createFakeInternalRepositories(
     reviewers: withThrowingDefaults('reviewers', overrides.reviewers),
     tags: withThrowingDefaults('tags', overrides.tags),
     topics: withThrowingDefaults('topics', overrides.topics),
+    users: withThrowingDefaults('users', overrides.users),
     valueTypesAndUnits: withThrowingDefaults('valueTypesAndUnits', overrides.valueTypesAndUnits),
   };
 }
 
+/** The sign-in endpoint's options for a test that doesn't use it. */
+export const testSignIns = { issuer: TEST_TOKEN_ISSUER, teamParentGroups: {} };
+
 /** Public routes for a test of other routes, so the preview's mount answers nothing. */
 export const noPublicRoutes: PublicApiRoutes = () => Router();
 
-const testSession = createJwtSessionService({
-  audience: 'fphd-internal',
-  clock: () => new Date('2026-08-04T10:00:00.000Z'),
-  cookieName: 'fphd-internal-session',
-  issuer: 'fphd-auth',
-  secret: 'a-jwt-session-secret-that-is-long-enough-for-tests',
-  secure: false,
-});
-
-export const testSessionVerifier = createJwtSessionVerifier(testSession);
-
-/** The signed-in user of a test session: a fake user, so the rows it writes have a writer. */
+/** The signed-in user of a test token: a fake user, so the rows it writes have a writer. */
 export const TEST_USER_ID = FAKE_USER_IDS.publisherTeamA;
+
+const tokens = await createTestTokens();
+
+/**
+ * Checks test tokens as the API checks Entra's. A token's groups stand for FPHD's team ids, and
+ * every caller is `TEST_USER_ID`, so handler tests need no database.
+ */
+export const testAuthenticator = createBearerAuthenticator({
+  issuer: TEST_TOKEN_ISSUER,
+  audience: TEST_TOKEN_AUDIENCE,
+  keys: tokens.keys,
+  resolve: async ({ roles, groupIds }) => ({ roles, sub: TEST_USER_ID, teams: groupIds }),
+});
 
 /** Who a handler under test writes as: the test user, in the request that got `response`. */
 export function testActor(response: { headers: Record<string, string> }): Actor {
@@ -69,20 +82,21 @@ export const inTestTeam: IndicatorAccessReader = {
 };
 
 /**
- * A session cookie for `TEST_USER_ID` holding the roles of the given role groups, in the test team
- * unless told.
+ * An `Authorization` header for `TEST_USER_ID`, holding the roles of the given role groups, in the
+ * test team unless told. A test of a route that needs `Directory.Report` asks for that scope.
  */
-export async function testSessionCookie(
+export async function testAuthorization(
   groups: readonly string[],
   teams: readonly string[] = [TEST_TEAM_ID],
+  { directory = false }: { directory?: boolean } = {},
 ): Promise<string> {
-  const token = await testSession.issueToken({
-    expiresInSeconds: 900,
+  const token = await tokens.sign({
+    oid: FAKE_USER_OIDS.publisherTeamA,
     roles: apiRolesOf(groups.map(roleGroup)),
-    subject: TEST_USER_ID,
-    teams,
+    groups: teams,
+    ...(directory ? { scp: `access_as_user ${DIRECTORY_REPORT}` } : {}),
   });
-  return testSession.createCookieHeader(token, 900);
+  return `Bearer ${token}`;
 }
 
 function roleGroup(name: string): RoleGroup {

@@ -16,8 +16,8 @@ import {
   handlerLogLines,
   TEST_TEAM_ID,
   testActor,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const ID = '00000000-0000-7000-8000-000000000001';
@@ -45,14 +45,14 @@ function createTestApp({
     indicatorDiscardRouter(
       { discardDraft, findAccess: async (id) => (id === ID ? access : undefined) },
       storage,
-      testSessionVerifier,
+      testAuthenticator,
     ),
     logger,
   );
 }
 
-function publisherCookie() {
-  return testSessionCookie(['data-publisher']);
+function publisherAuthorization() {
+  return testAuthorization(['data-publisher']);
 }
 
 describe('POST /api/internal/indicators/:id/discard', () => {
@@ -72,7 +72,7 @@ describe('POST /api/internal/indicators/:id/discard', () => {
 
     const response = await request(app)
       .post(PATH)
-      .set('Cookie', await testSessionCookie(roles))
+      .set('Authorization', await testAuthorization(roles))
       .send(BODY);
 
     expect(response.status).toBe(status);
@@ -82,7 +82,7 @@ describe('POST /api/internal/indicators/:id/discard', () => {
   it('answers 404 for an indicator that does not exist', async () => {
     const response = await request(createTestApp())
       .post('/api/internal/indicators/00000000-0000-7000-8000-000000000002/discard')
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(BODY);
 
     expect(response.status).toBe(404);
@@ -95,7 +95,7 @@ describe('POST /api/internal/indicators/:id/discard', () => {
 
     const response = await request(createTestApp({ discardDraft, logger }))
       .post(PATH)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(BODY);
 
     expect(response.status).toBe(204);
@@ -119,7 +119,7 @@ describe('POST /api/internal/indicators/:id/discard', () => {
 
     const response = await request(createTestApp({ discardDraft, storage }))
       .post(PATH)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(BODY);
 
     expect(response.status).toBe(204);
@@ -143,7 +143,7 @@ describe('POST /api/internal/indicators/:id/discard', () => {
 
     const response = await request(createTestApp({ discardDraft, storage, logger }))
       .post(PATH)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(BODY);
 
     expect(response.status).toBe(204);
@@ -161,7 +161,7 @@ describe('POST /api/internal/indicators/:id/discard', () => {
 
     const response = await request(createTestApp({ discardDraft }))
       .post(PATH)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(body);
 
     expect(response.status).toBe(400);
@@ -176,7 +176,7 @@ describe('POST /api/internal/indicators/:id/discard', () => {
 
       const response = await request(createTestApp({ discardDraft }))
         .post(PATH)
-        .set('Cookie', await publisherCookie())
+        .set('Authorization', await publisherAuthorization())
         .send(BODY);
 
       expect(response.status).toBe(409);

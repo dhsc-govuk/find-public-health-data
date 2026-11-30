@@ -12,6 +12,7 @@ export {
   DEV_CLASS_APP_ENVS,
   type EnvironmentName,
   environmentNameFor,
+  identityEnvFields,
   isDeployedEnv,
   isDevClassEnv,
   loadSignInWebServerConfig,

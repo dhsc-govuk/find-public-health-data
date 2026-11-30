@@ -7,8 +7,8 @@ import {
   createFakeInternalRepositories,
   createRouterTestApp,
   type FakeInternalRepositoryOverrides,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 import { internalValueTypesAndUnitsRouter } from './value-types-and-units.ts';
 
@@ -24,7 +24,7 @@ function createTestApp(
   const repositories = createFakeInternalRepositories({ valueTypesAndUnits: overrides });
 
   return createRouterTestApp(
-    internalValueTypesAndUnitsRouter(repositories.valueTypesAndUnits, testSessionVerifier),
+    internalValueTypesAndUnitsRouter(repositories.valueTypesAndUnits, testAuthenticator),
   );
 }
 
@@ -34,7 +34,7 @@ describe('GET /api/internal/value-types-and-units', () => {
       createTestApp({ listOptions: vi.fn().mockResolvedValue(options) }),
     )
       .get(path)
-      .set('Cookie', await testSessionCookie(['data-publisher']));
+      .set('Authorization', await testAuthorization(['data-publisher']));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(options);
@@ -50,7 +50,7 @@ describe('GET /api/internal/value-types-and-units', () => {
   it('rejects a signed-in non-publisher', async () => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await testSessionCookie([]));
+      .set('Authorization', await testAuthorization([]));
 
     expect(response.status).toBe(403);
   });

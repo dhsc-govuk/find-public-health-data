@@ -11,8 +11,8 @@ import {
   createFakeInternalRepositories,
   createRouterTestApp,
   inTestTeam,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 describe('update frequency endpoint', () => {
@@ -30,13 +30,13 @@ describe('update frequency endpoint', () => {
       const app = createRouterTestApp(
         indicatorSectionRouter(
           repositories.indicators,
-          testSessionVerifier,
+          testAuthenticator,
           updateFrequencySection,
           updateFrequencyColumns,
         ),
       );
       const path = `/api/internal/indicators/${indicatorId}/update-frequency`;
-      const cookie = await testSessionCookie(['data-publisher']);
+      const cookie = await testAuthorization(['data-publisher']);
       const typed = {
         updateFrequencyYears: '3',
         updateFrequencyText: 'Academic year.\nPublished in winter.',
@@ -55,7 +55,7 @@ describe('update frequency endpoint', () => {
         if (!before?.draft) throw new Error('Missing draft');
         const response = await request(app)
           .put(path)
-          .set('Cookie', cookie)
+          .set('Authorization', cookie)
           .send({
             answers: { updateFrequency, ...typed },
             version: editVersion(updateFrequencyColumns.fromDraft(before.draft)),

@@ -12,8 +12,8 @@ import {
   createRouterTestApp,
   TEST_TEAM_ID,
   TEST_USER_ID,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const ID = '00000000-0000-7000-8000-000000000001';
@@ -69,17 +69,17 @@ function createTestApp(
   findHistory: Indicators['findHistory'] = async () => found,
 ): Express {
   return createRouterTestApp(
-    indicatorHistoryRouter({ findAccess, findHistory }, testSessionVerifier),
+    indicatorHistoryRouter({ findAccess, findHistory }, testAuthenticator),
   );
 }
 
-const asManager = () => testSessionCookie(['imrg-manager'], []);
+const asManager = () => testAuthorization(['imrg-manager'], []);
 
 describe('GET /api/internal/indicators/:id/history', () => {
   it('serves the entries newest first, as the contract gives them', async () => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await asManager());
+      .set('Authorization', await asManager());
 
     expect(response.status).toBe(200);
     expect(indicatorHistorySchema.safeParse(response.body).success).toBe(true);
@@ -104,7 +104,7 @@ describe('GET /api/internal/indicators/:id/history', () => {
   ])('serves %s', async (_, roles, teams) => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await testSessionCookie(roles, teams));
+      .set('Authorization', await testAuthorization(roles, teams));
 
     expect(response.status).toBe(200);
   });
@@ -113,7 +113,7 @@ describe('GET /api/internal/indicators/:id/history', () => {
     const assigned = { ...access, draftReviewers: [{ id: TEST_USER_ID, name: 'Sam Taylor' }] };
     const response = await request(createTestApp(async () => assigned))
       .get(path)
-      .set('Cookie', await testSessionCookie(['imrg-reviewer'], []));
+      .set('Authorization', await testAuthorization(['imrg-reviewer'], []));
 
     expect(response.status).toBe(200);
   });
@@ -130,7 +130,7 @@ describe('GET /api/internal/indicators/:id/history', () => {
   ])('answers %s as if it did not exist', async (_, roles, teams) => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await testSessionCookie(roles, teams));
+      .set('Authorization', await testAuthorization(roles, teams));
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'not_found' });
@@ -139,7 +139,7 @@ describe('GET /api/internal/indicators/:id/history', () => {
   it('answers 400 for an id that is not one', async () => {
     const response = await request(createTestApp())
       .get('/api/internal/indicators/not-an-id/history')
-      .set('Cookie', await asManager());
+      .set('Authorization', await asManager());
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: 'invalid_id' });
@@ -148,7 +148,7 @@ describe('GET /api/internal/indicators/:id/history', () => {
   it('answers 404 for an indicator that does not exist', async () => {
     const response = await request(createTestApp(async () => undefined))
       .get(path)
-      .set('Cookie', await asManager());
+      .set('Authorization', await asManager());
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'not_found' });

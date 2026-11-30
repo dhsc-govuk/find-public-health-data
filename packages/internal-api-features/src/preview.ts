@@ -1,5 +1,4 @@
-import { requireApiSession } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { type RequestAuthenticator, requireApiSession } from '@fphd/api-server';
 import { canWorkOnIndicator } from '@fphd/auth/permissions';
 import type { FoundIndicatorDetail, Repositories } from '@fphd/db';
 import type { IndicatorDataState } from '@fphd/utils/indicator-page';
@@ -56,7 +55,7 @@ const METADATA_ONLY_PATH = /^\/api\/indicators\/\d+$/;
 export function indicatorPreviewRouter(
   preview: InternalPreviewRepository,
   indicators: InternalIndicatorRepository,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
   publicRoutes: PublicApiRoutes,
 ): Router {
   const router = Router();

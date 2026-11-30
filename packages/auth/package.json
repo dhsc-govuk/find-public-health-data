@@ -20,20 +20,10 @@
       "types": "./src/cookies.ts",
       "default": "./dist/cookies.js"
     },
-    "./jwt-session": {
-      "development": "./src/jwt-session.ts",
-      "types": "./src/jwt-session.ts",
-      "default": "./dist/jwt-session.js"
-    },
     "./permissions": {
       "development": "./src/permissions.ts",
       "types": "./src/permissions.ts",
       "default": "./dist/permissions.js"
-    },
-    "./session-errors": {
-      "development": "./src/session-errors.ts",
-      "types": "./src/session-errors.ts",
-      "default": "./dist/session-errors.js"
     }
   },
   "files": [
@@ -49,9 +39,5 @@
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
-  },
-  "dependencies": {
-    "jose": "catalog:",
-    "uuid": "catalog:"
   }
 }

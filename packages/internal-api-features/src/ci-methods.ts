@@ -1,5 +1,4 @@
-import { requireJwtSession } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { type RequestAuthenticator, requireUser } from '@fphd/api-server';
 import { canEditIndicators } from '@fphd/auth/permissions';
 import { Router } from 'express';
 
@@ -9,13 +8,13 @@ import type { InternalCiMethodRepository } from './repositories.ts';
 /** The confidence interval methods a publisher chooses from, with what each asks next. */
 export function internalCiMethodsRouter(
   ciMethods: InternalCiMethodRepository,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
 ): Router {
   const router = Router();
 
   router.get(
     '/api/internal/ci-methods',
-    requireJwtSession(session, canEditIndicators),
+    requireUser(session, canEditIndicators),
     async (_request, response) => {
       const methods: CiMethod[] = (await ciMethods.list()).map(({ id, name, kind }) => ({
         id,

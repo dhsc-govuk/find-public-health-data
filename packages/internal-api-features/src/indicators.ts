@@ -1,5 +1,9 @@
-import { requireApiActor, requireApiSession, requireJwtSession } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import {
+  type RequestAuthenticator,
+  requireApiActor,
+  requireApiSession,
+  requireUser,
+} from '@fphd/api-server';
 import {
   canCreateIndicator,
   canCreateIndicatorInTeam,
@@ -148,11 +152,11 @@ function listScope(teams: 'own' | 'other' | undefined, user: SessionUser): Indic
  */
 export function internalIndicatorsRouter(
   indicators: InternalIndicatorRepository,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
 ): Router {
   const router = Router();
-  const requireCreator = requireJwtSession(session, canCreateIndicator);
-  const requireLister = requireJwtSession(session, canListIndicators);
+  const requireCreator = requireUser(session, canCreateIndicator);
+  const requireLister = requireUser(session, canListIndicators);
   const requireEditor = requireIndicatorAccess(session, indicators, canEditIndicator);
   const requireViewer = requireIndicatorViewer(session, indicators);
 

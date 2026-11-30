@@ -1,5 +1,5 @@
 import {
-  isDeployedEnv,
+  identityEnvFields,
   logEnvFields,
   parseEnv,
   resolveLog,
@@ -27,7 +27,9 @@ const envSchema = z
     INTERNAL_API_PASSWORD: z.string().min(1).optional(),
     // The API identity's Entra principal, a member of internal_api.
     DB_USER: z.string().min(1).optional(),
-    SESSION_JWT_SECRET: z.string().min(32),
+    ...identityEnvFields,
+    // The API registration's client ID, which the tokens it accepts must be addressed to.
+    API_AUDIENCE: z.string().min(1),
   })
   .superRefine((env, ctx) => checkDbLogin(dbLogin(env), ctx));
 
@@ -62,9 +64,10 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     revision: parsed.REVISION,
     log: resolveLog(parsed.APP_ENV, parsed),
     shutdown: resolveShutdown(parsed.APP_ENV, parsed),
-    session: {
-      secret: parsed.SESSION_JWT_SECRET,
-      secure: isDeployedEnv(parsed.APP_ENV),
+    identity: {
+      issuer: parsed.OIDC_ISSUER,
+      audience: parsed.API_AUDIENCE,
+      teamParentGroups: parsed.TEAM_PARENT_GROUPS,
     },
     db: {
       host: parsed.DB_HOST,

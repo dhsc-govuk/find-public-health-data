@@ -12,8 +12,8 @@ import {
   type FakeInternalRepositoryOverrides,
   handlerLogLines,
   testActor,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const ID = '00000000-0000-7000-8000-000000000001';
@@ -64,13 +64,13 @@ function createTestApp(
   });
 
   return createRouterTestApp(
-    indicatorSchedulingRouter(repositories.indicators, testSessionVerifier, () => NOW),
+    indicatorSchedulingRouter(repositories.indicators, testAuthenticator, () => NOW),
     logger,
   );
 }
 
-function adminCookie() {
-  return testSessionCookie(['core-admin'], []);
+function adminAuthorization() {
+  return testAuthorization(['core-admin'], []);
 }
 
 describe('POST /api/internal/indicators/:id/schedule', () => {
@@ -88,7 +88,7 @@ describe('POST /api/internal/indicators/:id/schedule', () => {
 
     const response = await request(createTestApp({ schedule }))
       .post(PATH)
-      .set('Cookie', await testSessionCookie(roles, teams))
+      .set('Authorization', await testAuthorization(roles, teams))
       .send(body);
 
     expect(response.status).toBe(403);
@@ -101,7 +101,7 @@ describe('POST /api/internal/indicators/:id/schedule', () => {
 
     const response = await request(createTestApp({ schedule }))
       .post(PATH)
-      .set('Cookie', await testSessionCookie(['imrg-reviewer'], []))
+      .set('Authorization', await testAuthorization(['imrg-reviewer'], []))
       .send(body);
 
     expect(response.status).toBe(404);
@@ -112,7 +112,7 @@ describe('POST /api/internal/indicators/:id/schedule', () => {
   it('rejects an id that is not a UUID', async () => {
     const response = await request(createTestApp())
       .post('/api/internal/indicators/108/schedule')
-      .set('Cookie', await adminCookie())
+      .set('Authorization', await adminAuthorization())
       .send(body);
 
     expect(response.status).toBe(400);
@@ -122,7 +122,7 @@ describe('POST /api/internal/indicators/:id/schedule', () => {
   it('answers 404 for an indicator that does not exist', async () => {
     const response = await request(createTestApp({ findAccess: async () => undefined }))
       .post(PATH)
-      .set('Cookie', await adminCookie())
+      .set('Authorization', await adminAuthorization())
       .send(body);
 
     expect(response.status).toBe(404);
@@ -135,7 +135,7 @@ describe('POST /api/internal/indicators/:id/schedule', () => {
 
     const response = await request(createTestApp({ schedule }, logger))
       .post(PATH)
-      .set('Cookie', await adminCookie())
+      .set('Authorization', await adminAuthorization())
       .send(body);
 
     expect(response.status).toBe(204);
@@ -162,7 +162,7 @@ describe('POST /api/internal/indicators/:id/schedule', () => {
 
     const response = await request(createTestApp({ schedule }))
       .post(PATH)
-      .set('Cookie', await adminCookie())
+      .set('Authorization', await adminAuthorization())
       .send(sent);
 
     expect(response.status).toBe(400);
@@ -175,7 +175,7 @@ describe('POST /api/internal/indicators/:id/schedule', () => {
 
     const response = await request(createTestApp({ schedule }))
       .post(PATH)
-      .set('Cookie', await adminCookie())
+      .set('Authorization', await adminAuthorization())
       .send({
         ...body,
         publishingDateDay: '1',
@@ -205,7 +205,7 @@ describe('POST /api/internal/indicators/:id/schedule', () => {
 
     const response = await request(createTestApp({ schedule }))
       .post(PATH)
-      .set('Cookie', await adminCookie())
+      .set('Authorization', await adminAuthorization())
       .send(body);
 
     expect(response.status).toBe(status);

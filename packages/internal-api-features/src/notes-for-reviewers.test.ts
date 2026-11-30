@@ -12,8 +12,8 @@ import {
   createRouterTestApp,
   TEST_TEAM_ID,
   TEST_USER_ID,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const ID = '00000000-0000-7000-8000-000000000001';
@@ -58,18 +58,18 @@ function createTestApp(
   findNotesForReviewers: Indicators['findNotesForReviewers'] = async () => found,
 ): Express {
   return createRouterTestApp(
-    internalNotesForReviewersRouter({ findAccess, findNotesForReviewers }, testSessionVerifier),
+    internalNotesForReviewersRouter({ findAccess, findNotesForReviewers }, testAuthenticator),
   );
 }
 
-const asManager = () => testSessionCookie(['imrg-manager'], []);
-const asReviewer = () => testSessionCookie(['imrg-reviewer'], []);
+const asManager = () => testAuthorization(['imrg-manager'], []);
+const asReviewer = () => testAuthorization(['imrg-reviewer'], []);
 
 describe('GET /api/internal/indicators/:id/notes-for-reviewers', () => {
   it('serves an IMRG manager the answers as the section endpoints give them', async () => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await asManager());
+      .set('Authorization', await asManager());
 
     expect(response.status).toBe(200);
     expect(notesForReviewersSchema.safeParse(response.body).success).toBe(true);
@@ -100,7 +100,7 @@ describe('GET /api/internal/indicators/:id/notes-for-reviewers', () => {
   it('serves a reviewer assigned to the indicator', async () => {
     const response = await request(createTestApp(async () => assignedToTestUser))
       .get(path)
-      .set('Cookie', await asReviewer());
+      .set('Authorization', await asReviewer());
 
     expect(response.status).toBe(200);
   });
@@ -111,7 +111,7 @@ describe('GET /api/internal/indicators/:id/notes-for-reviewers', () => {
   ])('serves %s', async (_, roles, teams) => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await testSessionCookie(roles, teams));
+      .set('Authorization', await testAuthorization(roles, teams));
 
     expect(response.status).toBe(200);
   });
@@ -128,7 +128,7 @@ describe('GET /api/internal/indicators/:id/notes-for-reviewers', () => {
   ])('answers %s as if it did not exist', async (_, roles, teams) => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await testSessionCookie(roles, teams));
+      .set('Authorization', await testAuthorization(roles, teams));
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'not_found' });
@@ -137,7 +137,7 @@ describe('GET /api/internal/indicators/:id/notes-for-reviewers', () => {
   it('answers 400 for an id that is not one', async () => {
     const response = await request(createTestApp())
       .get('/api/internal/indicators/not-an-id/notes-for-reviewers')
-      .set('Cookie', await asManager());
+      .set('Authorization', await asManager());
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: 'invalid_id' });
@@ -146,7 +146,7 @@ describe('GET /api/internal/indicators/:id/notes-for-reviewers', () => {
   it('answers 404 for an indicator that does not exist', async () => {
     const response = await request(createTestApp(async () => undefined))
       .get(path)
-      .set('Cookie', await asManager());
+      .set('Authorization', await asManager());
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'not_found' });

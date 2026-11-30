@@ -15,9 +15,11 @@ export {
 } from './indicator-preview/loader.ts';
 export { IndicatorPreviewPage } from './indicator-preview/page.tsx';
 export { ManageDataPage } from './manage-data/page.tsx';
-export { fakeUserAccess, SignInPage } from './sign-in/fake-sign-in-page.tsx';
-export { createSignInRoute } from './sign-in/fake-sign-in-route.tsx';
+export { AccountPage } from './sign-in/account-page.tsx';
+export { createFakeUsersDirectory } from './sign-in/fake-directory.ts';
 export { SignInLandingPage } from './sign-in/page.tsx';
+export { createSignInRecorder } from './sign-in/record-sign-in.ts';
+export { createSignInRoute } from './sign-in/route.tsx';
 export { DeleteTopicRoute } from './topic-admin/delete-route.tsx';
 export { EditTopicRoute } from './topic-admin/edit-route.tsx';
 export { parseTopicForm, readTopicForm, type TopicFormValues } from './topic-admin/form.ts';

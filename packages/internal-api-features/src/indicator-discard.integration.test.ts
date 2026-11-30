@@ -13,17 +13,19 @@ import { createInternalRepositories } from './repositories.ts';
 import {
   createRouterTestApp,
   noPublicRoutes,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
+  testSignIns,
 } from './testing.ts';
 
 function createTestApp(db: Database, storage: BlobStorage = createFakeBlobStorage()) {
   return createRouterTestApp(
     internalApiRoutes({
       repositories: createInternalRepositories(db),
-      session: testSessionVerifier,
+      session: testAuthenticator,
       storage,
       publicRoutes: noPublicRoutes,
+      signIns: testSignIns,
     }),
   );
 }
@@ -68,19 +70,19 @@ describe('discarding a draft through the API', () => {
       const { indicatorId } = await newDraft(db, 'Discarded through the API');
       const { names, storage } = recordingStorage(createFakeBlobStorage());
       const app = createTestApp(db, storage);
-      const cookie = await testSessionCookie(['data-publisher']);
+      const cookie = await testAuthorization(['data-publisher']);
       const path = `/api/internal/indicators/${indicatorId}`;
       const uploaded = await request(app)
         .post(`${path}/data-uploads`)
-        .set('Cookie', cookie)
+        .set('Authorization', cookie)
         .attach('dataTable', Buffer.from(CSV), 'data.csv');
       expect(uploaded.status).toBe(201);
-      const detail = (await request(app).get(path).set('Cookie', cookie)).body;
+      const detail = (await request(app).get(path).set('Authorization', cookie)).body;
       expect(detail).toMatchObject({ canDiscardDraft: true });
       const discard = () =>
         request(app)
           .post(`${path}/discard`)
-          .set('Cookie', cookie)
+          .set('Authorization', cookie)
           .send({ draftUpdatedAt: detail.draftUpdatedAt });
 
       expect((await discard()).status).toBe(204);
@@ -90,17 +92,17 @@ describe('discarding a draft through the API', () => {
         .poll(() => storage.get(names[0] ?? '').catch((error: unknown) => error))
         .toBeInstanceOf(BlobNotFoundError);
       expect((await discard()).status).toBe(404);
-      const admin = await testSessionCookie(['core-admin'], []);
+      const admin = await testAuthorization(['core-admin'], []);
       for (const read of READS) {
         for (const user of [cookie, admin]) {
-          const response = await request(app).get(`${path}${read}`).set('Cookie', user);
+          const response = await request(app).get(`${path}${read}`).set('Authorization', user);
           expect(response.status, read).toBe(404);
           expect(response.body, read).toEqual({ error: 'not_found' });
         }
       }
       const save = await request(app)
         .put(`${path}/polarity`)
-        .set('Cookie', cookie)
+        .set('Authorization', cookie)
         .send({ answers: { polarity: 'no-polarity' }, version: 'a'.repeat(64) });
       expect(save.status).toBe(404);
     },
@@ -111,13 +113,13 @@ describe('discarding a draft through the API', () => {
     async ({ db }) => {
       const { indicatorId } = await newDraft(db, 'Discarded by overlapping posts');
       const app = createTestApp(db);
-      const cookie = await testSessionCookie(['data-publisher']);
+      const cookie = await testAuthorization(['data-publisher']);
       const path = `/api/internal/indicators/${indicatorId}`;
-      const { draftUpdatedAt } = (await request(app).get(path).set('Cookie', cookie)).body;
+      const { draftUpdatedAt } = (await request(app).get(path).set('Authorization', cookie)).body;
       const discard = async () => {
         const { status, body } = await request(app)
           .post(`${path}/discard`)
-          .set('Cookie', cookie)
+          .set('Authorization', cookie)
           .send({ draftUpdatedAt });
         return { status, body };
       };
@@ -127,7 +129,7 @@ describe('discarding a draft through the API', () => {
 
       expect(first.status).toBe(204);
       expect(second).toEqual({ status: 409, body: { error: 'already_discarded' } });
-      expect((await request(app).get(path).set('Cookie', cookie)).status).toBe(404);
+      expect((await request(app).get(path).set('Authorization', cookie)).status).toBe(404);
     },
   );
 
@@ -139,21 +141,21 @@ describe('discarding a draft through the API', () => {
         throw new Error('the storage is down');
       },
     });
-    const cookie = await testSessionCookie(['data-publisher']);
+    const cookie = await testAuthorization(['data-publisher']);
     const path = `/api/internal/indicators/${indicatorId}`;
     await request(app)
       .post(`${path}/data-uploads`)
-      .set('Cookie', cookie)
+      .set('Authorization', cookie)
       .attach('dataTable', Buffer.from(CSV), 'data.csv');
-    const { draftUpdatedAt } = (await request(app).get(path).set('Cookie', cookie)).body;
+    const { draftUpdatedAt } = (await request(app).get(path).set('Authorization', cookie)).body;
 
     const discarded = await request(app)
       .post(`${path}/discard`)
-      .set('Cookie', cookie)
+      .set('Authorization', cookie)
       .send({ draftUpdatedAt });
 
     expect(discarded.status).toBe(204);
-    expect((await request(app).get(path).set('Cookie', cookie)).status).toBe(404);
+    expect((await request(app).get(path).set('Authorization', cookie)).status).toBe(404);
   });
 
   repositoryTest(
@@ -161,16 +163,17 @@ describe('discarding a draft through the API', () => {
     async ({ db }) => {
       const { indicatorId } = await openedUpdate(db, 'Update discarded through the API');
       const app = createTestApp(db);
-      const cookie = await testSessionCookie(['data-publisher']);
+      const cookie = await testAuthorization(['data-publisher']);
       const path = `/api/internal/indicators/${indicatorId}`;
-      const section = (await request(app).get(`${path}/polarity`).set('Cookie', cookie)).body;
-      const { draftUpdatedAt } = (await request(app).get(path).set('Cookie', cookie)).body;
+      const section = (await request(app).get(`${path}/polarity`).set('Authorization', cookie))
+        .body;
+      const { draftUpdatedAt } = (await request(app).get(path).set('Authorization', cookie)).body;
       const discard = () =>
-        request(app).post(`${path}/discard`).set('Cookie', cookie).send({ draftUpdatedAt });
+        request(app).post(`${path}/discard`).set('Authorization', cookie).send({ draftUpdatedAt });
 
       expect((await discard()).status).toBe(204);
 
-      expect((await request(app).get(path).set('Cookie', cookie)).body).toMatchObject({
+      expect((await request(app).get(path).set('Authorization', cookie)).body).toMatchObject({
         indicatorStatus: 'live',
         draftStatus: null,
         draftUpdatedAt: null,
@@ -183,13 +186,13 @@ describe('discarding a draft through the API', () => {
         '/data-table/values?column=areaCode',
         '/preview/api/indicators/108',
       ]) {
-        const response = await request(app).get(`${path}${read}`).set('Cookie', cookie);
+        const response = await request(app).get(`${path}${read}`).set('Authorization', cookie);
         expect(response.status, read).toBe(404);
         expect(response.body, read).toEqual({ error: 'no_draft' });
       }
       const save = await request(app)
         .put(`${path}/polarity`)
-        .set('Cookie', cookie)
+        .set('Authorization', cookie)
         .send({ answers: section.answers, version: section.version });
       expect(save.status).toBe(404);
       const again = await discard();
@@ -203,21 +206,21 @@ describe('discarding a draft through the API', () => {
     async ({ db }) => {
       const { indicatorId } = await newDraft(db, 'Seen by another team');
       const app = createTestApp(db);
-      const teamA = await testSessionCookie(['data-publisher']);
-      const teamB = await testSessionCookie(['data-publisher'], [TEAM_IDS.teamB]);
+      const teamA = await testAuthorization(['data-publisher']);
+      const teamB = await testAuthorization(['data-publisher'], [TEAM_IDS.teamB]);
       const path = `/api/internal/indicators/${indicatorId}`;
-      const { draftUpdatedAt } = (await request(app).get(path).set('Cookie', teamA)).body;
+      const { draftUpdatedAt } = (await request(app).get(path).set('Authorization', teamA)).body;
 
-      const seen = await request(app).get(path).set('Cookie', teamB);
+      const seen = await request(app).get(path).set('Authorization', teamB);
       expect(seen.status).toBe(200);
       expect(seen.body).toMatchObject({ canDiscardDraft: false, draftUpdatedAt: null });
 
       const discard = await request(app)
         .post(`${path}/discard`)
-        .set('Cookie', teamB)
+        .set('Authorization', teamB)
         .send({ draftUpdatedAt });
       expect(discard.status).toBe(404);
-      expect((await request(app).get(path).set('Cookie', teamA)).status).toBe(200);
+      expect((await request(app).get(path).set('Authorization', teamA)).status).toBe(200);
     },
   );
 });

@@ -583,59 +583,80 @@ describe('loadWebServerConfig', () => {
 });
 
 describe('loadSignInWebServerConfig', () => {
-  const sessionSecret = 'a-jwt-session-secret-that-is-long-enough';
   const webSessionSecret = 'a-web-session-secret-that-is-long-enough';
-  const secrets = { SESSION_JWT_SECRET: sessionSecret, WEB_SESSION_SECRET: webSessionSecret };
+  const issuer = 'https://login.example.test/tenant/v2.0';
+  const secrets = {
+    WEB_SESSION_SECRET: webSessionSecret,
+    OIDC_ISSUER: issuer,
+    OIDC_CLIENT_ID: 'web-client',
+    API_SCOPES: 'api://api/access_as_user  api://api/Directory.Report',
+  };
+  const redis = { REDIS_HOST: 'redis.example.test', REDIS_AUTH: 'entra' };
   const defaults = { port: 3001, apiUrl: 'http://localhost:4001' };
 
-  it('adds the session secrets to the web app configuration', () => {
+  it('adds the OIDC client, the sessions and the flash secret to the web app configuration', () => {
     expect(loadSignInWebServerConfig({ APP_ENV: 'local', ...secrets }, defaults)).toMatchObject({
       port: 3001,
       apiUrl: 'http://localhost:4001',
-      session: { secret: sessionSecret, secure: false },
+      oidc: {
+        issuer,
+        clientId: 'web-client',
+        apiScopes: ['api://api/access_as_user', 'api://api/Directory.Report'],
+        teamParentGroups: {},
+      },
+      directory: 'graph',
+      redis: undefined,
+      session: { cookieName: 'session', secure: false, idleSeconds: 3600, maxSeconds: 43_200 },
       webSession: { secret: webSessionSecret, secure: false },
     });
   });
 
   it.each(['dev', 'preview', 'production'] as const)(
-    'uses secure session cookies in the %s environment',
+    'uses secure cookies with the __Host- prefix in the %s environment',
     (appEnv) => {
       expect(
         loadSignInWebServerConfig(
-          {
-            APP_ENV: appEnv,
-            NODE_ENV: 'development',
-            ...secrets,
-          },
+          { APP_ENV: appEnv, NODE_ENV: 'development', ...secrets, ...redis },
           defaults,
         ),
-      ).toMatchObject({ session: { secure: true }, webSession: { secure: true } });
+      ).toMatchObject({
+        session: { cookieName: '__Host-session', secure: true },
+        webSession: { secure: true },
+      });
     },
   );
 
   it.each(['local', 'test'] as const)(
-    'leaves session cookies insecure in the %s environment, which is served over http',
+    'leaves cookies insecure in the %s environment, which is served over http',
     (appEnv) => {
       expect(
         loadSignInWebServerConfig(
-          {
-            APP_ENV: appEnv,
-            NODE_ENV: 'development',
-            ...secrets,
-          },
+          { APP_ENV: appEnv, NODE_ENV: 'development', ...secrets },
           defaults,
         ),
-      ).toMatchObject({ session: { secure: false }, webSession: { secure: false } });
+      ).toMatchObject({ session: { cookieName: 'session', secure: false } });
     },
   );
 
-  it.each(['SESSION_JWT_SECRET', 'WEB_SESSION_SECRET'] as const)(
-    'requires a %s of at least 32 characters',
+  it('requires Redis, signed in to with the managed identity, when deployed', () => {
+    expect(() =>
+      loadSignInWebServerConfig({ APP_ENV: 'dev', NODE_ENV: 'development', ...secrets }, defaults),
+    ).toThrow(/REDIS_HOST/);
+    expect(() =>
+      loadSignInWebServerConfig(
+        { APP_ENV: 'dev', NODE_ENV: 'development', ...secrets, REDIS_HOST: 'redis' },
+        defaults,
+      ),
+    ).toThrow(/REDIS_AUTH/);
+  });
+
+  it.each(['OIDC_ISSUER', 'OIDC_CLIENT_ID', 'API_SCOPES', 'WEB_SESSION_SECRET'] as const)(
+    'requires %s',
     (name) => {
-      expect(() => loadSignInWebServerConfig({ APP_ENV: 'local' }, defaults)).toThrow(name);
-      expect(() =>
-        loadSignInWebServerConfig({ APP_ENV: 'local', ...secrets, [name]: 'too-short' }, defaults),
-      ).toThrow(name);
+      const { [name]: _, ...without } = secrets;
+      expect(() => loadSignInWebServerConfig({ APP_ENV: 'local', ...without }, defaults)).toThrow(
+        name,
+      );
     },
   );
 
@@ -654,7 +675,7 @@ describe('loadSignInWebServerConfig', () => {
   it('still refuses one basic auth credential without the other', () => {
     expect(() =>
       loadSignInWebServerConfig(
-        { APP_ENV: 'dev', BASIC_AUTH_USERNAME: 'preview', ...secrets },
+        { APP_ENV: 'dev', BASIC_AUTH_USERNAME: 'preview', ...secrets, ...redis },
         defaults,
       ),
     ).toThrow(/must be set together/);

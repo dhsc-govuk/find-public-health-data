@@ -104,7 +104,12 @@ services:
     environment:
       APP_ENV: ${APP_ENV:?set APP_ENV in .env (see .env.example)}
       API_URL: http://host.docker.internal:4001
-      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:?set SESSION_JWT_SECRET in .env (see .env.example)}
+      OIDC_ISSUER: ${OIDC_ISSUER:?set OIDC_ISSUER in .env (see .env.example)}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?set OIDC_CLIENT_ID in .env (see .env.example)}
+      API_SCOPES: ${API_SCOPES:?set API_SCOPES in .env (see .env.example)}
+      TEAM_PARENT_GROUPS: ${TEAM_PARENT_GROUPS:-}
+      DIRECTORY: ${DIRECTORY:-fake}
+      REDIS_HOST: redis
       WEB_SESSION_SECRET: ${WEB_SESSION_SECRET:?set WEB_SESSION_SECRET in .env (see .env.example)}
       SEARCH_PAGE_SIZE: ${SEARCH_PAGE_SIZE:-}
     ports:
@@ -170,7 +175,9 @@ services:
       DB_HOST: db
       POSTGRES_DB: ${POSTGRES_DB:-fphd}
       INTERNAL_API_PASSWORD: ${INTERNAL_API_PASSWORD:?set INTERNAL_API_PASSWORD in .env (see .env.example)}
-      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:?set SESSION_JWT_SECRET in .env (see .env.example)}
+      OIDC_ISSUER: ${OIDC_ISSUER:?set OIDC_ISSUER in .env (see .env.example)}
+      API_AUDIENCE: ${API_AUDIENCE:?set API_AUDIENCE in .env (see .env.example)}
+      TEAM_PARENT_GROUPS: ${TEAM_PARENT_GROUPS:-}
       STORAGE_CONTAINER: ${STORAGE_CONTAINER:-uploads}
       # Azurite's published development account, reached by service name; not a secret.
       STORAGE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;

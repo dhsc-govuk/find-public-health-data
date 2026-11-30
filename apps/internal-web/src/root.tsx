@@ -5,7 +5,7 @@ import { AppDocument, AppShell, backLinkFrom, RootErrorBoundary, rootMeta } from
 import { environmentContext } from '@fphd/web-server/environment-context';
 import { feedbackMailboxContext } from '@fphd/web-server/feedback-mailbox-context';
 import { flashMiddleware } from '@fphd/web-server/flash';
-import { getSession, sessionMiddleware } from '@fphd/web-server/session';
+import { getSession } from '@fphd/web-server/session';
 import { useEffect } from 'react';
 import { href, Outlet, useLoaderData, useMatches, useRouteLoaderData } from 'react-router';
 
@@ -13,7 +13,7 @@ import type { Route } from './+types/root';
 
 export const Layout = AppDocument;
 export const meta = rootMeta;
-export const middleware: Route.MiddlewareFunction[] = [sessionMiddleware, flashMiddleware];
+export const middleware: Route.MiddlewareFunction[] = [flashMiddleware];
 
 export function loader({ context }: Route.LoaderArgs) {
   const session = getSession(context);

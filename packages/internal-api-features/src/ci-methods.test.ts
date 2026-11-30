@@ -8,8 +8,8 @@ import {
   createFakeInternalRepositories,
   createRouterTestApp,
   type FakeInternalRepositoryOverrides,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const path = '/api/internal/ci-methods';
@@ -30,14 +30,14 @@ const methods = [
 function createTestApp(overrides: FakeInternalRepositoryOverrides['ciMethods'] = {}): Express {
   const repositories = createFakeInternalRepositories({ ciMethods: overrides });
 
-  return createRouterTestApp(internalCiMethodsRouter(repositories.ciMethods, testSessionVerifier));
+  return createRouterTestApp(internalCiMethodsRouter(repositories.ciMethods, testAuthenticator));
 }
 
 describe('GET /api/internal/ci-methods', () => {
   it('lists every method in the order the repository gives, in the shape the contract describes', async () => {
     const response = await request(createTestApp({ list: vi.fn().mockResolvedValue(methods) }))
       .get(path)
-      .set('Cookie', await testSessionCookie(['data-publisher']));
+      .set('Authorization', await testAuthorization(['data-publisher']));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(methods);
@@ -53,7 +53,7 @@ describe('GET /api/internal/ci-methods', () => {
   it('rejects a signed-in non-publisher', async () => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await testSessionCookie([]));
+      .set('Authorization', await testAuthorization([]));
 
     expect(response.status).toBe(403);
   });

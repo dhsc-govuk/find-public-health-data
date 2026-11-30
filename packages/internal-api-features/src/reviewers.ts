@@ -1,4 +1,4 @@
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import type { RequestAuthenticator } from '@fphd/api-server';
 import { canAssignReviewers } from '@fphd/auth/permissions';
 import { Router } from 'express';
 
@@ -10,7 +10,7 @@ import type { InternalIndicatorRepository, InternalReviewerRepository } from './
 export function internalReviewersRouter(
   reviewers: InternalReviewerRepository,
   indicators: Pick<InternalIndicatorRepository, 'findAccess'>,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
 ): Router {
   const router = Router();
 

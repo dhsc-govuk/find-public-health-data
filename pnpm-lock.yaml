@@ -123,6 +123,9 @@ catalogs:
     '@react-router/node':
       specifier: 8.5.1
       version: 8.5.1
+    '@redis/entraid':
+      specifier: 6.4.0
+      version: 6.4.0
     '@testing-library/dom':
       specifier: 10.4.2
       version: 10.4.2
@@ -219,6 +222,9 @@ catalogs:
     mssql:
       specifier: 12.7.14
       version: 12.7.14
+    openid-client:
+      specifier: 6.9.1
+      version: 6.9.1
     pino:
       specifier: 10.4.0
       version: 10.4.0
@@ -246,6 +252,9 @@ catalogs:
     recharts:
       specifier: 3.10.1
       version: 3.10.1
+    redis:
+      specifier: 6.4.0
+      version: 6.4.0
     sass:
       specifier: 1.108.1
       version: 1.108.1
@@ -368,6 +377,9 @@ importers:
 
   apps/internal-web:
     dependencies:
+      '@azure/identity':
+        specifier: 'catalog:'
+        version: 4.14.1
       '@fphd/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -646,6 +658,9 @@ importers:
       express:
         specifier: 'catalog:'
         version: 5.3.0
+      jose:
+        specifier: 'catalog:'
+        version: 6.2.15
     devDependencies:
       '@fphd/db':
         specifier: workspace:*
@@ -667,13 +682,6 @@ importers:
         version: 5.1.0(@types/node@26.6.6)(jsdom@31.0.0(@noble/hashes@1.8.0))(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.108.1)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/auth:
-    dependencies:
-      jose:
-        specifier: 'catalog:'
-        version: 6.2.15
-      uuid:
-        specifier: 'catalog:'
-        version: 14.0.3
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -1314,6 +1322,9 @@ importers:
 
   packages/web-server:
     dependencies:
+      '@azure/identity':
+        specifier: 'catalog:'
+        version: 4.14.1
       '@fphd/auth':
         specifier: workspace:*
         version: link:../auth
@@ -1332,6 +1343,9 @@ importers:
       '@react-router/node':
         specifier: 'catalog:'
         version: 8.5.1(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+      '@redis/entraid':
+        specifier: 'catalog:'
+        version: 6.4.0(@redis/client@6.4.0)
       basic-auth:
         specifier: 'catalog:'
         version: 3.1.0
@@ -1341,6 +1355,9 @@ importers:
       express:
         specifier: 'catalog:'
         version: 5.3.0
+      openid-client:
+        specifier: 'catalog:'
+        version: 6.9.1
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -1350,6 +1367,9 @@ importers:
       react-router:
         specifier: 'catalog:'
         version: 8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      redis:
+        specifier: 'catalog:'
+        version: 6.4.0
     devDependencies:
       '@fphd/ui':
         specifier: workspace:*
@@ -2989,6 +3009,48 @@ packages:
     peerDependencies:
       react-router: 8.5.1
 
+  '@redis/bloom@6.4.0':
+    resolution: {integrity: sha512-haBv1OKeJoKxoAxwKEHPDKdoZaLIuWAKNr4VFRF2C3Rjjn7Ese5fijEW6295rMBIyddZfuIOcvH1aZ/yKzy8vQ==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@redis/client': ^6.4.0
+
+  '@redis/client@6.4.0':
+    resolution: {integrity: sha512-XEFSX0W1BUVFwtWC41vk5P/U5CqvacBWypFbmYHdF1gJeIYWWmEzsM2R5mPb+65SdODFQk7xuuMPFP6s1t9nhw==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@node-rs/xxhash': ^1.1.0
+      '@opentelemetry/api': '>=1 <2'
+    peerDependenciesMeta:
+      '@node-rs/xxhash':
+        optional: true
+      '@opentelemetry/api':
+        optional: true
+
+  '@redis/entraid@6.4.0':
+    resolution: {integrity: sha512-I04JmRQWG5tWMrqu5eqk6djKtaXkogXhcmIawUOlTNal4RQpnkwE4ftYwq70U+hYaZB4PMeqbafL8Uhsrf/Xtw==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@redis/client': ^6.4.0
+
+  '@redis/json@6.4.0':
+    resolution: {integrity: sha512-Dtxn3c2u5H5r3MA6kMrFI6iSOo4BIwibwkep94BMBD5ba1Eik1UYIwInX9lZ10RdUT4+BD7ZS9lAoORBvXUEYg==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@redis/client': ^6.4.0
+
+  '@redis/search@6.4.0':
+    resolution: {integrity: sha512-B4L2OD5BMwbOYewQ9KGJfukLUkRQz1gc91TEOxz76KLeJsLbHB0XXa7sKMNoB3JURPWvhuY0PE04fHQVYZPZKg==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@redis/client': ^6.4.0
+
+  '@redis/time-series@6.4.0':
+    resolution: {integrity: sha512-5QpeIlX/r0h0//JfJ8h4/Il9i0SGHhnOkdcocOhFDp0pb8VgVCEkxeCkUx8IR3g3rlq+uiPIf4NCueveHS9Vbw==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@redis/client': ^6.4.0
+
   '@reduxjs/toolkit@2.14.0':
     resolution: {integrity: sha512-m/PxMwRe0xLL6XUsAgy0YjInklHcfi9uMwFhJk+QINqjxqPvyc89T5cMjszA5bDmTE0gwGc7zr9LRO4gL+mhaw==}
     peerDependencies:
@@ -3991,6 +4053,9 @@ packages:
   jose@6.2.15:
     resolution: {integrity: sha512-qdF6ewcZARtef63fJ9AKKZPgxw+t7USH6HLXYcD4CrdmSvDp79rpJSPFEKc90QBeGS63u1KQtN2MZQHC0yDIzA==}
 
+  jose@6.2.18:
+    resolution: {integrity: sha512-doV4thUwgkrycJH4yLeqwTGIIZphHl+pk7CPReuMIhYhncmgzdko85MaCG4YQFTxqMFr1/oEH32tZuKKovcDEg==}
+
   joycon@3.1.1:
     resolution: {integrity: sha512-34wB/Y7MW7bzjKRjUKTa46I2Z7eV62Rkhva+KkopW7Qvv/OSWBqvkSY7vusOPrNuZcUG3tApvdVgNB8POj3SPw==}
     engines: {node: '>=10'}
@@ -4241,6 +4306,9 @@ packages:
     resolution: {integrity: sha512-6li2QanLsAXpIH2R6j77MzRyvOyrvdTqlKtO4CgBdHGNvN99ZZfyxszHc5o5+IZBWD5u6Hzwg83JoGXmqZNG9Q==}
     engines: {node: '>=18'}
 
+  oauth4webapi@3.8.9:
+    resolution: {integrity: sha512-gyn4jpaxyYFm1epl3mwqc1sFShLjT9eq/63JW+Nvk286Lz6FC72pVv/SyhJHxo+sQiHEcjIHs4TtFKX/+Md07A==}
+
   object-inspect@1.13.4:
     resolution: {integrity: sha512-W67iLl4J2EXEGTbfeHCffrjDfitvLANg0UlX3wFUUSTx92KXRFegMHUVgSqE+wvhAbi4WqjGg9czysTV2Epbew==}
     engines: {node: '>= 0.4'}
@@ -4267,6 +4335,9 @@ packages:
   open@11.0.4:
     resolution: {integrity: sha512-++Zlftm0kVLPmzC06t6epuWmcRMDbI4z5P3NNX979WA/k23+NtSOynEGzsVfZwguKw2mi5umVgnBlJQMwRz4Pg==}
     engines: {node: '>=20'}
+
+  openid-client@6.9.1:
+    resolution: {integrity: sha512-wysSRjtNRRpu1S/HCVaQ7LRPSNc42lhS1szB1SihVTcA2kAarpzKyvAd+sjFX41ky7iDblGerORC8ASwpt3zqA==}
 
   oxc-parser@0.160.0:
     resolution: {integrity: sha512-IIc9PydmdnTcH1hucWCHfTUbAuHWPDEs8+WlmW7td3jJnaYrbzvPQgcc99FEJc0gURrVU8EskpAr2VMyJ8VbzA==}
@@ -4479,6 +4550,10 @@ packages:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^16.0.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
       react-is: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+
+  redis@6.4.0:
+    resolution: {integrity: sha512-8Xk9zRovBNDzIO3xRi036QFgijIZKeIPjQJ5VhgxV8nxkxDP5GlE5se71G1I4TnUTojbCtmfKzXpioxlDhHJvg==}
+    engines: {node: '>= 20.0.0'}
 
   redux-thunk@3.1.0:
     resolution: {integrity: sha512-NW2r5T6ksUKXCabzhL9z+h206HQw/NJkcLm1GPImRQ8IzfXwRGqjVhKJGauHirT0DAuyy6hjdnMZaRoAcy0Klw==}
@@ -6122,6 +6197,34 @@ snapshots:
       '@remix-run/node-fetch-server': 0.14.2
       react-router: 8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
+  '@redis/bloom@6.4.0(@redis/client@6.4.0)':
+    dependencies:
+      '@redis/client': 6.4.0
+
+  '@redis/client@6.4.0': {}
+
+  '@redis/entraid@6.4.0(@redis/client@6.4.0)':
+    dependencies:
+      '@azure/core-auth': 1.11.0
+      '@azure/msal-common': 16.16.1
+      '@azure/msal-node': 7.2.1
+      '@redis/client': 6.4.0
+    transitivePeerDependencies:
+      - kerberos
+      - supports-color
+
+  '@redis/json@6.4.0(@redis/client@6.4.0)':
+    dependencies:
+      '@redis/client': 6.4.0
+
+  '@redis/search@6.4.0(@redis/client@6.4.0)':
+    dependencies:
+      '@redis/client': 6.4.0
+
+  '@redis/time-series@6.4.0(@redis/client@6.4.0)':
+    dependencies:
+      '@redis/client': 6.4.0
+
   '@reduxjs/toolkit@2.14.0(@types/react@19.3.0)(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1)':
     dependencies:
       '@standard-schema/spec': 1.1.0
@@ -7011,6 +7114,8 @@ snapshots:
 
   jose@6.2.15: {}
 
+  jose@6.2.18: {}
+
   joycon@3.1.1: {}
 
   js-md4@0.3.2: {}
@@ -7236,6 +7341,8 @@ snapshots:
 
   node-releases@2.0.63: {}
 
+  oauth4webapi@3.8.9: {}
+
   object-inspect@1.13.4: {}
 
   obug@3.0.0: {}
@@ -7260,6 +7367,11 @@ snapshots:
       is-inside-container: 1.0.0
       powershell-utils: 0.2.1
       wsl-utils: 1.0.1
+
+  openid-client@6.9.1:
+    dependencies:
+      jose: 6.2.18
+      oauth4webapi: 3.8.9
 
   oxc-parser@0.160.0:
     dependencies:
@@ -7507,6 +7619,17 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react'
       - redux
+
+  redis@6.4.0:
+    dependencies:
+      '@redis/bloom': 6.4.0(@redis/client@6.4.0)
+      '@redis/client': 6.4.0
+      '@redis/json': 6.4.0(@redis/client@6.4.0)
+      '@redis/search': 6.4.0(@redis/client@6.4.0)
+      '@redis/time-series': 6.4.0(@redis/client@6.4.0)
+    transitivePeerDependencies:
+      - '@node-rs/xxhash'
+      - '@opentelemetry/api'
 
   redux-thunk@3.1.0(redux@5.0.1):
     dependencies:

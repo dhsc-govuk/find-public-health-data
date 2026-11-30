@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { check, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
 import { literals, timestamps, uuidPrimaryKey } from './helpers.ts';
 
@@ -23,6 +23,8 @@ export const appUser = pgTable(
     kind: text({ enum: APP_USER_KINDS }).notNull(),
     oidcIssuer: text(),
     oidcSubject: text(),
+    // When the person last signed in, which shows how old their name may be.
+    lastSignedInAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
   (t) => [

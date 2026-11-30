@@ -1,4 +1,3 @@
-import { readCookie } from '@fphd/auth/cookies';
 import type { z } from '@fphd/config/zod';
 import type { Logger } from '@fphd/logger';
 
@@ -134,16 +133,6 @@ export class ApiConflictError extends Error {
 
 // Under Front Door's 60 seconds for an origin to answer, so the page's own message wins its 504.
 const DEFAULT_UPLOAD_TIMEOUT_MS = 50_000;
-
-/** A `Cookie` header carrying only the named cookie, so the API never sees the browser's others. */
-export function forwardedCookieHeaders(
-  cookieHeader: string | null | undefined,
-  cookieName: string,
-): Record<string, string> {
-  const value = readCookie(cookieHeader, cookieName);
-
-  return value === undefined ? {} : { cookie: `${cookieName}=${value}` };
-}
 
 /**
  * Path segments are encoded here so no caller can interpolate one raw. React Router decodes

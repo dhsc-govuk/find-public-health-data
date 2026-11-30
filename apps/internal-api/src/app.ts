@@ -1,10 +1,10 @@
-import { addFallbackHandlers, createApiApp } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { addFallbackHandlers, createApiApp, type RequestAuthenticator } from '@fphd/api-server';
 import type { Repositories } from '@fphd/db';
 import {
   INTERNAL_API_BODY_LIMITS,
   type InternalRepositories,
   internalApiRoutes,
+  type SignInsOptions,
 } from '@fphd/internal-api-features';
 import type { BlobStorage } from '@fphd/internal-storage';
 import type { Logger } from '@fphd/logger';
@@ -14,7 +14,8 @@ export interface AppDependencies {
   logger: Logger;
   repositories: Repositories;
   internalRepositories: InternalRepositories;
-  session: JwtSessionVerifier;
+  session: RequestAuthenticator;
+  signIns: SignInsOptions;
   storage: BlobStorage;
 }
 
@@ -23,6 +24,7 @@ export function createApp({
   repositories,
   internalRepositories,
   session,
+  signIns,
   storage,
 }: AppDependencies) {
   const app = createApiApp({
@@ -39,6 +41,7 @@ export function createApp({
       session,
       storage,
       publicRoutes: publicApiRoutes,
+      signIns,
     }),
   );
 

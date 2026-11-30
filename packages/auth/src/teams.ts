@@ -6,6 +6,21 @@ export const TEAM_IDS = Object.freeze({
   fingertips: '01a13ca4-5b80-76ba-bda8-93cbb4a49f64',
 });
 
+/**
+ * The Entra group ids of Teams A, B and C, which local development and tests use. They're made
+ * up for now: once `identity/` creates the test teams in Test publishers, these become those
+ * groups' object ids, so that local development, with the mock OIDC server, and dev, with Entra,
+ * agree.
+ */
+export const TEAM_GROUP_IDS = Object.freeze({
+  teamA: '01a22cc1-3bb0-7707-b946-560741f5eaa3',
+  teamB: '01a22cc1-3bb1-76c9-822d-3c0c67442930',
+  teamC: '01a22cc1-3bb1-76c9-822d-4324868f76e9',
+});
+
+/** The Test publishers role group, which holds the test teams, made up for now as above. */
+export const TEST_PUBLISHERS_GROUP_ID = '01a22cc1-3bb1-76c9-822d-46c7cdfe0c59';
+
 export interface Team {
   readonly id: string;
   readonly name: string;

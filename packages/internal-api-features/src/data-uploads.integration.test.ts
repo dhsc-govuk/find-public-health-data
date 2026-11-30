@@ -30,8 +30,8 @@ import {
   handlerLogLines,
   TEST_TEAM_ID,
   TEST_USER_ID,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const {
@@ -60,7 +60,7 @@ const app = createRouterTestApp(
     createInternalRepositories(internalDb).dataUploads,
     createInternalRepositories(internalDb).indicators,
     storage,
-    testSessionVerifier,
+    testAuthenticator,
   ),
 );
 
@@ -124,7 +124,7 @@ it('accepts an upload after core-data setup with no seed or live-data package', 
 async function upload(indicatorId: string, content: string, filename = 'data.csv') {
   return request(app)
     .post(`/api/internal/indicators/${indicatorId}/data-uploads`)
-    .set('Cookie', await testSessionCookie(['data-publisher']))
+    .set('Authorization', await testAuthorization(['data-publisher']))
     .attach('dataTable', Buffer.from(content), filename);
 }
 
@@ -326,14 +326,14 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
         createInternalRepositories(internalDb).dataUploads,
         createInternalRepositories(internalDb).indicators,
         storage,
-        testSessionVerifier,
+        testAuthenticator,
       ),
       logger,
     );
 
     const response = await request(logged)
       .post(`/api/internal/indicators/${indicatorId}/data-uploads`)
-      .set('Cookie', await testSessionCookie(['data-publisher']))
+      .set('Authorization', await testAuthorization(['data-publisher']))
       .attach('dataTable', Buffer.from(VALID_CSV), 'data.csv');
 
     expect(response.status).toBe(201);
@@ -653,7 +653,7 @@ describe('GET /api/internal/indicators/:id/data-uploads/latest', () => {
       (
         await request(app)
           .get(`/api/internal/indicators/${indicatorId}/data-uploads/latest`)
-          .set('Cookie', await testSessionCookie(['data-publisher']))
+          .set('Authorization', await testAuthorization(['data-publisher']))
       ).body;
 
     expect(await latest()).toEqual({ latestUpload: null });
@@ -685,7 +685,7 @@ describe('GET /api/internal/indicators/:id/data-uploads/latest', () => {
 
     const response = await request(app)
       .get(`/api/internal/indicators/${indicatorId}/data-uploads/latest`)
-      .set('Cookie', await testSessionCookie(['data-publisher']));
+      .set('Authorization', await testAuthorization(['data-publisher']));
 
     expect(response.body).toMatchObject({
       latestUpload: { id: loaded.body.id, status: 'processed', problems: [] },

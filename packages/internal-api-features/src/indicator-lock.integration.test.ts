@@ -15,8 +15,9 @@ import { createInternalRepositories } from './repositories.ts';
 import {
   createRouterTestApp,
   noPublicRoutes,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
+  testSignIns,
 } from './testing.ts';
 
 const { indicatorVersion } = schema;
@@ -28,9 +29,10 @@ const storage = createFakeBlobStorage();
 const app = createRouterTestApp(
   internalApiRoutes({
     repositories: createInternalRepositories(db),
-    session: testSessionVerifier,
+    session: testAuthenticator,
     storage,
     publicRoutes: noPublicRoutes,
+    signIns: testSignIns,
   }),
 );
 
@@ -65,7 +67,7 @@ const EDIT_PATHS: [Method, string, object?][] = [
 async function send(method: Method, indicatorId: string, path: string, body?: object) {
   const call = request(app)
     [method](`/api/internal/indicators/${indicatorId}${path}`)
-    .set('Cookie', await testSessionCookie(['data-publisher']));
+    .set('Authorization', await testAuthorization(['data-publisher']));
   if (method === 'post') {
     return call.attach('dataTable', Buffer.from('area_code\nE92000001\n'), 'data.csv');
   }

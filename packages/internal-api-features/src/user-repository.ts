@@ -1,0 +1,123 @@
+import { type Database, schema } from '@fphd/db';
+import { and, asc, eq, inArray } from 'drizzle-orm';
+
+const { appUser, team } = schema;
+
+/** A team the signed-in person is in, as Entra describes it. */
+interface ReportedTeam {
+  groupId: string;
+  name: string;
+  parentGroupId: string;
+  type: schema.TeamType;
+}
+
+export interface SignIn {
+  /** The issuer of the person's token, which with `oid` identifies them. */
+  issuer: string;
+  oid: string;
+  /** Their name, from their ID token, or undefined to keep the name FPHD has. */
+  name?: string | undefined;
+  /** Their teams, whose names and parents FPHD's copy takes. */
+  teams: readonly ReportedTeam[];
+}
+
+/**
+ * Records a sign-in: creates or updates the person's `app_user` row, with their name and when
+ * they signed in, and creates or updates their teams' rows by group id. Answers their `app_user`
+ * id, or undefined for someone FPHD has no row for and no name to create one with.
+ */
+export async function recordSignIn(
+  db: Database,
+  { issuer, oid, name, teams }: SignIn,
+): Promise<string | undefined> {
+  return db.transaction(async (tx) => {
+    const now = new Date();
+
+    for (const reported of teams) {
+      await tx
+        .insert(team)
+        .values({
+          name: reported.name,
+          entraGroupId: reported.groupId,
+          type: reported.type,
+          parentGroupId: reported.parentGroupId,
+          refreshedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: team.entraGroupId,
+          set: {
+            name: reported.name,
+            type: reported.type,
+            parentGroupId: reported.parentGroupId,
+            refreshedAt: now,
+            updatedAt: now,
+          },
+        });
+    }
+
+    if (name === undefined) {
+      const [row] = await tx
+        .update(appUser)
+        .set({ lastSignedInAt: now, updatedAt: now })
+        .where(and(eq(appUser.oidcIssuer, issuer), eq(appUser.oidcSubject, oid)))
+        .returning({ id: appUser.id });
+      return row?.id;
+    }
+
+    const [row] = await tx
+      .insert(appUser)
+      .values({
+        displayName: name,
+        kind: 'person',
+        oidcIssuer: issuer,
+        oidcSubject: oid,
+        lastSignedInAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [appUser.oidcIssuer, appUser.oidcSubject],
+        set: { displayName: name, lastSignedInAt: now, updatedAt: now },
+      })
+      .returning({ id: appUser.id });
+    return row?.id;
+  });
+}
+
+/** Who a known person is to FPHD: their `app_user` id, and the ids of the teams they're in. */
+export interface UserContext {
+  userId: string;
+  teamIds: string[];
+}
+
+/**
+ * The person with this issuer and `oid`, and which of `groupIds` are FPHD's teams whose parent is
+ * one of `parentGroupIds`, the role groups that hold teams in this environment. Undefined for
+ * someone FPHD has no row for.
+ */
+export async function findUserContext(
+  db: Database,
+  issuer: string,
+  oid: string,
+  groupIds: readonly string[],
+  parentGroupIds: readonly string[],
+): Promise<UserContext | undefined> {
+  const [user] = await db
+    .select({ id: appUser.id })
+    .from(appUser)
+    .where(and(eq(appUser.oidcIssuer, issuer), eq(appUser.oidcSubject, oid)));
+
+  if (user === undefined) return undefined;
+  if (groupIds.length === 0 || parentGroupIds.length === 0) return { userId: user.id, teamIds: [] };
+
+  const teams = await db
+    .select({ id: team.id })
+    .from(team)
+    .where(
+      and(
+        inArray(team.entraGroupId, [...groupIds]),
+        inArray(team.parentGroupId, [...parentGroupIds]),
+      ),
+    )
+    .orderBy(asc(team.name), asc(team.id));
+
+  return { userId: user.id, teamIds: teams.map(({ id }) => id) };
+}

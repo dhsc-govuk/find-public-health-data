@@ -20,8 +20,8 @@ import {
   handlerLogLines,
   inTestTeam,
   testActor,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const INDICATOR = '00000000-0000-7000-8000-000000000001';
@@ -44,19 +44,19 @@ function createTestApp(
   });
 
   return createRouterTestApp(
-    dataUploadsRouter(dataUploads, inTestTeam, storage, testSessionVerifier),
+    dataUploadsRouter(dataUploads, inTestTeam, storage, testAuthenticator),
     logger,
   );
 }
 
-function publisherCookie(roles: readonly string[] = ['data-publisher']) {
-  return testSessionCookie(roles);
+function publisherAuthorization(roles: readonly string[] = ['data-publisher']) {
+  return testAuthorization(roles);
 }
 
 async function upload(app: ReturnType<typeof createTestApp>, content = CSV, filename = 'data.csv') {
   return request(app)
     .post(UPLOADS)
-    .set('Cookie', await publisherCookie())
+    .set('Authorization', await publisherAuthorization())
     .attach('dataTable', Buffer.from(content), filename);
 }
 
@@ -94,7 +94,7 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
   it('rejects an admin, who may see the indicator but not edit it', async () => {
     const response = await request(createTestApp())
       .post(UPLOADS)
-      .set('Cookie', await publisherCookie(['core-admin']))
+      .set('Authorization', await publisherAuthorization(['core-admin']))
       .attach('dataTable', Buffer.from(CSV), 'data.csv');
 
     expect(response.status).toBe(403);
@@ -103,7 +103,7 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
   it('answers 400 for an id that is not one', async () => {
     const response = await request(createTestApp())
       .post('/api/internal/indicators/not-an-id/data-uploads')
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .attach('dataTable', Buffer.from(CSV), 'data.csv');
 
     expect(response.status).toBe(400);
@@ -352,7 +352,7 @@ describe('an abandoned upload', () => {
       method: 'POST',
       path: UPLOADS,
       headers: {
-        cookie: await publisherCookie(),
+        authorization: await publisherAuthorization(),
         'content-type': 'multipart/form-data; boundary=b',
       },
     });
@@ -377,7 +377,7 @@ describe('GET /api/internal/indicators/:id/data-uploads/latest', () => {
   it('answers null before the draft has an upload', async () => {
     const response = await request(createTestApp({ findLatest: async () => undefined }))
       .get(`${UPLOADS}/latest`)
-      .set('Cookie', await publisherCookie());
+      .set('Authorization', await publisherAuthorization());
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ latestUpload: null });
@@ -394,7 +394,7 @@ describe('GET /api/internal/indicators/:id/data-uploads/latest', () => {
 
     const response = await request(createTestApp({ findLatest }))
       .get(`${UPLOADS}/latest`)
-      .set('Cookie', await publisherCookie());
+      .set('Authorization', await publisherAuthorization());
 
     expect(findLatest).toHaveBeenCalledWith(DRAFT);
     expect(response.body).toEqual({
@@ -411,7 +411,7 @@ describe('GET /api/internal/indicators/:id/data-uploads/latest', () => {
   it('answers 409 for a locked draft', async () => {
     const response = await request(createTestApp({ findDraft: async () => LOCKED }))
       .get(`${UPLOADS}/latest`)
-      .set('Cookie', await publisherCookie());
+      .set('Authorization', await publisherAuthorization());
 
     expect(response.status).toBe(409);
     expect(response.body).toEqual({ error: 'locked' });
@@ -420,7 +420,7 @@ describe('GET /api/internal/indicators/:id/data-uploads/latest', () => {
   it('answers 404 for an indicator with no draft', async () => {
     const response = await request(createTestApp({ findDraft: async () => null }))
       .get(`${UPLOADS}/latest`)
-      .set('Cookie', await publisherCookie());
+      .set('Authorization', await publisherAuthorization());
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'no_draft' });

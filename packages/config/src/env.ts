@@ -216,12 +216,74 @@ function webServerFields(defaults: { apiUrl: string; port: number }) {
   };
 }
 
-/** The secrets of a web app people sign in to. */
+/**
+ * Entra, or the mock OIDC server locally, which both internal apps trust, and the role groups that
+ * hold teams in this environment.
+ */
+export const identityEnvFields = {
+  // The issuer that signs people's tokens, whose discovery document says where its keys are.
+  OIDC_ISSUER: z.url(),
+  // A JSON object from the id of each role group whose teams count in this environment to the type
+  // of those teams, such as {"<Data publishers' id>":"publishing"}. The types are @fphd/db's
+  // TEAM_TYPES.
+  TEAM_PARENT_GROUPS: z
+    .string()
+    .default('{}')
+    .transform((value, ctx) => {
+      try {
+        return JSON.parse(value) as unknown;
+      } catch {
+        ctx.addIssue({ code: 'custom', message: 'must be a JSON object' });
+        return z.NEVER;
+      }
+    })
+    .pipe(z.record(z.uuid(), z.enum(['publishing']))),
+};
+
+/** What a web app people sign in to needs: its OIDC client, its sessions' store and lifetimes. */
 const signInFields = {
-  SESSION_JWT_SECRET: z.string().min(32),
-  // Signs the web app's own cookie session; rotates independently of the JWT secret.
+  ...identityEnvFields,
+  // The web app registration's client ID.
+  OIDC_CLIENT_ID: z.string().min(1),
+  // The registration's client secret, for testing only. The local registration is a public
+  // client and has none.
+  OIDC_CLIENT_SECRET: z.string().min(1).optional(),
+  // The tenant, for signing in to Microsoft Graph as the app with the client secret.
+  ENTRA_TENANT_ID: z.string().min(1).optional(),
+  // The API's scopes to ask for, space-separated, such as its access_as_user and Directory.Report.
+  API_SCOPES: z
+    .string()
+    .min(1)
+    .transform((value) => value.split(/\s+/).filter((scope) => scope !== '')),
+  // Where Entra's groups and their members come from: Microsoft Graph, or the fake users.
+  DIRECTORY: z.enum(['graph', 'fake']).default('graph'),
+  // Redis keeps the sessions, so that any replica can serve any request. Without it, sessions
+  // live in the process's memory, which only a local app may do.
+  REDIS_HOST: z.string().min(1).optional(),
+  REDIS_PORT: portSchema.default(6379),
+  // How the app signs in to Redis: with its managed identity when deployed, or not at all locally.
+  REDIS_AUTH: z.enum(['entra', 'none']).default('none'),
+  // The app's managed identity, for Redis.
+  AZURE_CLIENT_ID: z.string().min(1).optional(),
+  // How long a session lasts without a request, and at most.
+  SESSION_IDLE_MINUTES: z.coerce.number().int().positive().default(60),
+  SESSION_MAX_HOURS: z.coerce.number().int().positive().default(12),
+  // Signs the web app's flash cookie.
   WEB_SESSION_SECRET: z.string().min(32),
 };
+
+function checkSessionStore(
+  env: { APP_ENV: AppEnv; REDIS_HOST?: string | undefined; REDIS_AUTH: 'entra' | 'none' },
+  ctx: z.RefinementCtx,
+): void {
+  if (!isDeployedEnv(env.APP_ENV)) return;
+
+  if (env.REDIS_HOST === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['REDIS_HOST'], message: 'is required when deployed' });
+  } else if (env.REDIS_AUTH !== 'entra') {
+    ctx.addIssue({ code: 'custom', path: ['REDIS_AUTH'], message: 'must be entra when deployed' });
+  }
+}
 
 /** Someone let in to the private beta: their address, and the label the logs name them by. */
 export interface BetaInvitee {
@@ -423,14 +485,39 @@ export function loadSignInWebServerConfig(
   const parsed = parseEnv(
     z
       .object({ ...webServerFields(defaults), ...signInFields })
-      .refine(basicAuthSetTogether, basicAuthPairError),
+      .refine(basicAuthSetTogether, basicAuthPairError)
+      .superRefine(checkSessionStore),
     env,
   );
   const secure = isDeployedEnv(parsed.APP_ENV);
 
   return {
     ...webServerConfig(parsed),
-    session: { secret: parsed.SESSION_JWT_SECRET, secure },
+    oidc: {
+      issuer: parsed.OIDC_ISSUER,
+      clientId: parsed.OIDC_CLIENT_ID,
+      clientSecret: parsed.OIDC_CLIENT_SECRET,
+      tenantId: parsed.ENTRA_TENANT_ID,
+      apiScopes: parsed.API_SCOPES,
+      teamParentGroups: parsed.TEAM_PARENT_GROUPS,
+    },
+    directory: parsed.DIRECTORY,
+    redis:
+      parsed.REDIS_HOST === undefined
+        ? undefined
+        : {
+            host: parsed.REDIS_HOST,
+            port: parsed.REDIS_PORT,
+            auth: parsed.REDIS_AUTH,
+            clientId: parsed.AZURE_CLIENT_ID,
+          },
+    session: {
+      // The __Host- prefix makes a browser take the cookie only over HTTPS, from this host alone.
+      cookieName: secure ? '__Host-session' : 'session',
+      secure,
+      idleSeconds: parsed.SESSION_IDLE_MINUTES * 60,
+      maxSeconds: parsed.SESSION_MAX_HOURS * 60 * 60,
+    },
     webSession: { secret: parsed.WEB_SESSION_SECRET, secure },
   } as const;
 }

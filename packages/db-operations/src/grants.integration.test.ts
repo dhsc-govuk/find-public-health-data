@@ -383,17 +383,36 @@ describe('the internal role', () => {
     expect(row?.granted).toBe(true);
   });
 
-  // The provider list is core data, which only the import writes; teams and users only migrations.
-  it.each(['data_provider', 'data_provider_source', 'team', 'app_user'])(
-    'may not write %s',
-    async (table) => {
-      const [row] = await owner<{ granted: boolean }[]>`
+  // People and their teams' names are recorded when someone signs in.
+  it.each([
+    ['team', 'INSERT'],
+    ['team', 'UPDATE'],
+    ['app_user', 'INSERT'],
+    ['app_user', 'UPDATE'],
+  ])('may record sign-ins in %s, with %s', async (table, privilege) => {
+    const [row] = await owner<{ granted: boolean }[]>`
+      SELECT has_table_privilege(${API_ROLES.internalApi}, ${`public.${table}`}, ${privilege}) AS granted
+    `;
+
+    expect(row?.granted).toBe(true);
+  });
+
+  it.each(['team', 'app_user'])('may not delete from %s', async (table) => {
+    const [row] = await owner<{ granted: boolean }[]>`
+      SELECT has_table_privilege(${API_ROLES.internalApi}, ${`public.${table}`}, 'DELETE') AS granted
+    `;
+
+    expect(row?.granted).toBe(false);
+  });
+
+  // The provider list is core data, which only the import writes.
+  it.each(['data_provider', 'data_provider_source'])('may not write %s', async (table) => {
+    const [row] = await owner<{ granted: boolean }[]>`
       SELECT has_table_privilege(${API_ROLES.internalApi}, ${`public.${table}`}, 'INSERT') AS granted
     `;
 
-      expect(row?.granted).toBe(false);
-    },
-  );
+    expect(row?.granted).toBe(false);
+  });
 });
 
 describe('an indicator whose only version is a draft', () => {

@@ -1,5 +1,4 @@
-import { requireApiSession, requireJwtSession } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { type RequestAuthenticator, requireApiSession, requireUser } from '@fphd/api-server';
 import {
   canAssignReviewers,
   canDecideUpdates,
@@ -44,13 +43,13 @@ export function internalIndicatorsUnderReviewRouter(
     InternalIndicatorRepository,
     'listUnderReview' | 'listToReview' | 'listScheduled' | 'listAwaitingDecision'
   >,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
 ): Router {
   const router = Router();
 
   router.get(
     '/api/internal/indicators-under-review',
-    requireJwtSession(session, canAssignReviewers),
+    requireUser(session, canAssignReviewers),
     async (request, response) => {
       const search = searchFrom(request, response);
       if (search === null) return;
@@ -70,7 +69,7 @@ export function internalIndicatorsUnderReviewRouter(
 
   router.get(
     '/api/internal/indicators-to-review',
-    requireJwtSession(session, canReviewIndicators),
+    requireUser(session, canReviewIndicators),
     async (request, response) => {
       const search = searchFrom(request, response);
       if (search === null) return;
@@ -84,7 +83,7 @@ export function internalIndicatorsUnderReviewRouter(
 
   router.get(
     '/api/internal/indicators-scheduled',
-    requireJwtSession(session, canSchedulePublication),
+    requireUser(session, canSchedulePublication),
     async (request, response) => {
       const search = searchFrom(request, response);
       if (search === null) return;
@@ -101,7 +100,7 @@ export function internalIndicatorsUnderReviewRouter(
 
   router.get(
     '/api/internal/updates-awaiting-decision',
-    requireJwtSession(session, canDecideUpdates),
+    requireUser(session, canDecideUpdates),
     async (request, response) => {
       const search = searchFrom(request, response);
       if (search === null) return;

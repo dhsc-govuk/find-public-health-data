@@ -1,4 +1,4 @@
-export { type AppAudience, sessionCookieName } from './audience.ts';
+export type { AppAudience } from './audience.ts';
 export {
   FAKE_USER_IDS,
   FAKE_USER_OIDS,
@@ -11,6 +11,7 @@ export {
   API_ROLES,
   type ApiRole,
   apiRolesOf,
+  FAKE_ROLE_GROUP_IDS,
   ROLE_GROUP_API_ROLES,
   ROLE_GROUP_WEB_ROLES,
   ROLE_GROUPS,
@@ -19,4 +20,10 @@ export {
   type WebRole,
   webRolesOf,
 } from './roles.ts';
-export { TEAM_IDS, TEAMS, type Team } from './teams.ts';
+export {
+  TEAM_GROUP_IDS,
+  TEAM_IDS,
+  TEAMS,
+  TEST_PUBLISHERS_GROUP_ID,
+  type Team,
+} from './teams.ts';
