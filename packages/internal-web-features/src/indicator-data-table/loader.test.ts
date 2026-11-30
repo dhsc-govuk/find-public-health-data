@@ -1,4 +1,4 @@
-import { TEAM_IDS } from '@fphd/auth';
+import { apiRolesOf, TEAM_IDS } from '@fphd/auth';
 import { DATA_TABLE_MAX_BYTES, DATA_TABLE_MESSAGES } from '@fphd/internal-api-features/contract';
 import { ApiConflictError, ApiTimeoutError } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
@@ -54,7 +54,7 @@ async function load<T>(
   id = ID,
   teams: readonly string[] = [TEAM_IDS.teamA],
 ) {
-  const context = await signedInContext(['publisher'], teams);
+  const context = await signedInContext(apiRolesOf(['data-publisher']), teams);
   context.set(apiContext, api);
   return loader({
     context,
@@ -249,7 +249,9 @@ describe('the data table pages of a draft locked for review', () => {
     api: FakeApiClient,
     request = new Request(path),
   ) {
-    const context = withFlashStorage(await signedInContext(['publisher'], [TEAM_IDS.teamA]));
+    const context = withFlashStorage(
+      await signedInContext(apiRolesOf(['data-publisher']), [TEAM_IDS.teamA]),
+    );
     context.set(apiContext, api);
     return flashedResponse(context, request, () =>
       handler({ context, params: { id: ID }, request } as never),

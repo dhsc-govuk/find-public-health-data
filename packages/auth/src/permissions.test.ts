@@ -33,26 +33,33 @@ import {
   type SessionUser,
   teamsForNewIndicator,
 } from './permissions.ts';
+import { apiRolesOf, type RoleGroup } from './roles.ts';
 
 const teamA = 'team-a';
 const teamB = 'team-b';
 
-function user(sub: string, roles: string[], teams: string[] = []): SessionUser {
-  return { roles, sub, teams };
+function user(sub: string, groups: RoleGroup[], teams: string[] = []): SessionUser {
+  return { roles: apiRolesOf(groups), sub, teams };
 }
 
-const publisherA = user('publisher-a', ['publisher'], [teamA]);
-const publisherAB = user('publisher-ab', ['publisher'], [teamA, teamB]);
+const publisherA = user('publisher-a', ['data-publisher'], [teamA]);
+const publisherAB = user('publisher-ab', ['data-publisher'], [teamA, teamB]);
 const reviewer = user('reviewer', ['imrg-reviewer']);
-const publisherReviewer = user('publisher-reviewer', ['publisher', 'imrg-reviewer'], [teamB]);
+const publisherReviewer = user('publisher-reviewer', ['data-publisher', 'imrg-reviewer'], [teamB]);
 const manager = user('manager', ['imrg-manager']);
-const admin = user('admin', ['admin']);
-const publisherManager = user('publisher-manager', ['publisher', 'imrg-manager'], [teamA]);
-const teamless = user('teamless', ['publisher']);
+const admin = user('admin', ['core-admin']);
+const publisherManager = user('publisher-manager', ['data-publisher', 'imrg-manager'], [teamA]);
+const teamless = user('teamless', ['data-publisher']);
+const editsAll: SessionUser = {
+  roles: ['Access', 'Indicator.Edit.All'],
+  sub: 'edits-all',
+  teams: [],
+};
 
 const inTeamA: IndicatorAccess = { teamId: teamA, reviewerIds: [] };
 const inTeamB: IndicatorAccess = { teamId: teamB, reviewerIds: [] };
 const assigned: IndicatorAccess = { teamId: teamA, reviewerIds: ['reviewer'] };
+const unowned: IndicatorAccess = { teamId: null, reviewerIds: [] };
 
 describe('canWorkOnIndicator', () => {
   it.each([
@@ -99,11 +106,13 @@ describe('canSeeIndicator', () => {
 });
 
 describe('canEditIndicators', () => {
-  it('lets a publisher edit indicators, with or without a team', () => {
+  it('lets a publisher, with or without a team, and anyone who may edit every indicator edit', () => {
     expect(canEditIndicators(publisherA)).toBe(true);
     expect(canEditIndicators(teamless)).toBe(true);
-    expect(canEditIndicators(reviewer)).toBe(false);
+    expect(canEditIndicators(editsAll)).toBe(true);
     expect(canEditIndicators(admin)).toBe(false);
+    expect(canEditIndicators(reviewer)).toBe(false);
+    expect(canEditIndicators(manager)).toBe(false);
   });
 });
 
@@ -113,7 +122,16 @@ describe('canEditIndicator', () => {
     expect(canEditIndicator(publisherA, inTeamB)).toBe(false);
   });
 
-  it('lets no one but a publisher edit', () => {
+  it('lets anyone who may edit every indicator edit any, even one no team owns', () => {
+    expect(canEditIndicator(editsAll, inTeamB)).toBe(true);
+    expect(canEditIndicator(editsAll, unowned)).toBe(true);
+  });
+
+  it('lets no publisher edit an indicator no team owns', () => {
+    expect(canEditIndicator(publisherAB, unowned)).toBe(false);
+  });
+
+  it('lets no one else edit', () => {
     for (const asking of [admin, manager, reviewer]) {
       expect(canEditIndicator(asking, assigned)).toBe(false);
     }
@@ -129,7 +147,8 @@ describe.each([
     expect(check(publisherA, inTeamB)).toBe(false);
   });
 
-  it('lets no one but a publisher take it', () => {
+  it('lets anyone who may edit every indicator take it, and no one else', () => {
+    expect(check(editsAll, assigned)).toBe(true);
     for (const asking of [admin, manager, reviewer]) {
       expect(check(asking, assigned)).toBe(false);
     }
@@ -137,7 +156,7 @@ describe.each([
 });
 
 describe('canListIndicators', () => {
-  it('lets anyone holding one of the four internal roles open the list', () => {
+  it('lets anyone with access to the environment open the list', () => {
     for (const asking of [publisherA, reviewer, manager, admin]) {
       expect(canListIndicators(asking), asking.sub).toBe(true);
     }
@@ -175,7 +194,9 @@ describe('canCreateIndicatorInTeam', () => {
   it('lets a publisher create an indicator in their own teams only', () => {
     expect(canCreateIndicatorInTeam(publisherAB, teamB)).toBe(true);
     expect(canCreateIndicatorInTeam(publisherA, teamB)).toBe(false);
-    expect(canCreateIndicatorInTeam(user('team-a-admin', ['admin'], [teamA]), teamA)).toBe(false);
+    expect(canCreateIndicatorInTeam(user('team-a-admin', ['core-admin'], [teamA]), teamA)).toBe(
+      false,
+    );
   });
 });
 
@@ -316,12 +337,15 @@ describe('the role-wide checks', () => {
     }
   });
 
-  it("lets a publisher who is not an admin browse other teams' indicators apart", () => {
+  it("lets a publisher who is not on the core team browse other teams' indicators apart", () => {
     expect(canBrowseOtherTeamsIndicators(publisherA)).toBe(true);
     expect(canBrowseOtherTeamsIndicators(publisherReviewer)).toBe(true);
     expect(canBrowseOtherTeamsIndicators(publisherManager)).toBe(true);
     expect(canBrowseOtherTeamsIndicators(teamless)).toBe(true);
-    for (const asking of [user('admin-publisher', ['admin', 'publisher'], [teamA]), admin]) {
+    for (const asking of [
+      user('admin-publisher', ['core-admin', 'data-publisher'], [teamA]),
+      admin,
+    ]) {
       expect(canBrowseOtherTeamsIndicators(asking), asking.sub).toBe(false);
     }
     for (const asking of [manager, reviewer]) {
@@ -329,10 +353,9 @@ describe('the role-wide checks', () => {
     }
   });
 
-  it('lets an admin, and no one else, browse every indicator from the dashboard', () => {
+  it('lets the core team, and no one else, browse every indicator from the dashboard', () => {
     expect(canBrowseAllIndicators(admin)).toBe(true);
-    expect(canBrowseAllIndicators(user('admin-reviewer', ['admin', 'imrg-reviewer']))).toBe(true);
-    for (const asking of [publisherAB, manager, reviewer]) {
+    for (const asking of [publisherAB, manager, publisherManager, reviewer]) {
       expect(canBrowseAllIndicators(asking), asking.sub).toBe(false);
     }
   });
@@ -377,7 +400,8 @@ describe('indicatorListScope', () => {
     for (const asking of users) {
       const scope = indicatorListScope(asking);
       for (const indicator of [inTeamA, inTeamB]) {
-        const listed = scope.all || scope.teamIds.includes(indicator.teamId);
+        const listed =
+          scope.all || (indicator.teamId !== null && scope.teamIds.includes(indicator.teamId));
         expect(listed, asking.sub).toBe(canSeeIndicator(asking, indicator));
       }
     }

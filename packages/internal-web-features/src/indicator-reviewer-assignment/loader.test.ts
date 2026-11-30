@@ -1,3 +1,4 @@
+import { apiRolesOf } from '@fphd/auth';
 import { apiContext } from '@fphd/web-server/api-context';
 import {
   createFakeApiClient,
@@ -22,7 +23,7 @@ const morgan = { id: '019fa38f-073f-764e-9ac6-1c4d03b20001', name: 'Morgan Hughe
 const jamie = { id: '019fa38f-073f-764e-9ac6-1c4d03b20002', name: 'Jamie Evans' };
 
 /** Every internal role but the IMRG manager's. */
-const OTHER_ROLES = ['publisher', 'imrg-reviewer', 'admin'];
+const OTHER_ROLES = apiRolesOf(['data-publisher', 'imrg-reviewer', 'core-admin']);
 
 const options = [
   { ...jamie, assignedIndicatorCount: 0 },
@@ -53,7 +54,7 @@ async function respond(
   handler: (args: never) => Promise<unknown>,
   api: FakeApiClient,
   request: Request,
-  roles: readonly string[] = ['imrg-manager'],
+  roles: readonly string[] = apiRolesOf(['imrg-manager']),
 ) {
   const context = withFlashStorage(await signedInContext(roles));
   context.set(apiContext, api);

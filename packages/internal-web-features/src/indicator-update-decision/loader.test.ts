@@ -1,3 +1,4 @@
+import { apiRolesOf } from '@fphd/auth';
 import { apiContext } from '@fphd/web-server/api-context';
 import {
   createFakeApiClient,
@@ -52,7 +53,7 @@ async function run(
   handler: (args: never) => Promise<unknown>,
   api: FakeApiClient,
   request: Request,
-  roles: readonly string[] = ['admin'],
+  roles: readonly string[] = apiRolesOf(['core-admin']),
 ) {
   const context = withFlashStorage(await signedInContext(roles, []));
   context.set(apiContext, api);
@@ -73,9 +74,9 @@ describe('the update decision pages', () => {
   ];
 
   it.each([
-    ['a publisher', ['publisher']],
-    ['an IMRG manager', ['imrg-manager']],
-    ['an IMRG reviewer', ['imrg-reviewer']],
+    ['a publisher', apiRolesOf(['data-publisher'])],
+    ['an IMRG manager', apiRolesOf(['imrg-manager'])],
+    ['an IMRG reviewer', apiRolesOf(['imrg-reviewer'])],
   ])('do not exist for %s', async (_, roles) => {
     for (const [name, handler, request] of pages) {
       const api = createFakeApiClient();

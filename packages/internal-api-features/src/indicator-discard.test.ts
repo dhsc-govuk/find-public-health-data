@@ -52,7 +52,7 @@ function createTestApp({
 }
 
 function publisherCookie() {
-  return testSessionCookie(['publisher']);
+  return testSessionCookie(['data-publisher']);
 }
 
 describe('POST /api/internal/indicators/:id/discard', () => {
@@ -63,8 +63,8 @@ describe('POST /api/internal/indicators/:id/discard', () => {
   });
 
   it.each([
-    ['a publisher who may see the indicator but not edit it', ['publisher'], 404],
-    ['an admin', ['admin'], 403],
+    ['a publisher who may see the indicator but not edit it', ['data-publisher'], 404],
+    ['an admin', ['core-admin'], 403],
     ['an IMRG manager', ['imrg-manager'], 403],
   ])('refuses %s', async (_user, roles, status) => {
     const discardDraft = vi.fn();

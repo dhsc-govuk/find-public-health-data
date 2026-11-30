@@ -1,3 +1,4 @@
+import { apiRolesOf } from '@fphd/auth';
 import { apiContext } from '@fphd/web-server/api-context';
 import {
   createFakeApiClient,
@@ -22,7 +23,7 @@ const SHOWN = '2027-04-01T08:30:00.000Z';
 const FUTURE = 'Publishing date and time must be in the future';
 
 /** Every internal role but the admin's. */
-const OTHER_ROLES = ['publisher', 'imrg-manager', 'imrg-reviewer'];
+const OTHER_ROLES = apiRolesOf(['data-publisher', 'imrg-manager', 'imrg-reviewer']);
 
 const SCHEDULE = `POST /api/internal/indicators/${ID}/schedule` as const;
 
@@ -48,7 +49,7 @@ async function respond(
   handler: (args: never) => Promise<unknown>,
   api: FakeApiClient,
   request: Request,
-  roles: readonly string[] = ['admin'],
+  roles: readonly string[] = apiRolesOf(['core-admin']),
 ) {
   const context = withFlashStorage(await signedInContext(roles));
   context.set(apiContext, api);

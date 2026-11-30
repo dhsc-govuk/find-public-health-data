@@ -107,13 +107,13 @@ async function seededPublished(nth: number) {
 async function check(indicatorId: string, query = '') {
   return request(app)
     .get(`/api/internal/indicators/${indicatorId}/data-table${query}`)
-    .set('Cookie', await testSessionCookie(['publisher']));
+    .set('Cookie', await testSessionCookie(['data-publisher']));
 }
 
 async function values(indicatorId: string, query: string) {
   return request(app)
     .get(`/api/internal/indicators/${indicatorId}/data-table/values${query}`)
-    .set('Cookie', await testSessionCookie(['publisher']));
+    .set('Cookie', await testSessionCookie(['data-publisher']));
 }
 
 /** The labels of the values listed, by column. */
@@ -146,7 +146,7 @@ async function filterQuery(indicatorId: string, ...filters: [string, string][]):
 async function confirm(indicatorId: string, batchId: string) {
   return request(app)
     .put(`/api/internal/indicators/${indicatorId}/data-table/confirmation`)
-    .set('Cookie', await testSessionCookie(['publisher']))
+    .set('Cookie', await testSessionCookie(['data-publisher']))
     .send({ batchId });
 }
 

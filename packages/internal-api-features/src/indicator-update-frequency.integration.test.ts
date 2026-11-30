@@ -36,7 +36,7 @@ describe('update frequency endpoint', () => {
         ),
       );
       const path = `/api/internal/indicators/${indicatorId}/update-frequency`;
-      const cookie = await testSessionCookie(['publisher']);
+      const cookie = await testSessionCookie(['data-publisher']);
       const typed = {
         updateFrequencyYears: '3',
         updateFrequencyText: 'Academic year.\nPublished in winter.',

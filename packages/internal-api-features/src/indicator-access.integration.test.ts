@@ -27,7 +27,7 @@ describe("the publish journey's endpoints, for a publisher in another team", () 
           publicRoutes: noPublicRoutes,
         }),
       );
-      const teamB = await testSessionCookie(['publisher'], [TEAM_IDS.teamB]);
+      const teamB = await testSessionCookie(['data-publisher'], [TEAM_IDS.teamB]);
       const path = `/api/internal/indicators/${indicatorId}`;
 
       const writes = {
@@ -57,7 +57,7 @@ describe("the publish journey's endpoints, for a publisher in another team", () 
 
       const own = await request(app)
         .patch(path)
-        .set('Cookie', await testSessionCookie(['publisher'], [TEAM_IDS.teamA]))
+        .set('Cookie', await testSessionCookie(['data-publisher'], [TEAM_IDS.teamA]))
         .send({ name: 'Renamed by Team A', version: editVersion({ name: 'A Team A draft' }) });
       expect(own.status).toBe(200);
     },

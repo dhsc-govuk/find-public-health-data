@@ -64,7 +64,7 @@ describe('the indicator preview API', () => {
   it('answers the public route with the detail as found and its data state', async () => {
     const response = await request(createTestApp().app)
       .get(PATH)
-      .set('Cookie', await testSessionCookie(['publisher']));
+      .set('Cookie', await testSessionCookie(['data-publisher']));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ ...found, dataState: 'no-upload' });
@@ -73,7 +73,7 @@ describe('the indicator preview API', () => {
   it("gives the public routes repositories made for the indicator's draft, each request", async () => {
     const repositoriesFor = vi.fn(previewRepositories);
     const { app, given } = createTestApp({ repositoriesFor });
-    const cookie = await testSessionCookie(['publisher']);
+    const cookie = await testSessionCookie(['data-publisher']);
 
     await request(app).get(PATH).set('Cookie', cookie);
     await request(app).get(PATH).set('Cookie', cookie);
@@ -102,7 +102,7 @@ describe('the indicator preview API', () => {
 
     const response = await request(app)
       .get(PATH)
-      .set('Cookie', await testSessionCookie(['publisher'], [TEAM_IDS.teamB]));
+      .set('Cookie', await testSessionCookie(['data-publisher'], [TEAM_IDS.teamB]));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ ...found, dataState: 'metadata-only' });
@@ -122,7 +122,7 @@ describe('the indicator preview API', () => {
       const findVersion = vi.fn();
       const response = await request(createTestApp({ findVersion }).app)
         .get(`/api/internal/indicators/${INDICATOR_ID}/preview${path}`)
-        .set('Cookie', await testSessionCookie(['publisher'], [TEAM_IDS.teamB]));
+        .set('Cookie', await testSessionCookie(['data-publisher'], [TEAM_IDS.teamB]));
 
       expect(response.status).toBe(404);
       expect(response.body).toEqual({ error: 'not_found' });
@@ -139,7 +139,7 @@ describe('the indicator preview API', () => {
   it('answers not found for an indicator with no draft or scheduled version', async () => {
     const response = await request(createTestApp({ findVersion: async () => undefined }).app)
       .get(PATH)
-      .set('Cookie', await testSessionCookie(['publisher']));
+      .set('Cookie', await testSessionCookie(['data-publisher']));
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'no_draft' });

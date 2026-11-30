@@ -76,7 +76,7 @@ const assignedToTestUser: IndicatorAdminDetailRow = {
 
 /** An IMRG reviewer who also publishes for a team other than the indicator's. */
 function reviewerCookie() {
-  return testSessionCookie(['publisher', 'imrg-reviewer'], [TEAM_ID]);
+  return testSessionCookie(['data-publisher', 'imrg-reviewer'], [TEAM_ID]);
 }
 
 // Inside `createApiApp`, whose request logging gives the handlers their `request.log`.
@@ -94,7 +94,7 @@ function createTestApp(
   );
 }
 
-function publisherCookie(roles: readonly string[] = ['publisher']) {
+function publisherCookie(roles: readonly string[] = ['data-publisher']) {
   return testSessionCookie(roles, [TEAM_ID]);
 }
 
@@ -163,9 +163,9 @@ describe('GET /api/internal/indicators', () => {
   });
 
   it.each([
-    ['an admin', ['admin'], { all: true }],
+    ['an admin', ['core-admin'], { all: true }],
     ['an IMRG manager', ['imrg-manager'], { all: true }],
-    ['a publisher', ['publisher'], { all: true }],
+    ['a publisher', ['data-publisher'], { all: true }],
     ['an IMRG reviewer', ['imrg-reviewer'], { all: false, teamIds: [] }],
   ])('lists for %s the indicators their roles let them see', async (_who, roles, scope) => {
     const listPage = vi.fn().mockResolvedValue({ indicators: [], total: 0 });
@@ -183,7 +183,7 @@ describe('GET /api/internal/indicators', () => {
 
     const response = await request(createTestApp({ listPage }))
       .get('/api/internal/indicators?teams=own')
-      .set('Cookie', await testSessionCookie(['publisher', 'imrg-manager'], [TEAM_ID]));
+      .set('Cookie', await testSessionCookie(['data-publisher', 'imrg-manager'], [TEAM_ID]));
 
     expect(response.status).toBe(200);
     expect(listPage).toHaveBeenCalledWith(
@@ -452,7 +452,7 @@ describe('GET /api/internal/indicators/:id', () => {
 
     const response = await request(createTestApp({ findAccess: findById, findById }))
       .get(`/api/internal/indicators/${row.id}`)
-      .set('Cookie', await testSessionCookie(['admin']));
+      .set('Cookie', await testSessionCookie(['core-admin']));
 
     expect(response.status).toBe(200);
     expect(response.body.actions).toEqual([]);
@@ -520,7 +520,7 @@ describe('GET /api/internal/indicators/:id', () => {
   });
 
   it.each([
-    ['an admin', ['admin']],
+    ['an admin', ['core-admin']],
     ['an IMRG manager', ['imrg-manager']],
   ])("serves %s any team's indicator", async (_who, roles) => {
     const findById = vi.fn().mockResolvedValue({ ...detailRow, teamId: OTHER_TEAM_ID });
@@ -544,9 +544,9 @@ describe('GET /api/internal/indicators/:id', () => {
   });
 
   it.each([
-    ["a publisher in the indicator's team", ['publisher'], [TEAM_ID], true],
-    ['a publisher in another team', ['publisher'], [OTHER_TEAM_ID], false],
-    ['an admin', ['admin'], [], false],
+    ["a publisher in the indicator's team", ['data-publisher'], [TEAM_ID], true],
+    ['a publisher in another team', ['data-publisher'], [OTHER_TEAM_ID], false],
+    ['an admin', ['core-admin'], [], false],
     ['an IMRG manager', ['imrg-manager'], [], false],
   ])('says whether %s may discard the draft', async (_user, roles, teams, canDiscardDraft) => {
     const findById = vi.fn().mockResolvedValue({
@@ -643,7 +643,7 @@ describe('POST /api/internal/indicators', () => {
 
     const response = await request(createTestApp({ createDraft }))
       .post('/api/internal/indicators')
-      .set('Cookie', await testSessionCookie(['publisher'], []))
+      .set('Cookie', await testSessionCookie(['data-publisher'], []))
       .send({ id: NEW_ID, name: 'A new indicator', teamId: TEAM_ID });
 
     expect(response.status).toBe(403);
@@ -684,7 +684,7 @@ describe('POST /api/internal/indicators', () => {
 
     const response = await request(createTestApp({ createDraft, findById: async () => draftRow }))
       .post('/api/internal/indicators')
-      .set('Cookie', await testSessionCookie(['publisher'], [TEAM_ID, OTHER_TEAM_ID]))
+      .set('Cookie', await testSessionCookie(['data-publisher'], [TEAM_ID, OTHER_TEAM_ID]))
       .send({ id: NEW_ID, name: 'Life expectancy at birth', teamId: OTHER_TEAM_ID });
 
     expect(response.status).toBe(201);
@@ -919,7 +919,7 @@ describe('PATCH /api/internal/indicators/:id', () => {
   it('rejects an admin, who may see the indicator but not edit it', async () => {
     const response = await request(createTestApp())
       .patch(path)
-      .set('Cookie', await publisherCookie(['admin']))
+      .set('Cookie', await publisherCookie(['core-admin']))
       .send({ name: 'A better name', version: nameVersion });
 
     expect(response.status).toBe(403);
@@ -1200,7 +1200,7 @@ describe('POST /api/internal/indicators/:id/draft', () => {
 
     const response = await request(createTestApp({ draftFromPublished }))
       .post(path)
-      .set('Cookie', await publisherCookie(['admin']));
+      .set('Cookie', await publisherCookie(['core-admin']));
 
     expect(response.status).toBe(403);
     expect(draftFromPublished).not.toHaveBeenCalled();
@@ -1314,7 +1314,7 @@ describe('GET /api/internal/indicators/:id/task-list', () => {
   it('rejects an admin, who may see the indicator but not edit it', async () => {
     const response = await request(createTestApp())
       .get(`/api/internal/indicators/${row.id}/task-list`)
-      .set('Cookie', await publisherCookie(['admin']));
+      .set('Cookie', await publisherCookie(['core-admin']));
 
     expect(response.status).toBe(403);
     expect(response.body).toEqual({ error: 'forbidden' });

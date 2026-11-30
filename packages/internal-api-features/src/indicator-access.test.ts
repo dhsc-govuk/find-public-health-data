@@ -41,7 +41,7 @@ function createTestApp(
 }
 
 const inTeam = (teamId: string): IndicatorAccessRow => ({ teamId, draftReviewers: [] });
-const publisher = () => testSessionCookie(['publisher']);
+const publisher = () => testSessionCookie(['data-publisher']);
 
 describe('requireIndicatorAccess', () => {
   it('hands the route the indicator a user its check admits may act on', async () => {
@@ -91,7 +91,7 @@ describe('requireIndicatorAccess', () => {
     for (const method of ['get', 'put'] as const) {
       const response = await request(app)
         [method](`/indicators/${ID}`)
-        .set('Cookie', await testSessionCookie(['admin'], []));
+        .set('Cookie', await testSessionCookie(['core-admin'], []));
 
       expect(response.status, method).toBe(403);
       expect(response.body).toEqual({ error: 'forbidden' });

@@ -1,3 +1,4 @@
+import { apiRolesOf } from '@fphd/auth';
 import {
   createJwtSessionService,
   createJwtSessionVerifier,
@@ -196,7 +197,7 @@ describe('session check middleware', () => {
     const url = new URL(request.url);
     const args = { context, params: {}, pattern: '/manage', request, url };
     const requirePublisher = createRequireSessionMiddleware({
-      allows: (session) => session.roles.includes('publisher'),
+      allows: (session) => session.roles.includes('Indicator.Edit'),
       forbiddenPath: '/access-denied',
       signInPath: '/sign-in',
     });
@@ -269,7 +270,7 @@ describe('session check middleware', () => {
   it('admits a session its check admits', async () => {
     const service = createTestService();
     const response = await runProtectedRequest(
-      await issueCookie(service, { roles: ['publisher'] }),
+      await issueCookie(service, { roles: apiRolesOf(['data-publisher']) }),
     );
 
     expect(response.status).toBe(200);
@@ -290,10 +291,13 @@ describe('React Router JWT session middleware', () => {
   it('validates the JWT cookie and exposes immutable claims to routes', async () => {
     const service = createTestService();
     const response = await runSessionMiddleware({
-      cookie: await issueCookie(service, { roles: ['publisher'], subject: 'user-456' }),
+      cookie: await issueCookie(service, {
+        roles: apiRolesOf(['data-publisher']),
+        subject: 'user-456',
+      }),
       handle: (context) => {
         expect(getSession(context)).toMatchObject({
-          roles: ['publisher'],
+          roles: apiRolesOf(['data-publisher']),
           sub: 'user-456',
         });
       },

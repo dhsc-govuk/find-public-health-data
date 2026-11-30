@@ -1,3 +1,4 @@
+import { apiRolesOf } from '@fphd/auth';
 import { createJwtSessionService } from '@fphd/auth/jwt-session';
 import { createSessionContext, sessionMiddleware } from '@fphd/web-server/session';
 import { describe, expect, it } from 'vitest';
@@ -49,7 +50,7 @@ async function runLoader(path: string, roles?: readonly string[]) {
 
 describe('the internal home', () => {
   it('sends a signed-in user to the dashboard', async () => {
-    const result = await runLoader('/', ['publisher']);
+    const result = await runLoader('/', apiRolesOf(['data-publisher']));
 
     expect(result).toBeInstanceOf(Response);
     expect((result as Response).status).toBe(302);

@@ -89,10 +89,10 @@ const asReviewer = () => testSessionCookie(['imrg-reviewer'], []);
  */
 const NOT_READERS = [
   ['an unassigned reviewer', ['imrg-reviewer'], [], assignedToSomeoneElse, 404],
-  ['a publisher in its team', ['publisher'], [TEST_TEAM_ID], assignedToSomeoneElse, 403],
+  ['a publisher in its team', ['data-publisher'], [TEST_TEAM_ID], assignedToSomeoneElse, 403],
   [
     'an assigned publisher without the reviewer role',
-    ['publisher'],
+    ['data-publisher'],
     [TEAM_IDS.teamB],
     assignedToTestUser,
     404,
@@ -103,11 +103,11 @@ const NOT_READERS = [
 const NOT_WRITERS = [
   ['an unassigned reviewer', ['imrg-reviewer'], [], assignedToSomeoneElse, 404],
   ['the IMRG manager', ['imrg-manager'], [], assignedToSomeoneElse, 403],
-  ['an admin', ['admin'], [], assignedToSomeoneElse, 403],
-  ['a publisher in its team', ['publisher'], [TEST_TEAM_ID], assignedToSomeoneElse, 403],
+  ['an admin', ['core-admin'], [], assignedToSomeoneElse, 403],
+  ['a publisher in its team', ['data-publisher'], [TEST_TEAM_ID], assignedToSomeoneElse, 403],
   [
     'an assigned publisher without the reviewer role',
-    ['publisher'],
+    ['data-publisher'],
     [TEAM_IDS.teamB],
     assignedToTestUser,
     404,
@@ -149,7 +149,7 @@ describe('GET /api/internal/indicators/:id/reviewer-notes', () => {
 
   it.each([
     ['the IMRG manager', ['imrg-manager']],
-    ['an admin', ['admin']],
+    ['an admin', ['core-admin']],
   ] as const)("serves %s every reviewer's notes", async (_, roles) => {
     const response = await request(createTestApp({}, async () => assignedToSomeoneElse))
       .get(path)

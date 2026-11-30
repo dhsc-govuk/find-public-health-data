@@ -1,4 +1,4 @@
-import { FAKE_USER_IDS, TEAM_IDS } from '@fphd/auth';
+import { apiRolesOf, FAKE_USER_IDS, TEAM_IDS } from '@fphd/auth';
 import { createJwtSessionService } from '@fphd/auth/jwt-session';
 import { request } from '@fphd/express/testing';
 import { describe, expect, it } from 'vitest';
@@ -39,7 +39,7 @@ describe('fake-auth React Router application', () => {
     if (token === undefined) throw new Error('Session cookie did not contain a token');
 
     await expect(session.verifyToken(token)).resolves.toMatchObject({
-      roles: ['publisher'],
+      roles: apiRolesOf(['data-publisher']),
       sub: FAKE_USER_IDS.publisherTeamA,
       teams: [TEAM_IDS.teamA],
     });

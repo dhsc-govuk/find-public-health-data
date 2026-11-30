@@ -69,7 +69,7 @@ function createTestApp(
 }
 
 function adminCookie() {
-  return testSessionCookie(['admin'], []);
+  return testSessionCookie(['core-admin'], []);
 }
 
 describe('POST /api/internal/indicators/:id/update-decision', () => {
@@ -82,7 +82,7 @@ describe('POST /api/internal/indicators/:id/update-decision', () => {
   });
 
   it.each([
-    ['a publisher of its team', ['publisher'], [TEAM_ID]],
+    ['a publisher of its team', ['data-publisher'], [TEAM_ID]],
     ['the IMRG manager', ['imrg-manager'], []],
   ])('refuses %s', async (_, roles, teams) => {
     const decideUpdate = vi.fn();

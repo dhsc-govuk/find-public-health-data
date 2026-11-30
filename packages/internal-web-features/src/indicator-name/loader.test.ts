@@ -1,4 +1,4 @@
-import { TEAM_IDS } from '@fphd/auth';
+import { apiRolesOf, TEAM_IDS } from '@fphd/auth';
 import { indicatorCreateIdSchema } from '@fphd/internal-api-features/contract';
 import { apiContext } from '@fphd/web-server/api-context';
 import { createFakeApiClient, type FakeApiClient, fails, refused } from '@fphd/web-server/testing';
@@ -33,7 +33,7 @@ async function submit(
     id = NEW_ID,
   }: { teams?: readonly string[]; url?: string; id?: string | null } = {},
 ) {
-  const context = await signedInContext(['publisher'], teams);
+  const context = await signedInContext(apiRolesOf(['data-publisher']), teams);
   context.set(apiContext, api);
 
   const body = new URLSearchParams(id === null ? { name } : { name, id });
@@ -47,7 +47,7 @@ async function submit(
 
 async function loadNew(url: string, teams: readonly string[]) {
   return loadNewIndicator({
-    context: await signedInContext(['publisher'], teams),
+    context: await signedInContext(apiRolesOf(['data-publisher']), teams),
     params: {},
     request: new Request(url),
   } as never);
@@ -247,7 +247,7 @@ describe('createIndicator', () => {
 });
 
 async function load(id: string, api: FakeApiClient, teams: readonly string[] = [TEAM_IDS.teamA]) {
-  const context = await signedInContext(['publisher'], teams);
+  const context = await signedInContext(apiRolesOf(['data-publisher']), teams);
   context.set(apiContext, api);
 
   return loadIndicatorName({
@@ -419,7 +419,9 @@ describe('the name page of a draft locked for review', () => {
   };
 
   it('sends the publisher who opens it to the overview, saying why', async () => {
-    const context = withFlashStorage(await signedInContext(['publisher'], [TEAM_IDS.teamA]));
+    const context = withFlashStorage(
+      await signedInContext(apiRolesOf(['data-publisher']), [TEAM_IDS.teamA]),
+    );
     context.set(
       apiContext,
       createFakeApiClient({ [`GET ${DETAIL}`]: indicatorDetail({ draftLocked: true }) }),

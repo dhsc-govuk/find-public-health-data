@@ -68,7 +68,7 @@ describe('discarding a draft through the API', () => {
       const { indicatorId } = await newDraft(db, 'Discarded through the API');
       const { names, storage } = recordingStorage(createFakeBlobStorage());
       const app = createTestApp(db, storage);
-      const cookie = await testSessionCookie(['publisher']);
+      const cookie = await testSessionCookie(['data-publisher']);
       const path = `/api/internal/indicators/${indicatorId}`;
       const uploaded = await request(app)
         .post(`${path}/data-uploads`)
@@ -90,7 +90,7 @@ describe('discarding a draft through the API', () => {
         .poll(() => storage.get(names[0] ?? '').catch((error: unknown) => error))
         .toBeInstanceOf(BlobNotFoundError);
       expect((await discard()).status).toBe(404);
-      const admin = await testSessionCookie(['admin'], []);
+      const admin = await testSessionCookie(['core-admin'], []);
       for (const read of READS) {
         for (const user of [cookie, admin]) {
           const response = await request(app).get(`${path}${read}`).set('Cookie', user);
@@ -111,7 +111,7 @@ describe('discarding a draft through the API', () => {
     async ({ db }) => {
       const { indicatorId } = await newDraft(db, 'Discarded by overlapping posts');
       const app = createTestApp(db);
-      const cookie = await testSessionCookie(['publisher']);
+      const cookie = await testSessionCookie(['data-publisher']);
       const path = `/api/internal/indicators/${indicatorId}`;
       const { draftUpdatedAt } = (await request(app).get(path).set('Cookie', cookie)).body;
       const discard = async () => {
@@ -139,7 +139,7 @@ describe('discarding a draft through the API', () => {
         throw new Error('the storage is down');
       },
     });
-    const cookie = await testSessionCookie(['publisher']);
+    const cookie = await testSessionCookie(['data-publisher']);
     const path = `/api/internal/indicators/${indicatorId}`;
     await request(app)
       .post(`${path}/data-uploads`)
@@ -161,7 +161,7 @@ describe('discarding a draft through the API', () => {
     async ({ db }) => {
       const { indicatorId } = await openedUpdate(db, 'Update discarded through the API');
       const app = createTestApp(db);
-      const cookie = await testSessionCookie(['publisher']);
+      const cookie = await testSessionCookie(['data-publisher']);
       const path = `/api/internal/indicators/${indicatorId}`;
       const section = (await request(app).get(`${path}/polarity`).set('Cookie', cookie)).body;
       const { draftUpdatedAt } = (await request(app).get(path).set('Cookie', cookie)).body;
@@ -203,8 +203,8 @@ describe('discarding a draft through the API', () => {
     async ({ db }) => {
       const { indicatorId } = await newDraft(db, 'Seen by another team');
       const app = createTestApp(db);
-      const teamA = await testSessionCookie(['publisher']);
-      const teamB = await testSessionCookie(['publisher'], [TEAM_IDS.teamB]);
+      const teamA = await testSessionCookie(['data-publisher']);
+      const teamB = await testSessionCookie(['data-publisher'], [TEAM_IDS.teamB]);
       const path = `/api/internal/indicators/${indicatorId}`;
       const { draftUpdatedAt } = (await request(app).get(path).set('Cookie', teamA)).body;
 

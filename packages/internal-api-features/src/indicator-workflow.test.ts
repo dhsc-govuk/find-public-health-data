@@ -1,3 +1,4 @@
+import { apiRolesOf } from '@fphd/auth';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -9,14 +10,14 @@ import {
 } from './indicator-workflow.ts';
 
 const TEAM = '00000000-0000-7000-8000-00000000000a';
-const publisher = { roles: ['publisher'], sub: 'publisher', teams: [TEAM] };
+const publisher = { roles: apiRolesOf(['data-publisher']), sub: 'publisher', teams: [TEAM] };
 const otherTeam = { ...publisher, teams: ['00000000-0000-7000-8000-00000000000b'] };
-const admin = { roles: ['admin'], sub: 'admin', teams: [] };
-const manager = { roles: ['imrg-manager'], sub: 'manager', teams: [] };
-const reviewer = { roles: ['imrg-reviewer'], sub: 'reviewer', teams: [] };
+const admin = { roles: apiRolesOf(['core-admin']), sub: 'admin', teams: [] };
+const manager = { roles: apiRolesOf(['imrg-manager']), sub: 'manager', teams: [] };
+const reviewer = { roles: apiRolesOf(['imrg-reviewer']), sub: 'reviewer', teams: [] };
 const otherReviewer = { ...reviewer, sub: 'other-reviewer' };
 const publishingReviewer = {
-  roles: ['publisher', 'imrg-reviewer'],
+  roles: apiRolesOf(['data-publisher', 'imrg-reviewer']),
   sub: 'reviewer',
   teams: [TEAM],
 };

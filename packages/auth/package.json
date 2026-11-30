@@ -10,6 +10,11 @@
       "types": "./src/index.ts",
       "default": "./dist/index.js"
     },
+    "./claims": {
+      "development": "./src/claims.ts",
+      "types": "./src/claims.ts",
+      "default": "./dist/claims.js"
+    },
     "./cookies": {
       "development": "./src/cookies.ts",
       "types": "./src/cookies.ts",

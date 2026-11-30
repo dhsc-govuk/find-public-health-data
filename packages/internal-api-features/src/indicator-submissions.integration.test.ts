@@ -27,7 +27,7 @@ describe('submitting and withdrawing through the API', () => {
           publicRoutes: noPublicRoutes,
         }),
       );
-      const cookie = await testSessionCookie(['publisher']);
+      const cookie = await testSessionCookie(['data-publisher']);
       const path = `/api/internal/indicators/${created.indicatorId}`;
       const taskList = async () =>
         (await request(app).get(`${path}/task-list`).set('Cookie', cookie)).body;
@@ -79,7 +79,7 @@ describe('submitting and withdrawing through the API', () => {
         publicRoutes: noPublicRoutes,
       }),
     );
-    const cookie = await testSessionCookie(['publisher']);
+    const cookie = await testSessionCookie(['data-publisher']);
     const path = `/api/internal/indicators/${created.indicatorId}`;
     const { draftUpdatedAt } = (await request(app).get(`${path}/task-list`).set('Cookie', cookie))
       .body;

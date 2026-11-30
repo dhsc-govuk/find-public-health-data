@@ -1,11 +1,11 @@
-import { type FakeUser, type Role, TEAMS } from '@fphd/auth';
+import { type FakeUser, type RoleGroup, TEAMS } from '@fphd/auth';
 import { canUseInternalService } from '@fphd/auth/permissions';
 import { A, Button, PageIntro, Radios } from '@fphd/ui';
 
-const ROLE_LABELS: Partial<Record<Role, string>> = {
+const GROUP_LABELS: Partial<Record<RoleGroup, string>> = {
   'imrg-manager': 'IMRG manager',
   'imrg-reviewer': 'IMRG reviewer',
-  admin: 'Admin',
+  'core-admin': 'Admin',
 };
 
 function listed(items: readonly string[]): string {
@@ -15,9 +15,9 @@ function listed(items: readonly string[]): string {
 /** The user's roles and teams, as the radio's hint states them. */
 export function fakeUserAccess(user: FakeUser): string {
   const teams = TEAMS.filter(({ id }) => user.teamIds.includes(id)).map(({ name }) => name);
-  const roles = user.roles.flatMap((role) => {
-    if (role === 'publisher') return [`Publisher in ${listed(teams)}`];
-    const label = ROLE_LABELS[role];
+  const roles = user.groups.flatMap((group) => {
+    if (group === 'data-publisher') return [`Publisher in ${listed(teams)}`];
+    const label = GROUP_LABELS[group];
     return label === undefined ? [] : [label];
   });
 

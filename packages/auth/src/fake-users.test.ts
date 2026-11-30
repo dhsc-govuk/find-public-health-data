@@ -27,17 +27,22 @@ describe('fake users', () => {
     ]);
   });
 
-  it('gives each internal role to at least one user', () => {
-    const held = new Set(fakeUsers.flatMap((user) => user.roles));
+  it('puts at least one user in each of the four internal role groups', () => {
+    const held = new Set(fakeUsers.flatMap((user) => user.groups));
 
-    for (const role of ['publisher', 'imrg-manager', 'imrg-reviewer', 'admin'] as const) {
-      expect(held.has(role), role).toBe(true);
+    for (const group of [
+      'data-publisher',
+      'imrg-manager',
+      'imrg-reviewer',
+      'core-admin',
+    ] as const) {
+      expect(held.has(group), group).toBe(true);
     }
   });
 
   it('puts every publisher, and only a publisher, in a team', () => {
     for (const user of fakeUsers) {
-      expect(user.teamIds.length > 0, user.name).toBe(user.roles.includes('publisher'));
+      expect(user.teamIds.length > 0, user.name).toBe(user.groups.includes('data-publisher'));
     }
   });
 
@@ -49,8 +54,12 @@ describe('fake users', () => {
     ]);
   });
 
-  it('keeps publisher off the admin', () => {
-    expect(requireFakeUser(FAKE_USER_IDS.admin).roles).toEqual(['admin']);
+  it('keeps Data publishers off the admin', () => {
+    expect(requireFakeUser(FAKE_USER_IDS.admin).groups).toEqual(['core-admin']);
+  });
+
+  it('gives every user an Entra object ID of their own', () => {
+    expect(new Set(fakeUsers.map((user) => user.oid)).size).toBe(fakeUsers.length);
   });
 
   it('gives every user an id of their own', () => {

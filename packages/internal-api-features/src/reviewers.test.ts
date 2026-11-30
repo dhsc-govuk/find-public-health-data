@@ -84,8 +84,8 @@ describe('GET /api/internal/indicators/:id/reviewer-options', () => {
   });
 
   it.each([
-    ['a publisher', ['publisher']],
-    ['an admin', ['admin']],
+    ['a publisher', ['data-publisher']],
+    ['an admin', ['core-admin']],
   ])('rejects %s', async (_, roles) => {
     const response = await request(createTestApp())
       .get(path)

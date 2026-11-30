@@ -118,8 +118,8 @@ describe('GET /api/internal/indicators-under-review', () => {
   });
 
   it.each([
-    ['a publisher', ['publisher']],
-    ['an admin', ['admin']],
+    ['a publisher', ['data-publisher']],
+    ['an admin', ['core-admin']],
     ['a reviewer', ['imrg-reviewer']],
   ])('rejects %s', async (_, roles) => {
     const response = await request(createTestApp())
@@ -152,7 +152,7 @@ describe('GET /api/internal/indicators-to-review', () => {
 
     await request(createTestApp(undefined, listToReview))
       .get(toReviewPath)
-      .set('Cookie', await testSessionCookie(['publisher', 'imrg-reviewer']));
+      .set('Cookie', await testSessionCookie(['data-publisher', 'imrg-reviewer']));
 
     expect(listToReview).toHaveBeenCalledWith(TEST_USER_ID, undefined);
   });
@@ -164,8 +164,8 @@ describe('GET /api/internal/indicators-to-review', () => {
   });
 
   it.each([
-    ['a publisher', ['publisher']],
-    ['an admin', ['admin']],
+    ['a publisher', ['data-publisher']],
+    ['an admin', ['core-admin']],
     ['an IMRG manager', ['imrg-manager']],
   ])('rejects %s', async (_, roles) => {
     const response = await request(createTestApp())
@@ -178,7 +178,7 @@ describe('GET /api/internal/indicators-to-review', () => {
 
 describe('GET /api/internal/indicators-scheduled', () => {
   function adminCookie() {
-    return testSessionCookie(['admin'], []);
+    return testSessionCookie(['core-admin'], []);
   }
 
   it('answers the list in the shape the contract describes', async () => {
@@ -210,7 +210,7 @@ describe('GET /api/internal/indicators-scheduled', () => {
   });
 
   it.each([
-    ['a publisher', ['publisher']],
+    ['a publisher', ['data-publisher']],
     ['the IMRG manager', ['imrg-manager']],
     ['a reviewer', ['imrg-reviewer']],
   ])('rejects %s', async (_, roles) => {
@@ -224,7 +224,7 @@ describe('GET /api/internal/indicators-scheduled', () => {
 
 describe('GET /api/internal/updates-awaiting-decision', () => {
   function adminCookie() {
-    return testSessionCookie(['admin'], []);
+    return testSessionCookie(['core-admin'], []);
   }
 
   it('answers the list in the shape the contract describes', async () => {
@@ -256,7 +256,7 @@ describe('GET /api/internal/updates-awaiting-decision', () => {
   });
 
   it.each([
-    ['a publisher', ['publisher']],
+    ['a publisher', ['data-publisher']],
     ['the IMRG manager', ['imrg-manager']],
     ['a reviewer', ['imrg-reviewer']],
   ])('rejects %s', async (_, roles) => {
@@ -269,7 +269,7 @@ describe('GET /api/internal/updates-awaiting-decision', () => {
 });
 
 describe('the search on each queue', () => {
-  const ALL_ROLES = ['imrg-manager', 'imrg-reviewer', 'admin'];
+  const ALL_ROLES = ['imrg-manager', 'imrg-reviewer', 'core-admin'];
 
   function queues() {
     const lists = {

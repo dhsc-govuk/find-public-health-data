@@ -1,4 +1,4 @@
-import { TEAM_IDS } from '@fphd/auth';
+import { apiRolesOf, TEAM_IDS } from '@fphd/auth';
 import { apiContext } from '@fphd/web-server/api-context';
 import { createFakeApiClient, noContent, refused } from '@fphd/web-server/testing';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ const ID = '00000000-0000-7000-8000-000000000001';
 const START = `POST /api/internal/indicators/${ID}/draft` as const;
 
 async function start(api: ReturnType<typeof createFakeApiClient>) {
-  const context = await signedInContext(['publisher'], [TEAM_IDS.teamA]);
+  const context = await signedInContext(apiRolesOf(['data-publisher']), [TEAM_IDS.teamA]);
   context.set(apiContext, api);
   const request = new Request(`https://internal.test/publish/indicators/${ID}/start-update`, {
     method: 'POST',
@@ -50,7 +50,7 @@ describe('startIndicatorUpdate', () => {
 
   it('answers 404 for an id that is not one, without asking the API', async () => {
     const api = createFakeApiClient({});
-    const context = await signedInContext(['publisher'], [TEAM_IDS.teamA]);
+    const context = await signedInContext(apiRolesOf(['data-publisher']), [TEAM_IDS.teamA]);
     context.set(apiContext, api);
 
     await expect(

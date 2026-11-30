@@ -1,5 +1,5 @@
 import { createApiApp } from '@fphd/api-server';
-import { FAKE_USER_IDS, TEAM_IDS } from '@fphd/auth';
+import { apiRolesOf, FAKE_USER_IDS, ROLE_GROUPS, type RoleGroup, TEAM_IDS } from '@fphd/auth';
 import { createJwtSessionService, createJwtSessionVerifier } from '@fphd/auth/jwt-session';
 import { schema } from '@fphd/db';
 import type { Actor } from '@fphd/db/audit-log';
@@ -68,18 +68,27 @@ export const inTestTeam: IndicatorAccessReader = {
   findAccess: async () => ({ teamId: TEST_TEAM_ID, draftReviewers: [] }),
 };
 
-/** A session cookie for `TEST_USER_ID` holding the given roles, in the test team unless told. */
+/**
+ * A session cookie for `TEST_USER_ID` holding the roles of the given role groups, in the test team
+ * unless told.
+ */
 export async function testSessionCookie(
-  roles: readonly string[],
+  groups: readonly string[],
   teams: readonly string[] = [TEST_TEAM_ID],
 ): Promise<string> {
   const token = await testSession.issueToken({
     expiresInSeconds: 900,
-    roles,
+    roles: apiRolesOf(groups.map(roleGroup)),
     subject: TEST_USER_ID,
     teams,
   });
   return testSession.createCookieHeader(token, 900);
+}
+
+function roleGroup(name: string): RoleGroup {
+  const group = ROLE_GROUPS.find((candidate) => candidate === name);
+  if (group === undefined) throw new Error(`No such role group: ${name}`);
+  return group;
 }
 
 /** An internal API app serving one router, logging nowhere unless given a logger. */

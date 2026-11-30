@@ -35,7 +35,7 @@ describe('GET /api/internal/tags', () => {
       createTestApp({ listOptions: vi.fn().mockResolvedValue(options) }),
     )
       .get(path)
-      .set('Cookie', await testSessionCookie(['publisher']));
+      .set('Cookie', await testSessionCookie(['data-publisher']));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(options);

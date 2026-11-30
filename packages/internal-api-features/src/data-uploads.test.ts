@@ -49,7 +49,7 @@ function createTestApp(
   );
 }
 
-function publisherCookie(roles: readonly string[] = ['publisher']) {
+function publisherCookie(roles: readonly string[] = ['data-publisher']) {
   return testSessionCookie(roles);
 }
 
@@ -94,7 +94,7 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
   it('rejects an admin, who may see the indicator but not edit it', async () => {
     const response = await request(createTestApp())
       .post(UPLOADS)
-      .set('Cookie', await publisherCookie(['admin']))
+      .set('Cookie', await publisherCookie(['core-admin']))
       .attach('dataTable', Buffer.from(CSV), 'data.csv');
 
     expect(response.status).toBe(403);

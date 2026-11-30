@@ -1,3 +1,4 @@
+import { apiRolesOf } from '@fphd/auth';
 import { createJwtSessionService, createJwtSessionVerifier } from '@fphd/auth/jwt-session';
 import { request } from '@fphd/express/testing';
 import { createLogger } from '@fphd/logger';
@@ -246,7 +247,7 @@ describe('requireJwtSession', () => {
   it('refuses a session its check refuses', async () => {
     const response = await request(createGuardedApp())
       .get('/guarded')
-      .set('Cookie', await cookieFor('elsewhere', ['publisher'], ['team-2']));
+      .set('Cookie', await cookieFor('elsewhere', apiRolesOf(['data-publisher']), ['team-2']));
 
     expect(response.status).toBe(403);
     expect(response.body).toEqual({ error: 'forbidden' });
@@ -255,11 +256,11 @@ describe('requireJwtSession', () => {
   it('hands the verified subject, roles and teams to the handler behind it', async () => {
     const response = await request(createGuardedApp())
       .get('/guarded')
-      .set('Cookie', await cookieFor('publisher-1', ['publisher'], ['team-1']));
+      .set('Cookie', await cookieFor('publisher-1', apiRolesOf(['data-publisher']), ['team-1']));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
-      roles: ['publisher'],
+      roles: apiRolesOf(['data-publisher']),
       sub: 'publisher-1',
       teams: ['team-1'],
     });
@@ -285,7 +286,7 @@ describe('requireApiActor', () => {
 
     const response = await request(app)
       .get('/acting')
-      .set('Cookie', await cookieFor('user-1', ['publisher']));
+      .set('Cookie', await cookieFor('user-1', apiRolesOf(['data-publisher'])));
 
     expect(response.body).toEqual({
       userId: 'user-1',
@@ -301,7 +302,7 @@ describe('requireApiActor', () => {
 
     const response = await request(app)
       .get('/acting')
-      .set('Cookie', await cookieFor('user-1', ['publisher']));
+      .set('Cookie', await cookieFor('user-1', apiRolesOf(['data-publisher'])));
 
     expect(response.body).toEqual({ userId: 'user-1', requestId: null });
   });

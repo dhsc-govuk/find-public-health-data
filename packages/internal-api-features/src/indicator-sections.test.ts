@@ -80,7 +80,7 @@ describe('indicatorSectionsRouter', () => {
         createRouterTestApp(indicatorSectionsRouter(repositories, testSessionVerifier)),
       )
         .get(`/api/internal/indicators/00000000-0000-7000-8000-000000000001/${section.key}`)
-        .set('Cookie', await testSessionCookie(['publisher']));
+        .set('Cookie', await testSessionCookie(['data-publisher']));
 
       expect(response.status).toBe(200);
       expect(Object.keys(response.body.answers).sort()).toEqual([...section.fields.options].sort());
@@ -109,7 +109,7 @@ describe('indicatorSectionsRouter', () => {
       createRouterTestApp(indicatorSectionsRouter(repositories, testSessionVerifier)),
     )
       .put('/api/internal/indicators/00000000-0000-7000-8000-000000000001/ages')
-      .set('Cookie', await testSessionCookie(['publisher']))
+      .set('Cookie', await testSessionCookie(['data-publisher']))
       .send({
         answers: {
           ageType: 'range',
@@ -159,7 +159,7 @@ it.each([
       createRouterTestApp(indicatorSectionsRouter(repositories, testSessionVerifier)),
     )
       .put('/api/internal/indicators/00000000-0000-7000-8000-000000000001/period-type')
-      .set('Cookie', await testSessionCookie(['publisher']))
+      .set('Cookie', await testSessionCookie(['data-publisher']))
       .send({
         answers: periodTypeAnswers({ timePeriods: ['months'], yearType: '', publishedFrom }),
         version: editVersion({}),
@@ -200,7 +200,7 @@ describe('the calculation section', () => {
   it("returns the draft's value type beside the answers", async () => {
     const response = await calculationApp(score)
       .get(path)
-      .set('Cookie', await testSessionCookie(['publisher']));
+      .set('Cookie', await testSessionCookie(['data-publisher']));
 
     expect(response.status).toBe(200);
     expect(response.body.valueType).toEqual({ id: VALUE_TYPE_IDS.score, name: 'Score' });
@@ -209,7 +209,7 @@ describe('the calculation section', () => {
   it('returns no value type while the draft has none', async () => {
     const response = await calculationApp({ draft: unansweredDraft, draftValueTypeName: null })
       .get(path)
-      .set('Cookie', await testSessionCookie(['publisher']));
+      .set('Cookie', await testSessionCookie(['data-publisher']));
 
     expect(response.body.valueType).toBeNull();
   });
@@ -218,7 +218,7 @@ describe('the calculation section', () => {
     const updateDraft = vi.fn();
     const response = await calculationApp(score, updateDraft)
       .put(path)
-      .set('Cookie', await testSessionCookie(['publisher']))
+      .set('Cookie', await testSessionCookie(['data-publisher']))
       .send({ answers: { ...unasked, calculatedBy: 'ohid' }, version: editVersion({}) });
 
     expect(response.status).toBe(400);
@@ -236,7 +236,7 @@ describe('the calculation section', () => {
       updateDraft,
     )
       .put(path)
-      .set('Cookie', await testSessionCookie(['publisher']))
+      .set('Cookie', await testSessionCookie(['data-publisher']))
       .send({ answers: { ...unasked, calculatedBy: 'dhsc' }, version: editVersion({}) });
 
     expect(response.status).toBe(200);
@@ -258,7 +258,7 @@ describe('the calculation section', () => {
   it('returns 404 for a save to an indicator with no draft', async () => {
     const response = await calculationApp({ draft: null })
       .put(path)
-      .set('Cookie', await testSessionCookie(['publisher']))
+      .set('Cookie', await testSessionCookie(['data-publisher']))
       .send({ answers: { ...unasked, calculatedBy: 'dhsc' }, version: editVersion({}) });
 
     expect(response.status).toBe(404);

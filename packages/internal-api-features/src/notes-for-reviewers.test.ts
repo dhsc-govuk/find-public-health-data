@@ -106,8 +106,8 @@ describe('GET /api/internal/indicators/:id/notes-for-reviewers', () => {
   });
 
   it.each([
-    ['an admin', ['admin'], []],
-    ['a publisher in its team', ['publisher'], [TEST_TEAM_ID]],
+    ['an admin', ['core-admin'], []],
+    ['a publisher in its team', ['data-publisher'], [TEST_TEAM_ID]],
   ])('serves %s', async (_, roles, teams) => {
     const response = await request(createTestApp())
       .get(path)
@@ -123,7 +123,7 @@ describe('GET /api/internal/indicators/:id/notes-for-reviewers', () => {
   });
 
   it.each([
-    ['a publisher in another team', ['publisher'], [TEAM_IDS.teamB]],
+    ['a publisher in another team', ['data-publisher'], [TEAM_IDS.teamB]],
     ['a reviewer not assigned to it', ['imrg-reviewer'], []],
   ])('answers %s as if it did not exist', async (_, roles, teams) => {
     const response = await request(createTestApp())

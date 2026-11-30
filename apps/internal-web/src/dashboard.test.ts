@@ -1,3 +1,4 @@
+import { apiRolesOf } from '@fphd/auth';
 import { createJwtSessionService } from '@fphd/auth/jwt-session';
 import { createSessionContext, sessionMiddleware } from '@fphd/web-server/session';
 import { describe, expect, it } from 'vitest';
@@ -48,10 +49,10 @@ async function outcome(roles: readonly string[]): Promise<string> {
 
 describe('the dashboard layout', () => {
   it.each([
-    ['a publisher', ['publisher']],
-    ['an IMRG manager', ['imrg-manager']],
-    ['an IMRG reviewer', ['imrg-reviewer']],
-    ['an admin', ['admin']],
+    ['a publisher', apiRolesOf(['data-publisher'])],
+    ['an IMRG manager', apiRolesOf(['imrg-manager'])],
+    ['an IMRG reviewer', apiRolesOf(['imrg-reviewer'])],
+    ['an admin', apiRolesOf(['core-admin'])],
   ])('admits %s', async (_who, roles) => {
     expect(await outcome(roles)).toBe('Dashboard');
   });

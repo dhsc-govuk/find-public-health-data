@@ -1,4 +1,4 @@
-import { TEAM_IDS } from '@fphd/auth';
+import { apiRolesOf, TEAM_IDS } from '@fphd/auth';
 import type { IndicatorAdminListItem } from '@fphd/internal-api-features/contract';
 import { apiContext } from '@fphd/web-server/api-context';
 import { createFakeApiClient, type FakeApiClient } from '@fphd/web-server/testing';
@@ -33,7 +33,7 @@ const AWAITING_DECISION = '/api/internal/updates-awaiting-decision';
 async function load(
   url: string,
   api: FakeApiClient,
-  roles: readonly string[] = ['publisher'],
+  roles: readonly string[] = apiRolesOf(['data-publisher']),
   teams: readonly string[] = [TEAM_IDS.teamA],
   cookie?: string,
 ) {
@@ -140,7 +140,12 @@ describe('loadDashboard', () => {
       'GET /api/internal/indicators?page=1': listPage(1, 0, []),
     });
 
-    const outcome = await load('https://internal.test/dashboard', api, ['admin'], []);
+    const outcome = await load(
+      'https://internal.test/dashboard',
+      api,
+      apiRolesOf(['core-admin']),
+      [],
+    );
 
     expect(outcome.scheduled).toEqual([indicator]);
     expect(outcome.list).toMatchObject({ indicators: [], page: 1 });
@@ -153,7 +158,12 @@ describe('loadDashboard', () => {
       'GET /api/internal/indicators?page=1': listPage(1, 0, []),
     });
 
-    const outcome = await load('https://internal.test/dashboard', api, ['admin'], []);
+    const outcome = await load(
+      'https://internal.test/dashboard',
+      api,
+      apiRolesOf(['core-admin']),
+      [],
+    );
 
     expect(outcome.awaitingDecision).toEqual([indicator]);
   });
@@ -165,7 +175,12 @@ describe('loadDashboard', () => {
       'GET /api/internal/indicators?page=1': listPage(1, 1),
     });
 
-    const outcome = await load('https://internal.test/dashboard', api, ['admin'], []);
+    const outcome = await load(
+      'https://internal.test/dashboard',
+      api,
+      apiRolesOf(['core-admin']),
+      [],
+    );
 
     expect(outcome.list?.canCreate).toBe(false);
   });
@@ -200,7 +215,7 @@ describe('loadDashboard', () => {
     const api = createFakeApiClient();
 
     await expect(
-      load('https://internal.test/dashboard?otherPage=2', api, ['admin'], []),
+      load('https://internal.test/dashboard?otherPage=2', api, apiRolesOf(['core-admin']), []),
     ).rejects.toSatisfy((error: unknown) => error instanceof Response && error.status === 404);
     expect(api.calls).toEqual([]);
   });
@@ -218,7 +233,12 @@ describe('loadDashboard', () => {
     const underReview = { unassigned: [indicator], assigned: [] };
     const api = createFakeApiClient({ [`GET ${UNDER_REVIEW}`]: underReview });
 
-    const outcome = await load('https://internal.test/dashboard', api, ['imrg-manager'], []);
+    const outcome = await load(
+      'https://internal.test/dashboard',
+      api,
+      apiRolesOf(['imrg-manager']),
+      [],
+    );
 
     expect(pathsAsked(api)).toEqual([UNDER_REVIEW]);
     expect(outcome).toEqual({
@@ -236,7 +256,7 @@ describe('loadDashboard', () => {
     const api = createFakeApiClient();
 
     await expect(
-      load('https://internal.test/dashboard?page=2', api, ['imrg-manager'], []),
+      load('https://internal.test/dashboard?page=2', api, apiRolesOf(['imrg-manager']), []),
     ).rejects.toSatisfy((error: unknown) => error instanceof Response && error.status === 404);
     expect(api.calls).toEqual([]);
   });
@@ -249,10 +269,11 @@ describe('loadDashboard', () => {
       [`GET ${OTHER}`]: listPage(1, 1, [otherIndicator]),
     });
 
-    const outcome = await load('https://internal.test/dashboard?page=2', api, [
-      'publisher',
-      'imrg-manager',
-    ]);
+    const outcome = await load(
+      'https://internal.test/dashboard?page=2',
+      api,
+      apiRolesOf(['data-publisher', 'imrg-manager']),
+    );
 
     expect(pathsAsked(api)).toEqual([
       UNDER_REVIEW,
@@ -273,7 +294,12 @@ describe('loadDashboard', () => {
   it('shows an IMRG reviewer the indicators assigned to them and no list', async () => {
     const api = createFakeApiClient({ [`GET ${TO_REVIEW}`]: { indicators: [indicator] } });
 
-    const outcome = await load('https://internal.test/dashboard', api, ['imrg-reviewer'], []);
+    const outcome = await load(
+      'https://internal.test/dashboard',
+      api,
+      apiRolesOf(['imrg-reviewer']),
+      [],
+    );
 
     expect(pathsAsked(api)).toEqual([TO_REVIEW]);
     expect(outcome).toEqual({
@@ -297,7 +323,7 @@ describe('loadDashboard', () => {
     const outcome = await load(
       'https://internal.test/dashboard',
       api,
-      ['imrg-manager', 'imrg-reviewer'],
+      apiRolesOf(['imrg-manager', 'imrg-reviewer']),
       [],
     );
 
@@ -314,21 +340,21 @@ describe('loadDashboard', () => {
   });
 
   it.each([
-    ['a publisher', ['publisher'], [OTHER, OWN]],
+    ['a publisher', apiRolesOf(['data-publisher']), [OTHER, OWN]],
     [
       'an admin',
-      ['admin'],
+      apiRolesOf(['core-admin']),
       [
         '/api/internal/indicators-scheduled',
         '/api/internal/indicators?page=1',
         '/api/internal/updates-awaiting-decision',
       ],
     ],
-    ['an IMRG manager', ['imrg-manager'], ['/api/internal/indicators-under-review']],
-    ['an IMRG reviewer', ['imrg-reviewer'], ['/api/internal/indicators-to-review']],
+    ['an IMRG manager', apiRolesOf(['imrg-manager']), ['/api/internal/indicators-under-review']],
+    ['an IMRG reviewer', apiRolesOf(['imrg-reviewer']), ['/api/internal/indicators-to-review']],
     [
       'an admin who reviews',
-      ['admin', 'imrg-reviewer'],
+      apiRolesOf(['core-admin', 'imrg-reviewer']),
       [
         '/api/internal/indicators-scheduled',
         '/api/internal/indicators-to-review',
@@ -338,12 +364,12 @@ describe('loadDashboard', () => {
     ],
     [
       'an IMRG manager and reviewer who publishes',
-      ['publisher', 'imrg-manager', 'imrg-reviewer'],
+      apiRolesOf(['data-publisher', 'imrg-manager', 'imrg-reviewer']),
       ['/api/internal/indicators-to-review', '/api/internal/indicators-under-review', OTHER, OWN],
     ],
     [
       'an admin who publishes',
-      ['admin', 'publisher'],
+      apiRolesOf(['core-admin', 'data-publisher']),
       [
         '/api/internal/indicators-scheduled',
         '/api/internal/indicators?page=1',
@@ -370,7 +396,7 @@ describe('loadDashboard', () => {
     const api = createFakeApiClient();
 
     await expect(
-      load('https://internal.test/dashboard?page=2', api, ['imrg-reviewer'], []),
+      load('https://internal.test/dashboard?page=2', api, apiRolesOf(['imrg-reviewer']), []),
     ).rejects.toSatisfy((error: unknown) => error instanceof Response && error.status === 404);
     expect(api.calls).toEqual([]);
   });
@@ -385,7 +411,7 @@ describe('loadDashboard', () => {
     const outcome = await load(
       'https://internal.test/dashboard?page=2',
       api,
-      ['publisher', 'imrg-reviewer'],
+      apiRolesOf(['data-publisher', 'imrg-reviewer']),
       [TEAM_IDS.teamC],
     );
 
@@ -409,7 +435,7 @@ describe('loadDashboard', () => {
     const outcome = await load(
       'https://internal.test/dashboard',
       apiPage(1, 1),
-      ['publisher'],
+      apiRolesOf(['data-publisher']),
       [TEAM_IDS.teamA],
       await flashCookie('no-longer-reviewer'),
     );
@@ -434,7 +460,7 @@ describe('loadDashboard with a search', () => {
     const outcome = await load(
       'https://internal.test/dashboard?search=%20life%20expectancy%20',
       api,
-      ['admin', 'imrg-manager', 'imrg-reviewer'],
+      apiRolesOf(['core-admin', 'imrg-manager', 'imrg-reviewer']),
       [],
     );
 
@@ -449,10 +475,11 @@ describe('loadDashboard with a search', () => {
       'GET /api/internal/indicators?page=3&teams=other&search=asthma': listPage(3, 21),
     });
 
-    await load('https://internal.test/dashboard?search=asthma&page=2&otherPage=3', api, [
-      'publisher',
-      'imrg-manager',
-    ]);
+    await load(
+      'https://internal.test/dashboard?search=asthma&page=2&otherPage=3',
+      api,
+      apiRolesOf(['data-publisher', 'imrg-manager']),
+    );
 
     expect(pathsAsked(api)).toEqual([
       `${UNDER_REVIEW}?search=asthma`,

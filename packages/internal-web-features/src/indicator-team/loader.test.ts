@@ -1,4 +1,4 @@
-import { TEAM_IDS } from '@fphd/auth';
+import { apiRolesOf, TEAM_IDS } from '@fphd/auth';
 import { describe, expect, it } from 'vitest';
 
 import { signedInContext } from '../session.testing.ts';
@@ -9,7 +9,7 @@ const BOTH_TEAMS = [TEAM_IDS.teamA, TEAM_IDS.teamB];
 
 async function load(teams: readonly string[]) {
   return loadIndicatorTeam({
-    context: await signedInContext(['publisher'], teams),
+    context: await signedInContext(apiRolesOf(['data-publisher']), teams),
     params: {},
     request: new Request(TEAM_PAGE_URL),
   } as never);
@@ -17,7 +17,7 @@ async function load(teams: readonly string[]) {
 
 async function choose(team: string | undefined, teams: readonly string[] = BOTH_TEAMS) {
   return chooseIndicatorTeam({
-    context: await signedInContext(['publisher'], teams),
+    context: await signedInContext(apiRolesOf(['data-publisher']), teams),
     params: {},
     request: new Request(TEAM_PAGE_URL, {
       method: 'POST',

@@ -70,7 +70,7 @@ function createTestApp(
 }
 
 function adminCookie() {
-  return testSessionCookie(['admin'], []);
+  return testSessionCookie(['core-admin'], []);
 }
 
 describe('POST /api/internal/indicators/:id/schedule', () => {
@@ -81,7 +81,7 @@ describe('POST /api/internal/indicators/:id/schedule', () => {
   });
 
   it.each([
-    ['a publisher of its team', ['publisher'], [OTHER_TEAM_ID]],
+    ['a publisher of its team', ['data-publisher'], [OTHER_TEAM_ID]],
     ['the IMRG manager', ['imrg-manager'], []],
   ])('refuses %s', async (_, roles, teams) => {
     const schedule = vi.fn();

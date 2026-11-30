@@ -1,4 +1,4 @@
-import { TEAM_IDS } from '@fphd/auth';
+import { apiRolesOf, TEAM_IDS } from '@fphd/auth';
 import { apiContext } from '@fphd/web-server/api-context';
 import {
   createFakeApiClient,
@@ -62,7 +62,7 @@ function paths(api: FakeApiClient) {
 async function load(
   id: string,
   api: FakeApiClient,
-  roles: readonly string[] = ['publisher'],
+  roles: readonly string[] = apiRolesOf(['data-publisher']),
   teams: readonly string[] = [TEAM_IDS.teamA],
   cookie?: string,
   search = '',
@@ -104,8 +104,8 @@ describe('loadIndicatorOverview', () => {
   });
 
   it.each([
-    ['an admin', ['admin'], []],
-    ['a publisher in another team', ['publisher'], [TEAM_IDS.teamB]],
+    ['an admin', apiRolesOf(['core-admin']), []],
+    ['a publisher in another team', apiRolesOf(['data-publisher']), [TEAM_IDS.teamB]],
   ])('offers %s no editing action', async (_who, roles, teams) => {
     const outcome = await load(indicator.id, apiGet(indicator), roles, teams);
 
@@ -115,7 +115,7 @@ describe('loadIndicatorOverview', () => {
   it("shows a publisher another team's indicator read only: no notes, no history, a metadata-only preview", async () => {
     const api = apiGet(indicator);
 
-    const outcome = await load(indicator.id, api, ['publisher'], [TEAM_IDS.teamB]);
+    const outcome = await load(indicator.id, api, apiRolesOf(['data-publisher']), [TEAM_IDS.teamB]);
 
     expect(paths(api)).toEqual([`/api/internal/indicators/${indicator.id}`]);
     expect(outcome).toMatchObject({
@@ -127,9 +127,9 @@ describe('loadIndicatorOverview', () => {
   });
 
   it.each([
-    ['a publisher in its team', ['publisher'], [TEAM_IDS.teamA]],
-    ['an admin', ['admin'], []],
-    ['an IMRG manager', ['imrg-manager'], []],
+    ['a publisher in its team', apiRolesOf(['data-publisher']), [TEAM_IDS.teamA]],
+    ['an admin', apiRolesOf(['core-admin']), []],
+    ['an IMRG manager', apiRolesOf(['imrg-manager']), []],
   ])('offers %s the whole preview', async (_who, roles, teams) => {
     const outcome = await load(indicator.id, apiGet(indicator), roles, teams);
 
@@ -139,19 +139,19 @@ describe('loadIndicatorOverview', () => {
   it.each([
     [
       'an assigned reviewer',
-      ['imrg-reviewer'],
+      apiRolesOf(['imrg-reviewer']),
       [{ id: SIGNED_IN_USER_ID, name: 'Jamie Evans' }],
       true,
     ],
     [
       'a reviewer assigned to someone else',
-      ['imrg-reviewer'],
+      apiRolesOf(['imrg-reviewer']),
       [{ id: '00000000-0000-7000-8000-0000000000a2', name: 'Robin' }],
       false,
     ],
     [
       'someone listed without the reviewer role',
-      ['imrg-manager'],
+      apiRolesOf(['imrg-manager']),
       [{ id: SIGNED_IN_USER_ID, name: 'Avery' }],
       false,
     ],
@@ -178,14 +178,19 @@ describe('loadIndicatorOverview', () => {
     }
 
     it.each([
-      ['an IMRG manager', ['imrg-manager'], [], draft],
-      ['an admin', ['admin'], [], draft],
-      ['a publisher in its team', ['publisher'], [TEAM_IDS.teamA], draft],
-      ['an assigned reviewer', ['imrg-reviewer'], [], draft],
-      ['a publisher in its team, with no draft', ['publisher'], [TEAM_IDS.teamA], indicator],
+      ['an IMRG manager', apiRolesOf(['imrg-manager']), [], draft],
+      ['an admin', apiRolesOf(['core-admin']), [], draft],
+      ['a publisher in its team', apiRolesOf(['data-publisher']), [TEAM_IDS.teamA], draft],
+      ['an assigned reviewer', apiRolesOf(['imrg-reviewer']), [], draft],
+      [
+        'a publisher in its team, with no draft',
+        apiRolesOf(['data-publisher']),
+        [TEAM_IDS.teamA],
+        indicator,
+      ],
       [
         'an IMRG manager, after a withdrawal',
-        ['imrg-manager'],
+        apiRolesOf(['imrg-manager']),
         [],
         { ...draft, draftSubmissionStatus: 'withdrawn', draftReviewers: [] },
       ],
@@ -204,7 +209,7 @@ describe('loadIndicatorOverview', () => {
         '/reviewer-notes': notFound(),
       });
 
-      const outcome = await load(indicator.id, api, ['imrg-reviewer'], []);
+      const outcome = await load(indicator.id, api, apiRolesOf(['imrg-reviewer']), []);
 
       expect(outcome.notesForReviewers).toBeNull();
       expect(outcome.indicator).toEqual(draft);
@@ -214,12 +219,17 @@ describe('loadIndicatorOverview', () => {
       const failure = new Error('The API did not answer');
       const api = apiGet(draft, { '/notes-for-reviewers': fails(failure) });
 
-      await expect(load(indicator.id, api, ['imrg-manager'], [])).rejects.toBe(failure);
+      await expect(load(indicator.id, api, apiRolesOf(['imrg-manager']), [])).rejects.toBe(failure);
     });
 
     it.each([
-      ['a publisher in another team', ['publisher'], [TEAM_IDS.teamB], draft],
-      ['a reviewer not assigned to it', ['imrg-reviewer'], [], { ...draft, draftReviewers: [] }],
+      ['a publisher in another team', apiRolesOf(['data-publisher']), [TEAM_IDS.teamB], draft],
+      [
+        'a reviewer not assigned to it',
+        apiRolesOf(['imrg-reviewer']),
+        [],
+        { ...draft, draftReviewers: [] },
+      ],
     ])('does not fetch them for %s', async (_who, roles, teams, detail) => {
       const api = notesGet(detail);
 
@@ -264,7 +274,7 @@ describe('loadIndicatorOverview', () => {
     it('fetches them for an assigned reviewer beside the notes for reviewers, theirs apart', async () => {
       const api = reviewerNotesGet(inReview);
 
-      const outcome = await load(indicator.id, api, ['imrg-reviewer'], []);
+      const outcome = await load(indicator.id, api, apiRolesOf(['imrg-reviewer']), []);
 
       expect(paths(api)).toEqual([
         `/api/internal/indicators/${indicator.id}`,
@@ -280,8 +290,8 @@ describe('loadIndicatorOverview', () => {
     });
 
     it.each([
-      ['an IMRG manager', ['imrg-manager']],
-      ['an admin', ['admin']],
+      ['an IMRG manager', apiRolesOf(['imrg-manager'])],
+      ['an admin', apiRolesOf(['core-admin'])],
     ])("gives %s every reviewer's notes read only", async (_who, roles) => {
       const outcome = await load(indicator.id, reviewerNotesGet(inReview), roles, []);
 
@@ -296,7 +306,7 @@ describe('loadIndicatorOverview', () => {
       const outcome = await load(
         indicator.id,
         reviewerNotesGet(inReview),
-        ['imrg-reviewer'],
+        apiRolesOf(['imrg-reviewer']),
         [],
         undefined,
         `?note=${jamies.id}`,
@@ -316,7 +326,7 @@ describe('loadIndicatorOverview', () => {
       const outcome = await load(
         indicator.id,
         reviewerNotesGet(inReview),
-        ['imrg-reviewer'],
+        apiRolesOf(['imrg-reviewer']),
         [],
         undefined,
         `?note=${noteId}`,
@@ -326,11 +336,11 @@ describe('loadIndicatorOverview', () => {
     });
 
     it.each([
-      ['a publisher in its team', ['publisher'], [TEAM_IDS.teamA], inReview],
-      ['a reviewer assigned to someone else', ['imrg-reviewer'], [], assignedToOthers],
+      ['a publisher in its team', apiRolesOf(['data-publisher']), [TEAM_IDS.teamA], inReview],
+      ['a reviewer assigned to someone else', apiRolesOf(['imrg-reviewer']), [], assignedToOthers],
       [
         'an admin, for a draft never submitted',
-        ['admin'],
+        apiRolesOf(['core-admin']),
         [],
         { ...inReview, draftSubmissionStatus: null, draftReviewers: [] },
       ],
@@ -347,7 +357,7 @@ describe('loadIndicatorOverview', () => {
     it('shows none to a reviewer unassigned after the indicator is read', async () => {
       const api = reviewerNotesGet(inReview, notFound());
 
-      const outcome = await load(indicator.id, api, ['imrg-reviewer'], []);
+      const outcome = await load(indicator.id, api, apiRolesOf(['imrg-reviewer']), []);
 
       expect(outcome.reviewerNotes).toBeNull();
       expect(outcome.otherReviewerNotes).toEqual([]);
@@ -365,11 +375,16 @@ describe('loadIndicatorOverview', () => {
     const historyPath = `/api/internal/indicators/${indicator.id}/history`;
 
     it.each([
-      ['a publisher in its team', ['publisher'], [TEAM_IDS.teamA], draft],
-      ['an IMRG manager', ['imrg-manager'], [], draft],
-      ['an admin', ['admin'], [], draft],
-      ['an assigned reviewer', ['imrg-reviewer'], [], draft],
-      ['a publisher in its team, with no draft', ['publisher'], [TEAM_IDS.teamA], indicator],
+      ['a publisher in its team', apiRolesOf(['data-publisher']), [TEAM_IDS.teamA], draft],
+      ['an IMRG manager', apiRolesOf(['imrg-manager']), [], draft],
+      ['an admin', apiRolesOf(['core-admin']), [], draft],
+      ['an assigned reviewer', apiRolesOf(['imrg-reviewer']), [], draft],
+      [
+        'a publisher in its team, with no draft',
+        apiRolesOf(['data-publisher']),
+        [TEAM_IDS.teamA],
+        indicator,
+      ],
     ])('fetches it for %s', async (_who, roles, teams, detail) => {
       const api = apiGet(detail);
 
@@ -380,8 +395,13 @@ describe('loadIndicatorOverview', () => {
     });
 
     it.each([
-      ['a publisher in another team', ['publisher'], [TEAM_IDS.teamB], draft],
-      ['a reviewer not assigned to it', ['imrg-reviewer'], [], { ...draft, draftReviewers: [] }],
+      ['a publisher in another team', apiRolesOf(['data-publisher']), [TEAM_IDS.teamB], draft],
+      [
+        'a reviewer not assigned to it',
+        apiRolesOf(['imrg-reviewer']),
+        [],
+        { ...draft, draftReviewers: [] },
+      ],
     ])('does not fetch it for %s', async (_who, roles, teams, detail) => {
       const api = apiGet(detail);
 
@@ -394,7 +414,7 @@ describe('loadIndicatorOverview', () => {
     it('shows none to a reviewer unassigned after the indicator is read', async () => {
       const api = apiGet(draft, { '/history': notFound() });
 
-      const outcome = await load(indicator.id, api, ['imrg-reviewer'], []);
+      const outcome = await load(indicator.id, api, apiRolesOf(['imrg-reviewer']), []);
 
       expect(outcome.history).toBeNull();
       expect(outcome.indicator).toEqual(draft);
@@ -404,7 +424,7 @@ describe('loadIndicatorOverview', () => {
       const failure = new Error('The API did not answer');
       const api = apiGet(draft, { '/history': fails(failure) });
 
-      await expect(load(indicator.id, api, ['imrg-manager'], [])).rejects.toBe(failure);
+      await expect(load(indicator.id, api, apiRolesOf(['imrg-manager']), [])).rejects.toBe(failure);
     });
   });
 
@@ -412,7 +432,7 @@ describe('loadIndicatorOverview', () => {
     const outcome = await load(
       indicator.id,
       apiGet(indicator),
-      ['publisher'],
+      apiRolesOf(['data-publisher']),
       [TEAM_IDS.teamA],
       await flashCookie('draft-locked'),
     );
@@ -430,7 +450,7 @@ describe('loadIndicatorOverview', () => {
     const outcome = await load(
       indicator.id,
       apiGet({ ...indicator, indicatorStatus }),
-      ['publisher'],
+      apiRolesOf(['data-publisher']),
       [TEAM_IDS.teamA],
       await flashCookie('indicator-submitted'),
     );
@@ -442,7 +462,7 @@ describe('loadIndicatorOverview', () => {
     const outcome = await load(
       indicator.id,
       apiGet(indicator),
-      ['publisher'],
+      apiRolesOf(['data-publisher']),
       [TEAM_IDS.teamA],
       await flashCookie('constructor'),
     );

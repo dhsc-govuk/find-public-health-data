@@ -37,7 +37,7 @@ describe('GET /api/internal/ci-methods', () => {
   it('lists every method in the order the repository gives, in the shape the contract describes', async () => {
     const response = await request(createTestApp({ list: vi.fn().mockResolvedValue(methods) }))
       .get(path)
-      .set('Cookie', await testSessionCookie(['publisher']));
+      .set('Cookie', await testSessionCookie(['data-publisher']));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(methods);

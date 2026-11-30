@@ -72,13 +72,13 @@ function createTestApp(
 async function get(app: ReturnType<typeof createTestApp>, path = DATA_TABLE) {
   return request(app)
     .get(path)
-    .set('Cookie', await testSessionCookie(['publisher']));
+    .set('Cookie', await testSessionCookie(['data-publisher']));
 }
 
 async function put(app: ReturnType<typeof createTestApp>, body: object) {
   return request(app)
     .put(CONFIRMATION)
-    .set('Cookie', await testSessionCookie(['publisher']))
+    .set('Cookie', await testSessionCookie(['data-publisher']))
     .send(body);
 }
 
@@ -162,7 +162,7 @@ describe('GET /api/internal/indicators/:id/data-table', () => {
   it('refuses an admin, who may see the indicator but not edit it', async () => {
     const response = await request(createTestApp())
       .get(DATA_TABLE)
-      .set('Cookie', await testSessionCookie(['admin']));
+      .set('Cookie', await testSessionCookie(['core-admin']));
 
     expect(response.status).toBe(403);
   });
@@ -226,7 +226,7 @@ describe('GET /api/internal/indicators/:id/data-table/values', () => {
   it('refuses an admin, who may see the indicator but not edit it', async () => {
     const response = await request(createTestApp())
       .get(`${VALUES}?column=sex`)
-      .set('Cookie', await testSessionCookie(['admin']));
+      .set('Cookie', await testSessionCookie(['core-admin']));
 
     expect(response.status).toBe(403);
   });
