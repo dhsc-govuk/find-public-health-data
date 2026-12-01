@@ -27,7 +27,7 @@ export interface SignInsOptions {
  *
  * Reporting their own name and reporting their teams' names are separate abilities, because a
  * team's name affects everyone in it. `Directory.Report` allows both. A team counts only when its
- * group is in the caller's own token and its parent holds teams in this environment.
+ * group and its parent are in the caller's own token, and its parent holds teams in this environment.
  */
 export function signInsRouter(
   users: InternalUserRepository,
@@ -51,7 +51,10 @@ export function signInsRouter(
       const parentGroupIds = Object.keys(teamParentGroups);
       const teams = body.data.teams.flatMap(({ groupId, name, parentGroupId }) => {
         const type = teamParentGroups[parentGroupId];
-        return type !== undefined && identity.groupIds.includes(groupId)
+        // A team's members are direct members of its parent too, so both are in their token.
+        return type !== undefined &&
+          identity.groupIds.includes(groupId) &&
+          identity.groupIds.includes(parentGroupId)
           ? [{ groupId, name, parentGroupId, type }]
           : [];
       });

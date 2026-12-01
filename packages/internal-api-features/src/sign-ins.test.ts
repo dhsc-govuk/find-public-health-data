@@ -45,7 +45,7 @@ describe(`POST ${SIGN_INS_PATH}`, () => {
       .post(SIGN_INS_PATH)
       .set(
         'Authorization',
-        await testAuthorization(['data-publisher'], [TEAM_GROUP], { directory: true }),
+        await testAuthorization(['data-publisher'], [PUBLISHERS, TEAM_GROUP], { directory: true }),
       )
       .send(report);
 
@@ -67,7 +67,7 @@ describe(`POST ${SIGN_INS_PATH}`, () => {
     expect(repository.findContext).toHaveBeenCalledWith(
       ISSUER,
       expect.any(String),
-      [TEAM_GROUP],
+      [PUBLISHERS, TEAM_GROUP],
       [PUBLISHERS],
     );
   });
@@ -79,12 +79,26 @@ describe(`POST ${SIGN_INS_PATH}`, () => {
       .post(SIGN_INS_PATH)
       .set(
         'Authorization',
-        await testAuthorization(['data-publisher'], [TEAM_GROUP], { directory: true }),
+        await testAuthorization(['data-publisher'], [PUBLISHERS, TEAM_GROUP], { directory: true }),
       )
       .send({
         ...report,
         teams: [{ groupId: OTHER_TEAM_GROUP, name: 'Renamed', parentGroupId: PUBLISHERS }],
       });
+
+    expect(repository.recordSignIn).toHaveBeenCalledWith(expect.objectContaining({ teams: [] }));
+  });
+
+  it("ignores a team whose parent isn't in the caller's own token", async () => {
+    const { app, repository } = createTestApp();
+
+    await request(app)
+      .post(SIGN_INS_PATH)
+      .set(
+        'Authorization',
+        await testAuthorization(['data-publisher'], [TEAM_GROUP], { directory: true }),
+      )
+      .send(report);
 
     expect(repository.recordSignIn).toHaveBeenCalledWith(expect.objectContaining({ teams: [] }));
   });
@@ -96,7 +110,9 @@ describe(`POST ${SIGN_INS_PATH}`, () => {
       .post(SIGN_INS_PATH)
       .set(
         'Authorization',
-        await testAuthorization(['data-publisher'], [TEAM_GROUP], { directory: true }),
+        await testAuthorization(['data-publisher'], [TEST_PUBLISHERS, TEAM_GROUP], {
+          directory: true,
+        }),
       )
       .send({
         ...report,

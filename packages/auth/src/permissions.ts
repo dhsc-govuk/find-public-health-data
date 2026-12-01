@@ -233,7 +233,9 @@ export function canMoveIndicatorBetweenTeams(user: SessionUser): boolean {
 /**
  * Whether the user browses every indicator from the dashboard in one list, whatever other roles
  * they hold: the core team. It checks `Team.Read.All`, which only they hold, rather than
- * `Indicator.Read.All`, which IMRG managers hold too and would give them the list as well.
+ * `Indicator.Read.All`, which IMRG managers hold too and would give them the list as well. It's a
+ * stand-in, which keeps today's dashboards until it's decided who should see every indicator in one
+ * list.
  */
 export function canBrowseAllIndicators(user: SessionUser): boolean {
   return holds(user, 'Team.Read.All');
