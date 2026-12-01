@@ -78,7 +78,7 @@ export function pickerFields(picker: SourcePicker): {
 }
 
 /** The figure a picker's sources are for, as the messages name it. */
-export function figureOf(picker: SourcePicker): Figure {
+function figureOf(picker: SourcePicker): Figure {
   return typeof picker === 'number' ? { dataValue: picker } : picker;
 }
 
@@ -91,13 +91,13 @@ export function sourceFieldName(
   return `${pickerFields(picker).sources}[${index}].${part}`;
 }
 
-export function sourcesOf(values: FormatAndSourcesPageValues, picker: SourcePicker) {
+function sourcesOf(values: FormatAndSourcesPageValues, picker: SourcePicker) {
   return typeof picker === 'number'
     ? (values.dataValues[picker]?.sources ?? [])
     : values[CALCULATION_PART_FIELDS[picker].sources];
 }
 
-export function choiceOf(
+function choiceOf(
   values: FormatAndSourcesPageValues,
   picker: SourcePicker,
 ): NewProviderSourceFormValues {
@@ -153,7 +153,7 @@ const BLANK_DATA_VALUE: DataValuePageValues = {
 };
 
 /** The answers with a blank data value if they hold none, as the page always offers one. */
-export function withDataValueShown(values: FormatAndSourcesPageValues): FormatAndSourcesPageValues {
+function withDataValueShown(values: FormatAndSourcesPageValues): FormatAndSourcesPageValues {
   return values.dataValues.length > 0 ? values : { ...values, dataValues: [BLANK_DATA_VALUE] };
 }
 
@@ -221,7 +221,7 @@ function readPicker(text: string): SourcePicker {
   return text === 'numerator' || text === 'denominator' ? text : Number(text);
 }
 
-export function readIntent(formData: FormData): FormatAndSourcesIntent {
+function readIntent(formData: FormData): FormatAndSourcesIntent {
   const intent = formData.get('intent');
   if (typeof intent !== 'string') return { to: 'continue' };
   if (intent === ADD_DATA_VALUE_INTENT) return { to: 'add-data-value' };

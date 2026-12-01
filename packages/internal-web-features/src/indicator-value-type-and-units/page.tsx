@@ -42,7 +42,7 @@ import type { FormValues } from '../form-values.ts';
 import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
 import { useLiveAnswers } from './live-answers.ts';
 
-export const VALUE_TYPE_AND_UNITS_TITLE = 'Value types, counts and units';
+const VALUE_TYPE_AND_UNITS_TITLE = 'Value types, counts and units';
 
 const OTHER_HINT = 'Use lowercase letters, except for proper nouns';
 

@@ -10,14 +10,12 @@ import {
   confidenceInterval,
   dimensionValues,
   filterObservations,
-  formatConfidenceInterval,
   formatValue,
   inequalityBreakdown,
   inequalityCategories,
   inequalityCategoryLabel,
   inequalityCategoryOptions,
   inequalityPeriods,
-  inequalitySegments,
   inequalityValueLabel,
   periodCovered,
   periodTypeChoice,
@@ -292,13 +290,6 @@ describe('formatting', () => {
     expect(withUnit('6.0', unit)).toBe(value);
     expect(unitNote(unit)).toBe(note);
   });
-
-  it('formats a confidence interval as a range', () => {
-    expect(formatConfidenceInterval(obs(), { valueType: 'Crude rate' })).toBe('95 to 105');
-    expect(formatConfidenceInterval(obs({ lowerCi95: null }), { valueType: 'Crude rate' })).toBe(
-      '—',
-    );
-  });
 });
 
 describe('comparisonRows', () => {
@@ -545,33 +536,6 @@ describe('dimensionValues', () => {
         'Sex',
       ),
     ).toEqual(['Male', 'Female']);
-  });
-});
-
-describe('inequalitySegments', () => {
-  it('picks the inequality dimension with the most values in the latest period', () => {
-    const deprivation = (name: string) =>
-      obs({ dimensions: [dim('Deprivation deciles', name, { dimensionClass: 'inequality' })] });
-    const ethnicity = obs({
-      dimensions: [dim('Ethnic group', 'White', { dimensionClass: 'inequality' })],
-    });
-    const core = obs({ dimensions: [dim('Sex', 'Male')] });
-
-    const result = inequalitySegments([
-      core,
-      ethnicity,
-      deprivation('Most deprived'),
-      deprivation('Least deprived'),
-    ]);
-
-    expect(result.map((o) => o.dimensions[0]?.type)).toEqual([
-      'Deprivation deciles',
-      'Deprivation deciles',
-    ]);
-  });
-
-  it('returns nothing when an indicator has no inequality breakdown', () => {
-    expect(inequalitySegments([obs({ dimensions: [dim('Sex', 'Male')] })])).toEqual([]);
   });
 });
 

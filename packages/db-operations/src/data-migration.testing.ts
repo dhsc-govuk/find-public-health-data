@@ -54,7 +54,7 @@ export const VERSION_ROW = [
 ];
 
 type Cell = string | number | null;
-export interface CsvFixture {
+interface CsvFixture {
   columns: string[];
   rows?: Cell[][];
 }

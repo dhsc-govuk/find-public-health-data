@@ -121,6 +121,7 @@ pnpm check:artefacts     # assert no internal code, secret or database operation
 pnpm check:e2e-coverage  # assert every page route has an e2e spec and every spec scans with axe
 pnpm check:e2e-shards    # assert the CI e2e shards run every e2e test exactly once
 pnpm check:migrations    # assert the schema holds no change its migrations do not
+pnpm check:unused        # assert no file, export or dependency goes unused (knip)
 pnpm build
 pnpm test                # unit then integration tests (not e2e)
 pnpm test:unit           # unit tests
@@ -135,13 +136,14 @@ unambiguous artifacts.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs lint, typecheck, unit tests, integration tests, e2e tests, the route
-budgets, `pnpm audit`, a gitleaks scan of the full git history for secrets and real email addresses,
-build, the image builds and scans, the public artifact boundary check, the migration drift check and
-the e2e coverage checks as parallel jobs, except that the e2e tests, the route budgets and the image
-scans wait for the image build. A final `All checks pass` job aggregates them and is the single
-required status check for merging, so the required-check list does not need editing whenever a job
-is added — but a new job must be added to that job's `needs` list, or it gates nothing.
+`.github/workflows/ci.yml` runs lint, typecheck, the unused code check, unit tests, integration
+tests, e2e tests, the route budgets, `pnpm audit`, a gitleaks scan of the full git history for
+secrets and real email addresses, build, the image builds and scans, the public artifact boundary
+check, the migration drift check and the e2e coverage checks as parallel jobs, except that the e2e
+tests, the route budgets and the image scans wait for the image build. A final `All checks pass` job
+aggregates them and is the single required status check for merging, so the required-check list does
+not need editing whenever a job is added — but a new job must be added to that job's `needs` list,
+or it gates nothing.
 
 Runs are triggered on every pull request (on open, on every push to the branch, on reopening, and
 when a draft is marked ready for review) and on every push to `main`. A draft pull request skips the
@@ -153,14 +155,14 @@ statements, database pages and rows each of a set of routes costs, and its respo
 when a route exceeds `tools/perf/baseline.json` by more than its tolerance or its median time passes
 a generous limit. An intended increase is accepted with `pnpm perf:accept <run-id>` and committed.
 
-`pnpm check` is the local equivalent for lint, typecheck, the migration drift check, unit and
-integration tests, build, the artefact boundary and the e2e coverage checks. It needs the local
-database and blob storage running (`docker compose up -d db azurite`) for the integration tier, but
-no apps: it leaves out the e2e tests, which CI runs on pull requests. Run `pnpm test:e2e` yourself
-for front-end work (see the e2e notes below). CI additionally runs `pnpm audit --audit-level high`,
-which fails on high and critical advisories, so a newly published advisory can redden a pull request
-that changed nothing. Where a real advisory has no fix and blocks all work,
-`pnpm.auditConfig.ignoreGhsas` is the escape hatch; each entry is a reviewable decision.
+`pnpm check` is the local equivalent for lint, typecheck, the unused code check, the migration drift
+check, unit and integration tests, build, the artefact boundary and the e2e coverage checks. It
+needs the local database and blob storage running (`docker compose up -d db azurite`) for the
+integration tier, but no apps: it leaves out the e2e tests, which CI runs on pull requests. Run
+`pnpm test:e2e` yourself for front-end work (see the e2e notes below). CI additionally runs
+`pnpm audit --audit-level high`, which fails on high and critical advisories, so a newly published
+advisory can redden a pull request that changed nothing. Where a real advisory has no fix and blocks
+all work, `pnpm.auditConfig.ignoreGhsas` is the escape hatch; each entry is a reviewable decision.
 
 `pnpm install` also refuses any version published within the last three days, transitive
 dependencies included: `minimumReleaseAge` in `pnpm-workspace.yaml` is set explicitly so the policy
@@ -404,8 +406,7 @@ Every application object is owned by `fphd_owner`, a group role with no login. `
 the group if it is missing, makes the connecting login a member and applies migrations under
 `SET ROLE fphd_owner`, so objects belong to the group whichever login runs the migrations.
 `db migrate` refuses a database migrated before the group existed, with a message to run
-`pnpm db:reset` and migrate again. Objects that `pnpm --filter @fphd/db-operations db:push` creates
-belong to the login, so `db migrate` refuses that database too.
+`pnpm db:reset` and migrate again.
 
 Only a role with ADMIN on `fphd_owner` can add a member, and that is the login that created it. If a
 different login is to run migrations, such as a replacement managed identity, the old login must

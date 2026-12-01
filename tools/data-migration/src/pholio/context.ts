@@ -1,7 +1,7 @@
 import type mssql from 'mssql';
 import type { fileRecord } from '../files.ts';
 
-export type ExportedFile = Awaited<ReturnType<typeof fileRecord>>;
+type ExportedFile = Awaited<ReturnType<typeof fileRecord>>;
 export type StageResult = Partial<Record<string, ExportedFile>>;
 
 export type IndicatorSelection =

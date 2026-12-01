@@ -31,7 +31,7 @@ function currentOptionParams(search: string) {
 }
 
 /** The confidence-interval choices, narrowed to what the indicator publishes. */
-export function confidenceOptions(levels: string[]) {
+function confidenceOptions(levels: string[]) {
   return [
     { label: 'None', value: 'none' },
     ...(levels.includes('95') ? [{ label: '95%', value: '95' }] : []),

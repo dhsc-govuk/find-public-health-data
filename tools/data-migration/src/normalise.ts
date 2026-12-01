@@ -20,7 +20,7 @@ const proseColumns = new Set([
   'update_frequency_text',
 ]);
 
-export const DISPLAY_GROUPS: Record<string, readonly [string, number]> = {
+const DISPLAY_GROUPS: Record<string, readonly [string, number]> = {
   'County unchanged': ['Local authorities', 1],
   'LA unchanged': ['Local authorities', 1],
   'UA unchanged': ['Local authorities', 1],
@@ -55,7 +55,7 @@ function hasLegacyProseCols(header: readonly string[]): boolean {
  * Expands a legacy indicator_version header by replacing the three Pholio prose columns
  * (disclosure_control, caveats, notes) with the eight structured answer columns.
  */
-export function expandLegacyVersionHeader(header: string[]): string[] {
+function expandLegacyVersionHeader(header: string[]): string[] {
   const dcIdx = header.indexOf('disclosure_control');
   return [
     ...header.slice(0, dcIdx),

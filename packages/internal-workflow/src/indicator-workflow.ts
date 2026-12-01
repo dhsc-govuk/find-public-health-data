@@ -21,7 +21,7 @@ export interface IndicatorWorkflowContext {
 }
 
 /** The version's status and lock, and the status of its submission, after a step is taken. */
-export interface IndicatorWorkflowState {
+interface IndicatorWorkflowState {
   versionStatus: VersionStatus;
   submissionStatus: IndicatorSubmissionStatus;
   isLocked: boolean;

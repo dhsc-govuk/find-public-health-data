@@ -4,7 +4,6 @@ import {
   indicatorAdminDetailSchema,
   indicatorCreateErrorSchema,
   indicatorCreateIdSchema,
-  indicatorCreateResponseSchema,
   indicatorFieldSchema,
   indicatorNameSchema,
   indicatorUpdateErrorSchema,
@@ -77,14 +76,13 @@ export async function createIndicator({
     return { values, fieldErrors: toFieldErrors(submission.error, indicatorFieldSchema) };
   }
 
-  const result = await context
-    .get(apiContext)
-    .post(
-      '/api/internal/indicators',
-      { ...submission.data, teamId, id: newIndicatorId(formData) },
-      indicatorCreateResponseSchema,
-      indicatorCreateErrorSchema,
-    );
+  const result = await context.get(apiContext).post(
+    '/api/internal/indicators',
+    { ...submission.data, teamId, id: newIndicatorId(formData) },
+    // A created indicator reads the same as one fetched by id.
+    indicatorAdminDetailSchema,
+    indicatorCreateErrorSchema,
+  );
 
   if (!result.ok) {
     return { values, ...formRefusal(result.error) };

@@ -23,7 +23,7 @@ export function quintileLabel(group: number) {
   return `Quintile ${group}${group === 1 ? ' (lowest)' : group === 5 ? ' (highest)' : ''}`;
 }
 
-export function periodKey({ fromDate, toDate }: Pick<IndicatorObservation, 'fromDate' | 'toDate'>) {
+function periodKey({ fromDate, toDate }: Pick<IndicatorObservation, 'fromDate' | 'toDate'>) {
   return `${fromDate}|${toDate}`;
 }
 

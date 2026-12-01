@@ -20,7 +20,7 @@ const TERMINATE_WAIT_MILLISECONDS = 60_000;
  * The database console's `psql` sessions set this application name. They sign in as the
  * operations job's role too, but belong to a person, so they are left alone.
  */
-export const CONSOLE_APPLICATION_NAME = 'fphd-console';
+const CONSOLE_APPLICATION_NAME = 'fphd-console';
 
 /**
  * The other sessions in this database that logged in as the same role as this one, apart from

@@ -5,7 +5,7 @@ import {
 } from '@fphd/utils/control-character';
 
 /** The most characters a single-line text input takes. */
-export const SHORT_TEXT_MAX_LENGTH = 300;
+const SHORT_TEXT_MAX_LENGTH = 300;
 
 /** The most characters a textarea takes. */
 export const LONG_TEXT_MAX_LENGTH = 10_000;

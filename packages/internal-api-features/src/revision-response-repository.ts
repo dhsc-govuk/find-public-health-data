@@ -30,7 +30,7 @@ const {
 } = schema;
 
 /** One flag of the round, and whether the publisher has saved its task since. */
-export interface RevisionFlag extends ReviewerComment {
+interface RevisionFlag extends ReviewerComment {
   task: FlaggableTaskKey;
   cleared: boolean;
 }

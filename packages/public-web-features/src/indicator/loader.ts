@@ -41,7 +41,6 @@ import { ENGLAND_CODE, requestedAreaCodes, requestedAreaLevels } from './paths.t
 import { loadIndicatorTableEntries } from './table-loader.ts';
 
 export type {
-  AreaGroup,
   AreaSummary,
   IndicatorAreaData,
   IndicatorDetail,
@@ -101,10 +100,6 @@ export interface IndicatorPageData {
   /** Every area type in the area catalogue, or none when it could not be loaded. */
   catalogueGroups: Promise<string[]> | string[];
 }
-
-// Charts and tables with dozens of series are unreadable long before they are slow, so the
-// selection is capped rather than the URL trusted.
-export { MAX_SELECTED_INDICATORS } from '../selection-limits.ts';
 
 function selectedIndicatorIds(
   url: URL,

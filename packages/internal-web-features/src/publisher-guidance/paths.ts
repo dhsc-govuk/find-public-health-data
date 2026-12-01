@@ -1,4 +1,4 @@
-export const PUBLISHER_GUIDANCE_PATH = '/publish/guidance';
+const PUBLISHER_GUIDANCE_PATH = '/publish/guidance';
 
 /**
  * The id of every heading and field row on the guidance page, which the contents list and the

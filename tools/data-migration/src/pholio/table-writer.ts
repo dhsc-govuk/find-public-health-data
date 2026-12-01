@@ -12,7 +12,7 @@ import type { TABLES } from '../tables.ts';
 import { PHOLIO_EXPORT_COLUMNS } from './columns.ts';
 
 export type ExportTable = (typeof TABLES)[number];
-export type ExportValue = string | number | boolean | null | undefined;
+type ExportValue = string | number | boolean | null | undefined;
 export type ExportRow = Readonly<Record<string, ExportValue>>;
 
 function cell(value: ExportValue): string | number {

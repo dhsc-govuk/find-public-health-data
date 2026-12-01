@@ -32,13 +32,13 @@ export type IndicatorDraftGoal = Omit<
 >;
 
 /** A provider of a figure's data, and its source, null for none specific. */
-export type IndicatorDraftSource = Pick<
+type IndicatorDraftSource = Pick<
   typeof indicatorVersionSource.$inferSelect,
   'providerId' | 'sourceId'
 >;
 
 /** A data value of a version without a numerator and denominator, with its sources in order. */
-export type IndicatorDraftDataValue = Pick<
+type IndicatorDraftDataValue = Pick<
   typeof indicatorVersionDataValue.$inferSelect,
   'definition' | 'disclosureControl' | 'disclosureControlDetail'
 > & { sources: IndicatorDraftSource[] };

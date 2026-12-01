@@ -17,7 +17,7 @@ export type Baseline = Record<string, Work>;
  * absolute allowance, so a tiny baseline is not failed by a handful of extra pages or bytes.
  * Statements have none: one more statement per request is the N+1 signal this exists to catch.
  */
-export const TOLERANCES: Record<keyof Work, { ratio: number; slack: number }> = {
+const TOLERANCES: Record<keyof Work, { ratio: number; slack: number }> = {
   statements: { ratio: 1, slack: 0 },
   buffers: { ratio: 1.2, slack: 20 },
   rows: { ratio: 1.2, slack: 20 },

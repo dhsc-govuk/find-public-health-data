@@ -27,7 +27,7 @@ export class UnpreviewedApiPathError extends Error {
  * The preview path of a public API path, which the preview API answers from the indicator's
  * draft or scheduled version. Throws for any path the preview doesn't know.
  */
-export function previewApiPath(indicatorId: string, path: string): string {
+function previewApiPath(indicatorId: string, path: string): string {
   const pathname = path.split('?', 1)[0] ?? '';
   if (!PREVIEWED_PATHS.some((pattern) => pattern.test(pathname))) {
     throw new UnpreviewedApiPathError('GET', path);

@@ -1,0 +1,35 @@
+// Run with `--tsConfig tsconfig.build.json` (`pnpm check:unused`): its outDir lets knip map a
+// built package's dist/ back to src/, so the result is the same before and after a build.
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // React Router generates ./+types/* at typecheck time.
+  "ignoreUnresolved": ["^\\./\\+types/"],
+  // corepack is installed by scripts/install-corepack.sh at the catalog's version.
+  "ignoreDependencies": ["corepack"],
+  "workspaces": {
+    "apps/*-web": {
+      "entry": ["server/app.ts"],
+      // The SSR bundle inlines the features packages and imports these from the app at run time.
+      // knip's React Router plugin also reads vite.config.ts, which has no appDirectory, so it
+      // looks for app/entry.server and, finding none, expects isbot and @react-router/node.
+      "ignoreDependencies": ["csv-stringify", "uuid", "isbot", "@react-router/node"]
+    },
+    "packages/db-operations": {
+      // knip's drizzle plugin loads the config, which needs a built @fphd/config.
+      "entry": ["drizzle.config.ts"],
+      "drizzle": false
+    },
+    "packages/public-web-features": {
+      // Unused since the topic pages moved to the prototype layout, and kept for now.
+      "ignore": ["src/indicator/tables/comparison-table.tsx"]
+    },
+    "packages/logger": {
+      // pino loads pino-pretty by name as a transport target.
+      "ignoreDependencies": ["pino-pretty"]
+    },
+    "packages/ui": {
+      // Imported by the SCSS, which knip doesn't read.
+      "ignoreDependencies": ["@not-govuk/sass-base"]
+    }
+  }
+}

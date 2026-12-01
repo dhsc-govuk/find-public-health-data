@@ -46,11 +46,9 @@ export {
   resolvePublishedIndicatorId,
   searchIndicators,
 } from './indicator-repository.ts';
-export {
-  type IndicatorClassification,
-  listClassificationsForIndicator,
-  listTopicsForIndicator,
-  type TopicSummaryForIndicator,
+export type {
+  IndicatorClassification,
+  TopicSummaryForIndicator,
 } from './indicator-topic-repository.ts';
 export { escapeLike } from './like-pattern.ts';
 export { observationRangeSql, observationSegmentSql } from './observation-range-sql.ts';

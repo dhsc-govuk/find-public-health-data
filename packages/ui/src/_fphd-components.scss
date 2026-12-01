@@ -988,13 +988,6 @@ body.govuk-frontend-supported .fphd-filter-card {
   margin-bottom: 0;
 }
 
-// Chip-bearing summary rows compact to 8px vertical padding.
-.fphd-indicator-section .govuk-table td:has(.fphd-tag-list),
-.fphd-indicator-section .govuk-table td:has(.fphd-trend-tag) {
-  padding-top: 8px;
-  padding-bottom: 8px;
-}
-
 .fphd-tag {
   padding: 2px 8px 3px;
   border: 1px solid govuk-colour("black");
@@ -1534,18 +1527,7 @@ button.fphd-filter-chips__more[type="button"] {
   flex: 1;
 }
 
-.fphd-download-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: govuk-spacing(3);
-}
-
 // The indicator page runs its data content at 16px with tighter cells.
-.fphd-indicator-section > .govuk-heading-l {
-  margin-bottom: govuk-spacing(3);
-}
-
-.fphd-indicator-section .govuk-table,
 .fphd-chart-section .govuk-table,
 .fphd-compare-table {
   @include govuk-font-size($size: 16);
@@ -1553,8 +1535,6 @@ button.fphd-filter-chips__more[type="button"] {
   width: auto;
 }
 
-.fphd-indicator-section .govuk-table th,
-.fphd-indicator-section .govuk-table td,
 .fphd-chart-section .govuk-table th,
 .fphd-chart-section .govuk-table td,
 .fphd-compare-table th,
@@ -1568,23 +1548,10 @@ button.fphd-filter-chips__more[type="button"] {
   padding-bottom: 8px;
 }
 
-// The trend table's period column is plain text, not bold like other th elements.
-.fphd-indicator-section .fphd-trend-table tbody th {
-  font-weight: 400;
-}
-
 // Columns keep a minimum 135px width however few there are.
 .fphd-compare-table th,
 .fphd-compare-table td {
   min-width: 135px;
-}
-
-.fphd-indicator-section .govuk-summary-list {
-  @include govuk-font-size($size: 16);
-}
-
-.fphd-download-buttons .govuk-button {
-  margin-bottom: 17px;
 }
 
 // Option labels are bold to distinguish them from the values below.
@@ -2311,19 +2278,11 @@ $fphd-frozen-cap: calc(#{$fphd-table-region-width} * 0.4);
   }
 }
 
-.fphd-topic-pagination,
 .fphd-rug-key {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: govuk-spacing(3);
-}
-
-.fphd-topic-pagination {
-  justify-content: space-between;
-}
-
-.fphd-rug-key {
   @include govuk-font-size($size: 16);
 }
 
@@ -2509,12 +2468,6 @@ body:not(.govuk-frontend-supported) .fphd-share-link {
     vertical-align: bottom;
   }
 }
-.fphd-compare-area-list {
-  max-height: 20rem;
-  overflow-y: auto;
-  margin-top: 1rem;
-}
-
 .fphd-topic-trend-counts .govuk-list > li {
   margin-bottom: govuk-spacing(3);
 }

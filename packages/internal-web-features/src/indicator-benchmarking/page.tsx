@@ -33,7 +33,7 @@ import { ADD_INTENT, focusesItem, type ListFocus, removeIntent } from '../list-f
 
 type FieldErrors = Partial<Record<BenchmarkingPageField, string>>;
 
-export const BENCHMARKING_TITLE = 'Are there any policy goal benchmarks for this indicator?';
+const BENCHMARKING_TITLE = 'Are there any policy goal benchmarks for this indicator?';
 
 /** Every field in the order the page asks them, which the error summary follows. */
 function pageFields(goalCount: number): BenchmarkingPageField[] {

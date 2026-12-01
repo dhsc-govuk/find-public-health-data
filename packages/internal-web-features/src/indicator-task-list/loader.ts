@@ -20,11 +20,7 @@ import { setOverviewFlash } from '../indicator-overview/notifications.ts';
 import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
 import { lockedDraftRedirect } from '../locked-draft.ts';
 
-export type {
-  IndicatorTaskKey,
-  IndicatorTaskList,
-  IndicatorTaskStatus,
-} from '@fphd/internal-api-features/contract';
+export type { IndicatorTaskList } from '@fphd/internal-api-features/contract';
 
 /** Something a reviewer wrote, rendered from their Markdown, with who wrote it. */
 export interface ReviewerComment {
@@ -51,9 +47,7 @@ function commentOf({ reviewerName, notes }: ApiReviewerComment): ReviewerComment
 }
 
 /** The round's requests, with the reviewer's text rendered on the server; null with no round. */
-export function reviewerRequestsOf(
-  review: IndicatorTaskListReview | null,
-): ReviewerRequests | null {
+function reviewerRequestsOf(review: IndicatorTaskListReview | null): ReviewerRequests | null {
   if (review === null) return null;
 
   return {

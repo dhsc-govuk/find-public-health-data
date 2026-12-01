@@ -10,7 +10,7 @@ const { dataProvider, dataProviderSource } = schema;
 const namedRecordSchema = z.object({ id: z.uuidv7(), name: z.string().trim().min(1) });
 
 /** A data provider as the core data file states it, with the sources it offers. */
-export const dataProviderRecordSchema = namedRecordSchema.extend({
+const dataProviderRecordSchema = namedRecordSchema.extend({
   sources: z.array(namedRecordSchema),
 });
 

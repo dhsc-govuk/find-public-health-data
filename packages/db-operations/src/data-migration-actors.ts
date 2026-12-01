@@ -8,7 +8,7 @@ const { IMPORTED_INDICATOR_TEAM_ID, SYSTEM_USER_IDS } = schema;
  * as the PHOLIO migration user. A row the migration wrote is one that user wrote, so the checks
  * for publisher work compare the live tables' writers with this id.
  */
-export const PACKAGE_ACTOR = 'pholio-migration';
+const PACKAGE_ACTOR = 'pholio-migration';
 export const MIGRATION_USER_ID = SYSTEM_USER_IDS.pholioMigration;
 
 /** The columns naming a row's writer: the package's text, and a user id in the table. */

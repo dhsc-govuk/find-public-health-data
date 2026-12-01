@@ -8,7 +8,7 @@ import {
   comparisonRows,
   filterObservations,
 } from './data.ts';
-import type { IndicatorObservation, IndicatorPageDetail, SelectedIndicator } from './loader.ts';
+import type { IndicatorPageDetail, SelectedIndicator } from './loader.ts';
 
 export const AREA_COMPARISON_GROUPS = new Set([
   'Local authorities',
@@ -418,15 +418,6 @@ export function areaComparisonBarColour(
       }
     : { Better: '#8ED973', Similar: '#FFC000', Worse: '#C00000' };
   return colours[label] ?? '#b1b4b6';
-}
-
-export function observationComparisonLabel(
-  observation: IndicatorObservation | undefined,
-  benchmark: number | null,
-  detail: SelectedIndicator['detail'],
-  confidence: '95' | '99.8' = '95',
-) {
-  return benchmarkJudgementLabel(benchmarkJudgement(observation, benchmark, detail, confidence));
 }
 
 export function benchmarkJudgementLabel(judgement: BenchmarkJudgement) {

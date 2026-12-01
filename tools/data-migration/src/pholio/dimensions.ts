@@ -41,7 +41,7 @@ interface DimTypeCorrection {
   classification_scheme?: string;
 }
 
-export const DIM_TYPE_CORRECTIONS: ReadonlyMap<number, DimTypeCorrection> = new Map([
+const DIM_TYPE_CORRECTIONS: ReadonlyMap<number, DimTypeCorrection> = new Map([
   // Ethnicity classification_scheme fixes
   [15, { classification_scheme: 'binary' }],
   [4, { classification_scheme: 'ONS-7cat' }],

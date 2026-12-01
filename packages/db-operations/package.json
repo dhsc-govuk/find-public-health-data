@@ -34,7 +34,6 @@
   "scripts": {
     "build": "tsc --project tsconfig.build.json",
     "db:generate": "drizzle-kit generate",
-    "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "typecheck": "tsc --noEmit"
   },

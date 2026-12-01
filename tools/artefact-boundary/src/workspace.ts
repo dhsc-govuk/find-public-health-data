@@ -22,7 +22,7 @@ export type WorkspaceDir = {
  * on one of them would read as third-party and be skipped — a false negative in the one check that
  * must not have any.
  */
-export async function readWorkspaceDirs(repoRoot: string): Promise<WorkspaceDir[]> {
+async function readWorkspaceDirs(repoRoot: string): Promise<WorkspaceDir[]> {
   const file = path.join(repoRoot, 'pnpm-workspace.yaml');
   return parseWorkspaceDirs(await readFile(file, 'utf8'), file);
 }

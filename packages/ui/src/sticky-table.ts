@@ -1,5 +1,5 @@
 /** The gap kept between the top of the window and a pinned scrollbar. */
-export const STICKY_GAP = 6;
+const STICKY_GAP = 6;
 
 /** The custom scrollbar's thumb: never narrower than 30px, placed in proportion to the scroll. */
 export function thumbGeometry({

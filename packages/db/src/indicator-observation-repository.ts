@@ -12,7 +12,7 @@ import { isoDurationSql } from './age-span-sql.ts';
 import type { DatabaseReader } from './client.ts';
 import type { ViewSet } from './schema/index.ts';
 
-export interface ObservationDimensionValue {
+interface ObservationDimensionValue {
   type: string;
   value: string;
   dimensionClass: string;

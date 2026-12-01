@@ -186,12 +186,12 @@ export interface IndicatorDataValue {
   disclosureControl: string | null;
 }
 
-export interface IndicatorAreaType {
+interface IndicatorAreaType {
   name: string;
   areaCount: number;
 }
 
-export interface IndicatorTopic {
+interface IndicatorTopic {
   slug: string;
   title: string;
   subtopics?: { slug: string; title: string }[];
@@ -290,7 +290,7 @@ export function completeIndicatorDetail({
     : { ...detail, valueType, polarity };
 }
 
-export interface IndicatorUpdateSummary {
+interface IndicatorUpdateSummary {
   publishedAt: string;
   summary: string;
 }
@@ -614,7 +614,6 @@ export {
   getIndicatorObservationsForAreas,
   type IndicatorAreaData,
   type IndicatorObservation,
-  type ObservationDimensionValue,
 } from './indicator-observation-repository.ts';
 
 export interface ObservationRangePeriod {

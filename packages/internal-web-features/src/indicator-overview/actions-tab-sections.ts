@@ -16,13 +16,13 @@ import {
 } from '../publish-paths.ts';
 import { indicatorAssignReviewersPath, indicatorPublicationDatePath } from './paths.ts';
 
-export interface ActionLink {
+interface ActionLink {
   href: string;
   label: string;
 }
 
 /** A button: a link styled as one, or a form that posts to `href` when it changes something. */
-export interface ActionButton extends ActionLink {
+interface ActionButton extends ActionLink {
   posts?: true;
 }
 

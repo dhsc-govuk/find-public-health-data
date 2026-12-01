@@ -9,7 +9,7 @@ import { callsScan } from './scans.ts';
  * once. Resource routes need no entry; one that has an entry, such as a redirect worth a journey
  * test, exempts its spec from scanning.
  */
-export const PAGE_SPECS: Readonly<Record<string, string>> = {
+const PAGE_SPECS: Readonly<Record<string, string>> = {
   '/': 'home.spec.ts',
   '/sign-in': 'sign-in.spec.ts',
   '/access-denied': 'access-denied.spec.ts',
