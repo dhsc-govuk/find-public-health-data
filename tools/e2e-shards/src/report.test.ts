@@ -69,6 +69,27 @@ describe('timingsFromReports', () => {
     expect(timings).toEqual({ 'internal/b.spec.ts': 0.5, 'public/a.spec.ts': 2 });
   });
 
+  it('takes the median of a file found in the reports of several runs', () => {
+    const run = (...durations: number[]) =>
+      report(fileSuite('public/a.spec.ts', [spec('1', 'public/a.spec.ts', durations)]));
+
+    expect(timingsFromReports([run(1000), run(5000, 1000), run(2000)])).toEqual({
+      'public/a.spec.ts': 2,
+    });
+    expect(timingsFromReports([run(1000), run(3000, 1000), run(2000), run(9000)])).toEqual({
+      'public/a.spec.ts': 3,
+    });
+  });
+
+  it('leaves a report that only listed a file out of its median', () => {
+    const run = (...durations: number[]) =>
+      report(fileSuite('public/a.spec.ts', [spec('1', 'public/a.spec.ts', durations)]));
+
+    expect(timingsFromReports([run(), run(3000), run(), run(5000)])).toEqual({
+      'public/a.spec.ts': 4,
+    });
+  });
+
   it('leaves out setup files, which every shard runs in full', () => {
     const timings = timingsFromReports([
       report(

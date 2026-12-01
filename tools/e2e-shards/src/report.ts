@@ -1,6 +1,6 @@
 import type { JSONReport, JSONReportSuite } from '@playwright/test/reporter';
 
-import type { Timings } from './pack.ts';
+import { median, type Timings } from './pack.ts';
 
 /** One test in a Playwright JSON report, under the spec file Playwright loaded it from. */
 export type ReportedTest = {
@@ -36,23 +36,41 @@ function testsUnder(suite: JSONReportSuite, file: string): ReportedTest[] {
 }
 
 /**
- * Each spec file's total test time across the reports, to the nearest tenth of a second. Several
- * reports are added together, so the reports from every shard of one run make one set of
- * timings. Files whose tests took no time, such as those only listed, are left out, and so are
- * setup files (`*.setup.ts`): every shard runs its setup projects in full, so they are never
- * divided between shards, and adding up each shard's run of them would count them several times.
+ * Each spec file's test time, to the nearest tenth of a second. Within one report a file's time is
+ * the total of its tests. A file found in several reports, as when the reports come from several CI
+ * runs, takes the median of its totals. Every CI job runs on its own runner, and runners differ
+ * enough in speed that one run's timings make a file look heavier or lighter than it is. The shards
+ * of one run never share a file, so their reports together still give each file one total. Files
+ * whose tests took no time, such as those only listed, are left out, and so are setup files
+ * (`*.setup.ts`): every shard runs its setup projects in full, so they are never divided between
+ * shards, and adding up each shard's run of them would count them several times.
  */
 export function timingsFromReports(reports: readonly JSONReport[]): Timings {
-  const totals = new Map<string, number>();
-  for (const test of reports.flatMap(reportedTests).filter((test) => !isSetupFile(test.file))) {
-    totals.set(test.file, (totals.get(test.file) ?? 0) + test.seconds);
+  const totalsByFile = new Map<string, number[]>();
+  for (const report of reports) {
+    for (const [file, seconds] of fileTotals(report)) {
+      totalsByFile.set(file, [...(totalsByFile.get(file) ?? []), seconds]);
+    }
   }
   return Object.fromEntries(
-    [...totals]
-      .map(([file, seconds]) => [file, Math.round(seconds * 10) / 10] as const)
-      .filter(([, seconds]) => seconds > 0)
+    [...totalsByFile]
+      .map(([file, totals]) => [file, Math.round((median(totals) ?? 0) * 10) / 10] as const)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   );
+}
+
+/**
+ * The total test time of each spec file in one report, leaving out setup files and files whose tests
+ * took no time, so a report that only listed a file doesn't pull its median down.
+ */
+function fileTotals(report: JSONReport): [string, number][] {
+  const totals = reportedTests(report)
+    .filter((test) => !isSetupFile(test.file))
+    .reduce(
+      (sums, test) => sums.set(test.file, (sums.get(test.file) ?? 0) + test.seconds),
+      new Map<string, number>(),
+    );
+  return [...totals].filter(([, seconds]) => seconds > 0);
 }
 
 function isSetupFile(file: string): boolean {

@@ -200,19 +200,29 @@ Each tier is its own CI job, so the jobs run `pnpm test:unit`, `pnpm test:integr
   exactly one shard and each shard runs the files the timings give it. Four shards finish about when
   the publishing entry does, so more would only cost runner time; add one when the shards outgrow
   it.
-- The timings are relative, so they can come from any machine. The committed ones are from a local
-  run of the whole suite with two workers, as each CI shard has. Refresh them when spec files are
-  added or slow down, from a local run against a running stack, with the URL variables the e2e notes
-  below give:
+- The timings are relative, so they can come from any machine. The committed ones are the median of
+  each file's time over ten CI runs. Each shard job runs on its own runner, and in some jobs the
+  same tests took about 45% longer than in others, so one run's timings can make the files of one
+  shard look heavier than they are. Refresh them when spec files are added or slow down, from
+  several CI runs: download every shard's `test-timings-shard-<n>` artifact (kept for 7 days) from
+  runs in which every shard passed, and pass all their `test-timings.json` files to
+  `pnpm test:e2e:timings`. A file timed in several runs takes its median time, and files no longer
+  in `e2e/tests` are left out. A shard that fails uploads no timings, so leave out a run in which
+  any shard failed:
+
+  ```sh
+  gh run download <run id> --pattern 'test-timings-shard-*' --dir <dir>/<run id>
+  pnpm test:e2e:timings <dir>/*/test-timings-shard-*/test-timings.json
+  ```
+
+  A local run of the whole suite against a running stack, with two workers as each CI shard has and
+  the URL variables the e2e notes below give, also works, though it times every file on one machine
+  that isn't a CI runner:
 
   ```sh
   PLAYWRIGHT_JSON_OUTPUT_FILE=$PWD/e2e/test-timings.json pnpm test:e2e --workers=2 --reporter=json
   pnpm test:e2e:timings e2e/test-timings.json
   ```
-
-  or from one CI run, by downloading every shard's `test-timings-shard-<n>` artifact (kept for 7
-  days) and passing all four of their `test-timings.json` files to `pnpm test:e2e:timings`. A shard
-  that fails uploads no timings, so use a run in which every shard passed.
 
 Both tiers are one root Vitest run over the projects declared in `vitest.config.ts`, globbed from
 `apps/*`, `packages/*` and `tools/*`. Packages declare no test scripts of their own, so a new
