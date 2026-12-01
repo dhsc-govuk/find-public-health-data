@@ -144,8 +144,8 @@ jobs:
   # by measured run time: e2e/shard-by-time.ts packs whole spec files by the times in
   # e2e/shard-timings.json, and `pnpm check:e2e-shards` in the route coverage job checks that the
   # shards run every test once. A new spec counts as a file of median time until the timings are
-  # refreshed with `pnpm test:e2e:timings`, from a local JSON report or from every shard's
-  # test-timings artifact (README, "Continuous integration"). Four shards finish about when the
+  # refreshed with `pnpm test:e2e:timings`, from the test-timings artifacts of several CI runs
+  # (README, "Continuous integration"). Four shards finish about when the
   # publishing entry does; more would cost runner time without shortening the run. The publishing
   # entry runs the publishing project on a stack of its own, because publishing an indicator changes
   # data the other specs read, and because the test can wait up to 2 minutes 20 seconds for its
