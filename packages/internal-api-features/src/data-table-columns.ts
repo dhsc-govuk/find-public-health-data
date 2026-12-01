@@ -31,7 +31,7 @@ const REQUIRED_COLUMNS: readonly DataTableColumn[] = [
 ];
 
 /** Where each column is in a row, for the columns the table has. */
-export type ColumnPositions = Partial<Record<DataTableColumn, number>>;
+type ColumnPositions = Partial<Record<DataTableColumn, number>>;
 
 /** The headings as rows are read against them. */
 export interface Header {

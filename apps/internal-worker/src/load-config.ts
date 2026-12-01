@@ -68,5 +68,3 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     },
   } as const;
 }
-
-export type Config = ReturnType<typeof loadConfig>;

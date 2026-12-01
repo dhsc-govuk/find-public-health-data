@@ -21,7 +21,7 @@ type Stored = ReceivedDataTable | { ok: 'error'; error: unknown };
 
 const FIELD = 'dataTable';
 
-export class DataTableTooLargeError extends Error {
+class DataTableTooLargeError extends Error {
   constructor() {
     super('The data table is larger than the most accepted');
     this.name = 'DataTableTooLargeError';

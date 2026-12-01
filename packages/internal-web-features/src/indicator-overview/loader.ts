@@ -28,7 +28,6 @@ import { overviewReviewerNotes } from './overview-reviewer-notes.ts';
 
 export type {
   IndicatorAdminDetail,
-  ListedReviewerNote,
   NotesForReviewers,
   ReviewerNote,
 } from '@fphd/internal-api-features/contract';

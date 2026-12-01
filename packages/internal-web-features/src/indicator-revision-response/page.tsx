@@ -3,7 +3,7 @@ import { ErrorMessage, Label, Markdown, type MarkdownHtml } from '@fphd/ui';
 import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
 import { REVISION_RESPONSE_FIELD, type RevisionResponseField } from './field.ts';
 
-export const REVISION_RESPONSE_TITLE = 'Response to revisions or clarifications';
+const REVISION_RESPONSE_TITLE = 'Response to revisions or clarifications';
 
 // The ids the house components give a field, so the error summary links to it.
 const INPUT_ID = `${REVISION_RESPONSE_FIELD}-input`;

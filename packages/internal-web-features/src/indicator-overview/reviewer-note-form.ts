@@ -32,7 +32,7 @@ export const NOTE_CHANGED =
   'This note has changed since you opened it. Check it, then edit it again.';
 
 /** The notes form: its text, and the note and version it edits, both empty when adding. */
-export interface ReviewerNoteValues {
+interface ReviewerNoteValues {
   reviewerNote: string;
   noteId: string;
   version: string;

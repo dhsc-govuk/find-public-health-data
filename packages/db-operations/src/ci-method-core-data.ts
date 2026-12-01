@@ -9,7 +9,7 @@ import { summarizeUpsert, type UpsertSummary } from './topic-import.ts';
 const { ciMethod } = schema;
 
 /** A confidence interval method as the core data file states it, under the service's names. */
-export const ciMethodRecordSchema = z.object({
+const ciMethodRecordSchema = z.object({
   id: z.uuidv7(),
   name: z.string().min(1),
   kind: z.enum(CI_METHOD_KINDS),

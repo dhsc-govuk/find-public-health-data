@@ -4,7 +4,7 @@ import { DATA_MIGRATION_NULL } from '@fphd/db-operations/data-migration-contract
 import { type ExportRow, TableWriter } from './pholio/table-writer.ts';
 import { TABLES } from './tables.ts';
 
-export const sourceTimestamp = '2020-01-01T00:00:00.000Z';
+const sourceTimestamp = '2020-01-01T00:00:00.000Z';
 export const sourceConfirmation = '2020-01-02T00:00:00.000Z';
 
 /** A small SQL-export fixture with the recorded B counts accounted for by explicit exclusions. */

@@ -49,7 +49,7 @@ export interface HistorySubmissionRecord {
   responses: HistoryResponseRecord[];
 }
 
-export interface HistoryAssignmentRecord {
+interface HistoryAssignmentRecord {
   at: string;
   by: string;
   reviewers: string[];
@@ -63,7 +63,7 @@ export interface HistorySchedulingRecord {
 }
 
 /** A publisher opening a draft of the live indicator to update it. */
-export interface HistoryUpdateRecord {
+interface HistoryUpdateRecord {
   at: string;
   by: string;
 }

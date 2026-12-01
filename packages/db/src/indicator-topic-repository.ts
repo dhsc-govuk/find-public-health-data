@@ -15,15 +15,6 @@ export interface IndicatorClassification {
   name: string;
 }
 
-/** The topics a published indicator belongs to, ordered by title. */
-export async function listTopicsForIndicator(
-  db: DatabaseReader,
-  views: ViewSet,
-  indicatorId: string,
-): Promise<TopicSummaryForIndicator[]> {
-  return (await listTopicsForIndicators(db, views, [indicatorId])).get(indicatorId) ?? [];
-}
-
 export async function listTopicsForIndicators(
   db: DatabaseReader,
   views: ViewSet,
@@ -71,15 +62,6 @@ export async function listTopicsForIndicators(
     byIndicator.set(row.indicatorId, topics);
   }
   return new Map([...byIndicator].map(([id, topics]) => [id, [...topics.values()]]));
-}
-
-/** A published indicator's classifications, grouped ready for the summary table. */
-export async function listClassificationsForIndicator(
-  db: DatabaseReader,
-  views: ViewSet,
-  indicatorId: string,
-): Promise<IndicatorClassification[]> {
-  return (await listClassificationsForIndicators(db, views, [indicatorId])).get(indicatorId) ?? [];
 }
 
 export async function listClassificationsForIndicators(

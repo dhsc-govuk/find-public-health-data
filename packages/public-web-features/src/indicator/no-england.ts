@@ -7,7 +7,7 @@ import { ENGLAND_CODE, requestedAreaCodes, requestedAreaLevels } from './paths.t
  * The geography levels an indicator page opens on, in order of preference, when the indicator has
  * no England value and nothing is chosen. Each holds few enough areas to show them all.
  */
-export const NO_ENGLAND_LEVELS = ['Statistical regions', 'NHS regions'] as const;
+const NO_ENGLAND_LEVELS = ['Statistical regions', 'NHS regions'] as const;
 
 /** What the Indicator and Inequalities tabs say when there is no England value and nothing else to show. */
 export const NO_ENGLAND_MESSAGE =

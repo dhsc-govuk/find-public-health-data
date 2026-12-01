@@ -46,6 +46,17 @@ jobs:
       - uses: ./.github/actions/setup-workspace
       - run: pnpm typecheck
 
+  unused:
+    name: Unused code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm check:unused
+
   unit:
     name: Unit tests
     runs-on: ubuntu-24.04
@@ -877,6 +888,7 @@ jobs:
       [
         lint,
         typecheck,
+        unused,
         unit,
         integration,
         e2e,

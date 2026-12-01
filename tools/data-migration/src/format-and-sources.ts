@@ -14,7 +14,7 @@ export interface FingertipsDisclosureControl {
 }
 
 /** One figure of the service's calculation, with the source Fingertips names for it. */
-export interface FigureColumns {
+interface FigureColumns {
   definition: string | null;
   disclosureControl: string | null;
   disclosureControlDetail: string | null;

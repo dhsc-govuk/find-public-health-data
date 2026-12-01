@@ -24,7 +24,7 @@ export function fakeUserAccess(user: FakeUser): string {
   return roles.map((role) => `${role}.`).join(' ');
 }
 
-export interface SignInSession {
+interface SignInSession {
   readonly roles: readonly string[];
   readonly subject: string;
 }

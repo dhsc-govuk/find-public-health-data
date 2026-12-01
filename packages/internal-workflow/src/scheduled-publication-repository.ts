@@ -16,7 +16,7 @@ const { indicator, indicatorVersion, isScheduled, SYSTEM_USER_IDS } = schema;
  * The actor that scheduled publication records on its audit entries. It is the Scheduled
  * publication system user, and has no request id because publication does not run in a request.
  */
-export const SCHEDULED_PUBLICATION: Actor = {
+const SCHEDULED_PUBLICATION: Actor = {
   userId: SYSTEM_USER_IDS.scheduledPublication,
   requestId: null,
 };

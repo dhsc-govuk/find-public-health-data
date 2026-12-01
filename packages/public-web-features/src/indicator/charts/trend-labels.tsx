@@ -3,7 +3,7 @@ import { axisColour, gridColour, seriesColours } from './chart-elements.tsx';
 
 export const lineColour = (index: number) =>
   seriesColours[index % seriesColours.length] ?? axisColour;
-export const labelColours = ['#12436d', '#17665f', '#801650', '#9b3714', '#3d3d3d', '#69479e'];
+const labelColours = ['#12436d', '#17665f', '#801650', '#9b3714', '#3d3d3d', '#69479e'];
 
 export function declutterLabels<T extends { pointY: number }>(
   labels: T[],

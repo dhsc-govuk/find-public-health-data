@@ -154,7 +154,7 @@ const NOTES_FOR_REVIEWERS_FIELDS = [
 type NotesForReviewersField = (typeof NOTES_FOR_REVIEWERS_FIELDS)[number];
 
 /** The columns the notes for reviewers come from, with the version's id to show it exists. */
-export type NotesForReviewersVersion = Pick<IndicatorDraftVersion, 'id' | NotesForReviewersField>;
+type NotesForReviewersVersion = Pick<IndicatorDraftVersion, 'id' | NotesForReviewersField>;
 
 /** Who may read an indicator's notes for reviewers, and the version they come from. */
 export interface IndicatorNotesForReviewersRow {

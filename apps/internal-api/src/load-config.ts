@@ -76,5 +76,3 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     storage: resolveStorage(parsed.APP_ENV, parsed),
   } as const;
 }
-
-export type Config = ReturnType<typeof loadConfig>;

@@ -47,7 +47,6 @@
     "uuid": "catalog:"
   },
   "devDependencies": {
-    "@azure/storage-blob": "catalog:",
     "@fphd/express": "workspace:*",
     "@fphd/internal-read-models": "workspace:*",
     "@fphd/logger": "workspace:*",

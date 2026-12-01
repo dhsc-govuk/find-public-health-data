@@ -288,7 +288,7 @@ export type PublishingDecision = Exclude<UpdateDecision, 'request_revisions'>;
  * actor and approved for publishing. A publish decision approves it outright. IMRG review sends
  * it to the IMRG reviewer, who approves it.
  */
-export async function approvedUpdate(
+async function approvedUpdate(
   db: Database,
   name: string,
   decision: PublishingDecision,

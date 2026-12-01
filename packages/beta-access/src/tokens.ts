@@ -8,7 +8,7 @@ const AUDIENCES = {
   access: 'fphd-private-beta-access',
 } as const;
 
-export type TokenPurpose = keyof typeof AUDIENCES;
+type TokenPurpose = keyof typeof AUDIENCES;
 
 export interface TokenSigner {
   sign(purpose: TokenPurpose, email: string, issuedAt: Date, expiresAt: Date): Promise<string>;

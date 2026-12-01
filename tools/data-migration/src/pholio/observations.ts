@@ -208,7 +208,7 @@ function sentinelCodes(c: CdsRow): number {
   return (c.SexID === -1 ? 1 : 0) + (c.AgeID === -1 ? 1 : 0) + (c.YearRange === -1 ? 1 : 0);
 }
 
-export function resolveDuplicateGroup(
+function resolveDuplicateGroup(
   rows: readonly CdsRow[],
   supersededSentinelIndicators: ReadonlySet<number>,
   groupings?: ObservationGroupings,

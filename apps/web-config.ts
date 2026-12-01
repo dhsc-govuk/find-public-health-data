@@ -3,16 +3,10 @@ import { reactRouter } from '@react-router/dev/vite';
 import type { UserConfig } from 'vite';
 
 interface WebViteConfigOptions {
-  apiPort: number;
   hmrPort: number;
-  webPort: number;
 }
 
-export function createWebViteConfig({
-  apiPort,
-  hmrPort,
-  webPort,
-}: WebViteConfigOptions): UserConfig {
+export function createWebViteConfig({ hmrPort }: WebViteConfigOptions): UserConfig {
   return {
     css: {
       preprocessorOptions: {
@@ -33,11 +27,6 @@ export function createWebViteConfig({
     server: {
       hmr: {
         port: hmrPort,
-      },
-      port: webPort,
-      strictPort: true,
-      proxy: {
-        '/api': `http://localhost:${apiPort}`,
       },
     },
     build: {

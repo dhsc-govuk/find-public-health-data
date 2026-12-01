@@ -17,7 +17,7 @@ function anotherLinkPath(returnTo: string): string {
   return `${PRIVATE_BETA_PATH}?${new URLSearchParams({ returnTo: encodeReturnTo(returnTo) })}`;
 }
 
-export function PrivateBetaEndedPage() {
+function PrivateBetaEndedPage() {
   return (
     <>
       <DocumentTitle hasErrors={false} pageTitle="The private beta has ended" />
@@ -30,7 +30,7 @@ export function PrivateBetaEndedPage() {
   );
 }
 
-export function CheckEmailPage({
+function CheckEmailPage({
   email,
   link,
   returnTo,
@@ -61,7 +61,7 @@ export function CheckEmailPage({
   );
 }
 
-export function RequestLinkPage({
+function RequestLinkPage({
   email = '',
   error,
   linkRejected,

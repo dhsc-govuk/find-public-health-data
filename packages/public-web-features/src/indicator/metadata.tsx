@@ -13,19 +13,6 @@ import { dataValueTitle, rollingTimePeriodsText } from './metadata-data.ts';
 import { dataPlaceholder, isPreview, isUnanswered, NOT_ENTERED_YET } from './placeholders.ts';
 import { TrendTag } from './trend-tag.tsx';
 
-export function DefinitionBlock({ title, text }: { title: string; text: string | null }) {
-  if (!text) {
-    return null;
-  }
-
-  return (
-    <>
-      <h4 className="govuk-heading-s">{title}</h4>
-      <p className="govuk-body fphd-metadata-text">{text}</p>
-    </>
-  );
-}
-
 /** The indicator's definition, in its own column below the page heading. */
 export function IndicatorDefinition({ text }: { text: string | null }) {
   if (!text) {

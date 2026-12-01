@@ -205,7 +205,7 @@ export function DataTableProblemsPage({
   );
 }
 
-export const CHECK_HEADING = 'Check the indicator data table';
+const CHECK_HEADING = 'Check the indicator data table';
 
 /**
  * Links for the pages Pagination displays: the first, the last, and those next to the current

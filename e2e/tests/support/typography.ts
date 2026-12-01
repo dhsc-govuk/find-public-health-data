@@ -5,7 +5,7 @@ import { expect, type Page } from '@playwright/test';
  * than once on a page, as "Provide details" does, yields one entry per element rather than one
  * for the first, so a change to any of them is visible.
  */
-export function questionStyles(page: Page, texts: string[]): Promise<[string, string][]> {
+function questionStyles(page: Page, texts: string[]): Promise<[string, string][]> {
   return page.evaluate(
     (list) =>
       list.flatMap((text) => {
@@ -25,9 +25,6 @@ export function questionStyles(page: Page, texts: string[]): Promise<[string, st
 
 /** A question the page asks, sized to match the others it asks. */
 export const QUESTION = '24px 700';
-
-/** The one question a page asks, which is its heading too, so it takes the page heading's size. */
-export const PAGE_QUESTION = '48px 700';
 
 /** A question asked inside another's answer, smaller than the one it sits under. */
 export const SUB_QUESTION = '19px 700';

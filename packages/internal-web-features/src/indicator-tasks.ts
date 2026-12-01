@@ -41,7 +41,7 @@ function task(key: IndicatorTaskKey, path: TaskRow['path'] = sectionPath(key)): 
  * Every task a publisher completes, grouped as the publishing journey asks for them, which the
  * task list and the reviewer's revisions page both follow.
  */
-export const TASK_GROUPS: readonly TaskGroup[] = [
+const TASK_GROUPS: readonly TaskGroup[] = [
   {
     id: 'data',
     title: 'Data',

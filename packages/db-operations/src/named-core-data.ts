@@ -8,7 +8,7 @@ import { summarizeUpsert, type UpsertSummary } from './topic-import.ts';
 const { comparatorMethod } = schema;
 
 /** An entry of a list a publisher chooses from, as its core data file states it. */
-export const namedRecordSchema = z.object({ id: z.uuidv7(), name: z.string().trim().min(1) });
+const namedRecordSchema = z.object({ id: z.uuidv7(), name: z.string().trim().min(1) });
 
 export type NamedRecord = z.infer<typeof namedRecordSchema>;
 

@@ -314,9 +314,6 @@ export const indicatorFieldSchema = z.enum(['name']);
 
 export const indicatorFieldErrorsSchema = z.partialRecord(indicatorFieldSchema, z.string());
 
-/** A created or renamed indicator reads the same as one fetched by id. */
-export const indicatorCreateResponseSchema = indicatorAdminDetailSchema;
-
 /**
  * The 400 and 409 answers. A missing or malformed team or id names no field: the name page never
  * asks for one. `id_taken` means another indicator has the id, and the request is not a repeat of
@@ -364,7 +361,6 @@ export type IndicatorName = z.infer<typeof indicatorNameSchema>;
 export type IndicatorTeam = z.infer<typeof indicatorTeamSchema>;
 export type IndicatorField = z.infer<typeof indicatorFieldSchema>;
 export type IndicatorFieldErrors = z.infer<typeof indicatorFieldErrorsSchema>;
-export type IndicatorCreateResponse = z.infer<typeof indicatorCreateResponseSchema>;
 export type IndicatorCreateError = z.infer<typeof indicatorCreateErrorSchema>;
 export type IndicatorUpdateError = z.infer<typeof indicatorUpdateErrorSchema>;
 
