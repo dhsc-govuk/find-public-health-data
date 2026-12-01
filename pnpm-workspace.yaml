@@ -14,6 +14,9 @@ minimumReleaseAgeStrict: true
 minimumReleaseAgeExclude:
   - "@not-govuk/*"
   - "@react-foundry/*"
+  # GHSA-ghv9-86vm-4v8m cross-spawn <7.1.0 command injection on Windows (critical). Reached through
+  # cross-env. Remove once 7.1.2 is older than the window (after 2026-12-02 04:00 UTC).
+  - cross-spawn@7.1.2
 
 overrides:
   # GHSA-67mh-4wv8-2f99 esbuild <=0.24.2 dev server answers any origin. Transitive via
