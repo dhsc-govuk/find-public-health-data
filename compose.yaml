@@ -42,6 +42,20 @@ services:
       timeout: 5s
       retries: 5
 
+  # internal-web's session store, as Azure Managed Redis is when deployed. No profile, so it
+  # starts with internal-web, which connects to it at start-up.
+  redis:
+    image: redis:7.4
+    container_name: fphd-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   # Blob Storage emulator; its version is pinned with @azure/storage-blob in pnpm-workspace.yaml.
   azurite:
     image: mcr.microsoft.com/azure-storage/azurite:3.37.0
@@ -116,6 +130,9 @@ services:
       - "3001:3001"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    depends_on:
+      redis:
+        condition: service_healthy
     healthcheck:
       test:
         [

@@ -27,6 +27,9 @@ services:
   azurite:
     healthcheck: *start-quickly
 
+  redis:
+    healthcheck: *start-quickly
+
   public-web:
     image: fphd-ci/public-web:ci
     build: !reset null
