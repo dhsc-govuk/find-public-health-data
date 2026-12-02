@@ -197,6 +197,33 @@ describe('internal application routes', () => {
     expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
   });
 
+  it("keeps a signed-in person's navigation on an error page", async () => {
+    const Routes = createRoutesStub([
+      {
+        id: 'root',
+        path: '/',
+        Component: InternalApp,
+        ErrorBoundary,
+        loader: () => publisher,
+        children: [
+          {
+            path: 'dashboard/indicators/:id',
+            Component: ManageDataPage,
+            loader: () => {
+              throw new Response('Not Found', { status: 404 });
+            },
+          },
+        ],
+      },
+    ]);
+
+    render(<Routes initialEntries={['/dashboard/indicators/not-an-id']} />);
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Account' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+  });
+
   it('shows the environment banner from the root loader', async () => {
     const Routes = createRoutesStub([
       {
