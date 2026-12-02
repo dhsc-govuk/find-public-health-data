@@ -1014,7 +1014,7 @@ test("names an indicator with a long slug by its number in the page's lookups", 
   });
   await openIndicatorPage(
     page,
-    '/indicator/the-percentage-of-people-resident-in-the-area-living-in-each-national-deprivation-quintile',
+    '/indicator/older-people-in-poverty-income-deprivation-affecting-older-people-index-idaopi-aged-60-and-over',
   );
 
   await filterCard(page, 'Geographies')
@@ -1034,7 +1034,7 @@ test("names an indicator with a long slug by its number in the page's lookups", 
   );
   for (const lookup of lookups) {
     if (lookup.searchParams.has('indicator')) {
-      expect(lookup.searchParams.get('indicator')).toBe('90851');
+      expect(lookup.searchParams.get('indicator')).toBe('93279');
     }
   }
   expect(
@@ -1111,8 +1111,12 @@ test('keeps the neighbours error visible when highlights change until missing ne
 test('serves an indicator without an update frequency on its page and in downloads', async ({
   page,
 }) => {
-  const name = 'Emergency admissions for gastroenteritis (0 to 4 years)';
-  await openIndicatorPage(page, '/indicator/emergency-admissions-for-gastroenteritis-0-to-4-years');
+  const name =
+    'Older people in poverty: Income Deprivation Affecting Older People Index (IDAOPI) (aged 60 and over)';
+  await openIndicatorPage(
+    page,
+    '/indicator/older-people-in-poverty-income-deprivation-affecting-older-people-index-idaopi-aged-60-and-over',
+  );
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
   await expect(page.getByRole('term').filter({ hasText: /^Update frequency$/ })).toHaveCount(0);
   await expect(page.getByRole('table', { name: /^Table:/ })).toContainText('England');
@@ -1129,9 +1133,11 @@ test('serves an indicator without an update frequency on its page and in downloa
   expect(all.text).toContain(name);
   expect(all.text).toContain(',England,England,');
   const metadata = await downloadFrom(page, 'Download metadata about this indicator (TXT)', 'link');
-  expect(metadata.filename).toBe('94194-metadata.txt');
+  expect(metadata.filename).toBe('93279-metadata.txt');
   expect(metadata.text).toContain(`Indicator: ${name}`);
-  expect(metadata.text).toContain('Definition: Crude rate of emergency admissions');
+  expect(metadata.text).toContain(
+    'Definition: The Income Deprivation Affecting Older People Index (IDAOPI)',
+  );
   expect(metadata.text).not.toContain('Update frequency:');
   expect(metadata.text).toContain('Time periods: Financial years (1 April to 31 March)');
 
@@ -1196,9 +1202,9 @@ for (const [path, trend] of [
     await expect(answerTo(page, 'Trend (last 5 periods)')).toHaveText(trend);
   });
 
-// Air pollution is seeded with values for areas but none for England.
-const NO_ENGLAND_PATH =
-  '/indicator/air-pollution-estimated-fraction-of-mortality-attributable-to-particulate-air-pollution';
+// Inequality in healthy life expectancy has values for statistical regions and upper-tier
+// councils, but none for England.
+const NO_ENGLAND_PATH = '/indicator/inequality-in-healthy-life-expectancy-at-birth';
 
 test('opens an indicator with no England value on its statistical regions, with data and a download that has rows', async ({
   page,
@@ -1213,7 +1219,7 @@ test('opens an indicator with no England value on its statistical regions, with 
   await expect(panel.getByRole('table', { name: /^Table:/ })).toContainText('North East');
   await expect(panel.getByRole('checkbox', { name: 'England', exact: true })).toHaveCount(0);
 
-  await expect(answerTo(page, 'Period covered')).toHaveText('2018 to 2024');
+  await expect(answerTo(page, 'Period covered')).toHaveText('2019 to 2023');
   await expect(answerTo(page, 'Trend (last 5 periods)')).toHaveText(
     /^Trend unavailable\s*\(no England figure\)$/,
   );
@@ -1221,7 +1227,7 @@ test('opens an indicator with no England value on its statistical regions, with 
   await panel.getByText('Download or share data', { exact: true }).click();
   const table = await downloadFrom(page, "Download data for the areas you've chosen (CSV)", 'link');
   const rows = parse(table.text) as string[][];
-  expect(rows[0]).toContain('North East calculated value (%)');
+  expect(rows[0]).toContain('North East calculated value (years)');
   expect(rows.length).toBeGreaterThan(1);
 
   await page.getByRole('tab', { name: 'Inequalities' }).click();
@@ -1240,10 +1246,10 @@ test('shows a picked area of an indicator with no England value without ticking 
   });
   await geographies.getByRole('checkbox', { name: 'Manchester', exact: true }).check();
   await expect(page).toHaveURL((url) => url.searchParams.get('as') === 'E08000003');
-  expect(new URL(page.url()).searchParams.getAll('cmp-93861')).toEqual([]);
+  expect(new URL(page.url()).searchParams.getAll('cmp-92031')).toEqual([]);
   const table = page.locator('#indicator-table').getByRole('table', { name: /^Table:/ });
   await expect(table.getByRole('columnheader', { name: 'Manchester', exact: true })).toBeVisible();
-  await expect(answerTo(page, 'Period covered')).toHaveText('2018 to 2024');
+  await expect(answerTo(page, 'Period covered')).toHaveText('2019 to 2023');
   await expect(answerTo(page, 'Trend (last 5 periods)')).toHaveText(
     /^Trend unavailable\s*\(no England figure\)$/,
   );
@@ -1281,7 +1287,7 @@ test('opens an indicator with no England value on its statistical regions withou
     const csv = await withoutJs.request.get(`${NO_ENGLAND_PATH}/table.csv`);
     expect(csv.ok()).toBe(true);
     const rows = parse(await csv.text()) as string[][];
-    expect(rows[0]).toContain('North East calculated value (%)');
+    expect(rows[0]).toContain('North East calculated value (years)');
     expect(rows.length).toBeGreaterThan(1);
   } finally {
     await context.close();

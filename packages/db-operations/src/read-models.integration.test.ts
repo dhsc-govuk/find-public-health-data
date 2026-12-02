@@ -30,7 +30,7 @@ afterAll(async () => {
 describe('bridge/registry schema', () => {
   it('holds the seeded indicators', async () => {
     const rows = await sql`SELECT count(*)::int AS count FROM indicator`;
-    expect(rows[0]?.count).toBe(12);
+    expect(rows[0]?.count).toBe(13);
   });
 
   it('puts every seeded indicator in the Fingertips team', async () => {
@@ -57,7 +57,7 @@ describe('bridge/registry schema', () => {
       SELECT status, is_locked AS "isLocked", count(*)::int AS count
       FROM indicator_version GROUP BY status, is_locked
     `;
-    expect(rows).toEqual([{ status: 'published', isLocked: true, count: 12 }]);
+    expect(rows).toEqual([{ status: 'published', isLocked: true, count: 13 }]);
   });
 
   it('holds observations for every seeded indicator', async () => {

@@ -81,7 +81,7 @@ describe('listPublishedIndicators', () => {
   it('returns the seeded indicators in name order', async () => {
     const indicators = await listPublishedIndicators(db, publishedViews);
 
-    expect(indicators).toHaveLength(12);
+    expect(indicators).toHaveLength(13);
     const names = indicators.map(({ name }) => name);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   });

@@ -31,7 +31,7 @@ export function routeKey(route: Route): string {
 
 const GP_PRACTICES = 'displayGroup=GP%20practices';
 // Diabetes QOF prevalence: GP-level data, the largest indicator in the seed.
-const DIABETES = { shortId: 241, id: '01a00ab4-ce0a-70c1-b22b-f8192c94a59d' };
+const DIABETES = { shortId: 241, id: '019de0d5-c800-700f-8000-0000000001e2' };
 const DIABETES_SLUG = 'diabetes-qof-prevalence';
 const MORTALITY_SLUG = 'under-75-mortality-rate-from-all-causes';
 const AREAS = ['E92000001', 'E08000003', 'E07000223', 'E07000032', 'E06000047'];
