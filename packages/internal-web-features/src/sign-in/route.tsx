@@ -1,6 +1,11 @@
 import { normalizeReturnTo } from '@fphd/auth';
 import { createDocumentMeta } from '@fphd/ui';
-import { type LoaderFunctionArgs, type RouterContext, redirect, useLoaderData } from 'react-router';
+import {
+  type LoaderFunctionArgs,
+  type RouterContext,
+  redirectDocument,
+  useLoaderData,
+} from 'react-router';
 
 import { AccountPage } from './account-page.tsx';
 
@@ -17,8 +22,10 @@ export function createSignInRoute(readSession: SessionReader) {
     const session = readSession(context);
     const returnTo = normalizeReturnTo(new URL(request.url).searchParams.get('returnTo'));
 
+    // A document redirect, because /auth/sign-in is a server route that the browser's router
+    // doesn't know, and a client-side navigation to it would show page not found.
     if (session === undefined) {
-      throw redirect(`/auth/sign-in?${new URLSearchParams({ returnTo })}`);
+      throw redirectDocument(`/auth/sign-in?${new URLSearchParams({ returnTo })}`);
     }
 
     return { name: session.name, returnTo };
