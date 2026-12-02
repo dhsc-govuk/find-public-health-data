@@ -186,7 +186,7 @@ test('saves nothing until the follow-ups are answered', async ({ page }) => {
     'Select what object the rate or proportion is per',
   ]);
 
-  await question(page, STANDARD_POPULATION).getByLabel('Other').check();
+  await question(page, STANDARD_POPULATION).getByLabel('Other', { exact: true }).check();
   await question(page, HAS_COUNT).getByLabel('Yes').check();
   await choose(page, RATE_PER, '1,000');
   await choose(page, RATE_OBJECT, 'Other');
@@ -230,7 +230,7 @@ test('saves an other standard population and other answers by name', async ({ pa
   const taskListPath = await openHydratedPage(page);
 
   await choose(page, VALUE_TYPE, 'Directly standardised rate');
-  await question(page, STANDARD_POPULATION).getByLabel('Other').check();
+  await question(page, STANDARD_POPULATION).getByLabel('Other', { exact: true }).check();
   await standardPopulationOther(page).fill('  England 2021 mid-year estimates  ');
   await question(page, HAS_COUNT).getByLabel('No').check();
   await choose(page, RATE_PER, '1,000');
@@ -262,7 +262,7 @@ test('has no WCAG 2.2 AA violations with the count and rate questions shown', as
 }, testInfo) => {
   await openHydratedPage(page);
   await choose(page, VALUE_TYPE, 'Directly standardised rate');
-  await question(page, STANDARD_POPULATION).getByLabel('Other').check();
+  await question(page, STANDARD_POPULATION).getByLabel('Other', { exact: true }).check();
   await question(page, HAS_COUNT).getByLabel('Yes').check();
   await choose(page, COUNT_MEASURE, 'people');
   await choose(page, RATE_PER, '100,000');
