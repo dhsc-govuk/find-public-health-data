@@ -96,19 +96,19 @@ export async function migrateToLatest(
   }
 
   await sql`SELECT pg_advisory_lock(${MIGRATION_LOCK_KEY})`;
+  // The session settings are changed after taking the advisory lock, because the lock timeout
+  // would also stop a second job waiting for that lock.
+  const settings = {
+    lock_timeout: `${lockTimeoutMs}ms`,
+    client_connection_check_interval: `${CONNECTION_CHECK_INTERVAL_MS}ms`,
+  };
   await withTeardown(
-    async () => {
-      const reports = compareMigrations(readLocalMigrations(), await readAppliedMigrations(sql));
-      assertMigratable(reports);
-      const pending = reports.some(({ state }) => state === 'pending');
-      // Set after taking the advisory lock, because the lock timeout would also stop a second
-      // job waiting for that lock.
-      const settings = {
-        lock_timeout: `${lockTimeoutMs}ms`,
-        client_connection_check_interval: `${CONNECTION_CHECK_INTERVAL_MS}ms`,
-      };
-      await withSessionSettings(sql, settings, () =>
-        asOwnerGroup(sql, async () => {
+    () =>
+      withSessionSettings(sql, settings, async () => {
+        const reports = compareMigrations(readLocalMigrations(), await readAppliedMigrations(sql));
+        assertMigratable(reports);
+        const pending = reports.some(({ state }) => state === 'pending');
+        await asOwnerGroup(sql, async () => {
           if (!pending) {
             await replacePreviewViews(sql);
             return;
@@ -118,9 +118,8 @@ export async function migrateToLatest(
             () => migrate(drizzle(sql), { migrationsFolder }),
             onPreviewViewsLost,
           );
-        }),
-      );
-    },
+        });
+      }),
     () => sql`SELECT pg_advisory_unlock(${MIGRATION_LOCK_KEY})`,
   );
 }

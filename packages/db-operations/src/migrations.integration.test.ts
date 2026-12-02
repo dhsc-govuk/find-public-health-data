@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { readAppliedMigrations, readLocalMigrations } from './migration-status.ts';
 import { migrateToLatest } from './migrations.ts';
+import { migrateBefore } from './testing.ts';
 
 // Must match MIGRATION_LOCK_KEY in migrations.ts. If it drifts, the lock test stops blocking
 // and fails, rather than passing while asserting nothing.
@@ -125,6 +126,40 @@ describe('migrateToLatest', () => {
     expect(await previewViews(sql)).toEqual(before);
     await migrateToLatest(sql, { lockTimeoutMs: 100 });
     expect(await previewViews(sql)).toEqual(before);
+  });
+
+  // Every migration from 0112 on is pending, and 0112 runs first. Its CREATE STATISTICS waits
+  // for the SHARE UPDATE EXCLUSIVE lock held here, while recreating the preview views needs
+  // only the ACCESS SHARE lock it leaves free, as a slow read would.
+  it('fails a pending migration that waits too long for a lock, and recreates the preview views', async () => {
+    const unmigrated = await createTestDb({ template: 'unmigrated' });
+    const holder = unmigrated.connect({ max: 1 });
+    try {
+      await migrateBefore(unmigrated.sql, '0112_observation-indicator-batch-statistics');
+      let lost: unknown;
+      await holder.begin(async (tx) => {
+        await tx`LOCK TABLE observation IN SHARE UPDATE EXCLUSIVE MODE`;
+        await expect(
+          migrateToLatest(unmigrated.sql, {
+            lockTimeoutMs: 100,
+            onPreviewViewsLost: (error) => {
+              lost = error;
+            },
+          }),
+          // Drizzle's migrator wraps the Postgres error in its own.
+        ).rejects.toMatchObject({ cause: { code: '55P03' } });
+      });
+      expect(lost).toBeUndefined();
+      expect(await previewViews(unmigrated.sql)).toContain('indicator');
+
+      await migrateToLatest(unmigrated.sql, { lockTimeoutMs: 100 });
+      expect(await readAppliedMigrations(unmigrated.sql)).toHaveLength(
+        readLocalMigrations().length,
+      );
+    } finally {
+      await holder.end();
+      await unmigrated.drop();
+    }
   });
 
   it('resets the session settings it changes afterwards', async () => {
