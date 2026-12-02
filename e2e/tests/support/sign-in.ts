@@ -68,11 +68,14 @@ export const ADMIN: SignedInUser = {
   storageState: join(SESSIONS_DIR, 'admin.json'),
 };
 
-/** Submits the fake sign-in form already on screen and waits for the redirect away from it. */
+/**
+ * Chooses a fake user on the mock OIDC server's sign-in page, already on screen, and waits to be
+ * back in the app.
+ */
 export async function submitSignIn(page: Page, name: string) {
-  await page.getByRole('radio', { name }).check();
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL((url) => url.pathname !== '/sign-in');
+  const mock = new URL(page.url()).origin;
+  await page.getByRole('button', { name, exact: true }).click();
+  await page.waitForURL((url) => url.origin !== mock && url.pathname !== '/auth/callback');
 }
 
 /** Signs in from the sign-in page; where the app sends the user next is the app's business. */

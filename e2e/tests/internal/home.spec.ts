@@ -16,8 +16,7 @@ test.describe('signed out', () => {
 
     await page.getByRole('button', { name: 'Sign in' }).click();
 
-    await expect(page).toHaveURL('/sign-in');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Mock sign-in' })).toBeVisible();
   });
 
   test('lands a visitor here from the page they wanted, and returns them to it once signed in', async ({
@@ -27,7 +26,7 @@ test.describe('signed out', () => {
     await expect(page).toHaveURL('/?returnTo=%2Fdashboard');
 
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page).toHaveURL('/sign-in?returnTo=%2Fdashboard');
+    await expect(page.getByRole('heading', { level: 1, name: 'Mock sign-in' })).toBeVisible();
 
     await submitSignIn(page, 'Sam Taylor');
 
@@ -38,7 +37,7 @@ test.describe('signed out', () => {
   // A click is a client-side navigation, which asks the server for the page's data rather than
   // the page; the return address must still be the page.
   test('returns a visitor to the page they clicked through to', async ({ page }) => {
-    await page.goto('/sign-in');
+    await page.goto('/');
     await page.getByRole('link', { name: 'Find public health data' }).click();
     await expect(page).toHaveURL('/?returnTo=%2Fdashboard');
 

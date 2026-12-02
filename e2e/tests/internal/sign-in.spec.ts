@@ -7,28 +7,13 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/sign-in');
 });
 
-test('offers the fake users', async ({ page }) => {
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-  await expect(page.getByRole('radio')).toHaveCount(10);
-  await expect(page.getByRole('radio', { name: 'Sam Taylor' })).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'Riley Singh' })).toBeVisible();
-});
-
-test("shows each fake user's roles and teams", async ({ page }) => {
-  const hints = page.locator('.govuk-radios__item .govuk-radios__hint');
-
-  await expect(hints).toHaveText([
-    'Publisher in Team A.',
-    'Publisher in Team A.',
-    'Publisher in Team B.',
-    'Publisher in Team A and Team B.',
-    'Publisher in Team C. IMRG reviewer.',
-    'Publisher in Team C.',
-    'IMRG manager.',
-    'IMRG reviewer.',
-    'IMRG reviewer.',
-    'Admin.',
-  ]);
+test('sends a visitor to the mock OIDC server, which offers the fake users', async ({ page }) => {
+  await expect(page.getByRole('heading', { level: 1, name: 'Mock sign-in' })).toBeVisible();
+  await expect(page.getByRole('button')).toHaveCount(10);
+  await expect(page.getByRole('listitem').first()).toHaveText(
+    'Sam Taylor data-publisher in Team A',
+  );
+  await expect(page.getByRole('button', { name: 'Riley Singh' })).toBeVisible();
 });
 
 test('sends a visitor without a session to sign in, then back to the page they wanted', async ({
@@ -38,7 +23,7 @@ test('sends a visitor without a session to sign in, then back to the page they w
   await expect(page).toHaveURL('/?returnTo=%2Ftopics');
 
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL('/sign-in?returnTo=%2Ftopics');
+  await expect(page.getByRole('heading', { level: 1, name: 'Mock sign-in' })).toBeVisible();
 
   await submitSignIn(page, 'Sam Taylor');
 
@@ -66,16 +51,10 @@ test('shows the account and signs out', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Sign out' }).click();
 
-  await expect(page).toHaveURL('/sign-in');
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-  await page.goto('/');
+  await expect(page).toHaveURL('/');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Sign in to manage indicators' }),
   ).toBeVisible();
-});
-
-test('has no WCAG 2.2 AA violations', async ({ page }, testInfo) => {
-  await expectNoAccessibilityViolations(page, testInfo);
 });
 
 test('has no WCAG 2.2 AA violations when signed in', async ({ page }, testInfo) => {
