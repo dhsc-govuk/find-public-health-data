@@ -137,8 +137,9 @@ export function webRolesOf(groups: readonly RoleGroup[]): WebRole[] {
 }
 
 /**
- * Made-up Entra group ids for the role groups, which the mock OIDC server and the fake directory
- * use locally and in tests. In a deployed environment the groups' real ids come from `identity/`.
+ * Entra group ids for the role groups, which the mock OIDC server and the fake directory use
+ * locally and in tests. They're made up, except Test publishers', which is the real group's, as
+ * `TEST_PUBLISHERS_GROUP_ID` is. In a deployed environment the groups' ids come from `identity/`.
  */
 export const FAKE_ROLE_GROUP_IDS: Readonly<Record<RoleGroup, string>> = {
   'data-publisher': '01a22cc1-3bb1-76c9-822d-4a94eb7f6478',
@@ -146,6 +147,6 @@ export const FAKE_ROLE_GROUP_IDS: Readonly<Record<RoleGroup, string>> = {
   'imrg-manager': '01a22cc1-3bb1-76c9-822d-528ae97e7033',
   'core-admin': '01a22cc1-3bb1-76c9-822d-5606f29439c2',
   viewer: '01a22cc1-3bb1-76c9-822d-590e24f1460f',
-  'test-publishers': '01a22cc1-3bb1-76c9-822d-46c7cdfe0c59',
+  'test-publishers': '044a6430-5ef2-41d7-848c-fb86fa47bcd3',
   developers: '01a22cc1-3bb2-71fe-b4b5-e566db8e0ba5',
 };
