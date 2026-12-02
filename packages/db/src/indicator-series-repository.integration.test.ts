@@ -46,9 +46,15 @@ let ids: string[];
 beforeAll(async () => {
   database = await createTestDb({ template: 'seeded' });
   db = database.connectDb({ login: apiLogin('public_api') });
-  ids = (await db.select({ id: publishedIndicator.id }).from(publishedIndicator)).map(
-    ({ id }) => id,
-  );
+  // The tests pick indicators by position and read England, so the list holds only indicators
+  // with England data, in a fixed order.
+  ids = (
+    await database.sql<{ id: string }[]>`
+      select i.id from published.indicator i
+      where exists (select 1 from published.observation o join area a on a.id = o.area_id
+        where o.indicator_id = i.id and a.code = 'E92000001')
+      order by i.short_id`
+  ).map(({ id }) => id);
 });
 
 it('hydrates every area headline for aggregate comparisons alongside sexed-only areas', async () => {
