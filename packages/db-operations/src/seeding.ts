@@ -4,7 +4,7 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { createGunzip } from 'node:zlib';
 
-import { fakeUsers, TEAM_GROUP_IDS, TEAM_IDS, TEST_PUBLISHERS_GROUP_ID } from '@fphd/auth';
+import { fakeUsers } from '@fphd/auth';
 import { DEV_CLASS_APP_ENVS, isDevClassEnv } from '@fphd/config';
 import { createDbFromTransaction, schema } from '@fphd/db';
 import { READ_MODEL_TABLES } from '@fphd/internal-read-models';
@@ -235,28 +235,12 @@ export async function seedDummyTables(
     WHERE i.short_id = 93995 AND a.code = 'E92000001'
   `;
   tables.observation = (tables.observation ?? 0) + hidden.count;
-  await linkTestTeams(tx);
   if (oidcIssuer !== undefined) await linkFakeUsers(tx, oidcIssuer);
   const relationships = await applyIndicatorTopics(createDbFromTransaction(tx), relationshipFile);
   // Freshly loaded tables have no statistics, and the planner's guesses are wrong by enough
   // to turn an indexed observation lookup into a sequential scan over the whole table.
   await tx.unsafe(`ANALYZE ${analyzableTables()}`);
   return { tables, relationships };
-}
-
-/**
- * Links Teams A, B and C to the Entra groups the fake users' tokens name, inside Test publishers,
- * so that a fake user's sign-in finds their team rather than adding a second one of that name.
- */
-async function linkTestTeams(tx: postgres.TransactionSql): Promise<void> {
-  for (const key of ['teamA', 'teamB', 'teamC'] as const) {
-    await tx`
-      UPDATE team
-      SET entra_group_id = ${TEAM_GROUP_IDS[key]}, parent_group_id = ${TEST_PUBLISHERS_GROUP_ID},
-        type = 'publishing'
-      WHERE id = ${TEAM_IDS[key]}
-    `;
-  }
 }
 
 /** Gives each fake user the identity the mock OIDC server signs them in with. */
