@@ -17,15 +17,48 @@ export function encodeRow(row: readonly (string | number)[], final = false): str
     .join(',')}\r\n`;
 }
 
+type RowTransform = (
+  row: string[],
+  header: readonly string[],
+) => readonly (string | number)[] | undefined;
+
 export async function transformGzipCsv(
   path: string,
-  transformRow: (
-    row: string[],
-    header: readonly string[],
-  ) => readonly (string | number)[] | undefined,
+  transformRow: RowTransform,
   transformHeader: (header: string[]) => string[] = (header) => header,
 ): Promise<number> {
   const temporary = `${path}.tmp`;
+  const rows = await rewriteGzipCsv(path, temporary, transformRow, transformHeader, 1);
+  await rename(temporary, path);
+  return rows;
+}
+
+/**
+ * Writes the rows of a package file that `keep` accepts to another file, encoded as the package
+ * writes them, so a kept row's text is unchanged. It compresses at the highest level, for files
+ * that are committed. Answers how many rows it wrote.
+ */
+export function filterGzipCsv(
+  source: string,
+  target: string,
+  keep: (row: string[], header: readonly string[]) => boolean,
+): Promise<number> {
+  return rewriteGzipCsv(
+    source,
+    target,
+    (row, header) => (keep(row, header) ? row : undefined),
+    (header) => header,
+    9,
+  );
+}
+
+async function rewriteGzipCsv(
+  source: string,
+  target: string,
+  transformRow: RowTransform,
+  transformHeader: (header: string[]) => string[],
+  level: number,
+): Promise<number> {
   let header: string[] | undefined;
   let rows = 0;
   const pending: string[] = [];
@@ -65,16 +98,15 @@ export async function transformGzipCsv(
     },
   });
   await pipeline(
-    createReadStream(path),
+    createReadStream(source),
     createGunzip(),
     parse({
       cast: (value, context) => (!context.quoting && value === '' ? DATA_MIGRATION_NULL : value),
     }),
     output,
-    createGzip({ level: 1 }),
-    createWriteStream(temporary),
+    createGzip({ level }),
+    createWriteStream(target),
   );
-  await rename(temporary, path);
   return rows;
 }
 
