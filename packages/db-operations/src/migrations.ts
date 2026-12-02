@@ -10,13 +10,28 @@ import {
   readLocalMigrations,
 } from './migration-status.ts';
 import { OWNER_GROUP, prepareOwnerGroup } from './owner-group.ts';
-import { createPreviewViews, dropPreviewViews } from './preview-views.ts';
+import { dropPreviewViews, replacePreviewViews } from './preview-views.ts';
 
 export { migrationsFolder };
 
 // Distinct from the test harness's copy lock: these serialise different things and a shared
 // key would have a migration wait on a database copy.
 const MIGRATION_LOCK_KEY = 0x6d696772; // 'migr'
+
+/**
+ * How long a migration statement waits for a lock on a table or view before it fails. While a
+ * migration waits for a lock, every later query on that table queues behind it, so the public
+ * pages that read the table hang. Failing after a few seconds rolls the migration back and lets
+ * those queries run, and the deploy can be run again.
+ */
+const LOCK_TIMEOUT_MS = 5000;
+
+/**
+ * How often Postgres checks, while a migration statement runs, that the operations job is still
+ * connected. When the deploy stops a job that has run too long, the statement then ends within
+ * this time and its locks are released. Without the check it would run to the end first.
+ */
+const CONNECTION_CHECK_INTERVAL_MS = 10_000;
 
 /**
  * A plain `finally` would let a failing teardown replace the error that caused it — a dead
@@ -54,7 +69,9 @@ export async function withTeardown<T>(
  * And the pre-flight, because the states it refuses are ones the migrator reports success on
  * having applied nothing at all.
  *
- * Inside both, the preview views are dropped before the migrations and recreated after them (see
+ * Inside both, every statement waits at most `lockTimeoutMs` for a lock, and stops soon after
+ * the client disconnects. The preview views are dropped before pending migrations and recreated
+ * after them. With nothing pending, they are replaced in one transaction instead (see
  * `preview-views.ts`).
  */
 export interface MigrateOptions {
@@ -64,11 +81,13 @@ export interface MigrateOptions {
    * is empty would be lost.
    */
   onPreviewViewsLost?: (error: unknown) => void;
+  /** How long a statement waits for a lock before it fails. Defaults to `LOCK_TIMEOUT_MS`. */
+  lockTimeoutMs?: number;
 }
 
 export async function migrateToLatest(
   sql: postgres.Sql,
-  { onPreviewViewsLost }: MigrateOptions = {},
+  { onPreviewViewsLost, lockTimeoutMs = LOCK_TIMEOUT_MS }: MigrateOptions = {},
 ): Promise<void> {
   if (sql.options.max !== 1) {
     throw new Error(
@@ -79,13 +98,27 @@ export async function migrateToLatest(
   await sql`SELECT pg_advisory_lock(${MIGRATION_LOCK_KEY})`;
   await withTeardown(
     async () => {
-      assertMigratable(compareMigrations(readLocalMigrations(), await readAppliedMigrations(sql)));
-      await asOwnerGroup(sql, () =>
-        withPreviewViewsRecreated(
-          sql,
-          () => migrate(drizzle(sql), { migrationsFolder }),
-          onPreviewViewsLost,
-        ),
+      const reports = compareMigrations(readLocalMigrations(), await readAppliedMigrations(sql));
+      assertMigratable(reports);
+      const pending = reports.some(({ state }) => state === 'pending');
+      // Set after taking the advisory lock, because the lock timeout would also stop a second
+      // job waiting for that lock.
+      const settings = {
+        lock_timeout: `${lockTimeoutMs}ms`,
+        client_connection_check_interval: `${CONNECTION_CHECK_INTERVAL_MS}ms`,
+      };
+      await withSessionSettings(sql, settings, () =>
+        asOwnerGroup(sql, async () => {
+          if (!pending) {
+            await replacePreviewViews(sql);
+            return;
+          }
+          await withPreviewViewsRecreated(
+            sql,
+            () => migrate(drizzle(sql), { migrationsFolder }),
+            onPreviewViewsLost,
+          );
+        }),
       );
     },
     () => sql`SELECT pg_advisory_unlock(${MIGRATION_LOCK_KEY})`,
@@ -103,8 +136,27 @@ export async function withPreviewViewsRecreated<T>(
   work: () => Promise<T>,
   onRecreateError?: (error: unknown) => void,
 ): Promise<T> {
-  await dropPreviewViews(sql);
-  return withTeardown(work, () => createPreviewViews(sql), onRecreateError);
+  await sql.begin((tx) => dropPreviewViews(tx));
+  return withTeardown(work, () => replacePreviewViews(sql), onRecreateError);
+}
+
+/**
+ * Runs `work` with the session's settings changed, and resets them afterwards, so a caller that
+ * goes on to use the client is back to its defaults.
+ */
+async function withSessionSettings<T>(
+  sql: postgres.Sql,
+  settings: Record<string, string>,
+  work: () => Promise<T>,
+): Promise<T> {
+  for (const [name, value] of Object.entries(settings)) {
+    await sql`SELECT pg_catalog.set_config(${name}, ${value}, false)`;
+  }
+  return withTeardown(work, async () => {
+    for (const name of Object.keys(settings)) {
+      await sql`RESET ${sql(name)}`;
+    }
+  });
 }
 
 /**

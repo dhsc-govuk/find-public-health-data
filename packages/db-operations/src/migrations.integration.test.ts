@@ -36,6 +36,13 @@ function poolOf(size: number): postgres.Sql {
   return testDb.connect({ max: size });
 }
 
+async function previewViews(sql: postgres.Sql): Promise<string[]> {
+  const rows = await sql<{ name: string }[]>`
+    SELECT viewname AS name FROM pg_views WHERE schemaname = 'preview' ORDER BY viewname
+  `;
+  return rows.map(({ name }) => name);
+}
+
 describe('migrateToLatest', () => {
   it('is a no-op against a database already at the latest migration', async () => {
     await migrateToLatest(sql);
@@ -99,5 +106,46 @@ describe('migrateToLatest', () => {
         AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
     `;
     expect(held[0]?.count).toBe(0);
+  });
+
+  it('fails when a lock takes too long, leaves the preview views as they were, and can run again', async () => {
+    const before = await previewViews(sql);
+    const holder = testDb.connect({ max: 1 });
+    try {
+      await holder.begin(async (tx) => {
+        await tx`LOCK TABLE preview.indicator IN ACCESS SHARE MODE`;
+        await expect(migrateToLatest(sql, { lockTimeoutMs: 100 })).rejects.toMatchObject({
+          code: '55P03',
+        });
+      });
+    } finally {
+      await holder.end();
+    }
+
+    expect(await previewViews(sql)).toEqual(before);
+    await migrateToLatest(sql, { lockTimeoutMs: 100 });
+    expect(await previewViews(sql)).toEqual(before);
+  });
+
+  it('resets the session settings it changes afterwards', async () => {
+    await migrateToLatest(sql, { lockTimeoutMs: 100 });
+
+    const settings = await sql<{ name: string; setting: string }[]>`
+      SELECT name, setting FROM pg_settings
+      WHERE name IN ('lock_timeout', 'client_connection_check_interval')
+      ORDER BY name
+    `;
+    expect(settings).toEqual([
+      { name: 'client_connection_check_interval', setting: '0' },
+      { name: 'lock_timeout', setting: '0' },
+    ]);
+  });
+
+  it('recreates a missing preview view when no migration is pending', async () => {
+    await sql`DROP VIEW preview.indicator CASCADE`;
+
+    await migrateToLatest(sql);
+
+    expect(await previewViews(sql)).toContain('indicator');
   });
 });

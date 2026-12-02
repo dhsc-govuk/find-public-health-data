@@ -4,7 +4,7 @@ import type postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { asOwnerGroup, withPreviewViewsRecreated } from './migrations.ts';
-import { createPreviewViews } from './preview-views.ts';
+import { replacePreviewViews } from './preview-views.ts';
 
 const ACTOR = schema.SYSTEM_USER_IDS.pholioMigration;
 
@@ -483,7 +483,7 @@ describe('recreating the preview views around a migration', () => {
   ])('fails on a published view that %s', async (_shape, definition) => {
     await sql.unsafe(`CREATE VIEW published.built_on_indicator AS ${definition}`);
     try {
-      await expect(createPreviewViews(sql)).rejects.toThrow(/published\.built_on_indicator/);
+      await expect(replacePreviewViews(sql)).rejects.toThrow(/published\.built_on_indicator/);
     } finally {
       await sql`DROP VIEW published.built_on_indicator`;
     }
@@ -495,7 +495,7 @@ describe('recreating the preview views around a migration', () => {
       SELECT indicator_id, name FROM indicator_version WHERE status = 'draft'
     `;
     try {
-      await expect(createPreviewViews(sql)).rejects.toThrow(/published\.latest_draft/);
+      await expect(replacePreviewViews(sql)).rejects.toThrow(/published\.latest_draft/);
     } finally {
       await sql`DROP VIEW published.latest_draft`;
     }
