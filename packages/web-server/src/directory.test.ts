@@ -21,21 +21,22 @@ function graph(answers: Record<string, unknown>) {
 describe('createGraphDirectory', () => {
   it("finds the person's groups whose parent holds teams, with their names", async () => {
     const fetch = graph({
-      '/users/oid-1/memberOf/microsoft.graph.group?$select=id,displayName': {
+      '/users/oid-1/memberOf/microsoft.graph.group?$select=id': {
+        value: [{ id: PUBLISHERS }, { id: 'team-1' }, { id: 'other' }],
+      },
+      '/groups/publishers/members/microsoft.graph.group?$select=id,displayName': {
         value: [
-          { id: PUBLISHERS, displayName: 'Data publishers' },
           { id: 'team-1', displayName: 'Mental health' },
-          { id: 'other', displayName: 'Another organisation’s group' },
+          { id: 'team-2', displayName: 'Someone else’s team' },
         ],
       },
-      '/groups/team-1/memberOf/microsoft.graph.group?$select=id': { value: [{ id: PUBLISHERS }] },
-      '/groups/other/memberOf/microsoft.graph.group?$select=id': { value: [] },
     });
     const directory = createGraphDirectory({ credential, parentGroupIds: [PUBLISHERS], fetch });
 
     expect(await directory.teamsForUser('oid-1')).toEqual([
       { groupId: 'team-1', name: 'Mental health', parentGroupId: PUBLISHERS },
     ]);
+    expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch.mock.calls[0]?.[1]).toEqual({ headers: { Authorization: 'Bearer graph-token' } });
   });
 

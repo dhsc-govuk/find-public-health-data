@@ -58,26 +58,28 @@ export function createGraphDirectory({
   }
 
   return {
+    // Each parent's child groups, and the person's own groups, so it's one call per parent and
+    // one for the person, however many groups they're in.
     async teamsForUser(oid) {
-      const groups = await get<GraphGroup>(
-        `/users/${encodeURIComponent(oid)}/memberOf/microsoft.graph.group?$select=id,displayName`,
+      const [mine, ...children] = await Promise.all([
+        get<GraphGroup>(
+          `/users/${encodeURIComponent(oid)}/memberOf/microsoft.graph.group?$select=id`,
+        ),
+        ...parentGroupIds.map((parentGroupId) =>
+          get<GraphGroup>(
+            `/groups/${encodeURIComponent(parentGroupId)}/members/microsoft.graph.group?$select=id,displayName`,
+          ),
+        ),
+      ]);
+      const myGroupIds = new Set((mine ?? []).map(({ id }) => id));
+
+      return parentGroupIds.flatMap((parentGroupId, index) =>
+        (children[index] ?? []).flatMap((group) =>
+          myGroupIds.has(group.id) && group.displayName
+            ? [{ groupId: group.id, name: group.displayName, parentGroupId }]
+            : [],
+        ),
       );
-      const teams: DirectoryTeam[] = [];
-
-      for (const group of groups) {
-        if (parentGroupIds.includes(group.id) || !group.displayName) continue;
-
-        const parents = await get<GraphGroup>(
-          `/groups/${encodeURIComponent(group.id)}/memberOf/microsoft.graph.group?$select=id`,
-        );
-        const parent = parents.find(({ id }) => parentGroupIds.includes(id));
-
-        if (parent !== undefined) {
-          teams.push({ groupId: group.id, name: group.displayName, parentGroupId: parent.id });
-        }
-      }
-
-      return teams;
     },
     async memberIds(groupId) {
       const members = await get<{ id: string }>(
