@@ -5,9 +5,15 @@ import * as oidc from 'openid-client';
 /**
  * How internal-web proves who it is to the issuer when it redeems a sign-in code or renews tokens.
  * Deployed, it signs a client assertion with its certificate's private key. Entra finds the
- * certificate by the SHA-1 thumbprint in the assertion's `x5t` header. A client secret is only for
- * testing, and a public client, such as the local registration, uses neither.
+ * certificate by its thumbprint, the SHA-256 one in `x5t#S256` or the older SHA-1 one in `x5t`, so
+ * the assertion carries both. A client secret is only for testing, and a public client, such as the
+ * local registration, uses neither.
  */
+/** A certificate fingerprint, colon-separated hex, as base64url, as a JWS header takes it. */
+function thumbprintOf(fingerprint: string): string {
+  return Buffer.from(fingerprint.replaceAll(':', ''), 'hex').toString('base64url');
+}
+
 export async function clientAuthentication({
   clientCertificate,
   clientSecret,
@@ -17,10 +23,7 @@ export async function clientAuthentication({
   clientSecret?: string | undefined;
 }): Promise<oidc.ClientAuth> {
   if (clientCertificate !== undefined) {
-    const thumbprint = Buffer.from(
-      new X509Certificate(clientCertificate).fingerprint.replaceAll(':', ''),
-      'hex',
-    ).toString('base64url');
+    const certificate = new X509Certificate(clientCertificate);
     const key = await crypto.subtle.importKey(
       'pkcs8',
       createPrivateKey(clientCertificate).export({ format: 'der', type: 'pkcs8' }),
@@ -31,7 +34,8 @@ export async function clientAuthentication({
 
     return oidc.PrivateKeyJwt(key, {
       [oidc.modifyAssertion]: (header) => {
-        header.x5t = thumbprint;
+        header.x5t = thumbprintOf(certificate.fingerprint);
+        header['x5t#S256'] = thumbprintOf(certificate.fingerprint256);
       },
     });
   }

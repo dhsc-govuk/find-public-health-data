@@ -57,7 +57,7 @@ describe('clientAuthentication', () => {
     rmSync(directory, { recursive: true, force: true });
   });
 
-  it("signs a client assertion with the certificate's key, naming its SHA-1 thumbprint", async () => {
+  it("signs a client assertion with the certificate's key, naming its thumbprints", async () => {
     const body = await authenticate(await clientAuthentication({ clientCertificate: pem }));
     const assertion = body.get('client_assertion') ?? '';
     const certificate = new X509Certificate(pem);
@@ -67,7 +67,8 @@ describe('clientAuthentication', () => {
     );
     expect(decodeProtectedHeader(assertion)).toMatchObject({
       alg: 'RS256',
-      x5t: createHash('sha1').update(certificate.raw).digest('base64url'),
+      x5t: Buffer.from(certificate.fingerprint.replaceAll(':', ''), 'hex').toString('base64url'),
+      'x5t#S256': createHash('sha256').update(certificate.raw).digest('base64url'),
     });
     const { payload } = await jwtVerify(assertion, createPublicKey(pem));
     expect(payload).toMatchObject({ iss: 'web-client', sub: 'web-client' });
