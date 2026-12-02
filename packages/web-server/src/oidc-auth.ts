@@ -4,6 +4,7 @@ import type { SessionUser } from '@fphd/auth/permissions';
 import express, { type Request, type Response, type Router } from 'express';
 import * as oidc from 'openid-client';
 
+import { clientAuthentication } from './client-auth.ts';
 import {
   newSessionSecrets,
   openSession,
@@ -54,7 +55,9 @@ export type SignInOutcome = { user: WebSessionUser } | { refused: true };
 export interface OidcAuthOptions {
   issuer: string;
   clientId: string;
-  /** The client secret, for testing only; a public client has none. */
+  /** A PEM holding the private key and certificate the app signs in to the issuer with. */
+  clientCertificate?: string | undefined;
+  /** The client secret, for testing only. A public client has no credential. */
   clientSecret?: string | undefined;
   /** The API's scopes to ask for, besides OpenID Connect's own. */
   apiScopes: readonly string[];
@@ -112,6 +115,7 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
   const {
     issuer,
     clientId,
+    clientCertificate,
     clientSecret,
     apiScopes,
     store,
@@ -130,7 +134,7 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
     issuerUrl,
     clientId,
     undefined,
-    clientSecret === undefined ? oidc.None() : oidc.ClientSecretPost(clientSecret),
+    await clientAuthentication({ clientCertificate, clientSecret }),
     issuerUrl.protocol === 'http:' ? { execute: [oidc.allowInsecureRequests] } : undefined,
   );
   const scope = ['openid', 'profile', 'email', 'offline_access', ...apiScopes].join(' ');

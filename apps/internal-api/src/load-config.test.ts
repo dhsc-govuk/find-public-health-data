@@ -19,6 +19,7 @@ describe('loadConfig', () => {
   const deployed = {
     ...required,
     APP_ENV: 'dev',
+    TEAM_PARENT_GROUPS: '{"01a22cb0-0000-7000-8000-000000000001":"publishing"}',
     STORAGE_ACCOUNT_URL: 'https://fphddev.blob.core.windows.net',
     AZURE_CLIENT_ID: '00000000-0000-0000-0000-000000000000',
   };
@@ -121,7 +122,14 @@ describe('loadConfig', () => {
   });
 
   it('refuses the Azurite connection string in a deployed environment', () => {
-    expect(() => loadConfig({ ...local, APP_ENV: 'dev' })).toThrow(/STORAGE_CONNECTION_STRING/);
+    expect(() =>
+      loadConfig({ ...local, APP_ENV: 'dev', TEAM_PARENT_GROUPS: deployed.TEAM_PARENT_GROUPS }),
+    ).toThrow(/STORAGE_CONNECTION_STRING/);
+  });
+
+  it('requires the team parent groups when deployed, with none meaning no one has a team', () => {
+    const { TEAM_PARENT_GROUPS: _, ...withoutParents } = deployed;
+    expect(() => loadConfig(withoutParents)).toThrow(/TEAM_PARENT_GROUPS/);
   });
 
   it('rejects an invalid PORT', () => {

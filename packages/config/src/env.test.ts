@@ -592,6 +592,13 @@ describe('loadSignInWebServerConfig', () => {
     API_SCOPES: 'api://api/access_as_user  api://api/Directory.Report',
   };
   const redis = { REDIS_HOST: 'redis.example.test', REDIS_AUTH: 'entra' };
+  // Everything a deployed environment needs besides `secrets`.
+  const deployed = {
+    ...redis,
+    OIDC_CLIENT_CERTIFICATE: 'a PEM',
+    ENTRA_TENANT_ID: 'tenant',
+    TEAM_PARENT_GROUPS: '{"01a22cb0-0000-7000-8000-000000000001":"publishing"}',
+  };
   const defaults = { port: 3001, apiUrl: 'http://localhost:4001' };
 
   it('adds the OIDC client, the sessions and the flash secret to the web app configuration', () => {
@@ -616,7 +623,7 @@ describe('loadSignInWebServerConfig', () => {
     (appEnv) => {
       expect(
         loadSignInWebServerConfig(
-          { APP_ENV: appEnv, NODE_ENV: 'development', ...secrets, ...redis },
+          { APP_ENV: appEnv, NODE_ENV: 'development', ...secrets, ...deployed },
           defaults,
         ),
       ).toMatchObject({
@@ -650,6 +657,51 @@ describe('loadSignInWebServerConfig', () => {
     ).toThrow(/REDIS_AUTH/);
   });
 
+  it("signs in to the issuer and Graph with the certificate when it's set", () => {
+    expect(
+      loadSignInWebServerConfig({ APP_ENV: 'dev', ...secrets, ...deployed }, defaults).oidc,
+    ).toMatchObject({ clientCertificate: 'a PEM', tenantId: 'tenant' });
+  });
+
+  it('requires a credential when deployed, a certificate or a secret for testing', () => {
+    const { OIDC_CLIENT_CERTIFICATE: _, ...withoutCredential } = deployed;
+
+    expect(() =>
+      loadSignInWebServerConfig({ APP_ENV: 'dev', ...secrets, ...withoutCredential }, defaults),
+    ).toThrow(/OIDC_CLIENT_CERTIFICATE/);
+    expect(() =>
+      loadSignInWebServerConfig(
+        { APP_ENV: 'dev', ...secrets, ...withoutCredential, OIDC_CLIENT_SECRET: 'shh' },
+        defaults,
+      ),
+    ).not.toThrow();
+  });
+
+  it('requires the tenant when deployed with Graph as the directory', () => {
+    const { ENTRA_TENANT_ID: _, ...withoutTenant } = deployed;
+
+    expect(() =>
+      loadSignInWebServerConfig({ APP_ENV: 'dev', ...secrets, ...withoutTenant }, defaults),
+    ).toThrow(/ENTRA_TENANT_ID/);
+    expect(() =>
+      loadSignInWebServerConfig(
+        { APP_ENV: 'dev', ...secrets, ...withoutTenant, DIRECTORY: 'fake' },
+        defaults,
+      ),
+    ).not.toThrow();
+  });
+
+  it('requires the team parent groups when deployed, but not locally', () => {
+    const { TEAM_PARENT_GROUPS: _, ...withoutParents } = deployed;
+
+    expect(() =>
+      loadSignInWebServerConfig({ APP_ENV: 'dev', ...secrets, ...withoutParents }, defaults),
+    ).toThrow(/TEAM_PARENT_GROUPS/);
+    expect(() =>
+      loadSignInWebServerConfig({ APP_ENV: 'local', ...secrets }, defaults),
+    ).not.toThrow();
+  });
+
   it.each(['OIDC_ISSUER', 'OIDC_CLIENT_ID', 'API_SCOPES', 'WEB_SESSION_SECRET'] as const)(
     'requires %s',
     (name) => {
@@ -675,7 +727,7 @@ describe('loadSignInWebServerConfig', () => {
   it('still refuses one basic auth credential without the other', () => {
     expect(() =>
       loadSignInWebServerConfig(
-        { APP_ENV: 'dev', BASIC_AUTH_USERNAME: 'preview', ...secrets, ...redis },
+        { APP_ENV: 'dev', BASIC_AUTH_USERNAME: 'preview', ...secrets, ...deployed },
         defaults,
       ),
     ).toThrow(/must be set together/);

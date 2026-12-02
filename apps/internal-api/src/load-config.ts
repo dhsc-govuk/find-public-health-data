@@ -1,4 +1,5 @@
 import {
+  checkTeamParentGroups,
   identityEnvFields,
   logEnvFields,
   parseEnv,
@@ -31,7 +32,8 @@ const envSchema = z
     // The API registration's client ID, which the tokens it accepts must be addressed to.
     API_AUDIENCE: z.string().min(1),
   })
-  .superRefine((env, ctx) => checkDbLogin(dbLogin(env), ctx));
+  .superRefine((env, ctx) => checkDbLogin(dbLogin(env), ctx))
+  .superRefine(checkTeamParentGroups);
 
 function dbLogin(env: {
   DB_AUTH: 'password' | 'entra';

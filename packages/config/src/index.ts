@@ -9,6 +9,7 @@ export {
   type BetaInvitee,
   type BetaInviteeEntry,
   boolSchema,
+  checkTeamParentGroups,
   DEV_CLASS_APP_ENVS,
   type EnvironmentName,
   environmentNameFor,

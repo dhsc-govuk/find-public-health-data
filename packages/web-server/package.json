@@ -131,6 +131,7 @@
   },
   "devDependencies": {
     "@fphd/ui": "workspace:*",
+    "jose": "catalog:",
     "@types/compression": "catalog:",
     "@types/express": "catalog:",
     "@types/node": "catalog:",

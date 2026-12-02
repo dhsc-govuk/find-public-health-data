@@ -245,10 +245,12 @@ const signInFields = {
   ...identityEnvFields,
   // The web app registration's client ID.
   OIDC_CLIENT_ID: z.string().min(1),
-  // The registration's client secret, for testing only. The local registration is a public
-  // client and has none.
+  // The registration's credential when deployed: a PEM holding its certificate's private key and
+  // the certificate. The local registration is a public client and has none.
+  OIDC_CLIENT_CERTIFICATE: z.string().min(1).optional(),
+  // A client secret instead, for testing only.
   OIDC_CLIENT_SECRET: z.string().min(1).optional(),
-  // The tenant, for signing in to Microsoft Graph as the app with the client secret.
+  // The tenant, for signing in to Microsoft Graph as the app with its credential.
   ENTRA_TENANT_ID: z.string().min(1).optional(),
   // The API's scopes to ask for, space-separated, such as its access_as_user and Directory.Report.
   API_SCOPES: z
@@ -271,6 +273,53 @@ const signInFields = {
   // Signs the web app's flash cookie.
   WEB_SESSION_SECRET: z.string().min(32),
 };
+
+/**
+ * Deployed, the app is a confidential client: it needs a credential, and the tenant to sign in to
+ * Graph with it. Without one it would fall back to a public client, and Graph to the Azure CLI,
+ * and fail at the first sign-in.
+ */
+function checkCredential(
+  env: {
+    APP_ENV: AppEnv;
+    OIDC_CLIENT_CERTIFICATE?: string | undefined;
+    OIDC_CLIENT_SECRET?: string | undefined;
+    ENTRA_TENANT_ID?: string | undefined;
+    DIRECTORY: 'graph' | 'fake';
+  },
+  ctx: z.RefinementCtx,
+): void {
+  if (!isDeployedEnv(env.APP_ENV)) return;
+
+  if (env.OIDC_CLIENT_CERTIFICATE === undefined && env.OIDC_CLIENT_SECRET === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['OIDC_CLIENT_CERTIFICATE'],
+      message: 'or OIDC_CLIENT_SECRET is required when deployed',
+    });
+  }
+  if (env.DIRECTORY === 'graph' && env.ENTRA_TENANT_ID === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['ENTRA_TENANT_ID'],
+      message: 'is required when deployed with DIRECTORY=graph',
+    });
+  }
+}
+
+/** With no team parent groups, no one has a team, which is never right in a deployed environment. */
+export function checkTeamParentGroups(
+  env: { APP_ENV: AppEnv; TEAM_PARENT_GROUPS: Record<string, string> },
+  ctx: z.RefinementCtx,
+): void {
+  if (isDeployedEnv(env.APP_ENV) && Object.keys(env.TEAM_PARENT_GROUPS).length === 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['TEAM_PARENT_GROUPS'],
+      message: 'is required when deployed',
+    });
+  }
+}
 
 function checkSessionStore(
   env: { APP_ENV: AppEnv; REDIS_HOST?: string | undefined; REDIS_AUTH: 'entra' | 'none' },
@@ -486,7 +535,9 @@ export function loadSignInWebServerConfig(
     z
       .object({ ...webServerFields(defaults), ...signInFields })
       .refine(basicAuthSetTogether, basicAuthPairError)
-      .superRefine(checkSessionStore),
+      .superRefine(checkSessionStore)
+      .superRefine(checkCredential)
+      .superRefine(checkTeamParentGroups),
     env,
   );
   const secure = isDeployedEnv(parsed.APP_ENV);
@@ -496,6 +547,7 @@ export function loadSignInWebServerConfig(
     oidc: {
       issuer: parsed.OIDC_ISSUER,
       clientId: parsed.OIDC_CLIENT_ID,
+      clientCertificate: parsed.OIDC_CLIENT_CERTIFICATE,
       clientSecret: parsed.OIDC_CLIENT_SECRET,
       tenantId: parsed.ENTRA_TENANT_ID,
       apiScopes: parsed.API_SCOPES,

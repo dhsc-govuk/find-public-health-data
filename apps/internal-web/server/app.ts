@@ -1,4 +1,8 @@
-import { AzureCliCredential, ClientSecretCredential } from '@azure/identity';
+import {
+  AzureCliCredential,
+  ClientCertificateCredential,
+  ClientSecretCredential,
+} from '@azure/identity';
 import {
   createFakeUsersDirectory,
   createSignInRecorder,
@@ -26,16 +30,18 @@ const flashStorage = createFlashSessionStorage({ audience: 'internal', ...config
 function directory(): Directory {
   if (config.directory === 'fake') return createFakeUsersDirectory();
 
-  // Deployed, internal-web signs in to Graph as itself. Locally there's no credential, as the
-  // local registration is a public client, so it uses the developer's own Azure CLI sign-in.
+  // Deployed, internal-web signs in to Graph as itself, with its certificate. Locally there's no
+  // credential, as the local registration is a public client, so it uses the developer's own
+  // Azure CLI sign-in.
+  const { clientCertificate, clientSecret, clientId, tenantId } = config.oidc;
   const credential =
-    config.oidc.clientSecret === undefined || config.oidc.tenantId === undefined
+    tenantId === undefined
       ? new AzureCliCredential()
-      : new ClientSecretCredential(
-          config.oidc.tenantId,
-          config.oidc.clientId,
-          config.oidc.clientSecret,
-        );
+      : clientCertificate !== undefined
+        ? new ClientCertificateCredential(tenantId, clientId, { certificate: clientCertificate })
+        : clientSecret !== undefined
+          ? new ClientSecretCredential(tenantId, clientId, clientSecret)
+          : new AzureCliCredential();
 
   return createGraphDirectory({
     credential,
@@ -70,6 +76,7 @@ export const app = await createOidcReactRouterApp(
     auth: {
       issuer: config.oidc.issuer,
       clientId: config.oidc.clientId,
+      clientCertificate: config.oidc.clientCertificate,
       clientSecret: config.oidc.clientSecret,
       apiScopes: config.oidc.apiScopes,
       store,
