@@ -22,8 +22,8 @@ share the receiver's format.
 data/                 Core content (topics.json, ci-methods.json, classifications.json,
                       data-providers.json, value-types.json, comparator-methods.json
                       and the upload reference catalogs), the map
-                      from Fingertips' numerator and denominator sources onto it, the dummy
-                      indicator relationship files and the committed seed (seed/)
+                      from Fingertips' numerator and denominator sources onto it, and the
+                      committed seed (seed/), a baseline package with its own relationships
 drizzle/              Generated migrations + drizzle-kit metadata — never edit applied ones
 drizzle.config.ts     Reads the schema from ../db/src/schema.ts
 src/
@@ -37,7 +37,8 @@ src/
   legacy-sources.ts   Maps Fingertips' numerator and denominator sources onto the providers
   indicator-topic-import.ts
                       applyIndicatorTopics — the indicator relationship files
-  seeding.ts          seedDummyTables — loads data/seed and the indicator relationships
+  seeding.ts          seedDummyTables — applies data/seed with applyDataMigration;
+                      seedPublishedTables — loads a published snapshot
   read-models.ts      rebuildReadModels — repopulates the cache tables from the published views,
                       through @fphd/internal-read-models
   reset.ts            resetDatabase — drops all application schema objects
@@ -112,19 +113,21 @@ to run repeatedly, in any environment. The import writes as the Core data import
 records nothing in the audit log, which is for changes made through the service.
 
 Lookups a publisher chooses from are core data under the service's own names, with fixed ids, so
-every environment holds the same rows and the seed's relationship files can name them by id: the CI
-methods, data providers, value types and comparator methods. No new migration inserts a row of any
-of them. The value type rows migration 0035 inserted carry the ids the file holds, and the migration
-that replaced the units with the questions about counts and values deleted the two value types the
-file no longer lists. Migration 0037 re-keys each comparator method a database already held to the
-id `comparator-methods.json` gives its name, deleting those the file lacks and stopping if a version
-names one of them. `value-types.json` lists its rows in the order the publisher's form shows them,
-which the import stores as each row's `position`; code that behaves differently for a row keys it on
-the row's fixed id, kept as a constant in `@fphd/utils/value-type-and-unit`. The seed and the
-published snapshot still carry Pholio's `ci_method.csv.gz` and `comparator_method.csv.gz`, but
-neither loads them: `seeding.ts` reads them only to point each version at the core row of the same
-name, through a short map of the CI method names Pholio spells differently, and stops at a row with
-no core counterpart.
+every environment holds the same rows and data migration packages, the seed among them, can name
+them by id: the CI methods, data providers, value types and comparator methods. No new migration
+inserts a row of any of them. The value type rows migration 0035 inserted carry the ids the file
+holds, and the migration that replaced the units with the questions about counts and values deleted
+the two value types the file no longer lists. Migration 0037 re-keys each comparator method a
+database already held to the id `comparator-methods.json` gives its name, deleting those the file
+lacks and stopping if a version names one of them. `value-types.json` lists its rows in the order
+the publisher's form shows them, which the import stores as each row's `position`; code that behaves
+differently for a row keys it on the row's fixed id, kept as a constant in
+`@fphd/utils/value-type-and-unit`. The seed and the published snapshot still carry Pholio's
+`ci_method.csv.gz` and `comparator_method.csv.gz`, but neither loads them. They are read only to
+point each version at the core row of the same name, through a short map of the CI method names
+Pholio spells differently, and a row with no core counterpart stops the load:
+`data-migration-table-import.ts` does this for the seed, as for every data migration package, and
+`seeding.ts` for the published snapshot.
 
 `data-providers.json` holds the providers a numerator's or denominator's data comes from, each with
 its named sources; a publisher may also choose a provider with no specific source. It is the
@@ -170,10 +173,10 @@ for review. The catalog preserves Pholio's codes and current status. Validity da
 not supply remain empty. Rows absent from the catalog are reported and retained. Current-area
 lookups use a covering index on area type, status, name, code and id.
 
-The seed and live-data package importers map their reference ids onto this catalog. Lookup names
-identify area types, dimension types and notes. A value matches by dimension type and name, and an
-area by code and mapped area type. A referenced value with no core counterpart stops the load. Core
-reference rows are retained when loading the dummy seed.
+The data migration importer, which loads the seed and live-data packages alike, maps their reference
+ids onto this catalog. Lookup names identify area types, dimension types and notes. A value matches
+by dimension type and name, and an area by code and mapped area type. A referenced value with no
+core counterpart stops the load. Core reference rows are retained when loading the dummy seed.
 
 Refresh the committed catalogs when reference data changes. See
 [Refresh upload reference
