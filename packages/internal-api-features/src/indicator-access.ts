@@ -90,7 +90,7 @@ function guardIndicator(
     next();
   }
 
-  // requireJwtSession drops whatever its next returns, so the indicator check hands its own
+  // requireUser drops whatever its next returns, so the indicator check hands its own
   // failure on.
   return (request, response, next) =>
     requireSession(request, response, (error?: unknown) => {
