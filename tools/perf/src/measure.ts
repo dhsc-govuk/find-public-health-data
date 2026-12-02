@@ -7,10 +7,10 @@ import { type Statement, totalWork } from './statements.ts';
 
 export type Response = { status: number; bytes: number; ms: number };
 
-// FAKE_USER_IDS in @fphd/auth: Sam Taylor, a publisher in Team A, and Riley Singh, the admin.
+// FAKE_USER_OIDS in @fphd/auth: Sam Taylor, a publisher in Team A, and Riley Singh, the admin.
 const FAKE_USERS = {
-  publisher: '01a13c69-96ab-7598-9ce0-f84dbec3d5dd',
-  admin: '01a13c69-96ac-700c-9c28-8a01ee1fdfa8',
+  publisher: '01a22c9c-c325-705b-80e5-2123f786337e',
+  admin: '01a22c9c-c327-7092-9d62-1d566763a7ec',
 };
 
 /** The cookies each route is requested with: one session for the publisher, one for the admin. */
@@ -23,19 +23,46 @@ export async function signIn(): Promise<Sessions> {
   };
 }
 
-/** Session cookies for one fake user. */
-async function signInAs(userId: string): Promise<string> {
+function cookiesOf(response: globalThis.Response): string {
+  return response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(';')[0])
+    .join('; ');
+}
+
+function redirectOf(response: globalThis.Response, step: string): string {
+  const location = response.headers.get('location');
+  if (response.status !== 303 || location === null) {
+    throw new Error(`${step} answered ${response.status}, expected a 303 redirect`);
+  }
+  return location;
+}
+
+/**
+ * Session cookies for one fake user, signed in as a browser would: internal-web sends them to the
+ * mock OIDC server, where they're chosen on its form, and back to internal-web's callback.
+ */
+async function signInAs(oid: string): Promise<string> {
   const origin = ORIGINS['internal-web'];
-  const response = await fetch(`${origin}/auth/sign-in`, {
+  const started = await fetch(`${origin}/auth/sign-in`, { redirect: 'manual' });
+  const authorizeUrl = new URL(redirectOf(started, 'Sign-in'));
+
+  const form = new URLSearchParams(authorizeUrl.searchParams);
+  form.set('user', oid);
+  const chosen = await fetch(`${authorizeUrl.origin}${authorizeUrl.pathname}`, {
     method: 'POST',
-    body: new URLSearchParams({ userId }),
+    body: form,
     redirect: 'manual',
   });
-  const cookies = response.headers.getSetCookie().map((cookie) => cookie.split(';')[0]);
-  if (response.status !== 303 || cookies.length === 0) {
-    throw new Error(`Sign-in answered ${response.status}, expected a 303 setting a session`);
-  }
-  return cookies.join('; ');
+
+  const signedIn = await fetch(redirectOf(chosen, 'The mock OIDC server'), {
+    headers: { cookie: cookiesOf(started) },
+    redirect: 'manual',
+  });
+  redirectOf(signedIn, 'The sign-in callback');
+  const cookies = cookiesOf(signedIn);
+  if (cookies === '') throw new Error('The sign-in callback set no session cookie');
+  return cookies;
 }
 
 /** One request, body read in full; redirects are not followed, so each is measured as itself. */
