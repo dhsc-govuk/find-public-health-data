@@ -159,13 +159,16 @@ describe('saveReviewerNote', () => {
     expect(response).toBe(forbidden);
   });
 
-  it.each([
-    apiRolesOf(['data-publisher']),
-    apiRolesOf(['imrg-manager']),
-    apiRolesOf(['core-admin']),
-  ])('answers 404 to a %s without the reviewer role', async (role) => {
-    const { response } = await save(createFakeApiClient(), post({ reviewerNote: 'Mine' }), [role]);
+  it.each(['data-publisher', 'imrg-manager', 'core-admin'] as const)(
+    'answers 404 to a %s without the reviewer role',
+    async (group) => {
+      const { response } = await save(
+        createFakeApiClient(),
+        post({ reviewerNote: 'Mine' }),
+        apiRolesOf([group]),
+      );
 
-    expect(response.status).toBe(404);
-  });
+      expect(response.status).toBe(404);
+    },
+  );
 });
