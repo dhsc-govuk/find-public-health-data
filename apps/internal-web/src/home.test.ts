@@ -11,7 +11,14 @@ function runLoader(path: string, roles?: readonly string[]) {
     context: createSessionContext(
       roles === undefined
         ? undefined
-        : { sub: 'test-user', roles, teams: [], name: 'Test User', webRoles: ['Access'] },
+        : {
+            sub: 'test-user',
+            roles,
+            teams: [],
+            teamNames: {},
+            name: 'Test User',
+            webRoles: ['Access'],
+          },
     ),
     params: {},
     pattern: '/',

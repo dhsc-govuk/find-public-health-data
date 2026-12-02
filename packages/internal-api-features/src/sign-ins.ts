@@ -73,12 +73,14 @@ export function signInsRouter(
         parentGroupIds,
       );
 
-      request.log.info({ userId, teams: context?.teamIds.length ?? 0 }, 'sign-in recorded');
+      const teamIds = context?.teamIds ?? [];
+      request.log.info({ userId, teams: teamIds.length }, 'sign-in recorded');
 
       response.status(200).json({
         userId,
         roles: identity.roles,
-        teams: context?.teamIds ?? [],
+        teams: teamIds,
+        teamNames: await users.findTeamNames(teamIds),
         scopes: identity.scopes,
       });
     },

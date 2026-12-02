@@ -20,6 +20,8 @@ export interface WebSessionUser extends SessionUser {
   readonly name: string;
   /** The roles internal-web's own registration gives them, from their ID token. */
   readonly webRoles: readonly string[];
+  /** The names of their teams, by team id, as the API answered at sign-in or the last renewal. */
+  readonly teamNames: Readonly<Record<string, string>>;
 }
 
 /** The tokens of a signed-in session, which never leave the server. */

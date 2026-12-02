@@ -21,6 +21,7 @@ function createTestApp(users: Partial<InternalUserRepository> = {}) {
   const repository: InternalUserRepository = {
     recordSignIn: vi.fn(async () => TEST_USER_ID),
     findContext: vi.fn(async () => ({ userId: TEST_USER_ID, teamIds: [TEAM_ID] })),
+    findTeamNames: vi.fn(async () => ({ [TEAM_ID]: 'Team A' })),
     ...users,
   };
   const app = createRouterTestApp(
@@ -54,6 +55,7 @@ describe(`POST ${SIGN_INS_PATH}`, () => {
       userId: TEST_USER_ID,
       roles: expect.arrayContaining(['Access', 'Indicator.Edit']),
       teams: [TEAM_ID],
+      teamNames: { [TEAM_ID]: 'Team A' },
       scopes: ['access_as_user', 'Directory.Report'],
     });
     expect(repository.recordSignIn).toHaveBeenCalledWith({

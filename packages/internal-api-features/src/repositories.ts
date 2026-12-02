@@ -121,7 +121,13 @@ import {
   updateTopic,
 } from './topic-repository.ts';
 import { type DecideUpdateResult, decideUpdate } from './update-decision-repository.ts';
-import { findUserContext, recordSignIn, type SignIn, type UserContext } from './user-repository.ts';
+import {
+  findTeamNames,
+  findUserContext,
+  recordSignIn,
+  type SignIn,
+  type UserContext,
+} from './user-repository.ts';
 import { listValueTypeAndUnitOptions } from './value-type-and-unit-repository.ts';
 
 /** The publisher's topic surface: the public listing plus the writes only `internal_api` makes. */
@@ -274,6 +280,7 @@ export interface InternalUserRepository {
     groupIds: readonly string[],
     parentGroupIds: readonly string[],
   ): Promise<UserContext | undefined>;
+  findTeamNames(teamIds: readonly string[]): Promise<Record<string, string>>;
 }
 
 /** The assigned reviewers' notes on an indicator, which only their author edits. */
@@ -430,6 +437,7 @@ export function createInternalRepositories(db: Database): InternalRepositories {
       recordSignIn: (signIn) => recordSignIn(db, signIn),
       findContext: (issuer, oid, groupIds, parentGroupIds) =>
         findUserContext(db, issuer, oid, groupIds, parentGroupIds),
+      findTeamNames: (teamIds) => findTeamNames(db, teamIds),
     },
     valueTypesAndUnits: {
       listOptions: () => listValueTypeAndUnitOptions(db),

@@ -8,6 +8,7 @@ const publisher: WebSessionUser = {
   sub: 'user-456',
   roles: apiRolesOf(['data-publisher']),
   teams: ['team-1'],
+  teamNames: { 'team-1': 'Team 1' },
   name: 'Sam Taylor',
   webRoles: ['Access'],
 };

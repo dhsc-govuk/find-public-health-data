@@ -3,7 +3,7 @@ import { apiLogin, createTestDb, type TestDb } from '@fphd/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { findUserContext, recordSignIn } from './user-repository.ts';
+import { findTeamNames, findUserContext, recordSignIn } from './user-repository.ts';
 
 const { appUser, team } = schema;
 
@@ -94,6 +94,26 @@ describe('recordSignIn as internal_api', () => {
     const later = await recordSignIn(apiDb, { ...signIn, name: 'Avery Clarke-Smith' });
 
     expect(later).toBe(first);
+  });
+});
+
+describe('findTeamNames', () => {
+  it('names the teams with the ids given, and only those', async () => {
+    await recordSignIn(db, {
+      issuer: ISSUER,
+      oid: '01a22cb0-0000-7000-8000-00000000b0cc',
+      name: 'Drew Kaur',
+      teams: [
+        { ...reported, groupId: '01a22cb0-0000-7000-8000-0000000000c1', name: 'Smoking' },
+        { ...reported, groupId: '01a22cb0-0000-7000-8000-0000000000c2', name: 'Alcohol' },
+      ],
+    });
+    const rows = await db.select({ id: team.id, name: team.name }).from(team);
+    const smoking = rows.find(({ name }) => name === 'Smoking');
+    if (smoking === undefined) throw new Error('Smoking was not recorded');
+
+    expect(await findTeamNames(db, [smoking.id])).toEqual({ [smoking.id]: 'Smoking' });
+    expect(await findTeamNames(db, [])).toEqual({});
   });
 });
 

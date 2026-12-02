@@ -23,6 +23,8 @@ export const signInAnswerSchema = z.strictObject({
   userId: z.uuid(),
   roles: z.array(z.string()),
   teams: z.array(z.uuid()),
+  /** The names of their teams, by team id, for the pages that name them. */
+  teamNames: z.record(z.uuid(), z.string()),
   scopes: z.array(z.string()),
 });
 

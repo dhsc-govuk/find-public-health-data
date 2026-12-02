@@ -77,6 +77,21 @@ export async function recordSignIn(
   });
 }
 
+/** The names of the teams with these ids, by id. */
+export async function findTeamNames(
+  db: Database,
+  teamIds: readonly string[],
+): Promise<Record<string, string>> {
+  if (teamIds.length === 0) return {};
+
+  const rows = await db
+    .select({ id: team.id, name: team.name })
+    .from(team)
+    .where(inArray(team.id, [...teamIds]));
+
+  return Object.fromEntries(rows.map(({ id, name }) => [id, name]));
+}
+
 /** Who a known person is to FPHD: their `app_user` id, and the ids of the teams they're in. */
 export interface UserContext {
   userId: string;

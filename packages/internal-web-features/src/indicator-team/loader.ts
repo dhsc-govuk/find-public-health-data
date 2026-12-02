@@ -1,5 +1,6 @@
 // No @fphd/ui imports here, so the loader and action unit-test without the jsdom the components need.
-import { TEAMS, type Team } from '@fphd/auth';
+import type { Team } from '@fphd/auth';
+import { getSession } from '@fphd/web-server/session';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
 import type { FormRefusal } from '../form-refusal.ts';
@@ -12,22 +13,22 @@ export type IndicatorTeamFailure = FormRefusal<typeof TEAM_FIELD>;
 
 const CHOOSE_A_TEAM = 'Select which team should own this indicator';
 
-// The name page and the API accept any of the session's teams, so the page offers every one.
-function namedTeam(id: string): Team {
-  const team = TEAMS.find((candidate) => candidate.id === id);
-
-  if (team === undefined) throw new Error(`No team is named for id ${id}`);
-
-  return team;
-}
-
-/** The user's teams to choose from; with only one there is no choice, so the name page is next. */
+/**
+ * The user's teams to choose from, named as the API named them when they signed in. With only one
+ * there is no choice, so the name page is next. The name page and the API accept any of the
+ * session's teams, so the page offers every one.
+ */
 function teamsToChooseFrom(context: LoaderFunctionArgs['context']): readonly Team[] {
   const teams = newIndicatorTeams(context);
 
   if (teams.length < 2) throw redirect(NEW_INDICATOR_PATH);
 
-  return teams.map(namedTeam);
+  const names = getSession(context)?.teamNames ?? {};
+  return teams.map((id) => {
+    const name = names[id];
+    if (name === undefined) throw new Error(`The session has no name for team ${id}`);
+    return { id, name };
+  });
 }
 
 export function loadIndicatorTeam({ context }: LoaderFunctionArgs) {

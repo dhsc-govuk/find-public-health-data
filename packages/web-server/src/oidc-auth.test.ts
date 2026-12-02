@@ -25,6 +25,7 @@ const user = {
   sub: someone.id,
   roles: someone.roles,
   teams: someone.teamIds,
+  teamNames: {},
   name: someone.name,
   webRoles: someone.webRoles,
 };

@@ -12,6 +12,7 @@ async function outcome(roles: readonly string[]): Promise<string> {
       sub: 'test-user',
       roles,
       teams: [],
+      teamNames: {},
       name: 'Test User',
       webRoles: ['Access'],
     }),

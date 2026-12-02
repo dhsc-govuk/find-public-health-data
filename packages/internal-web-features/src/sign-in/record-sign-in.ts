@@ -48,6 +48,7 @@ export function createSignInRecorder({
         sub: answer.userId,
         roles: answer.roles,
         teams: answer.teams,
+        teamNames: answer.teamNames,
         name,
         webRoles,
       },
