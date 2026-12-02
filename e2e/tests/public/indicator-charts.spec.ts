@@ -189,6 +189,29 @@ test('inequalities bars match the England table benchmark and judgements while s
   await expectNoAccessibilityViolations(page, testInfo);
 });
 
+// Air pollution has no comparator, so its inequalities segments are not compared with England.
+test('inequalities bars and table say when a segment is not compared with England', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1020, height: 1000 });
+  await openIndicatorPage(
+    page,
+    '/indicator/air-pollution-estimated-fraction-of-mortality-attributable-to-particulate-air-pollution?tab-indicator=inequalities',
+  );
+  const chart = page.getByRole('region', { name: /^Inequalities:/ }).first();
+  const bars = chart.locator('.recharts-bar-rectangle');
+  await expect(bars.first()).toBeVisible();
+  const segment = page
+    .locator('.fphd-inequalities-table')
+    .getByRole('row', { name: /^Decile 1 \(most deprived, IMD 2015\)/ });
+  await expect(segment.locator('td').last()).toBeEmpty();
+  await bars.first().hover();
+  const tooltip = chart.getByRole('status');
+  await expect(tooltip).toContainText('Comparison: Not compared with England');
+  await expect(bars.first().locator('path')).toHaveAttribute('fill', '#505a5f');
+  await expect(tooltip).toHaveCSS('background-color', 'rgb(80, 90, 95)');
+});
+
 test('Compare areas bars use the England value and match the table judgements', async ({
   page,
 }, testInfo) => {
