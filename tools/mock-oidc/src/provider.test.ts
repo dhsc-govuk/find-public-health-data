@@ -150,6 +150,30 @@ describe('the mock OIDC provider', () => {
   });
 });
 
+describe('signing out', () => {
+  it('returns to the start page of an app it has signed someone in to', async () => {
+    if (publisher === undefined) throw new Error('No fake publisher with a team');
+    await signIn(publisher.oid);
+    const back = encodeURIComponent('http://localhost/');
+    const response = await fetch(`${issuer}/logout?post_logout_redirect_uri=${back}`, {
+      redirect: 'manual',
+    });
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('http://localhost/');
+  });
+
+  it('refuses to send the browser anywhere else', async () => {
+    const back = encodeURIComponent('https://example.com/');
+    const response = await fetch(`${issuer}/logout?post_logout_redirect_uri=${back}`, {
+      redirect: 'manual',
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('Signed out of the mock.');
+  });
+});
+
 describe('groupsOf', () => {
   it('lists the role groups, Test publishers and the teams of a team member', () => {
     if (publisher === undefined) throw new Error('No fake publisher with a team');

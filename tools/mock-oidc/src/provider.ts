@@ -98,6 +98,9 @@ export async function createMockOidcProvider({
   const jwk: JWK = { ...(await exportJWK(publicKey)), kid, alg: 'RS256', use: 'sig' };
   const codes = new Map<string, PendingCode>();
   const refreshTokens = new Map<string, Grant>();
+  // The origins the mock has sent a sign-in callback to. Sign-out returns only to one of these,
+  // as Entra returns only to a registered address.
+  const appOrigins = new Set<string>();
   const basePath = new URL(issuer).pathname.replace(/\/$/, '');
 
   async function sign(claims: Record<string, unknown>, audience: string): Promise<string> {
@@ -221,6 +224,7 @@ export async function createMockOidcProvider({
     });
 
     const target = new URL(redirectUri);
+    appOrigins.add(target.origin);
     target.searchParams.set('code', code);
     const state = field(request, 'state');
     if (state !== undefined) target.searchParams.set('state', state);
@@ -267,7 +271,8 @@ export async function createMockOidcProvider({
 
   router.get('/logout', (request, response) => {
     const back = field(request, 'post_logout_redirect_uri');
-    if (back !== undefined) return response.redirect(303, back);
+    const appOrigin = [...appOrigins].find((origin) => back === `${origin}/`);
+    if (appOrigin !== undefined) return response.redirect(303, `${appOrigin}/`);
     return response.type('text/plain').send('Signed out of the mock.');
   });
 
