@@ -61,7 +61,10 @@ describe('closeDb', () => {
     const silent = createServer((socket) => sockets.push(socket));
     await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
     const { port } = silent.address() as AddressInfo;
-    const db = createDb({ ...connection, host: '127.0.0.1', port, ssl: false });
+    const db = createDb(
+      { ...connection, host: '127.0.0.1', port, ssl: false },
+      { applicationName: 'fphd-test' },
+    );
 
     const ping = pingDb(db).catch(() => {});
     await expect.poll(() => sockets.length).toBe(1);

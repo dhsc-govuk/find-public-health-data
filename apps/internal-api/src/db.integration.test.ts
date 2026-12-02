@@ -14,6 +14,13 @@ afterAll(async () => {
 });
 
 describe('internal API database connection', () => {
+  it('names itself to the database and sets no statement timeout', async () => {
+    const [row] = await db.$client<{ application: string; timeout: string }[]>`
+      SELECT current_setting('application_name') AS application,
+        current_setting('statement_timeout') AS timeout`;
+    expect(row).toEqual({ application: 'fphd-internal-api', timeout: '0' });
+  });
+
   it('reads the seeded schema as the internal_api role', async () => {
     const indicators = await db.select({ id: schema.indicator.id }).from(schema.indicator);
     expect(indicators).toHaveLength(12);
