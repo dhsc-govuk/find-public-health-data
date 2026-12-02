@@ -82,3 +82,17 @@ export function indicatorSelectionUrl(
   for (const level of areaLevels) params.append('als', level);
   return `${location.pathname}?${params}`;
 }
+
+/**
+ * The Indicator tab's address with no area, type of area or benchmark chosen, as it first opens.
+ * Its benchmarks go entirely, rather than being left empty, so choosing an area again ticks
+ * England as it did the first time.
+ */
+export function clearedIndicatorSelectionUrl(
+  location: { pathname: string; search: string },
+  shortId: number,
+): string {
+  const params = new URLSearchParams(location.search);
+  params.delete(`cmp-${shortId}`);
+  return indicatorSelectionUrl({ pathname: location.pathname, search: `?${params}` }, [], []);
+}

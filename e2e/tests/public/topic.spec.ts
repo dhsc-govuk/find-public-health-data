@@ -305,3 +305,71 @@ test('ignores a filter value none of the topic’s indicators carry', async ({ p
   await expect(panel.getByRole('heading', { name: '1 indicator', exact: true })).toBeVisible();
   await expect(panel.getByText('No indicators match your selected filters')).toHaveCount(0);
 });
+
+test('removes chosen geographies one at a time from the Data tab, but never England', async ({
+  page,
+}, testInfo) => {
+  await openTopicPage(page, '/topics/diabetes?tab-topic=data&geo=NHS+regions&ga=E10000032');
+  const panel = page.getByRole('tabpanel', { name: 'Data', exact: true });
+  const showing = panel.locator('#topic-data-showing');
+  const chips = showing.locator('.fphd-filter-chip span');
+  await expect(chips).toHaveText(['England', 'NHS regions', 'West Sussex']);
+  await expect(showing.getByRole('link', { name: 'Remove England filter' })).toHaveCount(0);
+  await expectNoAccessibilityViolations(page, testInfo);
+  await showing.getByRole('link', { name: 'Remove West Sussex filter', exact: true }).click();
+  await expect(chips).toHaveText(['England', 'NHS regions']);
+  await expect(page).not.toHaveURL(/ga=/);
+  // The chip's remove link is removed along with it, so focus moves to what the tab still shows.
+  await expect(showing).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'Data', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await showing.getByRole('link', { name: 'Remove NHS regions filter', exact: true }).click();
+  await expect(chips).toHaveText(['England']);
+  await expect(page).not.toHaveURL(/geo=/);
+  await expect(showing).toBeFocused();
+  await expect(showing.getByRole('link', { name: 'Clear all', exact: true })).toHaveCount(0);
+  await expectNoAccessibilityViolations(page, testInfo);
+});
+
+test('clears every chosen geography from the Data tab at once', async ({ page }) => {
+  await openTopicPage(
+    page,
+    '/topics/diabetes?tab-topic=data&geo=NHS+regions&ga=E10000032&ga=E12000007',
+  );
+  const panel = page.getByRole('tabpanel', { name: 'Data', exact: true });
+  const showing = panel.locator('#topic-data-showing');
+  await showing.getByRole('link', { name: 'Clear all', exact: true }).click();
+  await expect(showing.locator('.fphd-filter-chip span')).toHaveText(['England']);
+  await expect(page).not.toHaveURL(/[?&](ga|geo)=/);
+  await expect(page).toHaveURL(/tab-topic=data/);
+  await expect(showing).toBeFocused();
+  await expect(showing.getByRole('link', { name: 'Clear all', exact: true })).toHaveCount(0);
+});
+
+test('clears the chosen areas from Area summaries at once, keeping its type of geography', async ({
+  page,
+}, testInfo) => {
+  await openTopicPage(
+    page,
+    '/topics/diabetes?tab-topic=areas&geo=Statistical+regions&ga=E12000007&ga=E12000001',
+  );
+  const panel = page.getByRole('tabpanel', { name: 'Area summaries', exact: true });
+  const showing = panel.locator('#topic-areas-showing');
+  const chips = showing.locator('.fphd-filter-chip span');
+  await expect(chips).toHaveText(['England', 'All statistical regions', 'London', 'North East']);
+  // Area summaries always shows one type of geography, so its chip has no remove link.
+  await expect(showing.getByRole('link', { name: /^Remove .* filter$/ })).toHaveCount(2);
+  await expectNoAccessibilityViolations(page, testInfo);
+  await showing.getByRole('link', { name: 'Remove London filter', exact: true }).click();
+  await expect(chips).toHaveText(['England', 'All statistical regions', 'North East']);
+  await expect(showing).toBeFocused();
+  await showing.getByRole('link', { name: 'Clear all', exact: true }).click();
+  await expect(chips).toHaveText(['England', 'All statistical regions']);
+  await expect(page).not.toHaveURL(/ga=/);
+  await expect(page).toHaveURL(/geo=Statistical\+regions/);
+  await expect(showing).toBeFocused();
+  await expect(panel.getByRole('radio', { name: 'Statistical regions' })).toBeChecked();
+  await expectNoAccessibilityViolations(page, testInfo);
+});

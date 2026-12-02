@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { indicatorSelectionUrl, isIndicatorSegment, redirectStatus } from './paths.ts';
+import {
+  clearedIndicatorSelectionUrl,
+  indicatorSelectionUrl,
+  isIndicatorSegment,
+  redirectStatus,
+} from './paths.ts';
 
 describe('indicatorSelectionUrl', () => {
   it('treats empty geography parameters and England as no picked areas', () => {
@@ -62,6 +67,43 @@ describe('indicatorSelectionUrl', () => {
     );
     expect(next.searchParams.get('cmp-241')).toBe('region');
     expect(next.searchParams.get('cmp-108')).toBe('england');
+  });
+});
+
+describe('clearedIndicatorSelectionUrl', () => {
+  it('drops the areas, types of area and benchmarks, and keeps the other choices', () => {
+    const next = new URL(
+      clearedIndicatorSelectionUrl(
+        {
+          pathname: '/indicator/example',
+          search:
+            '?as=E10000032&as=E08000003&als=Statistical+regions&cmp-108=england&cmp-108=goal&cmp-241=region&sex-108=Male&tab-indicator=indicator',
+        },
+        108,
+      ),
+      'http://localhost',
+    );
+    expect(next.pathname).toBe('/indicator/example');
+    expect([...next.searchParams]).toEqual([
+      ['cmp-241', 'region'],
+      ['sex-108', 'Male'],
+      ['tab-indicator', 'indicator'],
+    ]);
+  });
+
+  it('ticks England again when an area is chosen after clearing', () => {
+    const cleared = new URL(
+      clearedIndicatorSelectionUrl(
+        { pathname: '/indicator/example', search: '?as=E10000032&cmp-108=' },
+        108,
+      ),
+      'http://localhost',
+    );
+    const next = new URL(
+      indicatorSelectionUrl(cleared, ['E08000003'], [], 108),
+      'http://localhost',
+    );
+    expect(next.searchParams.getAll('cmp-108')).toEqual(['england']);
   });
 });
 
