@@ -773,6 +773,9 @@ importers:
 
   packages/db-operations:
     dependencies:
+      '@fphd/auth':
+        specifier: workspace:*
+        version: link:../auth
       '@fphd/config':
         specifier: workspace:*
         version: link:../config
@@ -792,9 +795,6 @@ importers:
         specifier: 'catalog:'
         version: 3.4.9(patch_hash=07f4aa8d85c9610c78878fb62dcdb4a6107cbf6c18476382bbd1c38330c5ed85)
     devDependencies:
-      '@fphd/auth':
-        specifier: workspace:*
-        version: link:../auth
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
