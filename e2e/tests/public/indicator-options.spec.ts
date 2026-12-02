@@ -8,10 +8,10 @@ function trendTable(page: import('@playwright/test').Page) {
   return page.getByRole('table', { name: /^Table:/ });
 }
 
-test('adds IMD 2025, neighbours and the combined authority for Manchester diabetes data', async ({
+test('adds IMD 2025, neighbours and the combined authority for Manchester mortality data', async ({
   page,
 }) => {
-  await openIndicatorPage(page, '/indicator/diabetes-qof-prevalence?as=E08000003');
+  await openIndicatorPage(page, `${MORTALITY_PATH}?as=E08000003`);
   const benchmarks = filterCard(page, 'Benchmarks');
   const imdLabel =
     'Areas with similar deprivation to the selected area (Index of Multiple Deprivation (IMD) 2025)';
@@ -269,8 +269,8 @@ test('selecting Male or Female carries inequalities figures and the England benc
   page,
 }, testInfo) => {
   for (const [sex, englandValue, segmentValue] of [
-    ['Male', '405.4', '553.4'],
-    ['Female', '257.9', '347.3'],
+    ['Male', '429.3', '589.1'],
+    ['Female', '273.0', '374.2'],
   ] as const) {
     await openIndicatorPage(page, MORTALITY_PATH);
     const options = filterCard(page, 'Table columns');
@@ -349,19 +349,19 @@ test('a stale inequalities sex falls back to Persons in the table, chart and CSV
   const table = page.locator('.fphd-inequalities-table');
   await expect(
     table.getByRole('row', { name: /^England / }).locator('td:nth-last-child(2)'),
-  ).toHaveText('329.4');
+  ).toHaveText('348.9');
   await expect(
     table
       .getByRole('row', { name: /^Decile 1 \(most deprived, IMD 2019\)/ })
       .locator('td:nth-last-child(2)'),
-  ).toHaveText('448.4');
+  ).toHaveText('479.6');
   await expect(table.locator('caption')).not.toContainText('Unpublished');
   await expect(page.locator('#indicator-inequalities .fphd-indicator-showing')).not.toContainText(
     'Unpublished',
   );
   const chart = page.getByRole('region', { name: /^Inequalities:/ });
   await expect(
-    chart.locator('text').filter({ hasText: 'England average 329.4 per 100,000' }),
+    chart.locator('text').filter({ hasText: 'England average 348.9 per 100,000' }),
   ).toHaveCount(1);
   await expect(page.getByText(/no inequality breakdowns/)).toHaveCount(0);
   await page
@@ -376,9 +376,9 @@ test('a stale inequalities sex falls back to Persons in the table, chart and CSV
   expect(response.ok()).toBe(true);
   const rows = parse(await response.text(), { columns: true }) as Record<string, string>[];
   expect(rows[0]?.Segment).toBe('England');
-  expect(Number(rows[0]?.['Value (per 100,000)'])).toBeCloseTo(329.412706, 4);
+  expect(Number(rows[0]?.['Value (per 100,000)'])).toBeCloseTo(348.888111, 4);
   expect(rows[1]?.Segment).toBe('Decile 1 (most deprived, IMD 2019)');
-  expect(Number(rows[1]?.['Value (per 100,000)'])).toBeCloseTo(448.375398, 4);
+  expect(Number(rows[1]?.['Value (per 100,000)'])).toBeCloseTo(479.647151, 4);
   await expectNoAccessibilityViolations(page, testInfo);
 });
 
@@ -407,7 +407,7 @@ test.describe('without JavaScript', () => {
   test('applies IMD 2025 and neighbours together through the benchmark GET form', async ({
     page,
   }) => {
-    await page.goto('/indicator/diabetes-qof-prevalence?as=E08000003');
+    await page.goto(`${MORTALITY_PATH}?as=E08000003`);
     const benchmarks = filterCard(page, 'Benchmarks');
     await benchmarks
       .getByRole('checkbox', {

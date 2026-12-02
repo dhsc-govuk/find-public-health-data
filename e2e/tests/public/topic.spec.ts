@@ -38,10 +38,11 @@ for (const width of [1020, 375]) {
       await openTopicPage(page, `/topics/${topic}`);
       const cards = page.locator('.fphd-topic-highlight');
       await expect(cards.first()).toBeVisible();
-      // Air pollution has no England value, so its card has no England sparkline.
+      // Healthy life expectancy inequality has no England value, so its card has no England
+      // sparkline.
       const withEngland = cards.filter({
         hasNot: page.getByRole('link', {
-          name: 'Air pollution: estimated fraction of mortality attributable to particulate air pollution',
+          name: 'Inequality in healthy life expectancy at birth',
           exact: true,
         }),
       });
@@ -301,7 +302,10 @@ test('names each geography tree on the page differently at 320px', async ({ page
 test('says when no indicator in the topic has data for the chosen geography type', async ({
   page,
 }) => {
-  await openTopicPage(page, '/topics/cancer?tab-topic=areas&geo=NHS+regions');
+  await openTopicPage(
+    page,
+    '/topics/fairness-in-health-and-vulnerable-groups?tab-topic=areas&geo=NHS+regions',
+  );
   const panel = page.getByRole('tabpanel', { name: 'Area summaries' });
 
   await expect(panel.getByRole('heading', { name: '0 indicators', exact: true })).toBeVisible();
@@ -318,7 +322,7 @@ test('offers only the filter values the topic’s indicators carry', async ({ pa
 
   await expect(
     panel.getByRole('checkbox', {
-      name: 'OHID, based on multiple sources',
+      name: 'OHID, based on Office for National Statistics data',
       exact: true,
     }),
   ).toHaveCount(1);

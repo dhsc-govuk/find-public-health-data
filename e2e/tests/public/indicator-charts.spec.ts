@@ -153,7 +153,7 @@ test('inequalities bars follow the table order and match its England benchmark a
   const tooltip = chart.getByRole('status');
   const england = table.getByRole('row', { name: /^England / });
   const englandValue = await england.locator('td:nth-last-child(2)').innerText();
-  expect(englandValue).toBe('329.4');
+  expect(englandValue).toBe('348.9');
   await expect(
     chart.locator('text').filter({ hasText: `England average ${englandValue} per 100,000` }),
   ).toHaveText(`England average ${englandValue} per 100,000`);
@@ -162,14 +162,14 @@ test('inequalities bars follow the table order and match its England benchmark a
   const segment = table.getByRole('row', {
     name: /^Decile 1 \(most deprived, IMD 2019\)/,
   });
-  await expect(segment.locator('td:nth-last-child(2)')).toHaveText('448.4');
-  // This seed's comparator method is No comparison, even though its rows have CIs.
-  await expect(segment.locator('td').last()).toBeEmpty();
+  await expect(segment.locator('td:nth-last-child(2)')).toHaveText('479.6');
+  // Under 75 mortality compares with England by 95% confidence intervals.
+  await expect(segment.locator('td').last()).toHaveText('Worse than England');
   await expect(tooltip).toContainText('Segment: Most deprived decile (IMD2019)');
-  await expect(tooltip).toContainText('Value: 448.4 per 100,000');
-  await expect(tooltip).toContainText('Comparison: Not compared with England');
-  await expect(bars.first().locator('path')).toHaveAttribute('fill', '#505a5f');
-  await expect(tooltip).toHaveCSS('background-color', 'rgb(80, 90, 95)');
+  await expect(tooltip).toContainText('Value: 479.6 per 100,000');
+  await expect(tooltip).toContainText('Comparison: Worse than England');
+  await expect(bars.first().locator('path')).toHaveAttribute('fill', '#c00000');
+  await expect(tooltip).toHaveCSS('background-color', 'rgb(192, 0, 0)');
   const firstPosition = await tooltip.boundingBox();
   await bars.first().hover({ position: { x: 3, y: 5 } });
   expect((await tooltip.boundingBox())?.x).toBe(firstPosition?.x);

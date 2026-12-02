@@ -96,7 +96,7 @@ test('shows one indicator with its summary and five sections', async ({ page }, 
     page
       .locator('.govuk-summary-list__row')
       .filter({ has: page.getByRole('term').filter({ hasText: name }) });
-  await expect(summaryRow('Period covered')).toContainText('2015 to 2024');
+  await expect(summaryRow('Period covered')).toContainText('2015 to 2025');
   await expect(summaryRow('Update frequency')).toContainText('Annually');
   await expect(page.getByRole('tab')).toHaveText([
     'Indicator',
@@ -270,7 +270,7 @@ test('uses the prototype’s narrow metadata and fixed sidebar across different 
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await openIndicatorPage(page, '/indicator/diabetes-qof-prevalence');
+  await openIndicatorPage(page, '/indicator/diabetes-qof-prevalence?areaColour=quintiles');
   for (const [tab, width] of [
     ['Indicator', 1020],
     ['Compare areas', 1380],
@@ -363,9 +363,13 @@ test('compares areas across a selected geography type and sorts the table', asyn
   expect(exported.text.startsWith('\uFEFF')).toBe(true);
   const lines = exported.text.replace(/^\uFEFF/, '').split('\r\n');
   expect(lines[0]).toBe(
-    'Area,"Value (per 100,000)",Quintile,95% lower confidence interval,95% upper confidence interval',
+    'Area,"Value (per 100,000)",Compared with England,95% lower confidence interval,95% upper confidence interval',
   );
-  expect(lines.slice(-3)).toEqual(['', '"Source: OHID, based on multiple sources"', '']);
+  expect(lines.slice(-3)).toEqual([
+    '',
+    '"Source: OHID, based on Office for National Statistics data"',
+    '',
+  ]);
 });
 
 test('colours areas by quintile when none can be compared with England', async ({
@@ -373,7 +377,7 @@ test('colours areas by quintile when none can be compared with England', async (
 }, testInfo) => {
   await openIndicatorPage(
     page,
-    '/indicator/under-75-mortality-rate-from-cancer?tab-indicator=areas&areaType=Statistical+regions&areaColour=england',
+    '/indicator/air-pollution-estimated-fraction-of-mortality-attributable-to-particulate-air-pollution?tab-indicator=areas&areaType=Statistical+regions&areaColour=england',
   );
   const panel = page.getByRole('tabpanel', { name: 'Compare areas' });
   const colour = panel.getByRole('combobox', { name: 'Colour geographies by' });
@@ -1051,9 +1055,11 @@ test('selects only the visible search matches in a region', async ({ page }) => 
     .toEqual(['E06000001']);
 });
 
+// Resident population has no NHS regions data.
 test('lists only the area types with data and says other area types have none, also while searching', async ({
   page,
 }) => {
+  await openIndicatorPage(page, '/indicator/resident-population');
   const geographies = filterCard(page, 'Geographies').first();
   await expect(
     geographies.getByRole('checkbox', { name: /^All Statistical regions/ }),
@@ -1215,13 +1221,15 @@ test('serves an indicator without an update frequency on its page and in downloa
     'Definition: The Income Deprivation Affecting Older People Index (IDAOPI)',
   );
   expect(metadata.text).not.toContain('Update frequency:');
-  expect(metadata.text).toContain('Time periods: Financial years (1 April to 31 March)');
+  expect(metadata.text).toContain('Time periods: Calendar years (1 January to 31 December)');
 
   await page.getByRole('tab', { name: 'About this indicator' }).click();
   await expect(page.getByRole('heading', { name: 'Data attributes', exact: true })).toBeVisible();
   await expect(page.getByRole('term').filter({ hasText: /^Frequency$/ })).toHaveCount(0);
   await expect(page.getByRole('term').filter({ hasText: /^Polarity$/ })).toBeVisible();
-  await expect(answerTo(page, 'Time periods')).toHaveText('Financial years (1 April to 31 March)');
+  await expect(answerTo(page, 'Time periods')).toHaveText(
+    'Calendar years (1 January to 31 December)',
+  );
   await expect(page.getByRole('term').filter({ hasText: /^Rolling time periods$/ })).toHaveCount(0);
   expect(metadata.text).not.toContain('Rolling time periods:');
 });
@@ -1405,7 +1413,7 @@ test('plots trends, area comparisons, inequalities and paired indicators', async
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await openIndicatorPage(page, '/indicator/diabetes-qof-prevalence');
+  await openIndicatorPage(page, '/indicator/diabetes-qof-prevalence?areaColour=quintiles');
   const trend = page.getByRole('region', { name: 'Diabetes: QOF prevalence trend chart' });
   await expect(trend.getByRole('application').locator('.recharts-line-curve')).toBeVisible();
   await expect(trend.getByText('View chart data as a table', { exact: true })).toHaveCount(0);
@@ -1853,7 +1861,7 @@ test('keeps scatter axes, sex, correlation and controls usable at desktop and mo
     expect(controls?.y).toBeGreaterThan((box?.y ?? 0) + (box?.height ?? 0));
     await expect(panel.getByRole('radio', { name: 'Female', exact: true })).toBeChecked();
     await expect(plot).toContainText('female');
-    await expect(plot).toContainText('2024');
+    await expect(plot).toContainText('2025');
     await panel.getByRole('radio', { name: 'Male', exact: true }).check();
     await expect(panel.getByRole('radio', { name: 'Male', exact: true })).toBeChecked();
     await expect(plot).toContainText('male');

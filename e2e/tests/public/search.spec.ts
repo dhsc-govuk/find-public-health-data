@@ -18,6 +18,7 @@ const sortBy = (page: Page) => page.getByRole('combobox', { name: 'Sort by', exa
 const MORTALITY_SEARCH = '/search?q=mortality&t=mortality-and-life-expectancy';
 const MOST_RELEVANT_MORTALITY = 'Mortality rate for deaths involving diabetes, all ages';
 const RECENTLY_UPDATED_MORTALITY = [
+  'Inequality in healthy life expectancy at birth',
   'Under 75 mortality rate from all causes',
   'Under 75 mortality rate from cancer',
   'Air pollution: estimated fraction of mortality attributable to particulate air pollution',
@@ -225,7 +226,7 @@ test('a result shows its most recent period and when its data was last updated',
       has: page.getByRole('term').filter({ hasText: name }),
     });
 
-  await expect(row('Most recent period').getByRole('definition')).toHaveText('2024');
+  await expect(row('Most recent period').getByRole('definition')).toHaveText('2025');
   await expect(row('Data last updated').getByRole('definition')).toHaveText('20 April 2026');
 });
 
@@ -440,7 +441,11 @@ test('a complete long data source remains selected and narrows results', async (
   await ready(page);
   const attributes = card(page, 'About the data');
   await attributes.getByRole('button', { name: 'About the data', exact: true }).click();
-  const option = attributes.getByRole('checkbox', { name: /Medicines/ }).first();
+  // Only healthy life expectancy inequality has this source, which is over 100 characters.
+  const option = attributes.getByRole('checkbox', {
+    name: 'OHID, based on Office for National Statistics and Ministry of Housing, Communities and Local Government data',
+    exact: true,
+  });
   const source = await option.inputValue();
   expect(source.length).toBeGreaterThan(100);
   await option.check();
@@ -450,7 +455,9 @@ test('a complete long data source remains selected and narrows results', async (
   // DAC's App Gateway refuses a query string containing the word src.
   expect([...params.keys()].filter((key) => /src/i.test(key))).toEqual([]);
   await expect(option).toBeChecked();
-  await expect(results(page).getByRole('link')).toHaveCount(2);
+  await expect(results(page).getByRole('link')).toHaveText([
+    'Inequality in healthy life expectancy at birth',
+  ]);
   await page.reload();
   await expect(option).toBeChecked();
 });
