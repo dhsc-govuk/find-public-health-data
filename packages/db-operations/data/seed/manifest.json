@@ -39,6 +39,13 @@
         "structured_frequency": null
       },
       {
+        "indicator_id": 92031,
+        "profile_id": null,
+        "name": "Inequality in healthy life expectancy at birth",
+        "frequency": "As this indicator is based on data from the 2021 Census, the estimates will not be updated.",
+        "structured_frequency": null
+      },
+      {
         "indicator_id": 92033,
         "profile_id": null,
         "name": "Year 6 prevalence of obesity (including severe obesity), 5 years data combined",
@@ -103,9 +110,9 @@
   "predecessor": null,
   "relationships": {
     "file": "indicator-relationships.json",
-    "rows": 12,
-    "bytes": 5548,
-    "sha256": "01580aca4f7bb0b2cabd5850804dbfc9996c52a234c48bfcd91227ec3d98fa32"
+    "rows": 13,
+    "bytes": 6392,
+    "sha256": "054e6e8a303dd13e49e4189f3f98e853e5707232d9226ccee669d4476a056bbc"
   },
   "tables": {
     "ci_method": {
@@ -164,27 +171,27 @@
     },
     "indicator": {
       "file": "indicator.csv.gz",
-      "rows": 12,
-      "bytes": 385,
-      "sha256": "2fa4e7454de679f6bcb3e5bcbb4624f104c73c7733b6012223d128c70e5d22e5"
+      "rows": 13,
+      "bytes": 400,
+      "sha256": "5651165d2c74fda12a0b99a80bd9de6b4e6bdb60c4c16e7371faff21f0030812"
     },
     "indicator_version": {
       "file": "indicator_version.csv.gz",
-      "rows": 12,
-      "bytes": 19749,
-      "sha256": "182e38a31263bef21ba00a17bf39c4a2dce087e8d9de092ee8f1df83d2e564fd"
+      "rows": 13,
+      "bytes": 21257,
+      "sha256": "7802f75e6acace5b8f4db5882daad54a274f493ad94cdf94623b04eb4e60089e"
     },
     "upload_batch": {
       "file": "upload_batch.csv.gz",
-      "rows": 12,
-      "bytes": 411,
-      "sha256": "a498cbffa8f41696855b28a9be66b5a24547e468fdfb370bff082d85fe4303f3"
+      "rows": 13,
+      "bytes": 426,
+      "sha256": "eab6b752af1a253a92ea2fd9a51c854a114e6c8e19a66d20dac50a532293b636"
     },
     "indicator_grouping": {
       "file": "indicator_grouping.csv.gz",
-      "rows": 29,
-      "bytes": 542,
-      "sha256": "e5e41dbb64a8f26d5ecb90f53f55107665ea52b551c9d37fc7f76128e4964d1d"
+      "rows": 31,
+      "bytes": 570,
+      "sha256": "34229cb818ada37f6716abaf18d8f0d4f13e1557c788cc5aecc16be6c77f2fc9"
     },
     "note_type": {
       "file": "note_type.csv.gz",
@@ -194,21 +201,21 @@
     },
     "observation": {
       "file": "observation.csv.gz",
-      "rows": 516455,
-      "bytes": 17537747,
-      "sha256": "e4f2e4731cdc290ae000633522a6e3a64a88f7bbb163efc2f0a4fa43ee8b1760"
+      "rows": 516779,
+      "bytes": 17545695,
+      "sha256": "966e014f5639c8e9efd663424c2486ece1db2f51db57695174e76091e9a1899b"
     },
     "observation_dimension": {
       "file": "observation_dimension.csv.gz",
-      "rows": 795826,
-      "bytes": 2593266,
-      "sha256": "492a16e3a0bc198cf752d31772b04f40b68cbb12941eed0c4cb13ff4b2a7a423"
+      "rows": 796150,
+      "bytes": 2594214,
+      "sha256": "b9defa28290f758d75235e6f652da273067400bcbef46275722a0efa499a2117"
     },
     "observation_note": {
       "file": "observation_note.csv.gz",
-      "rows": 80874,
-      "bytes": 237667,
-      "sha256": "f4cff7fff781880278dda11c97e741ccbe6145f3665d406a2871f992220ece06"
+      "rows": 80880,
+      "bytes": 237698,
+      "sha256": "2ca7aeba0a9c14355c2b978c5fecafd3c0707c17ba47ce4d9474044b77aa2e18"
     }
   }
 }
