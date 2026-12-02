@@ -109,7 +109,7 @@ describe('the mock OIDC provider', () => {
     });
   });
 
-  it('renews tokens with a refresh token, and accepts each refresh token once', async () => {
+  it('renews tokens with a refresh token, which it accepts more than once, as Entra does', async () => {
     if (publisher === undefined) throw new Error('No fake publisher with a team');
     const { config, tokens } = await signIn(publisher.oid);
     const refreshToken = tokens.refresh_token ?? '';
@@ -119,7 +119,7 @@ describe('the mock OIDC provider', () => {
       oid: publisher.oid,
       scp: 'access_as_user',
     });
-    await expect(oidc.refreshTokenGrant(config, refreshToken)).rejects.toThrow();
+    await expect(oidc.refreshTokenGrant(config, refreshToken)).resolves.toBeDefined();
   });
 
   it('refuses a code exchanged without the matching PKCE verifier', async () => {

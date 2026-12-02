@@ -258,8 +258,8 @@ export async function createMockOidcProvider({
 
     if (field(request, 'grant_type') === 'refresh_token') {
       const refreshToken = field(request, 'refresh_token') ?? '';
+      // Kept, as Entra keeps it, so that two requests renewing at once both succeed.
       const grant = refreshTokens.get(refreshToken);
-      refreshTokens.delete(refreshToken);
 
       if (grant === undefined) return response.status(400).json({ error: 'invalid_grant' });
 

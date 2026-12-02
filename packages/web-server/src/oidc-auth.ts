@@ -102,6 +102,11 @@ export function accessTokenOf(response: Response): string | undefined {
   return authLocals(response).accessToken;
 }
 
+/** Whether the issuer refused a refresh token, as it does once the person's sessions are revoked. */
+function refusedByIssuer(error: unknown): boolean {
+  return error instanceof oidc.ResponseBodyError && error.error === 'invalid_grant';
+}
+
 function origin(request: Request): string {
   return `${request.protocol}://${request.get('host')}`;
 }
@@ -200,17 +205,23 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
       if (record.tokens.expiresAt - clock() < RENEW_WITHIN_MS) {
         const renewed = await renew(record).catch((error: unknown) => {
           onError(error, 'renewal');
-          return undefined;
+          return refusedByIssuer(error) ? 'refused' : 'failed';
         });
 
-        if (renewed === undefined) {
+        // A failure that may pass, such as Graph or the API being briefly unavailable, keeps the
+        // session while its access token lasts, and the next request tries again. A refusal, or
+        // a failure once the token has expired, ends it.
+        const tokenLasts = record.tokens.expiresAt > clock();
+        if (renewed === 'refused' || (renewed === 'failed' && !tokenLasts)) {
           await store.delete(secrets.id);
           response.append('Set-Cookie', cookieHeader('', 0));
           return next();
         }
 
-        record.tokens = renewed.tokens;
-        record.user = renewed.user;
+        if (renewed !== 'failed') {
+          record.tokens = renewed.tokens;
+          record.user = renewed.user;
+        }
       }
 
       await save(secrets, record, remainingSeconds(record));
@@ -222,10 +233,14 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
     }
   });
 
+  /**
+   * New tokens, and who the API now says the person is. `refused` when the API turns them away or
+   * there's no refresh token to renew with. Throws for anything else that goes wrong.
+   */
   async function renew(
     record: SessionRecord,
-  ): Promise<{ tokens: SessionTokens; user: WebSessionUser } | undefined> {
-    if (record.tokens?.refreshToken === undefined) return undefined;
+  ): Promise<{ tokens: SessionTokens; user: WebSessionUser } | 'refused'> {
+    if (record.tokens?.refreshToken === undefined) return 'refused';
 
     const response = await oidc.refreshTokenGrant(config, record.tokens.refreshToken, { scope });
     const tokens = tokensFrom(response, record.tokens);
@@ -234,7 +249,7 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
       claims: response.claims() ?? {},
     });
 
-    return 'user' in outcome ? { tokens, user: outcome.user } : undefined;
+    return 'user' in outcome ? { tokens, user: outcome.user } : 'refused';
   }
 
   router.get('/auth/sign-in', async (request, response, next) => {
