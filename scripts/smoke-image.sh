@@ -86,6 +86,7 @@ case "${app}" in
       --network "${network}"
       -e OIDC_ISSUER=http://issuer:8080
       -e API_AUDIENCE=smoke-test-only
+      -e 'TEAM_PARENT_GROUPS={"01a22cc1-0000-7000-8000-000000000000":"publishing"}'
     )
     ;;
 esac
