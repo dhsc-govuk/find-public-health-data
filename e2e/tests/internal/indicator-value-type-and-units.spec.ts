@@ -15,6 +15,7 @@ const SECTION: Section = { key: 'value-type-and-units', taskName: 'Value types, 
 const TITLE = 'Value types, counts and units';
 const VALUE_TYPE = 'What is the value type?';
 const STANDARD_POPULATION = 'What standard population has been used?';
+const OTHER_STANDARD_POPULATION = 'Enter the other standard population';
 const POPULATION = 'Enter the standard or reference used for the standardisation calculation';
 const HAS_COUNT = 'Is there a count?';
 const COUNT_MEASURE = 'What is the count measuring?';
@@ -45,12 +46,12 @@ function question(page: Page, legend: string) {
 }
 
 function standardPopulationOther(page: Page) {
-  return question(page, STANDARD_POPULATION).getByLabel(POPULATION);
+  return question(page, STANDARD_POPULATION).getByLabel(OTHER_STANDARD_POPULATION);
 }
 
 // The reference population of an indirectly standardised value type.
 function referencePopulation(page: Page) {
-  return page.locator('#referencePopulation-input');
+  return page.getByLabel(POPULATION);
 }
 
 /** The preview's rows, each its key and value, or none while it is not shown. */
@@ -185,12 +186,12 @@ test('saves nothing until the follow-ups are answered', async ({ page }) => {
     'Select what object the rate or proportion is per',
   ]);
 
-  await question(page, STANDARD_POPULATION).getByLabel('Other').check();
+  await question(page, STANDARD_POPULATION).getByLabel('Other', { exact: true }).check();
   await question(page, HAS_COUNT).getByLabel('Yes').check();
   await choose(page, RATE_PER, '1,000');
   await choose(page, RATE_OBJECT, 'Other');
   await continueAndExpectErrors(page, [
-    POPULATION,
+    OTHER_STANDARD_POPULATION,
     'Select what the count is measuring',
     'Enter what the rate or proportion is per',
   ]);
@@ -229,7 +230,7 @@ test('saves an other standard population and other answers by name', async ({ pa
   const taskListPath = await openHydratedPage(page);
 
   await choose(page, VALUE_TYPE, 'Directly standardised rate');
-  await question(page, STANDARD_POPULATION).getByLabel('Other').check();
+  await question(page, STANDARD_POPULATION).getByLabel('Other', { exact: true }).check();
   await standardPopulationOther(page).fill('  England 2021 mid-year estimates  ');
   await question(page, HAS_COUNT).getByLabel('No').check();
   await choose(page, RATE_PER, '1,000');
@@ -261,7 +262,7 @@ test('has no WCAG 2.2 AA violations with the count and rate questions shown', as
 }, testInfo) => {
   await openHydratedPage(page);
   await choose(page, VALUE_TYPE, 'Directly standardised rate');
-  await question(page, STANDARD_POPULATION).getByLabel('Other').check();
+  await question(page, STANDARD_POPULATION).getByLabel('Other', { exact: true }).check();
   await question(page, HAS_COUNT).getByLabel('Yes').check();
   await choose(page, COUNT_MEASURE, 'people');
   await choose(page, RATE_PER, '100,000');
