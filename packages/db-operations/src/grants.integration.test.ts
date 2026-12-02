@@ -383,18 +383,28 @@ describe('the internal role', () => {
     expect(row?.granted).toBe(true);
   });
 
-  // People and their teams' names are recorded when someone signs in.
+  // People and their teams' names are recorded when someone signs in, and only the columns that
+  // takes are writable.
   it.each([
-    ['team', 'INSERT'],
-    ['team', 'UPDATE'],
-    ['app_user', 'INSERT'],
-    ['app_user', 'UPDATE'],
-  ])('may record sign-ins in %s, with %s', async (table, privilege) => {
+    ['app_user', 'display_name', 'INSERT', true],
+    ['app_user', 'oidc_subject', 'INSERT', true],
+    ['app_user', 'display_name', 'UPDATE', true],
+    ['app_user', 'last_signed_in_at', 'UPDATE', true],
+    ['app_user', 'kind', 'UPDATE', false],
+    ['app_user', 'oidc_issuer', 'UPDATE', false],
+    ['app_user', 'oidc_subject', 'UPDATE', false],
+    ['team', 'entra_group_id', 'INSERT', true],
+    ['team', 'name', 'UPDATE', true],
+    ['team', 'parent_group_id', 'UPDATE', true],
+    ['team', 'entra_group_id', 'UPDATE', false],
+  ] as const)('%s.%s with %s is writable: %s', async (table, column, privilege, expected) => {
     const [row] = await owner<{ granted: boolean }[]>`
-      SELECT has_table_privilege(${API_ROLES.internalApi}, ${`public.${table}`}, ${privilege}) AS granted
+      SELECT has_column_privilege(
+        ${API_ROLES.internalApi}, ${`public.${table}`}, ${column}, ${privilege}
+      ) AS granted
     `;
 
-    expect(row?.granted).toBe(true);
+    expect(row?.granted).toBe(expected);
   });
 
   it.each(['team', 'app_user'])('may not delete from %s', async (table) => {

@@ -1,5 +1,5 @@
 import { type Database, schema } from '@fphd/db';
-import { createTestDb, type TestDb } from '@fphd/db/testing';
+import { apiLogin, createTestDb, type TestDb } from '@fphd/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -75,6 +75,25 @@ describe('recordSignIn', () => {
     expect(users).toHaveLength(1);
     expect(users[0]).toMatchObject({ id: userId, displayName: 'Sam Taylor-Jones' });
     expect(after).toMatchObject({ id: before?.id, name: 'Mental health and wellbeing' });
+  });
+});
+
+describe('recordSignIn as internal_api', () => {
+  // internal-api may write only the columns recording a sign-in takes, and this shows they're
+  // enough, for a first sign-in and a later one.
+  it('records a first sign-in and a later one', async () => {
+    const apiDb = testDb.connectDb({ login: apiLogin('internal_api') });
+    const signIn = {
+      issuer: ISSUER,
+      oid: '01a22cb0-0000-7000-8000-00000000b0aa',
+      name: 'Avery Clarke',
+      teams: [{ ...reported, groupId: '01a22cb0-0000-7000-8000-0000000000aa' }],
+    };
+
+    const first = await recordSignIn(apiDb, signIn);
+    const later = await recordSignIn(apiDb, { ...signIn, name: 'Avery Clarke-Smith' });
+
+    expect(later).toBe(first);
   });
 });
 
