@@ -126,6 +126,12 @@ describe('findUserContext', () => {
     expect(context?.teamIds).toHaveLength(1);
   });
 
+  it('gives no teams to someone whose token lists no groups', async () => {
+    const context = await findUserContext(db, ISSUER, OID, [], [PUBLISHERS]);
+
+    expect(context?.teamIds).toEqual([]);
+  });
+
   it('answers nothing for someone FPHD has no row for', async () => {
     expect(
       await findUserContext(db, ISSUER, '01a22cb0-0000-7000-8000-00000000b0ee', [], [PUBLISHERS]),

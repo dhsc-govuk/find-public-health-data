@@ -1,5 +1,5 @@
 import { type Database, schema } from '@fphd/db';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, type SQL, sql } from 'drizzle-orm';
 
 const { appUser, team } = schema;
 
@@ -100,24 +100,24 @@ export async function findUserContext(
   groupIds: readonly string[],
   parentGroupIds: readonly string[],
 ): Promise<UserContext | undefined> {
+  // One statement, with the teams as a subquery, because internal-api runs it on every request.
+  const teamIds: SQL<string[]> =
+    groupIds.length === 0 || parentGroupIds.length === 0
+      ? sql<string[]>`'{}'::uuid[]`
+      : sql<string[]>`coalesce((${db
+          .select({ ids: sql`array_agg(${team.id} order by ${team.name}, ${team.id})` })
+          .from(team)
+          .where(
+            and(
+              inArray(team.entraGroupId, [...groupIds]),
+              inArray(team.parentGroupId, [...parentGroupIds]),
+            ),
+          )}), '{}'::uuid[])`;
+
   const [user] = await db
-    .select({ id: appUser.id })
+    .select({ id: appUser.id, teamIds })
     .from(appUser)
     .where(and(eq(appUser.oidcIssuer, issuer), eq(appUser.oidcSubject, oid)));
 
-  if (user === undefined) return undefined;
-  if (groupIds.length === 0 || parentGroupIds.length === 0) return { userId: user.id, teamIds: [] };
-
-  const teams = await db
-    .select({ id: team.id })
-    .from(team)
-    .where(
-      and(
-        inArray(team.entraGroupId, [...groupIds]),
-        inArray(team.parentGroupId, [...parentGroupIds]),
-      ),
-    )
-    .orderBy(asc(team.name), asc(team.id));
-
-  return { userId: user.id, teamIds: teams.map(({ id }) => id) };
+  return user === undefined ? undefined : { userId: user.id, teamIds: user.teamIds };
 }
