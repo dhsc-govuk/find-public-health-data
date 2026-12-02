@@ -34,7 +34,7 @@ describe('the seeded data', () => {
       { count: number }[]
     >`SELECT count(*)::int AS count FROM upload_batch`;
 
-    expect(batches?.count).toBe(12);
+    expect(batches?.count).toBe(13);
     expect(misplaced).toEqual([]);
   });
 
