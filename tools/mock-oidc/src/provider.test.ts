@@ -150,6 +150,28 @@ describe('the mock OIDC provider', () => {
   });
 });
 
+describe('cancelling', () => {
+  it('sends the browser back with access_denied, as Entra does', async () => {
+    const form = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      state: 'the-state',
+      code_challenge: 'unused',
+      cancel: 'yes',
+    });
+    const response = await fetch(`${issuer}/authorize`, {
+      method: 'POST',
+      body: form,
+      redirect: 'manual',
+    });
+    const target = new URL(response.headers.get('location') ?? '');
+
+    expect(target.searchParams.get('error')).toBe('access_denied');
+    expect(target.searchParams.get('state')).toBe('the-state');
+    expect(target.searchParams.has('code')).toBe(false);
+  });
+});
+
 describe('signing out', () => {
   it('returns to the start page of an app it has signed someone in to', async () => {
     if (publisher === undefined) throw new Error('No fake publisher with a team');

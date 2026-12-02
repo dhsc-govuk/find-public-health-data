@@ -13,6 +13,7 @@ const PAGE_SPECS: Readonly<Record<string, string>> = {
   '/': 'home.spec.ts',
   '/sign-in': 'sign-in.spec.ts',
   '/access-denied': 'access-denied.spec.ts',
+  '/sign-in-failed': 'sign-in.spec.ts',
   '/search': 'search.spec.ts',
   '/topics': 'topics.spec.ts',
   '/topics/:slug': 'topic.spec.ts',

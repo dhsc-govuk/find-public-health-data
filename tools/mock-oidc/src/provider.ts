@@ -199,7 +199,8 @@ export async function createMockOidcProvider({
       .send(
         `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Mock sign-in</title></head>` +
           `<body><h1>Mock sign-in</h1><p>Choose a fake user. No password is needed.</p>` +
-          `<form method="post" action="${html(basePath)}/authorize">${carried}<ul>${buttons}</ul></form>` +
+          `<form method="post" action="${html(basePath)}/authorize">${carried}<ul>${buttons}</ul>` +
+          `<p><button name="cancel" value="yes">Cancel</button></p></form>` +
           `</body></html>`,
       );
   });
@@ -208,6 +209,16 @@ export async function createMockOidcProvider({
     const user = users.find(({ oid }) => oid === field(request, 'user'));
     const redirectUri = field(request, 'redirect_uri');
     const codeChallenge = field(request, 'code_challenge');
+    const state = field(request, 'state');
+
+    // Cancelling answers as Entra does when someone cancels sign-in.
+    if (field(request, 'cancel') !== undefined && redirectUri !== undefined) {
+      const target = new URL(redirectUri);
+      target.searchParams.set('error', 'access_denied');
+      target.searchParams.set('error_description', 'The user cancelled signing in.');
+      if (state !== undefined) target.searchParams.set('state', state);
+      return response.redirect(303, target.href);
+    }
 
     if (user === undefined) return refuse(response, 'Unknown user');
     if (redirectUri === undefined || codeChallenge === undefined)
@@ -226,7 +237,6 @@ export async function createMockOidcProvider({
     const target = new URL(redirectUri);
     appOrigins.add(target.origin);
     target.searchParams.set('code', code);
-    const state = field(request, 'state');
     if (state !== undefined) target.searchParams.set('state', state);
     target.searchParams.set('iss', issuer);
     response.redirect(303, target.href);

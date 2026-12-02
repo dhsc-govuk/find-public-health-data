@@ -75,6 +75,8 @@ export interface OidcAuthOptions {
   onTokens: (tokens: SignedInTokens) => Promise<SignInOutcome>;
   /** Where a refused person is sent. */
   refusedPath: string;
+  /** Where someone is sent when sign-in doesn't complete, such as after cancelling at the issuer. */
+  failedPath: string;
   /** Told of a renewal or sign-in that failed, for the logs. */
   onError?: (error: unknown, step: 'callback' | 'renewal') => void;
   /** The time, which a test can fix. */
@@ -136,6 +138,7 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
     isPagePath,
     onTokens,
     refusedPath,
+    failedPath,
     onError = () => {},
     clock = Date.now,
   } = options;
@@ -316,7 +319,8 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
         );
       } catch (error) {
         onError(error, 'callback');
-        response.status(400).send('The sign-in did not complete. Please try again.');
+        response.setHeader('Set-Cookie', cookieHeader('', 0));
+        response.redirect(303, failedPath);
         return;
       }
 

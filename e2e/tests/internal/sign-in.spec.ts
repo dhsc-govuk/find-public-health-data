@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test('sends a visitor to the mock OIDC server, which offers the fake users', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Mock sign-in' })).toBeVisible();
-  await expect(page.getByRole('button')).toHaveCount(10);
+  await expect(page.getByRole('listitem')).toHaveCount(10);
   await expect(page.getByRole('listitem').first()).toHaveText(
     'Sam Taylor data-publisher in Team A',
   );
@@ -62,4 +62,23 @@ test('has no WCAG 2.2 AA violations when signed in', async ({ page }, testInfo) 
   await page.goto('/sign-in');
   await expect(page.getByRole('heading', { level: 1, name: 'Your account' })).toBeVisible();
   await expectNoAccessibilityViolations(page, testInfo);
+});
+
+test.describe('when sign-in is cancelled', () => {
+  test('explains that it did not complete, and offers to try again', async ({ page }) => {
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    await expect(page).toHaveURL('/sign-in-failed');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Sign-in did not complete' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Mock sign-in' })).toBeVisible();
+  });
+
+  test('has no WCAG 2.2 AA violations', async ({ page }, testInfo) => {
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page).toHaveURL('/sign-in-failed');
+    await expectNoAccessibilityViolations(page, testInfo);
+  });
 });

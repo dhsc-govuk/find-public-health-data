@@ -86,6 +86,7 @@ export const app = await createOidcReactRouterApp(
       maxSeconds: config.session.maxSeconds,
       onTokens: createSignInRecorder({ apiUrl: config.apiUrl, directory: directory() }),
       refusedPath: '/access-denied',
+      failedPath: '/sign-in-failed',
     },
     trustedProxyHops: config.trustedProxyHops,
     extendContext: (context, request, signal) => {
