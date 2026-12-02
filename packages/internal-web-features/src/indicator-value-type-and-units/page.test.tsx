@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { ENTER_POPULATION } from '@fphd/internal-api-features/contract';
+import {
+  ENTER_OTHER_STANDARD_POPULATION,
+  ENTER_POPULATION,
+} from '@fphd/internal-api-features/contract';
 import { serviceName } from '@fphd/ui';
 import { VALUE_TYPE_IDS } from '@fphd/utils/value-type-and-unit';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -429,13 +432,15 @@ describe('ValueTypeAndUnitsPage', () => {
       ).toBeTruthy();
     });
 
-    it('tells the two population boxes apart by their hints', () => {
+    it('gives the two population boxes their own labels', () => {
       renderWithoutJavaScript();
 
-      expect(screen.getAllByLabelText(ENTER_POPULATION).map(description)).toEqual([
-        'Only needed for Other standard populations',
-        'Only needed for Indirectly standardised proportion, Indirectly standardised rate or Indirectly standardised ratio',
-      ]);
+      expect(screen.getByLabelText(ENTER_OTHER_STANDARD_POPULATION).getAttribute('name')).toBe(
+        'standardPopulationOther',
+      );
+      expect(screen.getByLabelText(ENTER_POPULATION).getAttribute('name')).toBe(
+        'referencePopulation',
+      );
     });
 
     it('previews the counts and values of complete answers', () => {

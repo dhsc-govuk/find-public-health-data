@@ -51,6 +51,7 @@ const fields = z.enum([
 
 export const SELECT_VALUE_TYPE = 'Select the value type';
 export const SELECT_STANDARD_POPULATION = 'Select the standard population used';
+export const ENTER_OTHER_STANDARD_POPULATION = 'Enter the other standard population';
 export const ENTER_POPULATION =
   'Enter the standard or reference used for the standardisation calculation';
 
@@ -97,7 +98,7 @@ const schema = z
     standardPopulation: z.enum(['', ...STANDARD_POPULATIONS], {
       error: SELECT_STANDARD_POPULATION,
     }),
-    standardPopulationOther: shortText('Standard or reference population'),
+    standardPopulationOther: shortText('Other standard population'),
     referencePopulation: shortText('Standard or reference population'),
     hasCount: yesNoOrNothing(SELECT_HAS_COUNT),
     countMeasure: choiceOf(MEASURES, SELECT_COUNT_MEASURE),
@@ -133,7 +134,7 @@ const schema = z
       if (standardisation === 'direct') {
         unanswered('standardPopulation', SELECT_STANDARD_POPULATION);
         if (answers.standardPopulation === 'other') {
-          unanswered('standardPopulationOther', ENTER_POPULATION);
+          unanswered('standardPopulationOther', ENTER_OTHER_STANDARD_POPULATION);
         }
       }
       if (standardisation === 'indirect') unanswered('referencePopulation', ENTER_POPULATION);
