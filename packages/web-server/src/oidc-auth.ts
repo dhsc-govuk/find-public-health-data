@@ -107,8 +107,13 @@ function refusedByIssuer(error: unknown): boolean {
   return error instanceof oidc.ResponseBodyError && error.error === 'invalid_grant';
 }
 
+/**
+ * The address the browser used, from which the sign-in callback, the address sign-out returns to
+ * and the sign-out origin check follow. Behind Front Door, the Host header is the container app's
+ * own name, so this takes the host and protocol from the trusted proxies' X-Forwarded-* headers.
+ */
 function origin(request: Request): string {
-  return `${request.protocol}://${request.get('host')}`;
+  return `${request.protocol}://${request.host}`;
 }
 
 /**
