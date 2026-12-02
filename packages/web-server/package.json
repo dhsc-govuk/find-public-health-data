@@ -130,13 +130,14 @@
     "redis": "catalog:"
   },
   "devDependencies": {
+    "@fphd/mock-oidc": "workspace:*",
     "@fphd/ui": "workspace:*",
-    "jose": "catalog:",
     "@types/compression": "catalog:",
     "@types/express": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "jose": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
