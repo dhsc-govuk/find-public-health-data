@@ -335,6 +335,8 @@ function DataValues({
   providers: readonly DataProvider[];
   fieldErrors: FieldErrors;
 }) {
+  const canAddDataValue = dataValues.length < MAX_DATA_VALUES;
+
   return (
     <>
       {dataValues.map((dataValue, index) => {
@@ -377,17 +379,31 @@ function DataValues({
               value={dataValue.disclosureControl}
             />
             {dataValues.length > 1 ? (
-              <Button classModifiers="secondary" name="intent" value={removeDataValueIntent(index)}>
+              <Button
+                classModifiers="secondary"
+                className={
+                  index === dataValues.length - 1 && canAddDataValue
+                    ? 'govuk-!-margin-top-6 govuk-!-margin-bottom-4'
+                    : 'govuk-!-margin-top-6'
+                }
+                name="intent"
+                value={removeDataValueIntent(index)}
+              >
                 Remove data value {number}
               </Button>
             ) : null}
           </div>
         );
       })}
-      {dataValues.length < MAX_DATA_VALUES ? (
+      {canAddDataValue ? (
         <Button
           classModifiers="secondary"
-          className="govuk-!-margin-bottom-0"
+          // With more than one data value the Remove button above already provides the gap.
+          className={
+            dataValues.length > 1
+              ? 'govuk-!-margin-bottom-0'
+              : 'govuk-!-margin-top-6 govuk-!-margin-bottom-0'
+          }
           name="intent"
           value={ADD_DATA_VALUE_INTENT}
         >
