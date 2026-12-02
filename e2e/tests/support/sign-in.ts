@@ -69,10 +69,13 @@ export const ADMIN: SignedInUser = {
 };
 
 /**
- * Chooses a fake user on the mock OIDC server's sign-in page, already on screen, and waits to be
+ * Chooses a fake user on the mock OIDC server's sign-in page, once it's on screen, and waits to be
  * back in the app.
  */
 export async function submitSignIn(page: Page, name: string) {
+  // The page may still be on its way to the mock through a chain of redirects, so wait for the
+  // mock's page before taking its origin from the address.
+  await page.getByRole('heading', { level: 1, name: 'Mock sign-in' }).waitFor();
   const mock = new URL(page.url()).origin;
   await page.getByRole('button', { name, exact: true }).click();
   await page.waitForURL((url) => url.origin !== mock && url.pathname !== '/auth/callback');
