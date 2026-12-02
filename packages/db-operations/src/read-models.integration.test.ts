@@ -47,9 +47,7 @@ describe('bridge/registry schema', () => {
       UNION SELECT uploaded_by FROM upload_batch
       ORDER BY actor
     `;
-    expect(rows.map(({ actor }) => actor)).toEqual(
-      [SYSTEM_USER_IDS.pholioMigration, SYSTEM_USER_IDS.testSeed].sort(),
-    );
+    expect(rows.map(({ actor }) => actor)).toEqual([SYSTEM_USER_IDS.pholioMigration]);
   });
 
   it('locks every seeded published version', async () => {

@@ -488,7 +488,8 @@ it.each(['latest', 'recent', 'ranking', 'sparkline'] as const)(
 );
 
 it('keeps selected values and older England benchmarks in one publication snapshot', async () => {
-  // Every seeded local headline ends with England's, so England gets one later period.
+  // England gets one later period, a year after a local headline's, in a period the seed
+  // leaves free.
   const [benchmark] = await database.sql<{ id: string }[]>`
     select b.id
     from published.observation_series l join area a on a.id = l.area_id
@@ -497,6 +498,11 @@ it('keeps selected values and older England benchmarks in one publication snapsh
     join published.observation b on b.indicator_id = l.indicator_id and b.area_id = england.id
       and b.dimension_key = l.dimension_key and b.from_date = p.from_date and b.to_date = p.to_date
     where a.code <> 'E92000001' and l.indicator_id <> ${ids[0] ?? ''}::uuid
+      and not exists (select 1 from observation taken
+        where taken.indicator_id = b.indicator_id and taken.area_id = b.area_id
+          and taken.dimension_key = b.dimension_key
+          and taken.from_date = b.from_date + interval '1 year'
+          and taken.to_date = b.to_date + interval '1 year')
     limit 1
   `;
   if (!benchmark) throw new Error('Expected a local period with an England benchmark');

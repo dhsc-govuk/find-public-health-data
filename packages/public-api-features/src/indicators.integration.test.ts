@@ -286,7 +286,7 @@ describe('public routers against the seeded database', () => {
     const singleDimension = response.body.observations.filter(
       (o: { dimensions: unknown[] }) => o.dimensions.length === 1,
     );
-    expect(singleDimension).toHaveLength(18);
+    expect(singleDimension).toHaveLength(20);
     expect(singleDimension[0].dimensions[0]).toMatchObject({ type: 'Age', value: '<75 yrs' });
   });
 

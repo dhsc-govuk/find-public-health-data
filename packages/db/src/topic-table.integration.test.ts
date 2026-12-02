@@ -1,4 +1,4 @@
-import { and, eq, inArray, min } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, min } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Database } from './client.ts';
 import {
@@ -338,11 +338,12 @@ it('uses polarity to put improving or worsening trends first', async () => {
 });
 
 it('follows the series with the newest period, even when its values are suppressed', async () => {
+  // Under 75 mortality is published from 2001, so the fixture's periods from 2010 all show.
   const [source] = await db
-    .select()
+    .select(getTableColumns(indicatorVersion))
     .from(indicatorVersion)
-    .where(eq(indicatorVersion.status, 'published'))
-    .limit(1);
+    .innerJoin(indicator, eq(indicator.id, indicatorVersion.indicatorId))
+    .where(and(eq(indicatorVersion.status, 'published'), eq(indicator.shortId, 108)));
   const [england] = await db
     .select()
     .from(publishedArea)
