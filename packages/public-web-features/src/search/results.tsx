@@ -1,4 +1,4 @@
-import { formatDate, InsetText, Pagination, Select, SummaryList } from '@fphd/ui';
+import { formatDate, InsetText, Pagination, Select, SummaryList, UntilHydrated } from '@fphd/ui';
 import { indicatorPath } from '@fphd/utils/indicator-path';
 import type { SearchSort } from '@fphd/utils/indicator-sort';
 import { expandedPeriodLabel } from '@fphd/utils/period-label';
@@ -152,11 +152,11 @@ export function SearchResults({
             value={sort}
             onChange={(event) => event.currentTarget.form?.requestSubmit()}
           />
-          <noscript>
+          <UntilHydrated>
             <button className="govuk-button govuk-button--secondary" type="submit">
               Sort indicators
             </button>
-          </noscript>
+          </UntilHydrated>
         </Form>
       </div>
 

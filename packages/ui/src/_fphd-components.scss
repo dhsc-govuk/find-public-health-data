@@ -458,6 +458,17 @@ body:not(.govuk-frontend-supported) .fphd-geo-alt__toggle {
   display: none;
 }
 
+// Content for when JavaScript is not running, rendered until the page hydrates (UntilHydrated).
+// The wrapper takes no part in the layout. It is hidden while the inline start script says the
+// app can run, and shows if that script falls back because the app failed to start.
+.fphd-until-hydrated {
+  display: contents;
+}
+
+body.govuk-frontend-supported .fphd-until-hydrated {
+  display: none;
+}
+
 body:has(.fphd-single-indicator-page, .fphd-topic-page, .fphd-topics-page)
   .govuk-width-container.govuk-width-container {
   max-width: var(--fphd-page-width);

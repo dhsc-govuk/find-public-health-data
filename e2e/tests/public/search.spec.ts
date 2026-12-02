@@ -118,6 +118,11 @@ test('keeps filter card geometry stable through hydration', async ({ page }) => 
       };
     });
 
+  // The page as it stands while its scripts load. Saying the app has started stops the start
+  // script falling back to the no-JavaScript layout when it sees the blocked scripts fail.
+  await page.addInitScript(() => {
+    (window as Window & { fphdAppStarted?: boolean }).fphdAppStarted = true;
+  });
   await page.route('**/*', async (route) => {
     if (route.request().resourceType() === 'script') await route.abort();
     else await route.continue();
@@ -131,6 +136,21 @@ test('keeps filter card geometry stable through hydration', async ({ page }) => 
   await ready(page);
 
   expect(await geometry()).toEqual(serverGeometry);
+});
+
+test('opens and submits the filters when the scripts fail to load', async ({ page }) => {
+  await page.route('**/*', (route) =>
+    route.request().resourceType() === 'script' ? route.abort() : route.continue(),
+  );
+  await page.goto('/search');
+
+  await expect(page.locator('body')).not.toHaveClass(/govuk-frontend-supported/);
+  const diabetes = page.getByRole('checkbox', { name: 'Diabetes', exact: true });
+  const topics = card(page, 'Topics and types').locator('form', { has: diabetes });
+  await diabetes.check();
+  await topics.getByRole('button', { name: 'Apply filters', exact: true }).click();
+  await expect(page).toHaveURL(/t=diabetes/);
+  await expect(results(page).getByRole('link')).toHaveCount(2);
 });
 
 test('search uses the shared accordion filters beneath geographies', async ({ page }, testInfo) => {

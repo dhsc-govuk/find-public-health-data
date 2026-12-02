@@ -1,4 +1,4 @@
-import { Button, GeographyTree } from '@fphd/ui';
+import { Button, GeographyTree, UntilHydrated } from '@fphd/ui';
 import { type ReactNode, useState } from 'react';
 import { Form } from 'react-router';
 import { MAX_SELECTED_AREAS } from '../selection-limits.ts';
@@ -77,9 +77,9 @@ export function GeographyPicker({
         selected={pending.areaCodes}
         selectedLevels={pending.areaLevels}
       />
-      <noscript>
+      <UntilHydrated>
         <Button type="submit">Apply geographies</Button>
-      </noscript>
+      </UntilHydrated>
     </Form>
   );
 }

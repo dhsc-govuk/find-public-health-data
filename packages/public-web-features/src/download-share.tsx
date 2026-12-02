@@ -1,4 +1,4 @@
-import { Button, Details } from '@fphd/ui';
+import { Button, Details, UntilHydrated } from '@fphd/ui';
 import { useEffect, useId, useState } from 'react';
 import { useLocation } from 'react-router';
 
@@ -101,9 +101,9 @@ export function DownloadShareData({
       <p role="status" className="govuk-body-s govuk-!-margin-bottom-0">
         {message}
       </p>
-      <noscript>
+      <UntilHydrated>
         <p className="govuk-body-s">Copy the page address from your browser to share this view.</p>
-      </noscript>
+      </UntilHydrated>
     </Details>
   );
 }

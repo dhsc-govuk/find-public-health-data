@@ -6,6 +6,7 @@ import {
   GridColumn,
   GridRow,
   Radios,
+  UntilHydrated,
 } from '@fphd/ui';
 import { Form, useLocation } from 'react-router';
 import { neighbourAnchors } from './area-comparison.ts';
@@ -141,9 +142,9 @@ export function CompareIndicatorsTab({
                         applyOptions({ ...options, sex: event.currentTarget.value })
                       }
                     />
-                    <noscript>
+                    <UntilHydrated>
                       <Button type="submit">Apply options</Button>
-                    </noscript>
+                    </UntilHydrated>
                   </Form>
                 </CollapsibleFilterCard>
               </>

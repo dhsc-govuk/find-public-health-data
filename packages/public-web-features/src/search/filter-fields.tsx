@@ -1,4 +1,4 @@
-import { type AutocompleteOption, Button, Checkboxes } from '@fphd/ui';
+import { type AutocompleteOption, Button, Checkboxes, UntilHydrated } from '@fphd/ui';
 import { useEffect, useId, useState } from 'react';
 import { Form } from 'react-router';
 import { LIST_PARAMS, PERIOD_PARAMS, type SearchState } from './url.ts';
@@ -79,9 +79,9 @@ export function FilterDimensionChoices({
           onChange(next);
         }}
       />
-      <noscript>
+      <UntilHydrated>
         <Button type="submit">Apply filters</Button>
-      </noscript>
+      </UntilHydrated>
     </Form>
   );
 }
