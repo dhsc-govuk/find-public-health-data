@@ -21,14 +21,21 @@ interface HostOptions {
   /** Puts everything but the probes behind HTTP basic auth; off when undefined. */
   basicAuth: BasicAuthCredentials | undefined;
   development: boolean;
+  /** Origins besides this site's that its forms may lead to, as `securityHeaders` describes. */
+  formActions?: readonly string[] | undefined;
   serviceName: string;
 }
 
-function createHost({ basicAuth: credentials, development, serviceName }: HostOptions) {
+function createHost({
+  basicAuth: credentials,
+  development,
+  formActions,
+  serviceName,
+}: HostOptions) {
   const app = createBaseApp({ serviceName });
 
   // After the base, so its JSON probe responses answer without a CSP.
-  app.use(securityHeaders({ development }));
+  app.use(securityHeaders({ development, formActions }));
   // After the base too, so Container Apps can probe without credentials.
   if (credentials !== undefined) app.use(basicAuth(credentials));
   // At the host so static assets compress too; Front Door does not compress.
@@ -49,6 +56,7 @@ function loggerLocals(logger: Logger): RequestHandler {
 interface ProductionHostOptions {
   basicAuth?: BasicAuthCredentials | undefined;
   clientDirectory: string;
+  formActions?: readonly string[] | undefined;
   logger: Logger;
   requestHandler: RequestHandler;
   serviceName: string;
@@ -57,11 +65,12 @@ interface ProductionHostOptions {
 export function createProductionHost({
   basicAuth,
   clientDirectory,
+  formActions,
   logger,
   requestHandler,
   serviceName,
 }: ProductionHostOptions): Express {
-  const app = createHost({ basicAuth, development: false, serviceName });
+  const app = createHost({ basicAuth, development: false, formActions, serviceName });
 
   app.use(
     '/assets',
@@ -96,6 +105,7 @@ function readRequestHandler(serverModule: unknown): RequestHandler {
 interface ReactRouterServerOptions extends Omit<StartServerOptions, 'app'> {
   basicAuth?: BasicAuthCredentials | undefined;
   development: boolean;
+  formActions?: readonly string[] | undefined;
   logger: Logger;
   rootDirectory: string;
   /** Names this app in its health responses. */
@@ -105,6 +115,7 @@ interface ReactRouterServerOptions extends Omit<StartServerOptions, 'app'> {
 export async function startReactRouterServer({
   basicAuth,
   development,
+  formActions,
   logger,
   onShutdown,
   rootDirectory,
@@ -130,7 +141,7 @@ export async function startReactRouterServer({
     // watcher's own ignore list still excludes node_modules.
     vite.watcher.add(join(rootDirectory, '..', '..', 'packages'));
 
-    app = createHost({ basicAuth, development: true, serviceName });
+    app = createHost({ basicAuth, development: true, formActions, serviceName });
     app.use(vite.middlewares);
     // After Vite's handlers, as production sits after the static ones: page requests only.
     app.use(requestLogging(logger));
@@ -154,6 +165,7 @@ export async function startReactRouterServer({
     app = createProductionHost({
       basicAuth,
       clientDirectory,
+      formActions,
       logger,
       requestHandler,
       serviceName,

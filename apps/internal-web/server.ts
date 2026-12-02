@@ -13,6 +13,8 @@ const logger = createLogger({
 await startReactRouterServer({
   basicAuth: config.basicAuth,
   development: config.development,
+  // Sign-out redirects to the identity provider's end-session endpoint.
+  formActions: [new URL(config.oidc.issuer).origin],
   host: config.host,
   logger,
   port: config.port,
