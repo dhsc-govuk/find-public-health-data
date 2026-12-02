@@ -54,27 +54,11 @@ describe('createMemorySessionStore', () => {
     now = 61_000;
     expect(await store.read('id-1')).toBeUndefined();
   });
-
-  it("ends every session of a person's together", async () => {
-    const store = createMemorySessionStore();
-    for (const id of ['id-1', 'id-2']) {
-      await store.write(id, Buffer.from(id), 60);
-      await store.addToUser('oid-1', id);
-    }
-    await store.write('id-3', Buffer.from('id-3'), 60);
-
-    await store.deleteForUser('oid-1');
-
-    expect(await store.read('id-1')).toBeUndefined();
-    expect(await store.read('id-2')).toBeUndefined();
-    expect(await store.read('id-3')).toEqual(Buffer.from('id-3'));
-  });
 });
 
 describe('createRedisSessionStore', () => {
   function fakeRedis() {
     const values = new Map<string, string>();
-    const sets = new Map<string, Set<string>>();
     const commands: RedisCommands & { ttls: Map<string, number> } = {
       ttls: new Map(),
       async get(key) {
@@ -85,19 +69,7 @@ describe('createRedisSessionStore', () => {
         commands.ttls.set(key, EX);
       },
       async del(keys) {
-        for (const key of Array.isArray(keys) ? keys : [keys]) {
-          values.delete(key);
-          sets.delete(key);
-        }
-      },
-      async sAdd(key, member) {
-        sets.set(key, (sets.get(key) ?? new Set()).add(member));
-      },
-      async sMembers(key) {
-        return [...(sets.get(key) ?? [])];
-      },
-      async expire(key, seconds) {
-        commands.ttls.set(key, seconds);
+        for (const key of Array.isArray(keys) ? keys : [keys]) values.delete(key);
       },
     };
     return commands;
@@ -111,17 +83,5 @@ describe('createRedisSessionStore', () => {
 
     expect(await store.read('id-1')).toEqual(Buffer.from('sealed'));
     expect(redis.ttls.get('session:id-1')).toBe(900);
-  });
-
-  it("ends a person's sessions through their index", async () => {
-    const redis = fakeRedis();
-    const store = createRedisSessionStore(redis);
-    await store.write('id-1', Buffer.from('a'), 900);
-    await store.addToUser('oid-1', 'id-1');
-
-    await store.deleteForUser('oid-1');
-
-    expect(await store.read('id-1')).toBeUndefined();
-    expect(await redis.sMembers('user-sessions:oid-1')).toEqual([]);
   });
 });

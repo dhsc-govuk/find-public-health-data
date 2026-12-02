@@ -267,7 +267,7 @@ export interface InternalReviewerRepository {
 
 /** The people and teams FPHD knows, as their sign-ins report them. */
 export interface InternalUserRepository {
-  recordSignIn(signIn: SignIn): Promise<string | undefined>;
+  recordSignIn(signIn: SignIn): Promise<string>;
   findContext(
     issuer: string,
     oid: string,

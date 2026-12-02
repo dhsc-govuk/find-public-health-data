@@ -76,16 +76,6 @@ describe('recordSignIn', () => {
     expect(users[0]).toMatchObject({ id: userId, displayName: 'Sam Taylor-Jones' });
     expect(after).toMatchObject({ id: before?.id, name: 'Mental health and wellbeing' });
   });
-
-  it('answers nothing for someone it has no row for and no name to create one with', async () => {
-    expect(
-      await recordSignIn(db, {
-        issuer: ISSUER,
-        oid: '01a22cb0-0000-7000-8000-00000000b0ff',
-        teams: [],
-      }),
-    ).toBeUndefined();
-  });
 });
 
 describe('findUserContext', () => {

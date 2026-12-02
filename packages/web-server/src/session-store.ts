@@ -9,16 +9,11 @@ export interface SessionStore {
   /** Keeps the sealed session for `ttlSeconds`, replacing any it held under the id. */
   write(id: string, sealed: Buffer, ttlSeconds: number): Promise<void>;
   delete(id: string): Promise<void>;
-  /** Notes that the session belongs to the person, so that their sessions can be ended together. */
-  addToUser(oid: string, id: string): Promise<void>;
-  /** Ends every session of the person's that the store holds. */
-  deleteForUser(oid: string): Promise<void>;
 }
 
 /** A store in memory, for tests and for a local app with a single process. */
 export function createMemorySessionStore(clock: () => number = Date.now): SessionStore {
   const sessions = new Map<string, { sealed: Buffer; expiresAt: number }>();
-  const byUser = new Map<string, Set<string>>();
 
   return {
     async read(id) {
@@ -36,13 +31,6 @@ export function createMemorySessionStore(clock: () => number = Date.now): Sessio
     async delete(id) {
       sessions.delete(id);
     },
-    async addToUser(oid, id) {
-      byUser.set(oid, (byUser.get(oid) ?? new Set()).add(id));
-    },
-    async deleteForUser(oid) {
-      for (const id of byUser.get(oid) ?? []) sessions.delete(id);
-      byUser.delete(oid);
-    },
   };
 }
 
@@ -51,15 +39,9 @@ export interface RedisCommands {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, options: { EX: number }): Promise<unknown>;
   del(keys: string | string[]): Promise<unknown>;
-  sAdd(key: string, member: string): Promise<unknown>;
-  sMembers(key: string): Promise<string[]>;
-  expire(key: string, seconds: number): Promise<unknown>;
 }
 
-/** How long a person's index of sessions outlives its newest session, at most. */
-const USER_INDEX_TTL_SECONDS = 30 * 24 * 60 * 60;
-
-/** A store in Redis: `session:<id>` holds a session, and `user-sessions:<oid>` a person's ids. */
+/** A store in Redis, where `session:<id>` holds a session. */
 export function createRedisSessionStore(redis: RedisCommands): SessionStore {
   return {
     async read(id) {
@@ -71,14 +53,6 @@ export function createRedisSessionStore(redis: RedisCommands): SessionStore {
     },
     async delete(id) {
       await redis.del(`session:${id}`);
-    },
-    async addToUser(oid, id) {
-      await redis.sAdd(`user-sessions:${oid}`, id);
-      await redis.expire(`user-sessions:${oid}`, USER_INDEX_TTL_SECONDS);
-    },
-    async deleteForUser(oid) {
-      const ids = await redis.sMembers(`user-sessions:${oid}`);
-      await redis.del([...ids.map((id) => `session:${id}`), `user-sessions:${oid}`]);
     },
   };
 }

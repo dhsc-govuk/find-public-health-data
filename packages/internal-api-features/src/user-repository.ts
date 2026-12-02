@@ -15,8 +15,8 @@ export interface SignIn {
   /** The issuer of the person's token, which with `oid` identifies them. */
   issuer: string;
   oid: string;
-  /** Their name, from their ID token, or undefined to keep the name FPHD has. */
-  name?: string | undefined;
+  /** Their name, from their ID token. */
+  name: string;
   /** Their teams, whose names and parents FPHD's copy takes. */
   teams: readonly ReportedTeam[];
 }
@@ -24,16 +24,19 @@ export interface SignIn {
 /**
  * Records a sign-in: creates or updates the person's `app_user` row, with their name and when
  * they signed in, and creates or updates their teams' rows by group id. Answers their `app_user`
- * id, or undefined for someone FPHD has no row for and no name to create one with.
+ * id.
  */
 export async function recordSignIn(
   db: Database,
   { issuer, oid, name, teams }: SignIn,
-): Promise<string | undefined> {
+): Promise<string> {
   return db.transaction(async (tx) => {
     const now = new Date();
+    // In the same order every time, so that two sign-ins sharing teams lock their rows in the same
+    // order and can't deadlock.
+    const sorted = [...teams].sort((a, b) => a.groupId.localeCompare(b.groupId));
 
-    for (const reported of teams) {
+    for (const reported of sorted) {
       await tx
         .insert(team)
         .values({
@@ -55,15 +58,6 @@ export async function recordSignIn(
         });
     }
 
-    if (name === undefined) {
-      const [row] = await tx
-        .update(appUser)
-        .set({ lastSignedInAt: now, updatedAt: now })
-        .where(and(eq(appUser.oidcIssuer, issuer), eq(appUser.oidcSubject, oid)))
-        .returning({ id: appUser.id });
-      return row?.id;
-    }
-
     const [row] = await tx
       .insert(appUser)
       .values({
@@ -78,7 +72,8 @@ export async function recordSignIn(
         set: { displayName: name, lastSignedInAt: now, updatedAt: now },
       })
       .returning({ id: appUser.id });
-    return row?.id;
+    if (row === undefined) throw new Error('Recording a sign-in returned no app_user row');
+    return row.id;
   });
 }
 

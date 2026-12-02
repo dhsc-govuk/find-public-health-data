@@ -315,7 +315,6 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
       };
 
       await save(signedIn, record, remainingSeconds(record));
-      await store.addToUser(oid, signedIn.id);
 
       response.setHeader('Set-Cookie', cookieHeader(sessionCookieValue(signedIn)));
       response.redirect(303, pending.signIn.returnTo);

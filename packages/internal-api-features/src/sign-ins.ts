@@ -66,11 +66,6 @@ export function signInsRouter(
         teams,
       });
 
-      if (userId === undefined) {
-        response.status(422).json({ error: 'name_required' });
-        return;
-      }
-
       const context = await users.findContext(
         issuer,
         identity.oid,
