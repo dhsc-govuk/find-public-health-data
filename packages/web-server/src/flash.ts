@@ -32,7 +32,9 @@ export type FlashSessionStorage = ReturnType<typeof createFlashSessionStorage>;
  * rides alongside so the middleware can skip unsigning a request that has no cookie.
  */
 export function createFlashSessionStorage({ audience, secret, secure }: FlashSessionOptions) {
-  const cookieName = `fphd-${audience}-flash`;
+  // As the session cookie: the __Host- prefix makes a browser take the cookie only over HTTPS,
+  // from this host alone, so another app on the same domain can't overwrite or clear it.
+  const cookieName = `${secure ? '__Host-' : ''}fphd-${audience}-flash`;
 
   return {
     cookieName,

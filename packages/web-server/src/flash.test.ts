@@ -144,6 +144,17 @@ describe('flash middleware', () => {
     expect(response.headers.getSetCookie()[0]).toBe('route-cookie=value; Path=/');
   });
 
+  it('names the cookie with the __Host- prefix when it is sent only over HTTPS', () => {
+    const deployed = createFlashSessionStorage({
+      audience: 'internal',
+      secret: 'a-web-session-secret-that-is-long-enough-for-tests',
+      secure: true,
+    });
+
+    expect(deployed.cookieName).toBe('__Host-fphd-internal-flash');
+    expect(storage.cookieName).toBe('fphd-internal-flash');
+  });
+
   it('scopes the cookie to the audience and keeps it off JavaScript', async () => {
     const response = await runFlashMiddleware({
       handle: (context) => setFlash(context, 'topic-updated'),
