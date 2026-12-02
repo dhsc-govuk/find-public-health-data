@@ -4,6 +4,7 @@
     241,
     40501,
     92026,
+    92031,
     92033,
     92443,
     92708,
@@ -36,6 +37,14 @@
     {
       "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
       "fingertipsId": 92026
+    },
+    {
+      "topicId": "019f93b8-2b47-75d0-b03a-edc56969334f",
+      "fingertipsId": 92031
+    },
+    {
+      "topicId": "01a15bd5-b819-7198-9a23-2c32f52ed884",
+      "fingertipsId": 92031
     },
     {
       "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
@@ -106,6 +115,16 @@
       "fingertipsId": 92026
     },
     {
+      "topicId": "019f93b8-2b47-75d0-b03a-edc56969334f",
+      "subtopicId": "01a15bd8-dac0-7004-9175-39ecf4fd9742",
+      "fingertipsId": 92031
+    },
+    {
+      "topicId": "01a15bd5-b819-7198-9a23-2c32f52ed884",
+      "subtopicId": "01a15bd8-dac1-7141-b626-313375e9b55d",
+      "fingertipsId": 92031
+    },
+    {
       "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
       "subtopicId": "01a15bd8-dac0-7004-9175-3a3343a50906",
       "fingertipsId": 92033
@@ -172,6 +191,18 @@
     {
       "fingertipsId": 92026,
       "classificationId": "01a15bd8-dac5-72b7-b12c-f6361c753d99"
+    },
+    {
+      "fingertipsId": 92031,
+      "classificationId": "01a15bd8-dac5-72b7-b12c-f63a854ed90d"
+    },
+    {
+      "fingertipsId": 92031,
+      "classificationId": "01a0edef-f609-758f-8891-079e7e9029dc"
+    },
+    {
+      "fingertipsId": 92031,
+      "classificationId": "01a15bd8-dac5-72b7-b12c-f64cca3f38d8"
     },
     {
       "fingertipsId": 92033,
