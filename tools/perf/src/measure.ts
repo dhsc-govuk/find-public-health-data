@@ -1,3 +1,5 @@
+import { createHash, randomBytes } from 'node:crypto';
+
 import postgres from 'postgres';
 
 import type { Work } from './budget.ts';
@@ -13,8 +15,15 @@ const FAKE_USERS = {
   admin: '01a22c9c-c327-7092-9d62-1d566763a7ec',
 };
 
-/** The cookies each route is requested with: one session for the publisher, one for the admin. */
-export type Sessions = Record<keyof typeof FAKE_USERS, string>;
+/**
+ * How each route is requested, as the publisher or the admin: internal-web's routes with the
+ * session cookie, and internal-api's with an access token, as internal-web calls them.
+ */
+interface Session {
+  cookie: string;
+  accessToken: string;
+}
+export type Sessions = Record<keyof typeof FAKE_USERS, Session>;
 
 export async function signIn(): Promise<Sessions> {
   return {
@@ -42,7 +51,7 @@ function redirectOf(response: globalThis.Response, step: string): string {
  * Session cookies for one fake user, signed in as a browser would: internal-web sends them to the
  * mock OIDC server, where they're chosen on its form, and back to internal-web's callback.
  */
-async function signInAs(oid: string): Promise<string> {
+async function signInAs(oid: string): Promise<Session> {
   const origin = ORIGINS['internal-web'];
   const started = await fetch(`${origin}/auth/sign-in`, { redirect: 'manual' });
   const authorizeUrl = new URL(redirectOf(started, 'Sign-in'));
@@ -60,18 +69,60 @@ async function signInAs(oid: string): Promise<string> {
     redirect: 'manual',
   });
   redirectOf(signedIn, 'The sign-in callback');
-  const cookies = cookiesOf(signedIn);
-  if (cookies === '') throw new Error('The sign-in callback set no session cookie');
-  return cookies;
+  const cookie = cookiesOf(signedIn);
+  if (cookie === '') throw new Error('The sign-in callback set no session cookie');
+  return { cookie, accessToken: await accessTokenFor(oid, authorizeUrl) };
+}
+
+/**
+ * An access token for internal-api, from the mock OIDC server, for the same client and scopes as
+ * internal-web's. internal-web keeps its own tokens on the server, so the routes measured against
+ * internal-api need one of their own.
+ */
+async function accessTokenFor(oid: string, authorizeUrl: URL): Promise<string> {
+  const verifier = randomBytes(32).toString('base64url');
+  const parameter = (name: string) => authorizeUrl.searchParams.get(name) ?? '';
+  const chosen = await fetch(`${authorizeUrl.origin}${authorizeUrl.pathname}`, {
+    method: 'POST',
+    body: new URLSearchParams({
+      client_id: parameter('client_id'),
+      redirect_uri: parameter('redirect_uri'),
+      scope: parameter('scope'),
+      code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+      user: oid,
+    }),
+    redirect: 'manual',
+  });
+  const code = new URL(redirectOf(chosen, 'The mock OIDC server')).searchParams.get('code') ?? '';
+
+  const tokenUrl = `${authorizeUrl.origin}${authorizeUrl.pathname.replace(/\/authorize$/, '/token')}`;
+  const response = await fetch(tokenUrl, {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: parameter('client_id'),
+      redirect_uri: parameter('redirect_uri'),
+      code,
+      code_verifier: verifier,
+    }),
+  });
+  if (!response.ok) throw new Error(`The token endpoint answered ${response.status}`);
+  const { access_token: accessToken } = (await response.json()) as { access_token: string };
+  return accessToken;
 }
 
 /** One request, body read in full; redirects are not followed, so each is measured as itself. */
 export async function request(route: Route, sessions: Sessions): Promise<Response> {
-  const internal = route.app === 'internal-web' || route.app === 'internal-api';
   const session = sessions[route.as ?? 'publisher'];
+  const headers: Record<string, string> =
+    route.app === 'internal-web'
+      ? { cookie: session.cookie }
+      : route.app === 'internal-api'
+        ? { authorization: `Bearer ${session.accessToken}` }
+        : {};
   const started = performance.now();
   const response = await fetch(`${ORIGINS[route.app]}${route.path}`, {
-    headers: internal ? { cookie: session } : {},
+    headers,
     redirect: 'manual',
   });
   const body = await response.arrayBuffer();
