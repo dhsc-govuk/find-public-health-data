@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { createArchive } from './archive.ts';
+import { createSeed } from './create-seed.ts';
 import { createIncremental } from './diff.ts';
 import { exportDevSnapshot } from './export-dev-snapshot.ts';
 import {
@@ -89,6 +90,9 @@ async function main(argv: readonly string[]): Promise<void> {
     case 'archive':
       await createArchive(required(values, 'directory'), required(values, 'output'));
       return;
+    case 'create-seed':
+      await createSeed(required(values, 'directory'), required(values, 'out-dir'));
+      return;
     case 'generate-taxonomy-relationships': {
       const json = async (name: string) =>
         JSON.parse(await readFile(required(values, name), 'utf8'));
@@ -127,7 +131,7 @@ async function main(argv: readonly string[]): Promise<void> {
       return;
     default:
       throw new Error(
-        'Usage: data-migration <export-pholio|export-core-reference-data|prepare-baseline|create-incremental|archive|generate-taxonomy-relationships|export-legacy-seed|import-prototype-seed|export-dev-snapshot> --option value',
+        'Usage: data-migration <export-pholio|export-core-reference-data|prepare-baseline|create-incremental|archive|create-seed|generate-taxonomy-relationships|export-legacy-seed|import-prototype-seed|export-dev-snapshot> --option value',
       );
   }
 }
