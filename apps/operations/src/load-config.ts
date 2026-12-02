@@ -38,6 +38,9 @@ const envSchema = z
       .string()
       .regex(/^[a-f0-9]{64}$/)
       .optional(),
+    // `db seed-dummy-data` links the fake users to this issuer, the mock OIDC server's, so that
+    // signing in as one finds their existing user rather than adding another.
+    OIDC_ISSUER: z.url().optional(),
     DATA_MIGRATION_URL: z.url().optional(),
     DATA_MIGRATION_SHA256: z
       .string()
@@ -97,6 +100,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
       url: parsed.DATA_MIGRATION_URL,
       sha256: parsed.DATA_MIGRATION_SHA256,
     },
+    oidcIssuer: parsed.OIDC_ISSUER,
   } as const;
 }
 
