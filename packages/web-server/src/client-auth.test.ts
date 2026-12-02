@@ -57,7 +57,7 @@ describe('clientAuthentication', () => {
     rmSync(directory, { recursive: true, force: true });
   });
 
-  it("signs a client assertion with the certificate's key, naming its thumbprints", async () => {
+  it("signs a client assertion with the certificate's key, naming its thumbprints, for the token endpoint", async () => {
     const body = await authenticate(await clientAuthentication({ clientCertificate: pem }));
     const assertion = body.get('client_assertion') ?? '';
     const certificate = new X509Certificate(pem);
@@ -71,7 +71,12 @@ describe('clientAuthentication', () => {
       'x5t#S256': createHash('sha256').update(certificate.raw).digest('base64url'),
     });
     const { payload } = await jwtVerify(assertion, createPublicKey(pem));
-    expect(payload).toMatchObject({ iss: 'web-client', sub: 'web-client' });
+    // Entra refuses an assertion whose audience is the issuer rather than the token endpoint.
+    expect(payload).toMatchObject({
+      iss: 'web-client',
+      sub: 'web-client',
+      aud: 'https://issuer.example.com/token',
+    });
   });
 
   it('sends a client secret when there is no certificate', async () => {
