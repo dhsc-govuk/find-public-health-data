@@ -4,6 +4,7 @@ import {
   createSignInRecorder,
   devToolsContext,
 } from '@fphd/internal-web-features';
+import { createLogger } from '@fphd/logger';
 import { createApiClient } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
 import { createGraphDirectory, type Directory } from '@fphd/web-server/directory';
@@ -42,10 +43,26 @@ function directory(): Directory {
   });
 }
 
-const store =
+// For what happens outside a request, such as the Redis connection dropping. Always JSON, because
+// this module also runs inside Vite in development, where pino-pretty's transport can't load.
+const logger = createLogger({
+  name: 'internal-web',
+  level: config.log.level,
+  pretty: false,
+  requestDetails: config.log.requestDetails,
+});
+
+const sessions =
   config.redis === undefined
-    ? createMemorySessionStore()
-    : (await connectRedisSessionStore(config.redis)).store;
+    ? { store: createMemorySessionStore(), close: async () => {} }
+    : await connectRedisSessionStore({
+        ...config.redis,
+        onError: (error) => logger.error({ err: error }, 'Redis connection error'),
+      });
+const { store } = sessions;
+
+/** Closes the Redis connection when the server shuts down. */
+export const close = sessions.close;
 
 export const app = await createOidcReactRouterApp(
   () => import('virtual:react-router/server-build'),

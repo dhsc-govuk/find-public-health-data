@@ -102,6 +102,15 @@ function readRequestHandler(serverModule: unknown): RequestHandler {
   return serverModule.app;
 }
 
+/** The server build's own cleanup, such as closing its Redis connection, if it exports one. */
+function readClose(serverModule: unknown): (() => Promise<void>) | undefined {
+  if (typeof serverModule !== 'object' || serverModule === null || !('close' in serverModule)) {
+    return undefined;
+  }
+  const { close } = serverModule;
+  return typeof close === 'function' ? () => Promise.resolve(close()) : undefined;
+}
+
 interface ReactRouterServerOptions extends Omit<StartServerOptions, 'app'> {
   basicAuth?: BasicAuthCredentials | undefined;
   development: boolean;
@@ -126,6 +135,7 @@ export async function startReactRouterServer({
   // The handle that would otherwise keep the process alive after the HTTP server has closed,
   // including on every `tsx watch` restart.
   let closeDevServer: (() => Promise<void>) | undefined;
+  let closeServerModule: (() => Promise<void>) | undefined;
 
   if (development) {
     const vite = await import('vite').then(({ createServer }) =>
@@ -150,6 +160,7 @@ export async function startReactRouterServer({
       try {
         const serverModule: unknown = await vite.ssrLoadModule('./server/app.ts');
         const requestHandler = readRequestHandler(serverModule);
+        closeServerModule = readClose(serverModule);
         await requestHandler(request, response, next);
       } catch (error) {
         if (error instanceof Error) vite.ssrFixStacktrace(error);
@@ -161,6 +172,7 @@ export async function startReactRouterServer({
     const buildUrl = pathToFileURL(join(rootDirectory, 'dist/server/index.js')).href;
     const serverModule: unknown = await import(buildUrl);
     const requestHandler = readRequestHandler(serverModule);
+    closeServerModule = readClose(serverModule);
 
     app = createProductionHost({
       basicAuth,
@@ -178,6 +190,7 @@ export async function startReactRouterServer({
     // `finally`, so a Vite close that rejects does not take the caller's cleanup with it.
     onShutdown: async (signal) => {
       try {
+        await closeServerModule?.();
         await closeDevServer?.();
       } finally {
         await onShutdown?.(signal);

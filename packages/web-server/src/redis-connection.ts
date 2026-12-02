@@ -11,6 +11,12 @@ export interface RedisConnectionOptions {
   auth: 'entra' | 'none';
   /** The managed identity's client ID, for `entra`. */
   clientId?: string | undefined;
+  /**
+   * Hears connection errors, such as a dropped connection or a maintenance event, after which the
+   * client reconnects by itself. node-redis throws an error that has no listener, which would end
+   * the process.
+   */
+  onError: (error: unknown) => void;
 }
 
 /**
@@ -22,6 +28,7 @@ export async function connectRedisSessionStore({
   port,
   auth,
   clientId,
+  onError,
 }: RedisConnectionOptions): Promise<{ store: SessionStore; close: () => Promise<void> }> {
   const client =
     auth === 'entra'
@@ -35,6 +42,7 @@ export async function connectRedisSessionStore({
         })
       : createClient({ socket: { host, port } });
 
+  client.on('error', onError);
   await client.connect();
 
   return {
