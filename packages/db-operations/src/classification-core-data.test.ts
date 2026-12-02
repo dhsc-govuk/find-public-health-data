@@ -76,7 +76,7 @@ describe('parseClassificationsFile', () => {
     const ids = new Set(
       parseClassificationsFile(data('../data/classifications.json')).map(({ id }) => id),
     );
-    const links = parseIndicatorTopicFile(data('../data/indicator-classifications.json'));
+    const links = parseIndicatorTopicFile(data('../data/seed/indicator-relationships.json'));
 
     expect(links.indicatorClassifications.length).toBeGreaterThan(0);
     expect(

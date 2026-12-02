@@ -223,19 +223,19 @@ export async function importCoreData({ sql, logger }: CommandContext): Promise<v
 }
 
 /**
- * Seeds, imports the dummy indicator relationships and rebuilds the read models in one
- * command and one transaction: a job runs one command, a seeded database whose read models
- * are still empty serves an empty site, and one commit means readers never see a partial
- * state mid-run and any failure rolls the whole seed back.
+ * Applies the committed seed package and rebuilds the read models in one command and one
+ * transaction: a job runs one command, a seeded database whose read models are still empty
+ * serves an empty site, and one commit means readers never see a partial state mid-run and any
+ * failure rolls the whole seed back.
  *
- * Core data must already be imported — the relationships reference topics by id, and dummy
- * data may depend on core data, never the reverse.
+ * Core data must already be imported: the package's relationships reference topics by id, and
+ * dummy data may depend on core data, never the reverse.
  */
 export async function seedDummyData({ sql, config, logger }: CommandContext): Promise<void> {
   assertSeedingAllowed(config.appEnv);
   await assertCoreDataPresent(sql);
 
-  const { tables, relationships } = await sql.begin(async (tx) => {
+  const { tables } = await sql.begin(async (tx) => {
     const seeded = await seedDummyTables(tx);
     await rebuildReadModelTables(tx, logRebuildProgress(logger));
     return seeded;
@@ -244,23 +244,6 @@ export async function seedDummyData({ sql, config, logger }: CommandContext): Pr
 
   for (const [table, rows] of Object.entries(tables)) {
     logger.info({ table, rows }, 'Dummy table seeded');
-  }
-  const { unknownTopics, unknownClassifications, unknownIndicators, ...counts } = relationships;
-  logger.info(counts, 'Indicator relationships imported');
-  if (unknownTopics.length > 0) {
-    logger.warn({ topics: unknownTopics }, 'Topic ids in the file not in this database; skipped');
-  }
-  if (unknownClassifications.length > 0) {
-    logger.warn(
-      { classifications: unknownClassifications },
-      'Classification ids in the file not in this database; skipped',
-    );
-  }
-  if (unknownIndicators.length > 0) {
-    logger.warn(
-      { indicators: unknownIndicators },
-      'Indicators in the file not in this database; skipped',
-    );
   }
 }
 
