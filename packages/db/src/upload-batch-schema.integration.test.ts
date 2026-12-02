@@ -86,7 +86,8 @@ describe('the seeded data', () => {
               WHERE o.from_date < v.published_from) AS hidden
     `;
 
-    expect(counts?.hidden).toBe(1);
+    // Diabetes prevalence (241) holds 2007/08 and 2008/09 rows before its April 2009 start.
+    expect(counts?.hidden).toBe(6591);
     expect(counts?.shown).toBe((counts?.stored ?? 0) - (counts?.hidden ?? 0));
   });
 });
