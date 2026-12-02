@@ -277,7 +277,7 @@ const signInFields = {
 /**
  * Deployed, the app is a confidential client: it needs a credential, and the tenant to sign in to
  * Graph with it. Without one it would fall back to a public client, and Graph to the Azure CLI,
- * and fail at the first sign-in.
+ * and fail at the first sign-in. It finds people's teams in Graph, never in the fake users.
  */
 function checkCredential(
   env: {
@@ -298,12 +298,15 @@ function checkCredential(
       message: 'or OIDC_CLIENT_SECRET is required when deployed',
     });
   }
-  if (env.DIRECTORY === 'graph' && env.ENTRA_TENANT_ID === undefined) {
+  if (env.ENTRA_TENANT_ID === undefined) {
     ctx.addIssue({
       code: 'custom',
       path: ['ENTRA_TENANT_ID'],
-      message: 'is required when deployed with DIRECTORY=graph',
+      message: 'is required when deployed',
     });
+  }
+  if (env.DIRECTORY !== 'graph') {
+    ctx.addIssue({ code: 'custom', path: ['DIRECTORY'], message: 'must be graph when deployed' });
   }
 }
 

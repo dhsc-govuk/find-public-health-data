@@ -677,17 +677,23 @@ describe('loadSignInWebServerConfig', () => {
     ).not.toThrow();
   });
 
-  it('requires the tenant when deployed with Graph as the directory', () => {
+  it('requires the tenant when deployed', () => {
     const { ENTRA_TENANT_ID: _, ...withoutTenant } = deployed;
 
     expect(() =>
       loadSignInWebServerConfig({ APP_ENV: 'dev', ...secrets, ...withoutTenant }, defaults),
     ).toThrow(/ENTRA_TENANT_ID/);
+  });
+
+  it('refuses the fake directory when deployed, but not locally', () => {
     expect(() =>
       loadSignInWebServerConfig(
-        { APP_ENV: 'dev', ...secrets, ...withoutTenant, DIRECTORY: 'fake' },
+        { APP_ENV: 'dev', ...secrets, ...deployed, DIRECTORY: 'fake' },
         defaults,
       ),
+    ).toThrow(/DIRECTORY/);
+    expect(() =>
+      loadSignInWebServerConfig({ APP_ENV: 'local', ...secrets, DIRECTORY: 'fake' }, defaults),
     ).not.toThrow();
   });
 
