@@ -196,37 +196,3 @@ test('inequalities bars follow the table order and match its England benchmark a
   }
   await expectNoAccessibilityViolations(page, testInfo);
 });
-
-test('Compare areas bars use the England value and match the table judgements', async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 1020, height: 1000 });
-  await openIndicatorPage(
-    page,
-    '/indicator/mortality-rate-for-deaths-involving-diabetes-all-ages?tab-indicator=areas&areaType=Statistical+regions',
-  );
-  const chart = page.getByRole('region', { name: /^Compare areas:/ }).first();
-  const bars = chart.locator('.recharts-bar-rectangle');
-  await expect(bars.first()).toBeVisible();
-  await expect(bars.first().locator('path')).toHaveAttribute('fill', '#c00000');
-  await expect(chart.locator('.recharts-reference-line-line')).toHaveCount(1);
-  await bars.first().hover();
-  const tooltip = chart.getByRole('status');
-  await expect(tooltip).toContainText('Area:');
-  await expect(tooltip).toContainText('Value:');
-  await expect(tooltip).toContainText('England:');
-  await expect(tooltip).not.toContainText('average');
-  await expect(tooltip).toContainText('Comparison: Worse than England');
-  const table = page.locator('.fphd-area-comparison-table');
-  const england = table.getByRole('row', { name: /^England \(benchmark\)/ });
-  const englandValue = await england.locator('td').first().innerText();
-  await expect(tooltip).toContainText(`England: ${englandValue}`);
-  const firstArea = (await tooltip.innerText()).match(/Area:\s*(.+)/)?.[1]?.trim() ?? '';
-  expect(firstArea).not.toBe('');
-  const tableRow = table
-    .getByRole('row')
-    .filter({ has: page.getByRole('rowheader', { name: firstArea, exact: true }) });
-  await expect(tableRow.locator('td').nth(1)).toHaveText('Worse');
-  await expect(chart.locator('.recharts-reference-line-line')).toHaveAttribute('stroke-width', '1');
-  await expectNoAccessibilityViolations(page, testInfo);
-});

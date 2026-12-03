@@ -59,6 +59,8 @@ export function indicatorComparisonModel(
       barMaximum: areaComparisonBarMaximum(areas.rows, primary.detail),
       comparedWithEngland: comparesWithEngland(areaRows),
       rows: areaRows,
+      /** The segment of the series the table shows, which the age warning describes. */
+      segment: areas.shownSeries ? { dimensions: areas.shownSeries.dimensions } : undefined,
     },
     pair: pair
       ? { periods: pair.periods, areas: pair.areas, england: pair.england, range: pair.range }

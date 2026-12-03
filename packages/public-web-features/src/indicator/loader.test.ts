@@ -490,9 +490,6 @@ describe('loadIndicator', () => {
     expect(comparison).not.toHaveProperty('compareAreasData');
     expect(comparison).not.toHaveProperty('comparedAreasData');
     expect(comparison).not.toHaveProperty('chartIndicators');
-    expect(
-      comparison.areaChart.areaData.every(({ observations }) => typeof observations === 'string'),
-    ).toBe(true);
   });
 
   it.each(['/api/indicators?q=', '/api/indicator-data?'])(
@@ -840,24 +837,6 @@ describe('loadIndicator', () => {
       const histories = paths(client).filter((path) => path.includes('/108/data?'));
       expect(histories).toHaveLength(1);
     }
-  });
-
-  it('loads quintile distributions for picked levels and the current comparison group only when needed', async () => {
-    let client = api();
-    await loadIndicator(args(client));
-    expect(paths(client).some((path) => path.includes('/range?'))).toBe(false);
-
-    client = api();
-    await loadIndicator(args(client, 'http://localhost/indicator/indicator-108?quintile-108=yes'));
-    expect(paths(client).filter((path) => path.includes('/range?'))).toEqual([
-      '/api/indicators/108/range?displayGroup=Local%20authorities',
-    ]);
-
-    client = api();
-    await loadIndicator(
-      args(client, 'http://localhost/indicator/indicator-108?quintile-108=yes&as=E06000052'),
-    );
-    expect(paths(client).filter((path) => path.includes('/range?'))).toHaveLength(1);
   });
 
   it('pairs the full comparison geography group without paging histories when an area is picked', async () => {

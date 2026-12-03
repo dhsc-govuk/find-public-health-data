@@ -372,7 +372,6 @@ export function IndicatorTab({
                     label="Chart options"
                     onChange={updateOptions}
                     options={options}
-                    panel="chart"
                     period={period}
                     scope={id}
                     sexes={sexes}

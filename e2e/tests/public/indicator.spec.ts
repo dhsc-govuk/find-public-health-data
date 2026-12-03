@@ -1415,28 +1415,12 @@ test('plots trends, area comparisons, inequalities and paired indicators', async
   await expect(bar).toHaveAttribute('fill', QUINTILE_FILL);
   expect(Number(await bar.getAttribute('width'))).toBeGreaterThan(70);
   expect(Number(await bar.getAttribute('width'))).toBeLessThan(80);
-  const chart = page.getByRole('region', { name: /^Compare areas: Diabetes: QOF prevalence/ });
-  await expect(
-    chart.getByRole('application').locator('.recharts-bar-rectangle').first(),
-  ).toBeVisible();
-  await expect(chart.getByText('View chart data as a table', { exact: true })).toHaveCount(0);
-  const map = page.getByRole('region', { name: 'Diabetes: QOF prevalence map' });
-  await expect(map).toBeVisible();
-  const mapBox = await map.boundingBox();
-  const chartBox = await chart.boundingBox();
-  expect(chartBox?.y).toBeGreaterThan((mapBox?.y ?? 0) + (mapBox?.height ?? 0));
+  await expect(page.getByRole('region', { name: 'Diabetes: QOF prevalence map' })).toBeVisible();
+  // The table's bars are the tab's only bar chart.
+  await expect(page.getByRole('region', { name: /^Compare areas:/ })).toHaveCount(0);
   await page.getByRole('tablist').evaluate((element) => element.scrollIntoView({ block: 'start' }));
   await page.screenshot({ path: testInfo.outputPath('comparison-charts.png') });
   await expectNoAccessibilityViolations(page, testInfo);
-  await page.getByLabel('Colour areas by', { exact: true }).selectOption('yes');
-  await expect(page).toHaveURL(/quintile-241=yes/);
-  await expect(chart).toContainText(
-    'Quintiles rank values across all areas of the same geography level.',
-  );
-  await expect(chart.locator('.recharts-bar-rectangle path').first()).toHaveAttribute(
-    'fill',
-    /#c5eee9|#84cac2|#27a096|#027068|#004842/,
-  );
   await openIndicatorPage(page, `${MORTALITY_PATH}?tab-indicator=inequalities`);
   await expect(
     page
@@ -1512,28 +1496,6 @@ test('colours Compare areas bars by comparison with England for an indicator wit
   await expect(england).not.toHaveAttribute('stroke', /./);
 });
 
-test('colours the Chart of area comparison the same way for an indicator with no polarity', async ({
-  page,
-}) => {
-  await openIndicatorPage(
-    page,
-    '/indicator/attended-contacts-with-community-and-outpatient-mental-health-services-per-100000?tab-indicator=areas',
-  );
-  const chart = page.getByRole('region', { name: /^Compare areas: Attended contacts/ });
-  const fills = chart.locator('.recharts-bar-rectangle path');
-  await expect(fills.first()).toBeVisible();
-  expect(
-    new Set(await fills.evaluateAll((bars) => bars.map((bar) => bar.getAttribute('fill')))),
-  ).toEqual(new Set(['#0E3F69', '#CEE0F3']));
-  const key = chart.getByRole('list', { name: 'Comparison key' });
-  await expect(
-    key.getByRole('listitem').filter({ hasText: 'Higher than England' }).locator('rect'),
-  ).toHaveAttribute('fill', '#0E3F69');
-  await expect(
-    key.getByRole('listitem').filter({ hasText: 'Lower than England' }).locator('rect'),
-  ).toHaveAttribute('fill', '#CEE0F3');
-});
-
 test('gives each area bar a 1px dark border and keeps the colours of indicators with polarity', async ({
   page,
 }) => {
@@ -1549,14 +1511,6 @@ test('gives each area bar a 1px dark border and keeps the colours of indicators 
     await expect(bar(comparison)).toHaveAttribute('fill', fill);
     await expect(bar(comparison)).toHaveAttribute('stroke', '#0b0c0c');
   }
-  const chart = page.getByRole('region', { name: /^Compare areas: Mortality rate/ });
-  await expect(
-    chart
-      .getByRole('list', { name: 'Comparison key' })
-      .getByRole('listitem')
-      .filter({ hasText: 'Similar to England' })
-      .locator('rect'),
-  ).toHaveAttribute('fill', '#ffc000');
 });
 
 test('keeps a pending geography choice when sorting the area table', async ({ page }, testInfo) => {

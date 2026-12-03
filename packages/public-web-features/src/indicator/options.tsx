@@ -18,7 +18,6 @@ import {
   canonicalBenchmarks,
   selectedBenchmarks,
 } from './benchmarks.ts';
-import { quintileParam } from './charts/chart-data.ts';
 import type { BenchmarkChoice } from './comparison.ts';
 import {
   type ConfidenceLevel,
@@ -233,8 +232,6 @@ export function PanelOptionsPanel({
   measures = [],
   onChange,
   options,
-  panel = 'table',
-  colourByQuintile = false,
   period,
   scope,
   sexes,
@@ -254,8 +251,6 @@ export function PanelOptionsPanel({
   measures?: Measure[];
   onChange: (options: PanelOptions) => void;
   options: PanelOptions;
-  panel?: 'table' | 'chart' | 'compare-areas';
-  colourByQuintile?: boolean;
   /** The period type select: its options, the value shown and why that value was chosen. */
   period?: PeriodSelect | undefined;
   scope: OptionScope;
@@ -269,11 +264,8 @@ export function PanelOptionsPanel({
     period: useId(),
     sex: useId(),
     age: useId(),
-    colour: useId(),
     goal: useId(),
   };
-  const apply = useOptionParamNavigation();
-  const colourParam = quintileParam(scope);
   const names = panelOptionNames(scope);
   // The spread and chart columns describe a benchmark, so they are offered only with one.
   const rangeColumns = columns
@@ -317,7 +309,6 @@ export function PanelOptionsPanel({
         ),
         ...(columns ? [`columns-${scope}`] : []),
         ...(goalRadios ? [names.benchmark] : []),
-        ...(panel === 'compare-areas' ? [colourParam] : []),
       ]}
       target={target}
     >
@@ -397,19 +388,6 @@ export function PanelOptionsPanel({
         </fieldset>
       ) : null}
       <div className="fphd-segmentation-options__selects">
-        {panel === 'compare-areas' ? (
-          <Select
-            id={ids.colour}
-            label="Colour areas by"
-            name={colourParam}
-            onChange={(event) => apply([[colourParam, event.currentTarget.value, '']])}
-            options={[
-              { label: 'Comparison with England', value: '' },
-              { label: '5 equal groups (quintiles)', value: 'yes' },
-            ]}
-            value={colourByQuintile ? 'yes' : ''}
-          />
-        ) : null}
         {sexes.length > (accordion ? 1 : 0) ? (
           <Select
             id={ids.sex}

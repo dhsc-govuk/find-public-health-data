@@ -7,14 +7,12 @@ import {
   type IndicatorPageDetail,
   indicatorAreaDataListSchema,
   indicatorListResponseSchema,
-  indicatorRangeSchema,
   indicatorScatterSchema,
   MAX_AREA_PREVIEW,
   MAX_INDICATOR_QUERY_LENGTH,
   MAX_NEIGHBOUR_AREAS_PER_REQUEST,
 } from '@fphd/public-api-features/contract';
 import { isOneOf } from '@fphd/utils/is-one-of';
-import { tableSummary } from '@fphd/utils/observation-series';
 import { type ApiClient, apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
 import { pageSearch } from '@fphd/web-server/page-url';
@@ -29,7 +27,7 @@ import {
   wantsCompareAreaDetail,
   withNeighbours,
 } from './area-comparison.ts';
-import { englandCode, quintileParam, scatterPair } from './charts/chart-data.ts';
+import { englandCode, scatterPair } from './charts/chart-data.ts';
 import {
   loadRankingScatterComparison,
   loadScatterComparison,
@@ -141,7 +139,7 @@ export async function loadIndicatorPage(args: LoaderFunctionArgs) {
         .then(({ indicators }) => indicators)
     : Promise.resolve([]);
   const comparison = Promise.resolve(page.comparison).then(async (comparison) => {
-    const { chartIndicators, scatter, compareAreaRanges } = comparison;
+    const { chartIndicators, scatter } = comparison;
     const selected = chartIndicators.length
       ? chartIndicators
       : await loadIndicatorTableEntries(
@@ -152,11 +150,6 @@ export async function loadIndicatorPage(args: LoaderFunctionArgs) {
         );
     return {
       ...indicatorComparisonModel(selected, comparison),
-      areaChart: compactIndicator({
-        detail: page.detail,
-        areaData: tableSummary(selected[0]?.areaData ?? [], 'latest', page.detail).areaData,
-      }),
-      compareAreaRanges,
       scatter: scatter ? compactScatterComparison(scatter) : undefined,
       englandOnly: comparison.englandOnly,
     };
@@ -319,15 +312,6 @@ async function loadIndicatorComparison(
             selected[0]?.areaData.map(({ areaCode }) => areaCode) ?? [englandCode],
           );
   }
-  const compareAreaRanges =
-    compareAreaGroup && url.searchParams.get(quintileParam(routeDetail.shortId)) === 'yes'
-      ? (
-          await api.get(
-            `${apiPath`/api/indicators/${String(routeDetail.shortId)}/range`}?displayGroup=${encodeURIComponent(compareAreaGroup)}`,
-            indicatorRangeSchema,
-          )
-        ).periods
-      : [];
   const scatter: ScatterComparison | undefined = comparedDetail
     ? (compactScatter ?? loadScatterComparison(chartIndicators, url.searchParams))
     : undefined;
@@ -346,7 +330,6 @@ async function loadIndicatorComparison(
     compareAreaGroup,
     comparisonDisplayGroups,
     chartIndicators,
-    compareAreaRanges,
     scatter,
     englandOnly,
   };

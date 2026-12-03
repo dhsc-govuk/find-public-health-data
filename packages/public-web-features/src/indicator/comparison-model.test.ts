@@ -79,7 +79,12 @@ it('keeps displayed comparisons and pair ranges while leaving histories on the s
   expect(model.areas.multiYear).toBe(original.multiYear);
   const { displayValue: _, ...pair } = indicatorPair([primary, compared]);
   expect(model.pair).toEqual(pair);
-  expect(JSON.stringify(model)).not.toMatch(/observations|dimensions|series|definition/);
+  // The age warning needs the ranked series' segment, so only its dimensions go to the browser.
+  expect(model.areas.segment).toEqual({ dimensions: original.shownSeries?.dimensions });
+  const { segment: __, ...areas } = model.areas;
+  expect(JSON.stringify({ ...model, areas })).not.toMatch(
+    /observations|dimensions|series|definition/,
+  );
 });
 
 it('caps area display limits and bar scale while comparing the raw bounds', () => {

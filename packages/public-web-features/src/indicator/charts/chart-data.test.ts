@@ -3,7 +3,6 @@ import type { IndicatorAreaData, IndicatorObservation } from '../loader.ts';
 import { observation } from '../view.testing.ts';
 import {
   alignedSeries,
-  areaQuintile,
   bounds,
   chartPeriods,
   englandCode,
@@ -33,15 +32,6 @@ function area(areaCode: string, ...observations: IndicatorObservation[]): Indica
 }
 
 describe('chart series', () => {
-  it('keeps values tied at a quintile cutoff in the group of their first rank', () => {
-    const cutoffs = [1, 3, 3, 7];
-    expect([0, 1, 2, 3, 4, 7, 8].map((value) => areaQuintile(value, cutoffs))).toEqual([
-      1, 1, 2, 2, 4, 4, 5,
-    ]);
-    expect(areaQuintile(null, cutoffs)).toBeNull();
-    expect(areaQuintile(0, null)).toBeNull();
-  });
-
   it('does not compare different population segments when an area lacks the reference segment', () => {
     const series = alignedSeries([
       area('local-1', point(2024, 4, 'Female')),

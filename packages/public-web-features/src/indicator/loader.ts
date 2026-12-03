@@ -34,7 +34,6 @@ import { areaTypeNotice } from './area-type-notice.ts';
 import { loadInBatches } from './batches.ts';
 import { benchmarkMemberships, loadBenchmarkData } from './benchmark-loader.ts';
 import { selectedBenchmarks } from './benchmarks.ts';
-import { quintileParam } from './charts/chart-data.ts';
 import { periodTypeChoice } from './data.ts';
 import { choosesNothing, noEnglandLevel } from './no-england.ts';
 import { ENGLAND_CODE, requestedAreaCodes, requestedAreaLevels } from './paths.ts';
@@ -305,9 +304,6 @@ export async function loadIndicatorData(
     const choices = selectedBenchmarks(url.searchParams, id);
     const compareChoices = selectedBenchmarks(url.searchParams, 'compare');
     const rangeLevels = new Set<string>();
-    if (includePageData && url.searchParams.get(quintileParam(id)) === 'yes') {
-      for (const level of pickedLevels) rangeLevels.add(level);
-    }
     for (const choice of compareChoices) {
       if (choice === 'england') {
         for (const level of pickedLevels) {
