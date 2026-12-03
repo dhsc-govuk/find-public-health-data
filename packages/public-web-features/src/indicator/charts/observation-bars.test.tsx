@@ -31,10 +31,10 @@ afterEach(() => {
 });
 
 it.each([
-  [undefined, 'higher-is-better', ['#f46a25', '#ffc000', '#12436d']],
-  ['rag', 'higher-is-better', ['#8ed973', '#ffc000', '#c00000']],
-  ['rag', 'lower-is-better', ['#f46a25', '#ffc000', '#12436d']],
-] as const)('uses %s for %s while sorting and deriving its own mean', (mode, polarity, colours) => {
+  [undefined, 'higher-is-better', ['#ffc000', '#12436d', '#f46a25']],
+  ['rag', 'higher-is-better', ['#ffc000', '#c00000', '#8ed973']],
+  ['rag', 'lower-is-better', ['#ffc000', '#12436d', '#f46a25']],
+] as const)('uses %s for %s in row order and derives its own mean', (mode, polarity, colours) => {
   const rows = [10, 8, 12].map((value) => ({
     key: String(value),
     name: String(value),
@@ -64,7 +64,7 @@ it.each([
   ).toEqual(colours);
   expect(
     [...container.querySelectorAll('.fphd-bar-value')].map((label) => label.textContent),
-  ).toEqual(['12.0%', '10.0%', '8.0%']);
+  ).toEqual(['10.0%', '8.0%', '12.0%']);
   expect(
     container.querySelector('.recharts-reference-line-line')?.getAttribute('stroke-width'),
   ).toBe('1');
@@ -122,7 +122,7 @@ it.each([375, 1280])(
 
     expect(
       [...container.querySelectorAll('.fphd-bar-value')].map((label) => label.textContent),
-    ).toEqual(['12.0', '8.0']);
+    ).toEqual(['8.0', '12.0']);
     const barWidths = [...container.querySelectorAll('.recharts-bar-rectangle path')].map((bar) =>
       Number(bar.getAttribute('width')),
     );

@@ -122,8 +122,12 @@ const comparisonText = {
   none: 'Not compared with England',
 } satisfies Record<BenchmarkJudgement, string>;
 
+/**
+ * Draws one bar per row, top to bottom in the order given. Callers choose the order: Compare areas
+ * sorts by value, and Inequalities keeps its table's category order (deciles 1 to 10, for example).
+ */
 export function ObservationBars({
-  rows: unsortedRows,
+  rows,
   confidence,
   indicator,
   title,
@@ -147,9 +151,6 @@ export function ObservationBars({
 }) {
   const selection = useChartSelection<string>();
   const active = selection.active;
-  const rows = [...unsortedRows].sort(
-    (a, b) => (b.observation?.value ?? -Infinity) - (a.observation?.value ?? -Infinity),
-  );
   const mean = barMean(rows.map(({ observation }) => observation?.value));
   const benchmark =
     suppliedBenchmark ??

@@ -127,7 +127,7 @@ test('hovering a point or end label mutes other series and clicking pins the too
   await expect(chart.getByRole('status')).toHaveCount(0);
 });
 
-test('inequalities bars match the England table benchmark and judgements while sorted and pinned', async ({
+test('inequalities bars follow the table order and match its England benchmark and judgements while pinned', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1020, height: 1000 });
@@ -135,14 +135,22 @@ test('inequalities bars match the England table benchmark and judgements while s
   const chart = page.getByRole('region', { name: /^Inequalities:/ }).first();
   const bars = chart.locator('.recharts-bar-rectangle');
   await expect(bars.first()).toBeVisible();
-  const values = await chart.locator('.fphd-bar-value').allTextContents();
-  const numbers = values.map((value) => Number(value.replaceAll(',', '').match(/[\d.]+/)?.[0]));
-  expect(numbers).toEqual([...numbers].sort((a, b) => b - a));
+  const table = page.locator('.fphd-inequalities-table');
+  const numbers = (values: string[]) =>
+    values.map((value) => Number(value.replaceAll(',', '').match(/[\d.]+/)?.[0]));
+  // The bars run in the table's order (deciles 1 to 10), not by value.
+  const tableValues = await table
+    .locator('tbody tr')
+    .filter({ hasNot: page.getByRole('rowheader', { name: 'England', exact: true }) })
+    .locator('td:nth-last-child(2)')
+    .allTextContents();
+  expect(numbers(await chart.locator('.fphd-bar-value').allTextContents())).toEqual(
+    numbers(tableValues),
+  );
   await expect(chart.locator('.recharts-reference-line-line')).toHaveAttribute('stroke-width', '1');
   await expect(chart.locator('.fphd-bar-axis-title')).toHaveText('Segment');
   await bars.first().hover();
   const tooltip = chart.getByRole('status');
-  const table = page.locator('.fphd-inequalities-table');
   const england = table.getByRole('row', { name: /^England / });
   const englandValue = await england.locator('td:nth-last-child(2)').innerText();
   expect(englandValue).toBe('329.4');
