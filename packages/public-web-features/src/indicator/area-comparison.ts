@@ -258,7 +258,7 @@ export function areaComparisonRows(
     multiYear: reference ? isRollingPeriod(reference) : false,
     /**
      * The latest observation of the series the table shows: the areas' series, or England's when
-     * the table has no other areas.
+     * no area has a series, as England's row then holds the only value shown.
      */
     shownSeries: reference ?? benchmarkCell?.series.at(-1),
   };
