@@ -476,9 +476,12 @@ export function InequalityOptions({
   onCategoryChange,
   onConfidenceChange,
   onPeriodChange,
+  onSexChange,
   period,
   periods,
   scope,
+  sex,
+  sexes,
   target,
 }: {
   accordion?: boolean;
@@ -489,15 +492,22 @@ export function InequalityOptions({
   onCategoryChange: (value: string) => void;
   onConfidenceChange: (value: ConfidenceLevel) => void;
   onPeriodChange: (value: string) => void;
+  onSexChange: (value: string) => void;
   period: string;
   periods: { value: string; label: string }[];
   scope: number;
+  /** The chosen sex, or empty for the default (all people). */
+  sex: string;
+  /** The sexes the breakdowns are published for; the select appears only when there are some. */
+  sexes: string[];
   target: OptionTarget;
 }) {
+  const sexId = useId();
   const categoryId = useId();
   const periodId = useId();
   const confidenceId = useId();
   const names = {
+    sex: `sex-${scope}`,
     category: `ic-${scope}`,
     period: `ip-${scope}`,
     confidence: `ci-${scope}`,
@@ -506,12 +516,28 @@ export function InequalityOptions({
   const content = (
     <OptionsForm
       names={Object.values(names).filter(
-        (name) => name !== names.confidence || (!accordion && confidenceLevels.length > 0),
+        (name) =>
+          (name !== names.sex || sexes.length > 0) &&
+          ((name !== names.category && name !== names.period) || categories.length > 0) &&
+          (name !== names.confidence || (!accordion && confidenceLevels.length > 0)),
       )}
       target={target}
     >
       <div className="fphd-segmentation-options__selects">
-        {accordion ? (
+        {sexes.length > 0 ? (
+          <Select
+            id={sexId}
+            label={accordion ? 'Sex' : 'Select sex'}
+            name={names.sex}
+            onChange={(event) => onSexChange(event.currentTarget.value)}
+            options={[
+              { label: 'All', value: '' },
+              ...sexes.map((value) => ({ label: value, value })),
+            ]}
+            value={sex}
+          />
+        ) : null}
+        {categories.length === 0 ? null : accordion ? (
           <Radios
             classModifiers="small"
             id={categoryId}
@@ -537,14 +563,16 @@ export function InequalityOptions({
         {accordion && inequalityCategoryHint(category) ? (
           <Hint>{inequalityCategoryHint(category)}</Hint>
         ) : null}
-        <Select
-          id={periodId}
-          label={accordion ? 'Time period' : 'Select time period'}
-          name={names.period}
-          onChange={(event) => onPeriodChange(event.currentTarget.value)}
-          options={accordion ? periods.toReversed() : periods}
-          value={period}
-        />
+        {categories.length > 0 ? (
+          <Select
+            id={periodId}
+            label={accordion ? 'Time period' : 'Select time period'}
+            name={names.period}
+            onChange={(event) => onPeriodChange(event.currentTarget.value)}
+            options={accordion ? periods.toReversed() : periods}
+            value={period}
+          />
+        ) : null}
         {!accordion && confidenceLevels.length > 0 ? (
           <Select
             id={confidenceId}

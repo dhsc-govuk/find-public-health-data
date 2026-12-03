@@ -78,7 +78,8 @@ export function InequalitiesTab({ primary }: { primary: SelectedIndicator }) {
               </CollapsibleFilterCard>
             </>
           ) : null}
-          {categories.length > 0 ? (
+          {/* With a sex chosen but no breakdowns for it, the options stay so the sex can be changed. */}
+          {categories.length > 0 || inequality.sex ? (
             <>
               <h2 className="govuk-heading-m">Display options</h2>
               <InequalityOptions
@@ -97,9 +98,12 @@ export function InequalitiesTab({ primary }: { primary: SelectedIndicator }) {
                 onPeriodChange={(value) =>
                   applyOptionParams([[`ip-${id}`, value, periods.at(-1)?.value ?? '']])
                 }
+                onSexChange={(value) => applyOptionParams([[`sex-${id}`, value, '']])}
                 period={period}
                 periods={periods}
                 scope={id}
+                sex={inequality.sex}
+                sexes={inequality.sexes}
                 target={{
                   tabParam: 'tab-indicator',
                   tabValue: 'inequalities',

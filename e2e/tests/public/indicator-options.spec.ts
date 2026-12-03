@@ -312,6 +312,35 @@ test('selecting Male or Female carries inequalities figures and the England benc
   }
 });
 
+test('the Inequalities tab chooses its own sex, without a trip to the Indicator tab', async ({
+  page,
+}, testInfo) => {
+  await openIndicatorPage(page, `${MORTALITY_PATH}?tab-indicator=inequalities`);
+  const panel = page.getByRole('tabpanel', { name: 'Inequalities', exact: true });
+  const select = panel.getByRole('combobox', { name: 'Sex', exact: true });
+  await expect(select).toHaveValue('');
+  const table = page.locator('.fphd-inequalities-table');
+  const value = (name: RegExp) => table.getByRole('row', { name }).locator('td:nth-last-child(2)');
+  for (const [sex, englandValue, segmentValue] of [
+    ['Male', '405.4', '553.4'],
+    ['Female', '257.9', '347.3'],
+    ['', '329.4', '448.4'],
+  ] as const) {
+    await select.selectOption(sex);
+    await expect(page).toHaveURL((url) => (url.searchParams.get('sex-108') ?? '') === sex);
+    await expect(value(/^England /)).toHaveText(englandValue);
+    await expect(value(/^Decile 1 \(most deprived, IMD 2019\)/)).toHaveText(segmentValue);
+    await expect(panel.locator('.fphd-indicator-showing')).toContainText(sex || 'England');
+  }
+  await select.selectOption('Female');
+  await expectNoAccessibilityViolations(page, testInfo);
+  // The choice is shared, so the Indicator tab follows it.
+  await page.getByRole('tab', { name: 'Indicator', exact: true }).click();
+  const options = filterCard(page, 'Table columns');
+  await options.getByRole('button', { name: 'Table columns', exact: true }).click();
+  await expect(options.getByLabel('Select sex')).toHaveValue('Female');
+});
+
 test('a stale inequalities sex falls back to Persons in the table, chart and CSV', async ({
   page,
 }, testInfo) => {
