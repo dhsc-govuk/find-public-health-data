@@ -252,6 +252,42 @@ test('compares a chosen area with England and shows minimum and maximum values',
   await expectNoAccessibilityViolations(page, testInfo);
 });
 
+test('lists only the area types a Data tab geography search matches, each with its toggle', async ({
+  page,
+}, testInfo) => {
+  // Only the search is stubbed: a type's own ?level= request still reaches the real lookup.
+  await page.route(
+    (url) => url.pathname.endsWith('/geographies') && url.searchParams.has('q'),
+    (route) =>
+      route.fulfill({
+        json: {
+          groups: [
+            { name: 'Upper-tier local authorities', areas: [{ code: 'E10000016', name: 'Kent' }] },
+            { name: 'Lower-tier local authorities', areas: [] },
+          ],
+        },
+      }),
+  );
+  await openTopicPage(page, '/topics/diabetes?tab-topic=data');
+  const panel = page.getByRole('tabpanel', { name: 'Data', exact: true });
+  await panel.getByRole('searchbox', { name: 'Search for a geography', exact: true }).fill('kent');
+
+  const kent = panel.getByRole('checkbox', { name: 'Kent', exact: true });
+  await expect(kent).toBeVisible();
+  await expect(
+    panel.getByRole('group', { name: 'All of Lower-tier local authorities', exact: true }),
+  ).toHaveCount(0);
+  await expectNoAccessibilityViolations(page, testInfo);
+
+  await panel
+    .getByRole('button', { name: 'Collapse Upper-tier local authorities', exact: true })
+    .click();
+  await expect(
+    panel.getByRole('button', { name: 'Expand Upper-tier local authorities', exact: true }),
+  ).toHaveAttribute('aria-expanded', 'false');
+  await expect(kent).toHaveCount(0);
+});
+
 test('names each geography tree on the page differently at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await openTopicPage(page, '/topics/diabetes?tab-topic=data');

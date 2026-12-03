@@ -282,6 +282,84 @@ describe('GeographyTree single-choice search results', () => {
   });
 });
 
+describe('GeographyTree multi-select search results', () => {
+  const kentResults = [
+    {
+      name: 'Integrated care boards (ICBs)',
+      areas: [{ code: 'E54000032', name: 'Kent and Medway' }],
+    },
+    { name: 'Upper-tier local authorities', areas: [{ code: 'E10000016', name: 'Kent' }] },
+    { name: 'Lower-tier local authorities', areas: [] },
+    { name: 'Middle layer super output areas', areas: [] },
+  ];
+  const renderSearch = (selected: string[], selectedLevels: string[] = []) => {
+    vi.stubGlobal('fetch', () => new Promise(() => undefined));
+    render(
+      <form aria-label="Geographies">
+        <GeographyTree
+          choicesLabel="Geography choices"
+          levels={kentResults.map(({ name }) => name)}
+          levelName="geo"
+          name="ga"
+          searchLabel="Search for a geography"
+          onChange={() => undefined}
+          onLevelsChange={() => undefined}
+          selected={selected}
+          selectedLevels={selectedLevels}
+          fallback={{ query: 'kent', groups: kentResults, level: '', error: false }}
+        />
+      </form>,
+    );
+  };
+  const submitted = (field: string) =>
+    new FormData(screen.getByRole('form', { name: 'Geographies' }) as HTMLFormElement).getAll(
+      field,
+    );
+
+  it('lists only the types with a match, each open with a toggle', () => {
+    renderSearch([]);
+
+    expect(
+      screen.getAllByRole('button', { expanded: true }).map(({ textContent }) => textContent),
+    ).toEqual(['Collapse Integrated care boards (ICBs)', 'Collapse Upper-tier local authorities']);
+    expect(
+      screen.queryByRole('checkbox', { name: 'All of Lower-tier local authorities' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('checkbox', { name: 'All of Middle layer super output areas' }),
+    ).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Kent' })).toBeTruthy();
+  });
+
+  it('collapses a type until the search changes, still submitting its ticked areas', () => {
+    renderSearch(['E10000016']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Upper-tier local authorities' }));
+    expect(
+      screen
+        .getByRole('button', { name: 'Expand Upper-tier local authorities' })
+        .getAttribute('aria-expanded'),
+    ).toBe('false');
+    expect(screen.queryByRole('checkbox', { name: 'Kent' })).toBeNull();
+    expect(submitted('ga')).toEqual(['E10000016']);
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search for a geography' }), {
+      target: { value: 'ken' },
+    });
+    expect(
+      screen
+        .getByRole('button', { name: 'Collapse Upper-tier local authorities' })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
+  });
+
+  it('still submits a ticked type that has no match', () => {
+    renderSearch([], ['Lower-tier local authorities']);
+
+    expect(submitted('geo')).toEqual(['Lower-tier local authorities']);
+  });
+});
+
 describe('GeographyTree regions', () => {
   const areas = [
     { code: 'E06000001', name: 'Hartlepool' },
