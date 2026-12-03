@@ -71,6 +71,7 @@ export { resetDatabase } from './reset.ts';
 export {
   assertResetAllowed,
   assertSeedingAllowed,
+  type DummySeedSummary,
   readCsvHeader,
   SEED_TABLES,
   SEEDED_TABLES,
@@ -79,3 +80,4 @@ export {
   seedPublishedTables,
 } from './seeding.ts';
 export { type OwnSession, readOwnSessions, terminateSession } from './sessions.ts';
+export { sha256 } from './sha256.ts';

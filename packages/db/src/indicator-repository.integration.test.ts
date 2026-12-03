@@ -81,7 +81,7 @@ describe('listPublishedIndicators', () => {
   it('returns the seeded indicators in name order', async () => {
     const indicators = await listPublishedIndicators(db, publishedViews);
 
-    expect(indicators).toHaveLength(12);
+    expect(indicators).toHaveLength(13);
     const names = indicators.map(({ name }) => name);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   });
@@ -149,15 +149,17 @@ describe('resolveIndicatorIdBySlug', () => {
     expect(await resolveIndicatorIdBySlug(db, publishedViews, 'no-such-indicator')).toBeUndefined();
   });
 
-  // The added publication is older than the seed's, so it supersedes nothing the rest of
-  // this file reads: the views still show one row per indicator, under the current name.
+  // The added publication is dated a day before the seed's, so it supersedes nothing the rest
+  // of this file reads: the views still show one row per indicator, under the current name.
   it('still answers for a slug only a superseded published version carries', async () => {
     const owner = testDb.connectDb();
     await owner.execute(
       sql`INSERT INTO indicator_version
             (indicator_id, status, name, slug, published_at, created_by, updated_by)
           SELECT ${mortalityId}, 'published', 'An earlier name', 'an-earlier-name',
-                 '2020-01-01T00:00:00Z', ${ACTOR}, ${ACTOR}`,
+                 min(published_at) - interval '1 day', ${ACTOR}, ${ACTOR}
+            FROM indicator_version
+           WHERE indicator_id = ${mortalityId} AND status = 'published'`,
     );
     await owner.$client.end();
 
@@ -430,7 +432,7 @@ describe('getIndicatorObservations', () => {
 
     // The least-disaggregated England series for this indicator carries one Age dimension.
     const singleDimension = data?.observations.filter(({ dimensions }) => dimensions.length === 1);
-    expect(singleDimension).toHaveLength(18);
+    expect(singleDimension).toHaveLength(20);
     expect(singleDimension?.[0]?.dimensions[0]).toMatchObject({
       type: 'Age',
       value: '<75 yrs',
@@ -774,11 +776,12 @@ describe('searchIndicators', () => {
       noFilters({ query: String(DIABETES_QOF_PREVALENCE) }),
     );
 
-    // The rolling three-year series also ends in 2024, but the aggregate series comes first.
+    // The rolling three-year series also ends in 2025, but the annual series has more points,
+    // so it comes first.
     expect(indicators).toEqual([
       expect.objectContaining({
         shortId: MORTALITY_UNDER_75,
-        latestPeriod: { fromDate: '2024-01-01', toDate: '2024-12-31' },
+        latestPeriod: { fromDate: '2025-01-01', toDate: '2025-12-31' },
         yearType: { value: 'calendar', label: 'Calendar' },
         dataUpdatedAt: '2026-04-20T16:25:18.000Z',
       }),
@@ -1227,7 +1230,7 @@ describe('listIndicatorFacets', () => {
     const facets = await listIndicatorFacets(db, publishedViews);
 
     const dimensions = new Set(facets.classifications.map((c) => c.dimension));
-    expect(dimensions).toEqual(new Set(['indicator_type', 'framework']));
+    expect(dimensions).toEqual(new Set(['indicator_type', 'framework', 'life_stage']));
   });
 
   it('sources are deduplicated — no duplicate name in the list', async () => {

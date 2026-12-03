@@ -439,13 +439,35 @@ Run `pnpm vitest run --project @fphd/data-migration` and
 - `archive.ts` verifies package files before creating the private transport archive.
 - `export-dev-snapshot.ts` produces a `verifyPublishedSnapshot`-compatible archive from Pholio for
   developer imports (see below).
+- `create-seed.ts` cuts the development seed from a prepared baseline (see below), with the
+  indicators and years in `seed-selection.ts`.
 - `taxonomy.ts` translates explicit workbook placements and tags without profile or name heuristics.
-  `legacy-seed.ts` and `prototype-seed.ts` retain the historical maintenance workflows; production
-  package construction does not call them. After either writes seed CSVs, run
-  `packages/db-operations/data/seed/export/refresh-indicator-groupings.py` as the seed README
-  describes, so the selector fixtures retain every published sex/age pair, then
-  `packages/db-operations/data/seed/export/drop-england-values.py` so air pollution (93861) stays
-  without England values.
+  `legacy-seed.ts` and `prototype-seed.ts` retain the historical maintenance workflows. Neither
+  production package construction nor the seed calls them.
+
+## Create the development seed
+
+The committed seed in `packages/db-operations/data/seed/` is a baseline package cut from a prepared
+baseline. `create-seed` keeps the indicators and first years listed in `seed-selection.ts`, England
+and the current areas of five display groups, and the rows that belong to them. It keeps each row's
+text exactly as the baseline has it, so the seed holds the same rows the live migration loads.
+
+```sh
+mkdir /secure/baseline && tar -xf /secure/baseline-2026-11-28.tar -C /secure/baseline
+pnpm --filter @fphd/data-migration data-migration create-seed \
+  --directory /secure/baseline \
+  --out-dir /secure/seed
+```
+
+The command checks the baseline's files against its manifest, refuses an existing `--out-dir`, and
+stops if the baseline lacks one of the seed's indicators or the cut keeps no observations of one.
+The output is a baseline package with the migration ID `seed` and its own manifest, which
+`db seed-dummy-data` applies with the same importer as `db migrate-live-data`. Copy it into
+`packages/db-operations/data/seed/`; never commit the baseline itself. The seed's README lists what
+the seed holds and compares it with the live migration.
+
+A database that holds the seed has a `data_migration` ledger row, so `db migrate-live-data` refuses
+a live baseline there. Run `db reset` first.
 
 ## Build a dev snapshot from Pholio
 

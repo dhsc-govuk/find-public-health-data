@@ -30,7 +30,7 @@ afterAll(async () => {
 describe('bridge/registry schema', () => {
   it('holds the seeded indicators', async () => {
     const rows = await sql`SELECT count(*)::int AS count FROM indicator`;
-    expect(rows[0]?.count).toBe(12);
+    expect(rows[0]?.count).toBe(13);
   });
 
   it('puts every seeded indicator in the Fingertips team', async () => {
@@ -47,9 +47,7 @@ describe('bridge/registry schema', () => {
       UNION SELECT uploaded_by FROM upload_batch
       ORDER BY actor
     `;
-    expect(rows.map(({ actor }) => actor)).toEqual(
-      [SYSTEM_USER_IDS.pholioMigration, SYSTEM_USER_IDS.testSeed].sort(),
-    );
+    expect(rows.map(({ actor }) => actor)).toEqual([SYSTEM_USER_IDS.pholioMigration]);
   });
 
   it('locks every seeded published version', async () => {
@@ -57,7 +55,7 @@ describe('bridge/registry schema', () => {
       SELECT status, is_locked AS "isLocked", count(*)::int AS count
       FROM indicator_version GROUP BY status, is_locked
     `;
-    expect(rows).toEqual([{ status: 'published', isLocked: true, count: 12 }]);
+    expect(rows).toEqual([{ status: 'published', isLocked: true, count: 13 }]);
   });
 
   it('holds observations for every seeded indicator', async () => {

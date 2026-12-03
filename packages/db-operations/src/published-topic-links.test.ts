@@ -13,7 +13,7 @@ describe('published workbook topic mapping', () => {
   it('covers every current topic and uses the same seed memberships', () => {
     const topics = data('../data/topics.json') as { id: string }[];
     const published = parseIndicatorTopicFile(data('../data/published-indicator-topics.json'));
-    const curated = parseIndicatorTopicFile(data('../data/indicator-topics.json'));
+    const curated = parseIndicatorTopicFile(data('../data/seed/indicator-relationships.json'));
     const pairs = published.indicatorTopics.map(
       ({ topicId, fingertipsId }) => `${topicId}:${fingertipsId}`,
     );

@@ -20,7 +20,7 @@ const MONTHLY = 93995;
 // Seeded as financial years, given years that roll on by the quarter.
 const ROLLING_QUARTERLY = 94194;
 const MARCH_YEARS = 40501;
-const LEAP_MARCH_YEARS = 90851;
+const LEAP_MARCH_YEARS = 93279;
 // Seeded as financial years, and as academic periods of 5 years that roll on by the year.
 const FINANCIAL_YEARS = [93622];
 const ACADEMIC_YEARS = [92026, 92033];

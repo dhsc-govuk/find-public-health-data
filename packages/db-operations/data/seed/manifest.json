@@ -1,0 +1,221 @@
+{
+  "format_version": 15,
+  "schema": "canonical-v15",
+  "migration_id": "seed",
+  "source": {
+    "system": "fingertips",
+    "environment": "live",
+    "database": "PHOLIO_LIVE_B_291026",
+    "snapshot_at": "2026-11-28T11:50:41.452Z",
+    "cutoff_at": "2026-11-28T11:50:41.452Z",
+    "observation_corrections": [],
+    "profile_metadata": [
+      {
+        "indicator_id": 108,
+        "profile_id": null,
+        "name": "Under 75 mortality rate from all causes",
+        "frequency": "The data will be updated annually",
+        "structured_frequency": "Annual"
+      },
+      {
+        "indicator_id": 241,
+        "profile_id": null,
+        "name": "Diabetes: QOF prevalence",
+        "frequency": null,
+        "structured_frequency": null
+      },
+      {
+        "indicator_id": 40501,
+        "profile_id": null,
+        "name": "Under 75 mortality rate from cancer",
+        "frequency": "The data will be updated annually",
+        "structured_frequency": "Annual"
+      },
+      {
+        "indicator_id": 92026,
+        "profile_id": null,
+        "name": "Reception prevalence of obesity (including severe obesity), 5 years data combined",
+        "frequency": "Annual measurements during academic year. Data published in the final quarter of the calendar year.",
+        "structured_frequency": null
+      },
+      {
+        "indicator_id": 92031,
+        "profile_id": null,
+        "name": "Inequality in healthy life expectancy at birth",
+        "frequency": "As this indicator is based on data from the 2021 Census, the estimates will not be updated.",
+        "structured_frequency": null
+      },
+      {
+        "indicator_id": 92033,
+        "profile_id": null,
+        "name": "Year 6 prevalence of obesity (including severe obesity), 5 years data combined",
+        "frequency": "Annual measurements during academic year. Data published in the final quarter of the calendar year.",
+        "structured_frequency": null
+      },
+      {
+        "indicator_id": 92443,
+        "profile_id": null,
+        "name": "Smoking Prevalence in adults (aged 18 and over) - current smokers (APS)",
+        "frequency": "Annual",
+        "structured_frequency": null
+      },
+      {
+        "indicator_id": 92708,
+        "profile_id": null,
+        "name": "Resident population",
+        "frequency": "Annual",
+        "structured_frequency": "Annual"
+      },
+      {
+        "indicator_id": 93279,
+        "profile_id": null,
+        "name": "Older people in poverty: Income Deprivation Affecting Older People Index (IDAOPI) (aged 60 and over)",
+        "frequency": null,
+        "structured_frequency": null
+      },
+      {
+        "indicator_id": 93622,
+        "profile_id": null,
+        "name": "Attended contacts with community and outpatient mental health services, per 100,000",
+        "frequency": "Annual",
+        "structured_frequency": "Annual"
+      },
+      {
+        "indicator_id": 93861,
+        "profile_id": null,
+        "name": "Air pollution: estimated fraction of mortality attributable to particulate air pollution",
+        "frequency": "Annual",
+        "structured_frequency": null
+      },
+      {
+        "indicator_id": 93995,
+        "profile_id": null,
+        "name": "Mortality rate for deaths involving diabetes, all ages",
+        "frequency": "The data will be updated annually",
+        "structured_frequency": "Annual"
+      },
+      {
+        "indicator_id": 94194,
+        "profile_id": null,
+        "name": "Emergency admissions for gastroenteritis (0 to 4 years)",
+        "frequency": null,
+        "structured_frequency": "Annual"
+      }
+    ],
+    "analytical_reconciliations": []
+  },
+  "source_csv_null": "__FPHD_NULL_5f92c66de4b849b4a717c23f5cbdb8a1__",
+  "id_mapping": "deterministic-uuidv7-v1",
+  "kind": "baseline",
+  "predecessor": null,
+  "relationships": {
+    "file": "indicator-relationships.json",
+    "rows": 13,
+    "bytes": 6392,
+    "sha256": "054e6e8a303dd13e49e4189f3f98e853e5707232d9226ccee669d4476a056bbc"
+  },
+  "tables": {
+    "ci_method": {
+      "file": "ci_method.csv.gz",
+      "rows": 11,
+      "bytes": 2170,
+      "sha256": "dd58fbd338db34f84d0aaf289de863b6ac91f49bdbbcddb425c82bc7450189ce"
+    },
+    "comparator_method": {
+      "file": "comparator_method.csv.gz",
+      "rows": 10,
+      "bytes": 267,
+      "sha256": "f3cd9a6107ce06f05fd6d30f10e7f714b2ba2999f9c5873b34c467a50a872b9a"
+    },
+    "data_source": {
+      "file": "data_source.csv.gz",
+      "rows": 122,
+      "bytes": 2326,
+      "sha256": "9f487d29513df303d2f711a4174f2e2a468d5ed7d1dc880155700752a943240e"
+    },
+    "numerator_denominator_source": {
+      "file": "numerator_denominator_source.csv.gz",
+      "rows": 265,
+      "bytes": 6878,
+      "sha256": "d4b62eb434ffb38506b994683781af30bb4fd4d933e34172fcbc7db4b36bd799"
+    },
+    "dimension_type": {
+      "file": "dimension_type.csv.gz",
+      "rows": 154,
+      "bytes": 2964,
+      "sha256": "a50070544f768ebc3610f3370ed7e9ffe5882942cded96c245bf8028e74a54ad"
+    },
+    "dimension_value": {
+      "file": "dimension_value.csv.gz",
+      "rows": 1392,
+      "bytes": 22911,
+      "sha256": "ca0b8bc6bdaf999fd81b4416e5686e3252ef3e9a464378e124efcaff9e7ec4b0"
+    },
+    "area_type": {
+      "file": "area_type.csv.gz",
+      "rows": 101,
+      "bytes": 1428,
+      "sha256": "c7b984e931745f42fc13f6a3d920702d4276a4c509eeb3699b206a40c78ac5e9"
+    },
+    "area": {
+      "file": "area.csv.gz",
+      "rows": 6544,
+      "bytes": 132411,
+      "sha256": "9b145002247bf9f073cd4484780aaf40256dce3c6fbffe9f159e9a4ab0ecc84e"
+    },
+    "area_relationship": {
+      "file": "area_relationship.csv.gz",
+      "rows": 14870,
+      "bytes": 294721,
+      "sha256": "4d21bdb0b766ea74fa28dcff13aa1bc41b2387e3c68482a6f1821f61defc0236"
+    },
+    "indicator": {
+      "file": "indicator.csv.gz",
+      "rows": 13,
+      "bytes": 400,
+      "sha256": "5651165d2c74fda12a0b99a80bd9de6b4e6bdb60c4c16e7371faff21f0030812"
+    },
+    "indicator_version": {
+      "file": "indicator_version.csv.gz",
+      "rows": 13,
+      "bytes": 21257,
+      "sha256": "7802f75e6acace5b8f4db5882daad54a274f493ad94cdf94623b04eb4e60089e"
+    },
+    "upload_batch": {
+      "file": "upload_batch.csv.gz",
+      "rows": 13,
+      "bytes": 426,
+      "sha256": "eab6b752af1a253a92ea2fd9a51c854a114e6c8e19a66d20dac50a532293b636"
+    },
+    "indicator_grouping": {
+      "file": "indicator_grouping.csv.gz",
+      "rows": 31,
+      "bytes": 570,
+      "sha256": "34229cb818ada37f6716abaf18d8f0d4f13e1557c788cc5aecc16be6c77f2fc9"
+    },
+    "note_type": {
+      "file": "note_type.csv.gz",
+      "rows": 236,
+      "bytes": 6384,
+      "sha256": "f9461878b0cf862a74502a7ee3522625ef46a26af75c299c500df6e39bfb9a87"
+    },
+    "observation": {
+      "file": "observation.csv.gz",
+      "rows": 516779,
+      "bytes": 17545695,
+      "sha256": "966e014f5639c8e9efd663424c2486ece1db2f51db57695174e76091e9a1899b"
+    },
+    "observation_dimension": {
+      "file": "observation_dimension.csv.gz",
+      "rows": 796150,
+      "bytes": 2594214,
+      "sha256": "b9defa28290f758d75235e6f652da273067400bcbef46275722a0efa499a2117"
+    },
+    "observation_note": {
+      "file": "observation_note.csv.gz",
+      "rows": 80880,
+      "bytes": 237698,
+      "sha256": "2ca7aeba0a9c14355c2b978c5fecafd3c0707c17ba47ce4d9474044b77aa2e18"
+    }
+  }
+}

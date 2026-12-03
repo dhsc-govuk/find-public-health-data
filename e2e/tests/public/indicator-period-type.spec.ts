@@ -22,24 +22,33 @@ function trendTable(page: Page) {
   return page.getByRole('table', { name: /^Table:/ });
 }
 
+// Diabetes QOF prevalence is published from 2009/10, but the source keeps its data for 2007/08
+// and 2008/09.
 test('excludes retained periods before the published start date from coverage, the chart and CSV downloads', async ({
   page,
 }, testInfo) => {
-  await openIndicatorPage(page, PATH);
+  await openIndicatorPage(page, '/indicator/diabetes-qof-prevalence');
   const coverage = page.locator('.govuk-summary-list__row').filter({
     has: page.getByRole('term').filter({ hasText: 'Period covered' }),
   });
-  await expect(coverage).toContainText('2001 to 2024');
-  await expect(trendTable(page).getByRole('rowheader', { name: '1901', exact: true })).toHaveCount(
-    0,
-  );
+  await expect(coverage).toContainText('2009/10 to 2024/25');
+  for (const period of ['2007 to 2008', '2008 to 2009']) {
+    await expect(
+      trendTable(page).getByRole('rowheader', { name: period, exact: true }),
+    ).toHaveCount(0);
+  }
+  await expect(
+    trendTable(page).getByRole('rowheader', { name: '2009 to 2010', exact: true }),
+  ).toBeVisible();
   await page
     .locator('#indicator-data')
     .getByText('Download or share data', { exact: true })
     .click();
   const csv = await downloadFrom(page, 'Download data for all areas (CSV)', 'link');
-  expect(csv.text).toContain('2024');
-  expect(csv.text).not.toMatch(/,England,England,1901,/);
+  expect(csv.text).toContain('2024/25');
+  expect(csv.text).toMatch(/,England,England,2009\/10,/);
+  expect(csv.text).not.toMatch(/,England,England,2007\/08,/);
+  expect(csv.text).not.toMatch(/,England,England,2008\/09,/);
   await expectNoAccessibilityViolations(page, testInfo);
 });
 

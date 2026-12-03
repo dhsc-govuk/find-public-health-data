@@ -1,4 +1,5 @@
 import { createReadStream, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +11,12 @@ import { READ_MODEL_TABLES } from '@fphd/internal-read-models';
 import { isOneOf } from '@fphd/utils/is-one-of';
 import type postgres from 'postgres';
 
-import { type IndicatorTopicFile, parseIndicatorTopicFile } from './indicator-topic-file.ts';
+import { applyDataMigration } from './data-migration.ts';
+import {
+  baselineManifestSchema,
+  DATA_MIGRATION_REFERENCE_TABLES,
+} from './data-migration-manifest.ts';
+import { parseIndicatorTopicFile } from './indicator-topic-file.ts';
 import {
   applyIndicatorTopics,
   type IndicatorTopicImportSummary,
@@ -27,6 +33,7 @@ import {
   stageReferenceMaps,
 } from './reference-data-maps.ts';
 import { CORE_REFERENCE_TABLES, GEOGRAPHY_CORE_TABLES, SEED_TABLES } from './seed-tables.ts';
+import { sha256 } from './sha256.ts';
 
 export { SEED_TABLES } from './seed-tables.ts';
 
@@ -176,24 +183,9 @@ export function assertResetAllowed(appEnv: string | undefined): void {
   assertDevClassEnv('reset', appEnv);
 }
 
-// The three files are separate concerns but a single import: they all key off the same
-// indicators, so importing one without the others would leave the site half-populated.
-const dummyRelationshipFiles = [
-  '../data/indicator-topics.json',
-  '../data/indicator-classifications.json',
-  '../data/indicator-data-updated.json',
-].map((path) => fileURLToPath(new URL(path, import.meta.url)));
 const publishedTopicFile = fileURLToPath(
   new URL('../data/published-indicator-topics.json', import.meta.url),
 );
-
-function readDummyRelationships(): IndicatorTopicFile {
-  const merged: Record<string, unknown> = {};
-  for (const file of dummyRelationshipFiles) {
-    Object.assign(merged, JSON.parse(readFileSync(file, 'utf-8')));
-  }
-  return parseIndicatorTopicFile(merged);
-}
 
 export interface SeedSummary {
   /** Rows loaded per seed table, in load order. */
@@ -201,44 +193,43 @@ export interface SeedSummary {
   relationships: IndicatorTopicImportSummary;
 }
 
+/** Rows the seed package applied per table. */
+export interface DummySeedSummary {
+  tables: Record<string, number>;
+}
+
 /**
- * Erase and reload every dummy table from the committed seed, inside the caller's
- * transaction: the CSV-backed canonical tables first, then the JSON-backed indicator
- * relationships, which reference the freshly loaded indicators and the topics the core
- * import owns. The core-data tables (topics) are never wiped — the TRUNCATE cascades only
- * into tables that reference the dummy ones, such as the indicator-topic links themselves.
- * Callers own the safety decision — the seed-dummy-data command calls
- * assertSeedingAllowed, and the integration harness only ever targets its own disposable
+ * Erase the dummy tables and the data migration ledger, then apply the committed seed with the
+ * data migration's importer, inside the caller's transaction. The seed is a baseline package cut
+ * from the live data, so it loads as a live baseline would; the ledger is emptied first because a
+ * baseline applies only to a database no migration has touched. The core-data tables (topics) are
+ * never wiped: the TRUNCATE cascades only into tables that reference the dummy ones, such as the
+ * indicator-topic links themselves. Callers own the safety decision: the seed-dummy-data command
+ * calls assertSeedingAllowed, and the integration harness only ever targets its own disposable
  * databases.
  */
 export async function seedDummyTables(
   tx: postgres.TransactionSql,
   directory = seedDir,
-): Promise<SeedSummary> {
-  // Read before any database work, so a bad file fails while the transaction has done nothing.
-  const relationshipFile = readDummyRelationships();
-  const tables = await seedTables(tx, directory);
-  await tx`
-    UPDATE indicator_version SET published_from = '2001-01-01'
-    WHERE indicator_id = (SELECT id FROM indicator WHERE short_id = 93995)
-  `;
-  const hidden = await tx`
-    INSERT INTO observation
-      (indicator_id, upload_batch_id, area_id, from_date, to_date, value,
-       dimension_key)
-    SELECT i.id, v.upload_batch_id, a.id, '1901-01-01', '1901-12-31', 9999, ''
-    FROM indicator i
-    JOIN current_published_version c ON c.indicator_id = i.id
-    JOIN indicator_version v ON v.id = c.id
-    CROSS JOIN area a
-    WHERE i.short_id = 93995 AND a.code = 'E92000001'
-  `;
-  tables.observation = (tables.observation ?? 0) + hidden.count;
-  const relationships = await applyIndicatorTopics(createDbFromTransaction(tx), relationshipFile);
+): Promise<DummySeedSummary> {
+  // Read before any database work, so a bad manifest fails while the transaction has done nothing.
+  const manifestPath = join(directory, 'manifest.json');
+  const manifest = baselineManifestSchema.parse(JSON.parse(readFileSync(manifestPath, 'utf-8')));
+  const packageSha256 = await sha256(manifestPath);
+  await tx.unsafe(
+    `TRUNCATE ${[...replacedTables(), 'data_migration'].map((t) => `"${t}"`).join(', ')} CASCADE`,
+  );
+  const { changes } = await applyDataMigration(tx, directory, manifest, packageSha256);
   // Freshly loaded tables have no statistics, and the planner's guesses are wrong by enough
   // to turn an indexed observation lookup into a sequential scan over the whole table.
   await tx.unsafe(`ANALYZE ${analyzableTables()}`);
-  return { tables, relationships };
+  return {
+    tables: Object.fromEntries(
+      Object.entries(changes)
+        .filter(([table]) => !DATA_MIGRATION_REFERENCE_TABLES.includes(table))
+        .map(([table, { upserts }]) => [table, upserts]),
+    ),
+  };
 }
 
 /** Loads the snapshot CSVs and the workbook's explicit taxonomy assignments. */
@@ -286,17 +277,22 @@ function analyzableTables(): string {
     .join(', ');
 }
 
+/** The tables a seed erases and refills: the dummy tables and the read models built from them. */
+function replacedTables(): string[] {
+  return [...SEEDED_TABLES.filter((t) => !CORE_DATA_TABLES.includes(t)), ...READ_MODEL_TABLES];
+}
+
 async function seedTables(
   tx: postgres.TransactionSql,
   directory: string,
   idleTimeoutMs = COPY_IDLE_TIMEOUT_MS,
   completionTimeoutMs = idleTimeoutMs,
 ): Promise<Record<string, number>> {
-  const replaced = [
-    ...SEEDED_TABLES.filter((t) => !CORE_DATA_TABLES.includes(t)),
-    ...READ_MODEL_TABLES,
-  ];
-  await tx.unsafe(`TRUNCATE ${replaced.map((t) => `"${t}"`).join(', ')} CASCADE`);
+  await tx.unsafe(
+    `TRUNCATE ${replacedTables()
+      .map((t) => `"${t}"`)
+      .join(', ')} CASCADE`,
+  );
   const counts = await stageReferenceMaps(tx, directory);
   for (const table of SEED_TABLES) {
     if (CORE_DATA_TABLES.includes(table) || STAGED_ONLY_TABLES.includes(table)) continue;
