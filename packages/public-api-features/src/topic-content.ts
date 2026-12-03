@@ -1,3 +1,5 @@
+import type { z } from '@fphd/config/zod';
+
 import { topicContentSchema } from './contract.ts';
 
 /**
@@ -5,7 +7,7 @@ import { topicContentSchema } from './contract.ts';
  * renaming a topic keeps its content. The ids are the core data import's (`topics.json`), which
  * are the same in every environment.
  */
-const content: Record<string, unknown> = {
+const content: Record<string, z.input<typeof topicContentSchema>> = {
   // Diabetes
   '019f93b8-2b47-75d0-b03a-edb8e3fdd4b8': {
     overviewIntro:

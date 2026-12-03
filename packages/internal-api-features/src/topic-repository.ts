@@ -84,7 +84,7 @@ function matches(current: TopicRow, update: TopicUpdate): boolean {
  * could both read the old row, and the later one would overwrite the earlier. Returns
  * `changed`, with the current version, if the topic has changed since the form was shown.
  * The slug changes only with the name: the core data import sets its own slugs, so a save
- * that keeps the name keeps the topic's address too.
+ * that keeps the name keeps the topic's address too, and ignores any slug submitted with it.
  */
 export async function updateTopic(
   db: Database,
