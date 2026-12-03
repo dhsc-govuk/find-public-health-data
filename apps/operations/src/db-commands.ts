@@ -236,7 +236,7 @@ export async function seedDummyData({ sql, config, logger }: CommandContext): Pr
   await assertCoreDataPresent(sql);
 
   const { tables, relationships } = await sql.begin(async (tx) => {
-    const seeded = await seedDummyTables(tx);
+    const seeded = await seedDummyTables(tx, { oidcIssuer: config.oidcIssuer });
     await rebuildReadModelTables(tx, logRebuildProgress(logger));
     return seeded;
   });

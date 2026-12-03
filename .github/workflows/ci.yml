@@ -139,8 +139,10 @@ jobs:
           POSTGRES_PASSWORD: fphd
           PUBLIC_API_PASSWORD: public_api
           INTERNAL_API_PASSWORD: internal_api
-          # internal-api's config requires it at import; CI-only value, not a secret.
-          SESSION_JWT_SECRET: ci-only-jwt-session-secret-at-least-32-bytes
+          # internal-api's config requires its issuer and audience at import, though nothing here
+          # signs in. The mock OIDC server's values, as .env.example has them.
+          OIDC_ISSUER: http://localhost:8080/fphd
+          API_AUDIENCE: fphd-internal-api-local
           # Azurite's published development account; internal-api's config requires storage too.
           STORAGE_CONTAINER: uploads
           STORAGE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;
@@ -168,6 +170,16 @@ jobs:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # The mock OIDC server stands in for Entra, and these are its issuer and the local client IDs
+    # it accepts, as .env.example has them. Its issuer is host.docker.internal, which the app
+    # containers reach through compose.yaml's host-gateway entry and the runner's browser through
+    # the hosts entry the mock's step adds, because both must see the same issuer.
+    env:
+      OIDC_ISSUER: http://host.docker.internal:8080/fphd
+      OIDC_CLIENT_ID: fphd-internal-web-local
+      API_AUDIENCE: fphd-internal-api-local
+      API_SCOPES: access_as_user Directory.Report
+      TEAM_PARENT_GROUPS: '{"044a6430-5ef2-41d7-848c-fb86fa47bcd3":"publishing"}'
     strategy:
       # One entry's failures must not hide the state of the others.
       fail-fast: false
@@ -226,6 +238,14 @@ jobs:
           name: seeded-database
           path: ${{ runner.temp }}
 
+      # On the runner rather than in compose (tools/mock-oidc), from the workspace install, so it needs no image.
+      - name: Start the mock OIDC server
+        run: |
+          echo "127.0.0.1 host.docker.internal" | sudo tee -a /etc/hosts > /dev/null
+          pnpm --filter @fphd/mock-oidc start > "${RUNNER_TEMP}/mock-oidc.log" 2>&1 &
+          curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-all-errors \
+            "${OIDC_ISSUER}/.well-known/openid-configuration" > /dev/null
+
       # The production images build-app-images built, smoke-tested and saved, so the suite runs
       # against the artefact scan-app-images scans. compose.e2e.yaml swaps each service's build
       # for its image; the healthchecks make --wait a real readiness gate. APP_ENV=test rather
@@ -249,9 +269,6 @@ jobs:
           POSTGRES_DB: fphd
           PUBLIC_API_PASSWORD: public_api
           INTERNAL_API_PASSWORD: internal_api
-          # internal-web and internal-api must share it for sessions to verify; CI-only
-          # value, not a secret.
-          SESSION_JWT_SECRET: ci-only-jwt-session-secret-at-least-32-bytes
           WEB_SESSION_SECRET: ci-only-web-session-secret-at-least-32-bytes
           # public-web behind the private beta, as every deployed environment is. With no email
           # service, the page shows each sign-in link, which the specs follow. CI-only values.
@@ -333,6 +350,13 @@ jobs:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # As the e2e job's.
+    env:
+      OIDC_ISSUER: http://host.docker.internal:8080/fphd
+      OIDC_CLIENT_ID: fphd-internal-web-local
+      API_AUDIENCE: fphd-internal-api-local
+      API_SCOPES: access_as_user Directory.Report
+      TEAM_PARENT_GROUPS: '{"044a6430-5ef2-41d7-848c-fb86fa47bcd3":"publishing"}'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -353,6 +377,14 @@ jobs:
         with:
           name: seeded-database
           path: ${{ runner.temp }}
+
+      # As the e2e job starts it.
+      - name: Start the mock OIDC server
+        run: |
+          echo "127.0.0.1 host.docker.internal" | sudo tee -a /etc/hosts > /dev/null
+          pnpm --filter @fphd/mock-oidc start > "${RUNNER_TEMP}/mock-oidc.log" 2>&1 &
+          curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-all-errors \
+            "${OIDC_ISSUER}/.well-known/openid-configuration" > /dev/null
 
       # As e2e starts it, plus compose.perf.yaml's database settings. The internal worker is left
       # out: its publication sweeps run their own database queries every minute, and those would
@@ -375,9 +407,6 @@ jobs:
           POSTGRES_DB: fphd
           PUBLIC_API_PASSWORD: public_api
           INTERNAL_API_PASSWORD: internal_api
-          # internal-web and internal-api must share it for sessions to verify; CI-only
-          # value, not a secret.
-          SESSION_JWT_SECRET: ci-only-jwt-session-secret-at-least-32-bytes
           WEB_SESSION_SECRET: ci-only-web-session-secret-at-least-32-bytes
         run: |
           docker compose -f compose.yaml -f compose.e2e.yaml -f compose.perf.yaml \
@@ -738,6 +767,9 @@ jobs:
           POSTGRES_PASSWORD: fphd
           PUBLIC_API_PASSWORD: public_api
           INTERNAL_API_PASSWORD: internal_api
+          # The seed links the fake users to the mock OIDC server's issuer, as the e2e and route
+          # budget jobs run it, so that signing in as one finds their seeded user.
+          OIDC_ISSUER: http://host.docker.internal:8080/fphd
         run: pnpm db:bootstrap && pnpm db:migrate && pnpm db:import-core-data && pnpm db:seed-dummy-data
 
       # pg_dump inside the service container, so the client is the server's version. The custom

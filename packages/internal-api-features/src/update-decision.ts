@@ -1,5 +1,4 @@
-import { requireApiActor } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { type RequestAuthenticator, requireApiActor } from '@fphd/api-server';
 import { Router } from 'express';
 
 import {
@@ -24,7 +23,7 @@ export const UPDATE_DECISION_PATH = '/api/internal/indicators/:id/update-decisio
  */
 export function updateDecisionRouter(
   indicators: Pick<InternalIndicatorRepository, 'findAccess' | 'decideUpdate'>,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
   now: () => Date = () => new Date(),
 ): Router {
   const router = Router();

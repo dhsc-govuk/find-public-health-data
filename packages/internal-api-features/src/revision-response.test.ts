@@ -12,8 +12,8 @@ import {
   createRouterTestApp,
   TEST_TEAM_ID,
   testActor,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const ID = '00000000-0000-7000-8000-000000000001';
@@ -49,18 +49,18 @@ function createTestApp(indicators: Partial<Indicators> = {}): Express {
         saveRevisionResponse: async () => ({ ok: true, version: VERSION }),
         ...indicators,
       },
-      testSessionVerifier,
+      testAuthenticator,
     ),
   );
 }
 
-const asPublisher = () => testSessionCookie(['publisher']);
+const asPublisher = () => testAuthorization(['data-publisher']);
 
 describe('GET the revision response', () => {
   it('answers the reply, what the round asked for and the reply’s version', async () => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await asPublisher());
+      .set('Authorization', await asPublisher());
 
     expect(response.status).toBe(200);
     expect(revisionResponseSchema.parse(response.body)).toEqual({
@@ -91,7 +91,7 @@ describe('GET the revision response', () => {
   ])('refuses %s', async (_case, found, status, error) => {
     const response = await request(createTestApp({ findRevisionRound: async () => found }))
       .get(path)
-      .set('Cookie', await asPublisher());
+      .set('Authorization', await asPublisher());
 
     expect(response.status).toBe(status);
     expect(response.body).toEqual({ error });
@@ -100,7 +100,7 @@ describe('GET the revision response', () => {
   it('refuses an id that is not one', async () => {
     const response = await request(createTestApp())
       .get('/api/internal/indicators/not-an-id/revision-response')
-      .set('Cookie', await asPublisher());
+      .set('Authorization', await asPublisher());
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: 'invalid_id' });
@@ -109,12 +109,12 @@ describe('GET the revision response', () => {
   it.each([
     ['an IMRG reviewer not assigned to it', ['imrg-reviewer'], [TEST_TEAM_ID], 404],
     ['the IMRG manager', ['imrg-manager'], [TEST_TEAM_ID], 403],
-    ['a publisher in another team', ['publisher'], [TEAM_IDS.teamB], 404],
+    ['a publisher in another team', ['data-publisher'], [TEAM_IDS.teamB], 404],
   ])('refuses %s', async (_case, roles, teams, status) => {
     const findRevisionRound = vi.fn();
     const response = await request(createTestApp({ findRevisionRound }))
       .get(path)
-      .set('Cookie', await testSessionCookie(roles, teams));
+      .set('Authorization', await testAuthorization(roles, teams));
 
     expect(response.status).toBe(status);
     expect(findRevisionRound).not.toHaveBeenCalled();
@@ -136,7 +136,7 @@ describe('PUT the revision response', () => {
 
     const response = await request(createTestApp({ findRevisionRound, saveRevisionResponse }))
       .put(path)
-      .set('Cookie', await asPublisher())
+      .set('Authorization', await asPublisher())
       .send({ revisionResponse: '  Changed the name  ', version: VERSION });
 
     expect(response.status).toBe(200);
@@ -160,7 +160,7 @@ describe('PUT the revision response', () => {
     const saveRevisionResponse = vi.fn();
     const response = await request(createTestApp({ saveRevisionResponse }))
       .put(path)
-      .set('Cookie', await asPublisher())
+      .set('Authorization', await asPublisher())
       .send({ revisionResponse: '   ', version: VERSION });
 
     expect(response.status).toBe(400);
@@ -177,7 +177,7 @@ describe('PUT the revision response', () => {
   it('refuses an id that is not one before its body', async () => {
     const response = await request(createTestApp())
       .put('/api/internal/indicators/not-an-id/revision-response')
-      .set('Cookie', await asPublisher())
+      .set('Authorization', await asPublisher())
       .send({});
 
     expect(response.status).toBe(400);
@@ -190,7 +190,7 @@ describe('PUT the revision response', () => {
   ])('refuses a body with %s', async (_case, body) => {
     const response = await request(createTestApp())
       .put(path)
-      .set('Cookie', await asPublisher())
+      .set('Authorization', await asPublisher())
       .send(body);
 
     expect(response.status).toBe(400);
@@ -202,7 +202,7 @@ describe('PUT the revision response', () => {
       createTestApp({ findRevisionRound: async () => ({ ...round, draftLocked: true }) }),
     )
       .put(path)
-      .set('Cookie', await asPublisher())
+      .set('Authorization', await asPublisher())
       .send({ revisionResponse: '', version: VERSION });
 
     expect(response.status).toBe(409);
@@ -223,7 +223,7 @@ describe('PUT the revision response', () => {
       createTestApp({ saveRevisionResponse: async () => result as never }),
     )
       .put(path)
-      .set('Cookie', await asPublisher())
+      .set('Authorization', await asPublisher())
       .send({ revisionResponse: 'A reply', version: VERSION });
 
     expect(response.status).toBe(status);
@@ -234,7 +234,7 @@ describe('PUT the revision response', () => {
     const saveRevisionResponse = vi.fn();
     const response = await request(createTestApp({ saveRevisionResponse }))
       .put(path)
-      .set('Cookie', await testSessionCookie(['publisher'], [TEAM_IDS.teamB]))
+      .set('Authorization', await testAuthorization(['data-publisher'], [TEAM_IDS.teamB]))
       .send({ revisionResponse: 'A reply', version: VERSION });
 
     expect(response.status).toBe(404);

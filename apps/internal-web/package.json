@@ -17,6 +17,7 @@
     "typecheck": "react-router typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@azure/identity": "catalog:",
     "@fphd/config": "workspace:*",
     "@fphd/logger": "workspace:*",
     "@fphd/web-server": "workspace:*",

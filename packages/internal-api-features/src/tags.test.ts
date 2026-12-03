@@ -8,8 +8,8 @@ import {
   createFakeInternalRepositories,
   createRouterTestApp,
   type FakeInternalRepositoryOverrides,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const path = '/api/internal/tags';
@@ -26,7 +26,7 @@ const options: TagOptions = {
 function createTestApp(overrides: FakeInternalRepositoryOverrides['tags'] = {}): Express {
   const repositories = createFakeInternalRepositories({ tags: overrides });
 
-  return createRouterTestApp(internalTagsRouter(repositories.tags, testSessionVerifier));
+  return createRouterTestApp(internalTagsRouter(repositories.tags, testAuthenticator));
 }
 
 describe('GET /api/internal/tags', () => {
@@ -35,7 +35,7 @@ describe('GET /api/internal/tags', () => {
       createTestApp({ listOptions: vi.fn().mockResolvedValue(options) }),
     )
       .get(path)
-      .set('Cookie', await testSessionCookie(['publisher']));
+      .set('Authorization', await testAuthorization(['data-publisher']));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(options);
@@ -51,7 +51,7 @@ describe('GET /api/internal/tags', () => {
   it('rejects a signed-in non-publisher', async () => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await testSessionCookie([]));
+      .set('Authorization', await testAuthorization([]));
 
     expect(response.status).toBe(403);
   });

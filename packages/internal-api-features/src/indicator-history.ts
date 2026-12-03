@@ -1,4 +1,4 @@
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import type { RequestAuthenticator } from '@fphd/api-server';
 import { canSeeIndicatorHistory } from '@fphd/auth/permissions';
 import { Router } from 'express';
 
@@ -13,7 +13,7 @@ import type { InternalIndicatorRepository } from './repositories.ts';
  */
 export function indicatorHistoryRouter(
   indicators: Pick<InternalIndicatorRepository, 'findAccess' | 'findHistory'>,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
 ): Router {
   const router = Router();
 

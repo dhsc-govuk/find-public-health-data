@@ -20,8 +20,8 @@ import {
   TEST_TEAM_ID,
   TEST_USER_ID,
   testActor,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const ID = '00000000-0000-7000-8000-000000000001';
@@ -75,13 +75,13 @@ function createTestApp(
         ...reviewerNotes,
       },
       { findAccess },
-      testSessionVerifier,
+      testAuthenticator,
     ),
     logger,
   );
 }
 
-const asReviewer = () => testSessionCookie(['imrg-reviewer'], []);
+const asReviewer = () => testAuthorization(['imrg-reviewer'], []);
 
 /**
  * Everyone who may not read the notes, each with access the test user could otherwise use: 404
@@ -89,10 +89,10 @@ const asReviewer = () => testSessionCookie(['imrg-reviewer'], []);
  */
 const NOT_READERS = [
   ['an unassigned reviewer', ['imrg-reviewer'], [], assignedToSomeoneElse, 404],
-  ['a publisher in its team', ['publisher'], [TEST_TEAM_ID], assignedToSomeoneElse, 403],
+  ['a publisher in its team', ['data-publisher'], [TEST_TEAM_ID], assignedToSomeoneElse, 403],
   [
     'an assigned publisher without the reviewer role',
-    ['publisher'],
+    ['data-publisher'],
     [TEAM_IDS.teamB],
     assignedToTestUser,
     404,
@@ -103,11 +103,11 @@ const NOT_READERS = [
 const NOT_WRITERS = [
   ['an unassigned reviewer', ['imrg-reviewer'], [], assignedToSomeoneElse, 404],
   ['the IMRG manager', ['imrg-manager'], [], assignedToSomeoneElse, 403],
-  ['an admin', ['admin'], [], assignedToSomeoneElse, 403],
-  ['a publisher in its team', ['publisher'], [TEST_TEAM_ID], assignedToSomeoneElse, 403],
+  ['an admin', ['core-admin'], [], assignedToSomeoneElse, 403],
+  ['a publisher in its team', ['data-publisher'], [TEST_TEAM_ID], assignedToSomeoneElse, 403],
   [
     'an assigned publisher without the reviewer role',
-    ['publisher'],
+    ['data-publisher'],
     [TEAM_IDS.teamB],
     assignedToTestUser,
     404,
@@ -120,7 +120,7 @@ describe('GET /api/internal/indicators/:id/reviewer-notes', () => {
 
     const response = await request(createTestApp({ list }))
       .get(path)
-      .set('Cookie', await asReviewer());
+      .set('Authorization', await asReviewer());
 
     expect(response.status).toBe(200);
     expect(reviewerNotesSchema.safeParse(response.body).success).toBe(true);
@@ -149,11 +149,11 @@ describe('GET /api/internal/indicators/:id/reviewer-notes', () => {
 
   it.each([
     ['the IMRG manager', ['imrg-manager']],
-    ['an admin', ['admin']],
+    ['an admin', ['core-admin']],
   ] as const)("serves %s every reviewer's notes", async (_, roles) => {
     const response = await request(createTestApp({}, async () => assignedToSomeoneElse))
       .get(path)
-      .set('Cookie', await testSessionCookie(roles, []));
+      .set('Authorization', await testAuthorization(roles, []));
 
     expect(response.status).toBe(200);
     expect(response.body.notes).toHaveLength(2);
@@ -162,7 +162,7 @@ describe('GET /api/internal/indicators/:id/reviewer-notes', () => {
   it.each(NOT_READERS)('answers %s %i', async (_, roles, teams, access, status) => {
     const response = await request(createTestApp({}, async () => access))
       .get(path)
-      .set('Cookie', await testSessionCookie(roles, teams));
+      .set('Authorization', await testAuthorization(roles, teams));
 
     expect(response.status).toBe(status);
     expect(response.body).toEqual({ error: status === 404 ? 'not_found' : 'forbidden' });
@@ -171,7 +171,7 @@ describe('GET /api/internal/indicators/:id/reviewer-notes', () => {
   it('answers 404 for no such indicator', async () => {
     const response = await request(createTestApp({}, async () => undefined))
       .get(path)
-      .set('Cookie', await asReviewer());
+      .set('Authorization', await asReviewer());
 
     expect(response.status).toBe(404);
   });
@@ -179,7 +179,7 @@ describe('GET /api/internal/indicators/:id/reviewer-notes', () => {
   it('answers 400 for an id that is not one', async () => {
     const response = await request(createTestApp())
       .get('/api/internal/indicators/not-an-id/reviewer-notes')
-      .set('Cookie', await asReviewer());
+      .set('Authorization', await asReviewer());
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: 'invalid_id' });
@@ -197,7 +197,7 @@ describe('POST /api/internal/indicators/:id/reviewer-notes', () => {
 
     const response = await request(createTestApp({ add }, undefined, logger))
       .post(path)
-      .set('Cookie', await asReviewer())
+      .set('Authorization', await asReviewer())
       .send({ text: '  Check the 2019 dip ' });
 
     expect(response.status).toBe(204);
@@ -216,7 +216,7 @@ describe('POST /api/internal/indicators/:id/reviewer-notes', () => {
   it('answers 400 with the field error for empty notes', async () => {
     const response = await request(createTestApp())
       .post(path)
-      .set('Cookie', await asReviewer())
+      .set('Authorization', await asReviewer())
       .send({ text: ' ' });
 
     expect(response.status).toBe(400);
@@ -229,7 +229,7 @@ describe('POST /api/internal/indicators/:id/reviewer-notes', () => {
   it('answers 400 for a body without text', async () => {
     const response = await request(createTestApp())
       .post(path)
-      .set('Cookie', await asReviewer())
+      .set('Authorization', await asReviewer())
       .send({});
 
     expect(response.status).toBe(400);
@@ -241,7 +241,7 @@ describe('POST /api/internal/indicators/:id/reviewer-notes', () => {
       createTestApp({ add: async () => ({ ok: false, reason: 'not_a_reviewer' }) }),
     )
       .post(path)
-      .set('Cookie', await asReviewer())
+      .set('Authorization', await asReviewer())
       .send({ text: 'Too late' });
 
     expect(response.status).toBe(409);
@@ -253,7 +253,7 @@ describe('POST /api/internal/indicators/:id/reviewer-notes', () => {
 
     const response = await request(createTestApp({ add }, async () => access))
       .post(path)
-      .set('Cookie', await testSessionCookie(roles, teams))
+      .set('Authorization', await testAuthorization(roles, teams))
       .send({ text: 'Not mine' });
 
     expect(response.status).toBe(status);
@@ -269,7 +269,7 @@ describe('PUT /api/internal/indicators/:id/reviewer-notes/:noteId', () => {
 
     const response = await request(createTestApp({ update }, undefined, logger))
       .put(notePath)
-      .set('Cookie', await asReviewer())
+      .set('Authorization', await asReviewer())
       .send({ text: 'Settled', version: VERSION });
 
     expect(response.status).toBe(200);
@@ -300,7 +300,7 @@ describe('PUT /api/internal/indicators/:id/reviewer-notes/:noteId', () => {
 
     const response = await request(createTestApp({ update }, undefined, logger))
       .put(notePath)
-      .set('Cookie', await asReviewer())
+      .set('Authorization', await asReviewer())
       .send({ text: note.text, version: VERSION });
 
     expect(response.status).toBe(200);
@@ -314,7 +314,7 @@ describe('PUT /api/internal/indicators/:id/reviewer-notes/:noteId', () => {
       createTestApp({ update: async () => ({ ok: false, reason: 'changed', version: current }) }),
     )
       .put(notePath)
-      .set('Cookie', await asReviewer())
+      .set('Authorization', await asReviewer())
       .send({ text: 'Settled', version: VERSION });
 
     expect(response.status).toBe(409);
@@ -327,7 +327,7 @@ describe('PUT /api/internal/indicators/:id/reviewer-notes/:noteId', () => {
   ] as const)('answers %s with %i', async (reason, status) => {
     const response = await request(createTestApp({ update: async () => ({ ok: false, reason }) }))
       .put(notePath)
-      .set('Cookie', await asReviewer())
+      .set('Authorization', await asReviewer())
       .send({ text: 'Settled', version: VERSION });
 
     expect(response.status).toBe(status);
@@ -337,7 +337,7 @@ describe('PUT /api/internal/indicators/:id/reviewer-notes/:noteId', () => {
   it('answers 400 for a note id that is not one', async () => {
     const response = await request(createTestApp())
       .put(`${path}/not-an-id`)
-      .set('Cookie', await asReviewer())
+      .set('Authorization', await asReviewer())
       .send({ text: 'Settled', version: VERSION });
 
     expect(response.status).toBe(400);
@@ -347,7 +347,7 @@ describe('PUT /api/internal/indicators/:id/reviewer-notes/:noteId', () => {
   it('answers 400 for a body without a version', async () => {
     const response = await request(createTestApp())
       .put(notePath)
-      .set('Cookie', await asReviewer())
+      .set('Authorization', await asReviewer())
       .send({ text: 'Settled' });
 
     expect(response.status).toBe(400);
@@ -357,7 +357,7 @@ describe('PUT /api/internal/indicators/:id/reviewer-notes/:noteId', () => {
   it('answers 400 with the field error for empty notes', async () => {
     const response = await request(createTestApp())
       .put(notePath)
-      .set('Cookie', await asReviewer())
+      .set('Authorization', await asReviewer())
       .send({ text: '', version: VERSION });
 
     expect(response.status).toBe(400);
@@ -372,7 +372,7 @@ describe('PUT /api/internal/indicators/:id/reviewer-notes/:noteId', () => {
 
     const response = await request(createTestApp({ update }, async () => access))
       .put(notePath)
-      .set('Cookie', await testSessionCookie(roles, teams))
+      .set('Authorization', await testAuthorization(roles, teams))
       .send({ text: 'Not mine', version: VERSION });
 
     expect(response.status).toBe(status);

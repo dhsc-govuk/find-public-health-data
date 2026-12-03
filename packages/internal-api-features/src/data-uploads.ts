@@ -1,5 +1,4 @@
-import { requireApiActor } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { type RequestAuthenticator, requireApiActor } from '@fphd/api-server';
 import { canEditIndicator } from '@fphd/auth/permissions';
 import type { BlobStorage } from '@fphd/internal-storage';
 import { type Request, type Response, Router } from 'express';
@@ -56,7 +55,7 @@ export function dataUploadsRouter(
   dataUploads: InternalDataUploadRepository,
   indicators: IndicatorAccessReader,
   storage: BlobStorage,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
 ): Router {
   const router = Router();
   const requireEditor = requireIndicatorAccess(session, indicators, canEditIndicator);

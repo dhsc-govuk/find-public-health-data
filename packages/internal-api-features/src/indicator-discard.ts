@@ -1,5 +1,4 @@
-import { requireApiActor } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { type RequestAuthenticator, requireApiActor } from '@fphd/api-server';
 import { canDiscardDraft } from '@fphd/auth/permissions';
 import type { BlobStorage } from '@fphd/internal-storage';
 import { Router } from 'express';
@@ -16,7 +15,7 @@ import type { InternalIndicatorRepository } from './repositories.ts';
 export function indicatorDiscardRouter(
   indicators: Pick<InternalIndicatorRepository, 'discardDraft' | 'findAccess'>,
   storage: BlobStorage,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
 ): Router {
   const router = Router();
 

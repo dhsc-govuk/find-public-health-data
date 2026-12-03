@@ -1,5 +1,4 @@
-import { requireApiActor } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { type RequestAuthenticator, requireApiActor } from '@fphd/api-server';
 import { canReadReviewerNotes, canWriteReviewerNotes } from '@fphd/auth/permissions';
 import { type Response, Router } from 'express';
 
@@ -62,7 +61,7 @@ function toListedNote(note: ListedReviewerNoteRow): ListedReviewerNote {
 export function reviewerNotesRouter(
   reviewerNotes: InternalReviewerNoteRepository,
   indicators: Pick<InternalIndicatorRepository, 'findAccess'>,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
 ): Router {
   const router = Router();
   const requireNoteReader = requireIndicatorAccess(session, indicators, canReadReviewerNotes);

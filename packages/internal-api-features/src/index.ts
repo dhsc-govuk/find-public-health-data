@@ -1,4 +1,4 @@
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import type { RequestAuthenticator } from '@fphd/api-server';
 import type { BlobStorage } from '@fphd/internal-storage';
 import { Router } from 'express';
 import { internalCiMethodsRouter } from './ci-methods.ts';
@@ -18,6 +18,7 @@ import type { InternalRepositories } from './repositories.ts';
 import { reviewerNotesRouter } from './reviewer-notes.ts';
 import { internalReviewersRouter } from './reviewers.ts';
 import { revisionResponseRouter } from './revision-response.ts';
+import { type SignInsOptions, signInsRouter } from './sign-ins.ts';
 import { internalTagsRouter } from './tags.ts';
 import { internalTopicsRouter } from './topics.ts';
 import { updateDecisionRouter } from './update-decision.ts';
@@ -30,13 +31,16 @@ export type {
   PublicApiRoutes,
 } from './preview.ts';
 export { createInternalRepositories, type InternalRepositories } from './repositories.ts';
+export type { SignInsOptions } from './sign-ins.ts';
 
 export interface InternalApiDependencies {
   repositories: InternalRepositories;
-  session: JwtSessionVerifier;
+  session: RequestAuthenticator;
   storage: BlobStorage;
   /** The public API's routes, which the preview mounts again on its own views. */
   publicRoutes: PublicApiRoutes;
+  /** What the sign-in endpoint needs to know about the environment's tokens and teams. */
+  signIns: SignInsOptions;
 }
 
 /**
@@ -48,9 +52,11 @@ export function internalApiRoutes({
   session,
   storage,
   publicRoutes,
+  signIns,
 }: InternalApiDependencies): Router {
   const router = Router();
 
+  router.use(signInsRouter(repositories.users, session, signIns));
   router.use(internalIndicatorsRouter(repositories.indicators, session));
   router.use(
     indicatorPreviewRouter(repositories.preview, repositories.indicators, session, publicRoutes),

@@ -1,10 +1,10 @@
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
 import { createRequestHandler } from '@react-router/express';
 import express, { type Express, type Request, type RequestHandler, type Response } from 'express';
 import { RouterContextProvider, type ServerBuild } from 'react-router';
 
 import { loggerContext } from './logger-context.ts';
 import { nonceContext } from './nonce-context.ts';
+import { webSessionOf } from './oidc-auth.ts';
 import { createSessionContext } from './session.ts';
 
 /** The keys ServerBuild marks optional, worked out from the type so a new one needs no edit here. */
@@ -32,8 +32,8 @@ function normalizeServerBuild(build: GeneratedServerBuild): ServerBuild {
 
 interface ReactRouterAppOptions {
   backendMiddleware?: readonly RequestHandler[];
-  /** What verifies a signed-in visitor's session; an app nobody signs in to has none. */
-  session?: JwtSessionVerifier;
+  /** Whether people sign in to the app, so that loaders see who is signed in. */
+  signsIn?: boolean;
   /** Proxies in front of the app whose X-Forwarded-* headers are trusted; 0 trusts none. */
   trustedProxyHops: number;
   /**
@@ -60,7 +60,12 @@ function abortedOnClose(response: Response): AbortSignal {
 
 export function createReactRouterApp(
   loadBuild: ReactRouterBuildLoader,
-  { backendMiddleware = [], session, trustedProxyHops, extendContext }: ReactRouterAppOptions,
+  {
+    backendMiddleware = [],
+    signsIn = false,
+    trustedProxyHops,
+    extendContext,
+  }: ReactRouterAppOptions,
 ): Express {
   const app = express();
 
@@ -79,8 +84,9 @@ export function createReactRouterApp(
     createRequestHandler({
       build: async () => normalizeServerBuild(await loadBuild()),
       getLoadContext: (request, response) => {
-        const context =
-          session === undefined ? new RouterContextProvider() : createSessionContext(session);
+        const context = signsIn
+          ? createSessionContext(webSessionOf(response))
+          : new RouterContextProvider();
         context.set(nonceContext, response.locals.nonce);
         context.set(loggerContext, response.locals.logger);
         extendContext?.(context, request, abortedOnClose(response));

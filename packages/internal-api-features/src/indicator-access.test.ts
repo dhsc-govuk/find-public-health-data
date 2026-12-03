@@ -13,8 +13,8 @@ import type { IndicatorAccessRow } from './indicator-list-repository.ts';
 import {
   createRouterTestApp,
   TEST_TEAM_ID,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const ID = '00000000-0000-7000-8000-000000000001';
@@ -24,7 +24,7 @@ function createTestApp(
   row: IndicatorAccessRow | undefined,
   findAccess = vi.fn().mockResolvedValue(row),
 ) {
-  const guard = requireIndicatorAccess(testSessionVerifier, { findAccess }, canEditIndicator);
+  const guard = requireIndicatorAccess(testAuthenticator, { findAccess }, canEditIndicator);
   const router = Router();
   router.get('/indicators/:id', guard, (_request, response) => {
     response.status(200).json(guardedIndicator(response));
@@ -41,7 +41,7 @@ function createTestApp(
 }
 
 const inTeam = (teamId: string): IndicatorAccessRow => ({ teamId, draftReviewers: [] });
-const publisher = () => testSessionCookie(['publisher']);
+const publisher = () => testAuthorization(['data-publisher']);
 
 describe('requireIndicatorAccess', () => {
   it('hands the route the indicator a user its check admits may act on', async () => {
@@ -49,7 +49,7 @@ describe('requireIndicatorAccess', () => {
 
     const response = await request(app)
       .put(`/indicators/${ID}`)
-      .set('Cookie', await publisher());
+      .set('Authorization', await publisher());
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ id: ID, access: { teamId: TEST_TEAM_ID, reviewerIds: [] } });
@@ -62,7 +62,7 @@ describe('requireIndicatorAccess', () => {
 
     const response = await request(app)
       .get('/indicators/108')
-      .set('Cookie', await publisher());
+      .set('Authorization', await publisher());
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: 'invalid_id' });
@@ -78,7 +78,7 @@ describe('requireIndicatorAccess', () => {
     for (const method of ['get', 'put'] as const) {
       const response = await request(app)
         [method](`/indicators/${ID}`)
-        .set('Cookie', await publisher());
+        .set('Authorization', await publisher());
 
       expect(response.status, method).toBe(404);
       expect(response.body).toEqual({ error: 'not_found' });
@@ -91,7 +91,7 @@ describe('requireIndicatorAccess', () => {
     for (const method of ['get', 'put'] as const) {
       const response = await request(app)
         [method](`/indicators/${ID}`)
-        .set('Cookie', await testSessionCookie(['admin'], []));
+        .set('Authorization', await testAuthorization(['core-admin'], []));
 
       expect(response.status, method).toBe(403);
       expect(response.body).toEqual({ error: 'forbidden' });
@@ -104,7 +104,7 @@ describe('requireIndicatorAccess', () => {
     const anonymous = await request(app).get(`/indicators/${ID}`);
     const noRole = await request(app)
       .get(`/indicators/${ID}`)
-      .set('Cookie', await testSessionCookie([]));
+      .set('Authorization', await testAuthorization([]));
 
     expect(anonymous.status).toBe(401);
     expect(noRole.status).toBe(403);
@@ -119,7 +119,7 @@ describe('requireIndicatorAccess', () => {
 
     const response = await request(app)
       .put(`/indicators/${ID}`)
-      .set('Cookie', await publisher());
+      .set('Authorization', await publisher());
 
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ error: 'internal_error' });
@@ -131,7 +131,7 @@ describe('requireIndicatorViewer', () => {
     const router = Router();
     router.get(
       '/indicators/:id',
-      requireIndicatorViewer(testSessionVerifier, { findAccess: async () => row }),
+      requireIndicatorViewer(testAuthenticator, { findAccess: async () => row }),
       (_request, response) => {
         response.status(200).json(guardedIndicator(response));
       },
@@ -144,7 +144,7 @@ describe('requireIndicatorViewer', () => {
   it("lets a publisher see another team's indicator", async () => {
     const response = await request(createViewerApp(inTeam(OTHER_TEAM_ID)))
       .get(`/indicators/${ID}`)
-      .set('Cookie', await publisher());
+      .set('Authorization', await publisher());
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ id: ID, access: { teamId: OTHER_TEAM_ID, reviewerIds: [] } });
@@ -156,7 +156,7 @@ describe('requireIndicatorViewer', () => {
   ])('answers an IMRG reviewer who does not publish %s as not found', async (_case, row) => {
     const response = await request(createViewerApp(row))
       .get(`/indicators/${ID}`)
-      .set('Cookie', await testSessionCookie(['imrg-reviewer'], []));
+      .set('Authorization', await testAuthorization(['imrg-reviewer'], []));
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'not_found' });
@@ -165,7 +165,7 @@ describe('requireIndicatorViewer', () => {
   it('answers 400 for an id that is not one', async () => {
     const response = await request(createViewerApp(inTeam(TEST_TEAM_ID)))
       .get('/indicators/108')
-      .set('Cookie', await publisher());
+      .set('Authorization', await publisher());
 
     expect(response.status).toBe(400);
   });

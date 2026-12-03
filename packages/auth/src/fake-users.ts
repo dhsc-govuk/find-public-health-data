@@ -1,10 +1,17 @@
-import type { Role } from './roles.ts';
+import { type ApiRole, apiRolesOf, type RoleGroup, type WebRole, webRolesOf } from './roles.ts';
 import { TEAM_IDS } from './teams.ts';
 
 export interface FakeUser {
   readonly id: string;
+  /** Their Entra object ID, which the mock OIDC server puts in their tokens' `oid` claim. */
+  readonly oid: string;
   readonly name: string;
-  readonly roles: readonly Role[];
+  /** The role groups they're a direct member of. */
+  readonly groups: readonly RoleGroup[];
+  /** The API roles those groups give them. */
+  readonly roles: readonly ApiRole[];
+  /** The web app roles those groups give them. */
+  readonly webRoles: readonly WebRole[];
   readonly teamIds: readonly string[];
 }
 
@@ -25,41 +32,58 @@ export const FAKE_USER_IDS = Object.freeze({
   admin: '01a13c69-96ac-700c-9c28-8a01ee1fdfa8',
 });
 
+/** The fake users' Entra object IDs, made up, which only the mock OIDC server issues. */
+export const FAKE_USER_OIDS = Object.freeze({
+  publisherTeamA: '01a22c9c-c325-705b-80e5-2123f786337e',
+  secondPublisherTeamA: '01a22c9c-c327-7092-9d61-fe4c20c04d89',
+  publisherTeamB: '01a22c9c-c327-7092-9d62-001e9651e12a',
+  publisherTeamsAAndB: '01a22c9c-c327-7092-9d62-06902af9f14e',
+  publisherAndReviewer: '01a22c9c-c327-7092-9d62-087d82af5cd2',
+  publisherTeamC: '01a22c9c-c327-7092-9d62-0c8ce0d29c0a',
+  imrgManager: '01a22c9c-c327-7092-9d62-133f258607b0',
+  imrgReviewer: '01a22c9c-c327-7092-9d62-15946887f35e',
+  secondImrgReviewer: '01a22c9c-c327-7092-9d62-181429333c70',
+  admin: '01a22c9c-c327-7092-9d62-1d566763a7ec',
+});
+
 function fakeUser(
-  id: string,
+  key: keyof typeof FAKE_USER_IDS,
   name: string,
-  roles: readonly Role[],
+  groups: readonly RoleGroup[],
   teamIds: readonly string[] = [],
 ): FakeUser {
   return Object.freeze({
-    id,
+    id: FAKE_USER_IDS[key],
+    oid: FAKE_USER_OIDS[key],
     name,
-    roles: Object.freeze([...roles]),
+    groups: Object.freeze([...groups]),
+    roles: Object.freeze(apiRolesOf(groups)),
+    webRoles: Object.freeze(webRolesOf(groups)),
     teamIds: Object.freeze([...teamIds]),
   });
 }
 
 export const fakeUsers: readonly FakeUser[] = Object.freeze([
-  fakeUser(FAKE_USER_IDS.publisherTeamA, 'Sam Taylor', ['publisher'], [TEAM_IDS.teamA]),
-  fakeUser(FAKE_USER_IDS.secondPublisherTeamA, 'Charlie Owen', ['publisher'], [TEAM_IDS.teamA]),
-  fakeUser(FAKE_USER_IDS.publisherTeamB, 'Jordan Lee', ['publisher'], [TEAM_IDS.teamB]),
+  fakeUser('publisherTeamA', 'Sam Taylor', ['data-publisher'], [TEAM_IDS.teamA]),
+  fakeUser('secondPublisherTeamA', 'Charlie Owen', ['data-publisher'], [TEAM_IDS.teamA]),
+  fakeUser('publisherTeamB', 'Jordan Lee', ['data-publisher'], [TEAM_IDS.teamB]),
   fakeUser(
-    FAKE_USER_IDS.publisherTeamsAAndB,
+    'publisherTeamsAAndB',
     'Casey Patel',
-    ['publisher'],
+    ['data-publisher'],
     [TEAM_IDS.teamA, TEAM_IDS.teamB],
   ),
   fakeUser(
-    FAKE_USER_IDS.publisherAndReviewer,
+    'publisherAndReviewer',
     'Morgan Hughes',
-    ['publisher', 'imrg-reviewer'],
+    ['data-publisher', 'imrg-reviewer'],
     [TEAM_IDS.teamC],
   ),
-  fakeUser(FAKE_USER_IDS.publisherTeamC, 'Drew Kaur', ['publisher'], [TEAM_IDS.teamC]),
-  fakeUser(FAKE_USER_IDS.imrgManager, 'Avery Clarke', ['imrg-manager']),
-  fakeUser(FAKE_USER_IDS.imrgReviewer, 'Jamie Evans', ['imrg-reviewer']),
-  fakeUser(FAKE_USER_IDS.secondImrgReviewer, 'Robin Shaw', ['imrg-reviewer']),
-  fakeUser(FAKE_USER_IDS.admin, 'Riley Singh', ['admin']),
+  fakeUser('publisherTeamC', 'Drew Kaur', ['data-publisher'], [TEAM_IDS.teamC]),
+  fakeUser('imrgManager', 'Avery Clarke', ['imrg-manager']),
+  fakeUser('imrgReviewer', 'Jamie Evans', ['imrg-reviewer']),
+  fakeUser('secondImrgReviewer', 'Robin Shaw', ['imrg-reviewer']),
+  fakeUser('admin', 'Riley Singh', ['core-admin']),
 ]);
 
 export function findFakeUser(id: string): FakeUser | undefined {

@@ -1,6 +1,10 @@
-import { checkDependencies, serverLogging, startServer } from '@fphd/api-server';
-import { sessionCookieName } from '@fphd/auth';
-import { createJwtSessionService, createJwtSessionVerifier } from '@fphd/auth/jwt-session';
+import {
+  checkDependencies,
+  createBearerAuthenticator,
+  discoverSigningKeys,
+  serverLogging,
+  startServer,
+} from '@fphd/api-server';
 import { closeDb, createRepositories, pingDb } from '@fphd/db';
 import { createInternalRepositories } from '@fphd/internal-api-features';
 import { createAzureBlobStorage } from '@fphd/internal-storage';
@@ -18,21 +22,37 @@ const logger = createLogger({
 });
 
 const storage = await createAzureBlobStorage(config.storage);
+const internalRepositories = createInternalRepositories(db);
+const { issuer, audience, teamParentGroups } = config.identity;
+const parentGroupIds = Object.keys(teamParentGroups);
+
+const authenticator = createBearerAuthenticator({
+  issuer,
+  audience,
+  keys: await discoverSigningKeys(issuer),
+  resolve: async ({ oid, roles, groupIds }) => {
+    const context = await internalRepositories.users.findContext(
+      issuer,
+      oid,
+      groupIds,
+      parentGroupIds,
+    );
+    return context === undefined
+      ? undefined
+      : { roles, sub: context.userId, teams: context.teamIds };
+  },
+  // The role names live in the infra repo's identity/ too, so a role the code doesn't know means
+  // the two have drifted apart.
+  onUnknownRole: (role) => logger.warn({ role }, 'A token carried a role the API does not know'),
+});
 
 const server = startServer({
   app: createApp({
     logger,
     repositories: createRepositories(db),
-    internalRepositories: createInternalRepositories(db),
-    session: createJwtSessionVerifier(
-      createJwtSessionService({
-        audience: 'fphd-internal',
-        // internal-web forwards this cookie under the same name; the helper keeps the two in step.
-        cookieName: sessionCookieName('internal'),
-        issuer: 'fphd-auth',
-        ...config.session,
-      }),
-    ),
+    internalRepositories,
+    session: authenticator,
+    signIns: { issuer, teamParentGroups },
     storage,
   }),
   host: config.host,

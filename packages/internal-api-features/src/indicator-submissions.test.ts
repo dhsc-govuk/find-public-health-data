@@ -15,8 +15,8 @@ import {
   TEST_TEAM_ID,
   TEST_USER_ID,
   testActor,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const ID = '00000000-0000-7000-8000-000000000001';
@@ -69,13 +69,13 @@ function createTestApp(
   });
 
   return createRouterTestApp(
-    indicatorSubmissionsRouter(repositories.indicators, testSessionVerifier, () => NOW),
+    indicatorSubmissionsRouter(repositories.indicators, testAuthenticator, () => NOW),
     logger,
   );
 }
 
-function publisherCookie(roles: readonly string[] = ['publisher']) {
-  return testSessionCookie(roles);
+function publisherAuthorization(roles: readonly string[] = ['data-publisher']) {
+  return testAuthorization(roles);
 }
 
 describe.each([
@@ -95,7 +95,7 @@ describe.each([
   it('rejects a signed-in non-publisher', async () => {
     const response = await request(createTestApp())
       .post(path)
-      .set('Cookie', await publisherCookie(['admin']))
+      .set('Authorization', await publisherAuthorization(['core-admin']))
       .send(body);
 
     expect(response.status).toBe(403);
@@ -107,7 +107,7 @@ describe.each([
 
     const response = await request(createTestApp({ ...inTeam(OTHER_TEAM_ID), [method]: takeStep }))
       .post(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(body);
 
     expect(response.status).toBe(404);
@@ -116,7 +116,7 @@ describe.each([
   });
 
   it.each([
-    ['who publishes for another team', ['publisher', 'imrg-reviewer']],
+    ['who publishes for another team', ['data-publisher', 'imrg-reviewer']],
     ['who does not publish', ['imrg-reviewer']],
   ])('refuses an IMRG reviewer assigned to the indicator, %s', async (_who, roles) => {
     const takeStep = vi.fn();
@@ -131,7 +131,7 @@ describe.each([
 
     const response = await request(createTestApp({ ...assigned, [method]: takeStep }))
       .post(path)
-      .set('Cookie', await testSessionCookie(roles))
+      .set('Authorization', await testAuthorization(roles))
       .send(body);
 
     expect(response.status).toBe(403);
@@ -141,7 +141,7 @@ describe.each([
   it('rejects an id that is not a UUID without asking the repository', async () => {
     const response = await request(createTestApp())
       .post(`/api/internal/indicators/108/${step}`)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(body);
 
     expect(response.status).toBe(400);
@@ -151,7 +151,7 @@ describe.each([
   it('answers 404 for an indicator that does not exist', async () => {
     const response = await request(createTestApp(noIndicator))
       .post(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(body);
 
     expect(response.status).toBe(404);
@@ -165,7 +165,7 @@ describe.each([
 
     const response = await request(createTestApp({ findAccess, findById, [method]: takeStep }))
       .post(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(body);
 
     expect(response.status).toBe(204);
@@ -178,7 +178,7 @@ describe.each([
 
     const response = await request(createTestApp({ [method]: takeStep }))
       .post(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(body);
 
     expect(response.status).toBe(404);
@@ -190,7 +190,7 @@ describe.each([
 
     const response = await request(createTestApp({ [method]: takeStep }))
       .post(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(body);
 
     expect(response.status).toBe(409);
@@ -203,7 +203,7 @@ describe.each([
 
     const response = await request(createTestApp({ [method]: takeStep }, logger))
       .post(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(body);
 
     expect(response.status).toBe(204);
@@ -227,7 +227,7 @@ describe.each([
 
     const response = await request(createTestApp({ [method]: takeStep }, logger))
       .post(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(body);
 
     expect(response.status).toBe(204);
@@ -243,7 +243,7 @@ describe('POST /api/internal/indicators/:id/submit', () => {
 
     const response = await request(createTestApp({ submit }))
       .post(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send({ draftUpdatedAt: DRAFT_UPDATED_AT });
 
     expect(response.status).toBe(204);
@@ -258,7 +258,7 @@ describe('POST /api/internal/indicators/:id/submit', () => {
 
     const response = await request(createTestApp({ submit }))
       .post(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(body);
 
     expect(response.status).toBe(400);
@@ -273,7 +273,7 @@ describe('POST /api/internal/indicators/:id/submit', () => {
 
       const response = await request(createTestApp({ submit }))
         .post(path)
-        .set('Cookie', await publisherCookie())
+        .set('Authorization', await publisherAuthorization())
         .send({ draftUpdatedAt: DRAFT_UPDATED_AT });
 
       expect(response.status).toBe(409);
@@ -290,7 +290,7 @@ describe('POST /api/internal/indicators/:id/withdraw', () => {
 
     const response = await request(createTestApp({ withdraw }))
       .post(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send({ submissionNumber: 2 });
 
     expect(response.status).toBe(204);
@@ -306,7 +306,7 @@ describe('POST /api/internal/indicators/:id/withdraw', () => {
 
     const response = await request(createTestApp({ withdraw }))
       .post(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(body);
 
     expect(response.status).toBe(400);
@@ -319,7 +319,7 @@ describe('POST /api/internal/indicators/:id/withdraw', () => {
 
     const response = await request(createTestApp({ withdraw }))
       .post(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send({ submissionNumber: 1 });
 
     expect(response.status).toBe(409);
@@ -333,8 +333,8 @@ describe('POST /api/internal/indicators/:id/assign-reviewers', () => {
   const OTHER_REVIEWER = '00000000-0000-7000-8000-0000000000a2';
   const body = { submissionNumber: 1, previousReviewerIds: [], reviewerIds: [REVIEWER] };
 
-  function managerCookie() {
-    return testSessionCookie(['imrg-manager'], []);
+  function managerAuthorization() {
+    return testAuthorization(['imrg-manager'], []);
   }
 
   it('rejects an anonymous request', async () => {
@@ -348,7 +348,7 @@ describe('POST /api/internal/indicators/:id/assign-reviewers', () => {
 
     const response = await request(createTestApp({ assignReviewers }))
       .post(path)
-      .set('Cookie', await testSessionCookie(['imrg-reviewer']))
+      .set('Authorization', await testAuthorization(['imrg-reviewer']))
       .send(body);
 
     expect(response.status).toBe(404);
@@ -357,14 +357,14 @@ describe('POST /api/internal/indicators/:id/assign-reviewers', () => {
   });
 
   it.each([
-    ['a publisher in its team', ['publisher']],
-    ['an admin', ['admin']],
+    ['a publisher in its team', ['data-publisher']],
+    ['an admin', ['core-admin']],
   ])('refuses %s', async (_, roles) => {
     const assignReviewers = vi.fn();
 
     const response = await request(createTestApp({ assignReviewers }))
       .post(path)
-      .set('Cookie', await testSessionCookie(roles))
+      .set('Authorization', await testAuthorization(roles))
       .send(body);
 
     expect(response.status).toBe(403);
@@ -375,7 +375,7 @@ describe('POST /api/internal/indicators/:id/assign-reviewers', () => {
   it('rejects an id that is not a UUID', async () => {
     const response = await request(createTestApp())
       .post('/api/internal/indicators/108/assign-reviewers')
-      .set('Cookie', await managerCookie())
+      .set('Authorization', await managerAuthorization())
       .send(body);
 
     expect(response.status).toBe(400);
@@ -385,7 +385,7 @@ describe('POST /api/internal/indicators/:id/assign-reviewers', () => {
   it('answers 404 for an indicator that does not exist', async () => {
     const response = await request(createTestApp(noIndicator))
       .post(path)
-      .set('Cookie', await managerCookie())
+      .set('Authorization', await managerAuthorization())
       .send(body);
 
     expect(response.status).toBe(404);
@@ -403,7 +403,7 @@ describe('POST /api/internal/indicators/:id/assign-reviewers', () => {
 
     const response = await request(createTestApp({ assignReviewers }, logger))
       .post(path)
-      .set('Cookie', await managerCookie())
+      .set('Authorization', await managerAuthorization())
       .send(change);
 
     expect(response.status).toBe(204);
@@ -424,7 +424,7 @@ describe('POST /api/internal/indicators/:id/assign-reviewers', () => {
 
     const response = await request(createTestApp({ assignReviewers }))
       .post(path)
-      .set('Cookie', await managerCookie())
+      .set('Authorization', await managerAuthorization())
       .send(sent);
 
     expect(response.status).toBe(400);
@@ -437,7 +437,7 @@ describe('POST /api/internal/indicators/:id/assign-reviewers', () => {
 
     const response = await request(createTestApp({ assignReviewers }))
       .post(path)
-      .set('Cookie', await managerCookie())
+      .set('Authorization', await managerAuthorization())
       .send(body);
 
     expect(response.status).toBe(404);
@@ -451,7 +451,7 @@ describe('POST /api/internal/indicators/:id/assign-reviewers', () => {
 
       const response = await request(createTestApp({ assignReviewers }))
         .post(path)
-        .set('Cookie', await managerCookie())
+        .set('Authorization', await managerAuthorization())
         .send(body);
 
       expect(response.status).toBe(409);
@@ -484,8 +484,8 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
     };
   }
 
-  function reviewerCookie() {
-    return testSessionCookie(['imrg-reviewer'], []);
+  function reviewerAuthorization() {
+    return testAuthorization(['imrg-reviewer'], []);
   }
 
   it('rejects an anonymous request', async () => {
@@ -499,7 +499,7 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
 
     const response = await request(createTestApp({ ...inReview(), respond }))
       .post(path)
-      .set('Cookie', await testSessionCookie(['publisher']))
+      .set('Authorization', await testAuthorization(['data-publisher']))
       .send(minorRevisions);
 
     expect(response.status).toBe(404);
@@ -508,13 +508,13 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
 
   it.each([
     ['the IMRG manager', ['imrg-manager']],
-    ['an admin', ['admin']],
+    ['an admin', ['core-admin']],
   ])('refuses %s', async (_, roles) => {
     const respond = vi.fn();
 
     const response = await request(createTestApp({ ...inReview(), respond }))
       .post(path)
-      .set('Cookie', await testSessionCookie(roles))
+      .set('Authorization', await testAuthorization(roles))
       .send(minorRevisions);
 
     expect(response.status).toBe(403);
@@ -524,7 +524,7 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
   it('rejects an id that is not a UUID', async () => {
     const response = await request(createTestApp(inReview()))
       .post('/api/internal/indicators/108/review-response')
-      .set('Cookie', await reviewerCookie())
+      .set('Authorization', await reviewerAuthorization())
       .send(minorRevisions);
 
     expect(response.status).toBe(400);
@@ -537,7 +537,7 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
   ])('answers 404 for %s', async (_, overrides) => {
     const response = await request(createTestApp(overrides))
       .post(path)
-      .set('Cookie', await reviewerCookie())
+      .set('Authorization', await reviewerAuthorization())
       .send(minorRevisions);
 
     expect(response.status).toBe(404);
@@ -552,7 +552,7 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
 
     const response = await request(createTestApp({ ...inOwnTeam, respond }))
       .post(path)
-      .set('Cookie', await testSessionCookie(['publisher', 'imrg-reviewer']))
+      .set('Authorization', await testAuthorization(['data-publisher', 'imrg-reviewer']))
       .send(minorRevisions);
 
     expect(response.status).toBe(403);
@@ -565,7 +565,7 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
 
     const response = await request(createTestApp({ ...inReview(), respond }, logger))
       .post(path)
-      .set('Cookie', await reviewerCookie())
+      .set('Authorization', await reviewerAuthorization())
       .send(minorRevisions);
 
     expect(response.status).toBe(204);
@@ -590,7 +590,7 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
 
     const response = await request(createTestApp({ findAccess, findById, respond }))
       .post(path)
-      .set('Cookie', await reviewerCookie())
+      .set('Authorization', await reviewerAuthorization())
       .send(minorRevisions);
 
     expect(response.status).toBe(204);
@@ -606,7 +606,7 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
 
     const response = await request(createTestApp({ ...inReview(), respond }))
       .post(path)
-      .set('Cookie', await reviewerCookie())
+      .set('Authorization', await reviewerAuthorization())
       .send(sent);
 
     expect(response.status).toBe(204);
@@ -630,7 +630,7 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
 
     const response = await request(createTestApp({ ...inReview(), respond }))
       .post(path)
-      .set('Cookie', await reviewerCookie())
+      .set('Authorization', await reviewerAuthorization())
       .send(sent);
 
     expect(response.status).toBe(400);
@@ -643,7 +643,7 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
 
     const response = await request(createTestApp({ ...inReview(), respond }))
       .post(path)
-      .set('Cookie', await reviewerCookie())
+      .set('Authorization', await reviewerAuthorization())
       .send({ ...minorRevisions, imrgReviewedOn: '2026-11-03', flags: [] });
 
     expect(response.status).toBe(400);
@@ -668,7 +668,7 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
       createTestApp({ findById: async () => ({ ...inReviewRow, indicatorStatus }), respond }),
     )
       .post(path)
-      .set('Cookie', await reviewerCookie())
+      .set('Authorization', await reviewerAuthorization())
       .send({
         ...minorRevisions,
         kind: 'pre_imrg_feedback',
@@ -689,7 +689,7 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
 
     const response = await request(createTestApp({ ...inReview(), respond }))
       .post(path)
-      .set('Cookie', await reviewerCookie())
+      .set('Authorization', await reviewerAuthorization())
       .send(minorRevisions);
 
     expect(response.status).toBe(400);
@@ -704,7 +704,7 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
 
     const response = await request(createTestApp({ ...inReview(), respond }))
       .post(path)
-      .set('Cookie', await reviewerCookie())
+      .set('Authorization', await reviewerAuthorization())
       .send(minorRevisions);
 
     expect(response.status).toBe(404);
@@ -718,7 +718,7 @@ describe('POST /api/internal/indicators/:id/review-response', () => {
 
       const response = await request(createTestApp({ ...inReview(), respond }))
         .post(path)
-        .set('Cookie', await reviewerCookie())
+        .set('Authorization', await reviewerAuthorization())
         .send(minorRevisions);
 
       expect(response.status).toBe(409);

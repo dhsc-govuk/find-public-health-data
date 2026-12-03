@@ -1,69 +1,69 @@
 {
   "internal-api /api/internal/indicators": {
-    "statements": 2,
-    "buffers": 105,
-    "rows": 11,
-    "bytes": 3371
+    "statements": 3,
+    "buffers": 55,
+    "rows": 12,
+    "bytes": 4581
   },
   "internal-api /api/internal/indicators/01a00000-0000-7000-8000-0000000f4040/data-table": {
-    "statements": 5,
-    "buffers": 112,
-    "rows": 22,
-    "bytes": 3367
+    "statements": 6,
+    "buffers": 138,
+    "rows": 23,
+    "bytes": 3572
   },
   "internal-api /api/internal/indicators/01a00000-0000-7000-8000-0000000f4040/data-table?page=1048&rowsPerPage=50": {
-    "statements": 5,
-    "buffers": 5711,
-    "rows": 102,
-    "bytes": 15876
+    "statements": 6,
+    "buffers": 5780,
+    "rows": 103,
+    "bytes": 16851
   },
   "internal-api /api/internal/indicators/01a00000-0000-7000-8000-0000000f4040/data-table?page=524&rowsPerPage=50&f=sex.b719ce180e": {
-    "statements": 8,
-    "buffers": 26559,
-    "rows": 107,
+    "statements": 9,
+    "buffers": 26600,
+    "rows": 108,
     "bytes": 16906
   },
   "internal-api /api/internal/indicators/01a00ab4-ce0a-70c1-b22b-f8192c94a59d": {
-    "statements": 2,
-    "buffers": 14,
-    "rows": 2,
-    "bytes": 564
+    "statements": 3,
+    "buffers": 16,
+    "rows": 3,
+    "bytes": 665
   },
   "internal-api /api/internal/topics": {
-    "statements": 1,
-    "buffers": 2,
-    "rows": 33,
-    "bytes": 6442
+    "statements": 2,
+    "buffers": 3,
+    "rows": 20,
+    "bytes": 3686
   },
   "internal-web /dashboard": {
-    "statements": 4,
-    "buffers": 86,
-    "rows": 11,
-    "bytes": 42740
+    "statements": 7,
+    "buffers": 92,
+    "rows": 14,
+    "bytes": 43190
   },
   "internal-web /dashboard/indicators/01a00ab4-ce0a-70c1-b22b-f8192c94a59d": {
-    "statements": 6,
-    "buffers": 41,
-    "rows": 6,
-    "bytes": 38592
+    "statements": 9,
+    "buffers": 49,
+    "rows": 9,
+    "bytes": 38217
   },
   "internal-web /manage/topics": {
-    "statements": 1,
-    "buffers": 2,
-    "rows": 33,
-    "bytes": 47679
+    "statements": 2,
+    "buffers": 3,
+    "rows": 20,
+    "bytes": 40465
   },
   "internal-web /publish/indicators/01a00000-0000-7000-8000-0000000f4040/data-table/check": {
-    "statements": 5,
-    "buffers": 112,
-    "rows": 22,
-    "bytes": 38824
+    "statements": 6,
+    "buffers": 138,
+    "rows": 23,
+    "bytes": 42965
   },
   "internal-web /publish/indicators/01a00000-0000-7000-8000-0000000f4040/data-table/check?f=sex.b719ce180e": {
-    "statements": 8,
-    "buffers": 21045,
-    "rows": 27,
-    "bytes": 43388
+    "statements": 9,
+    "buffers": 21085,
+    "rows": 28,
+    "bytes": 43928
   },
   "internal-web /topics/mortality-and-life-expectancy?tab-topic=areas": {
     "statements": 52,

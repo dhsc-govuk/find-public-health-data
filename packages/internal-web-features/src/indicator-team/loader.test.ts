@@ -1,4 +1,4 @@
-import { TEAM_IDS } from '@fphd/auth';
+import { apiRolesOf, TEAM_IDS } from '@fphd/auth';
 import { describe, expect, it } from 'vitest';
 
 import { signedInContext } from '../session.testing.ts';
@@ -7,9 +7,9 @@ import { chooseIndicatorTeam, loadIndicatorTeam } from './loader.ts';
 const TEAM_PAGE_URL = 'https://internal.test/publish/indicators/new/team';
 const BOTH_TEAMS = [TEAM_IDS.teamA, TEAM_IDS.teamB];
 
-async function load(teams: readonly string[]) {
+async function load(teams: readonly string[], teamNames?: Record<string, string>) {
   return loadIndicatorTeam({
-    context: await signedInContext(['publisher'], teams),
+    context: await signedInContext(apiRolesOf(['data-publisher']), teams, teamNames),
     params: {},
     request: new Request(TEAM_PAGE_URL),
   } as never);
@@ -17,7 +17,7 @@ async function load(teams: readonly string[]) {
 
 async function choose(team: string | undefined, teams: readonly string[] = BOTH_TEAMS) {
   return chooseIndicatorTeam({
-    context: await signedInContext(['publisher'], teams),
+    context: await signedInContext(apiRolesOf(['data-publisher']), teams),
     params: {},
     request: new Request(TEAM_PAGE_URL, {
       method: 'POST',
@@ -40,6 +40,22 @@ describe('loadIndicatorTeam', () => {
       teams: [
         { id: TEAM_IDS.teamA, name: 'Team A' },
         { id: TEAM_IDS.teamB, name: 'Team B' },
+      ],
+    });
+  });
+
+  it('names teams as the session names them, so a team from the directory has its own name', async () => {
+    const mentalHealth = '00000000-0000-7000-8000-00000000000d';
+
+    expect(
+      await load([TEAM_IDS.teamA, mentalHealth], {
+        [TEAM_IDS.teamA]: 'Team A',
+        [mentalHealth]: 'Mental health',
+      }),
+    ).toEqual({
+      teams: [
+        { id: TEAM_IDS.teamA, name: 'Team A' },
+        { id: mentalHealth, name: 'Mental health' },
       ],
     });
   });

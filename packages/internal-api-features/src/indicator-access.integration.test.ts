@@ -10,8 +10,9 @@ import { createInternalRepositories } from './repositories.ts';
 import {
   createRouterTestApp,
   noPublicRoutes,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
+  testSignIns,
 } from './testing.ts';
 
 describe("the publish journey's endpoints, for a publisher in another team", () => {
@@ -22,12 +23,13 @@ describe("the publish journey's endpoints, for a publisher in another team", () 
       const app = createRouterTestApp(
         internalApiRoutes({
           repositories: createInternalRepositories(db),
-          session: testSessionVerifier,
+          session: testAuthenticator,
           storage: createFakeBlobStorage(),
           publicRoutes: noPublicRoutes,
+          signIns: testSignIns,
         }),
       );
-      const teamB = await testSessionCookie(['publisher'], [TEAM_IDS.teamB]);
+      const teamB = await testAuthorization(['data-publisher'], [TEAM_IDS.teamB]);
       const path = `/api/internal/indicators/${indicatorId}`;
 
       const writes = {
@@ -41,7 +43,7 @@ describe("the publish journey's endpoints, for a publisher in another team", () 
         withdraw: request(app).post(`${path}/withdraw`).send({ submissionNumber: 1 }),
       };
       for (const [write, pending] of Object.entries(writes)) {
-        const response = await pending.set('Cookie', teamB);
+        const response = await pending.set('Authorization', teamB);
         expect(response.status, write).toBe(404);
       }
 
@@ -51,13 +53,13 @@ describe("the publish journey's endpoints, for a publisher in another team", () 
         'data-table',
         'data-uploads/latest',
       ]) {
-        const response = await request(app).get(`${path}/${read}`).set('Cookie', teamB);
+        const response = await request(app).get(`${path}/${read}`).set('Authorization', teamB);
         expect(response.status, read).toBe(404);
       }
 
       const own = await request(app)
         .patch(path)
-        .set('Cookie', await testSessionCookie(['publisher'], [TEAM_IDS.teamA]))
+        .set('Authorization', await testAuthorization(['data-publisher'], [TEAM_IDS.teamA]))
         .send({ name: 'Renamed by Team A', version: editVersion({ name: 'A Team A draft' }) });
       expect(own.status).toBe(200);
     },

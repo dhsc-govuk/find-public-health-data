@@ -1,4 +1,4 @@
-/** Kept free of Node imports so reading a cookie does not pull `jwt-session` into the graph. */
+/** The value of the named cookie in a `Cookie` header, or undefined when it has none. */
 export function readCookie(
   cookieHeader: string | null | undefined,
   cookieName: string,

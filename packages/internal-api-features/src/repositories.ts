@@ -121,6 +121,13 @@ import {
   updateTopic,
 } from './topic-repository.ts';
 import { type DecideUpdateResult, decideUpdate } from './update-decision-repository.ts';
+import {
+  findTeamNames,
+  findUserContext,
+  recordSignIn,
+  type SignIn,
+  type UserContext,
+} from './user-repository.ts';
 import { listValueTypeAndUnitOptions } from './value-type-and-unit-repository.ts';
 
 /** The publisher's topic surface: the public listing plus the writes only `internal_api` makes. */
@@ -264,6 +271,18 @@ export interface InternalReviewerRepository {
   listOptions(indicatorId: string): Promise<ReviewerOption[]>;
 }
 
+/** The people and teams FPHD knows, as their sign-ins report them. */
+export interface InternalUserRepository {
+  recordSignIn(signIn: SignIn): Promise<string>;
+  findContext(
+    issuer: string,
+    oid: string,
+    groupIds: readonly string[],
+    parentGroupIds: readonly string[],
+  ): Promise<UserContext | undefined>;
+  findTeamNames(teamIds: readonly string[]): Promise<Record<string, string>>;
+}
+
 /** The assigned reviewers' notes on an indicator, which only their author edits. */
 export interface InternalReviewerNoteRepository {
   /** Every reviewer's notes on the indicator's draft, newest first. */
@@ -333,6 +352,7 @@ export interface InternalRepositories {
   reviewers: InternalReviewerRepository;
   tags: InternalTagRepository;
   topics: InternalTopicRepository;
+  users: InternalUserRepository;
   valueTypesAndUnits: InternalValueTypeAndUnitRepository;
 }
 
@@ -412,6 +432,12 @@ export function createInternalRepositories(db: Database): InternalRepositories {
       create: (values, actor) => createTopic(db, values, actor),
       update: (id, values, actor, precondition) => updateTopic(db, id, values, actor, precondition),
       delete: (id, actor) => deleteTopic(db, id, actor),
+    },
+    users: {
+      recordSignIn: (signIn) => recordSignIn(db, signIn),
+      findContext: (issuer, oid, groupIds, parentGroupIds) =>
+        findUserContext(db, issuer, oid, groupIds, parentGroupIds),
+      findTeamNames: (teamIds) => findTeamNames(db, teamIds),
     },
     valueTypesAndUnits: {
       listOptions: () => listValueTypeAndUnitOptions(db),

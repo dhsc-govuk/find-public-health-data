@@ -1,4 +1,4 @@
-import { TEAM_IDS } from '@fphd/auth';
+import { apiRolesOf, TEAM_IDS } from '@fphd/auth';
 import { apiContext } from '@fphd/web-server/api-context';
 import {
   createFakeApiClient,
@@ -39,7 +39,7 @@ async function respond(
   request: Request,
   teams: readonly string[] = [TEAM_IDS.teamA],
 ) {
-  const context = withFlashStorage(await signedInContext(['publisher'], teams));
+  const context = withFlashStorage(await signedInContext(apiRolesOf(['data-publisher']), teams));
   context.set(apiContext, api);
   let outcome: unknown;
   const response = await flashedResponse(context, request, async () => {

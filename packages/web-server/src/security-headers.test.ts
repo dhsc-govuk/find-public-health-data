@@ -23,6 +23,17 @@ describe('securityHeaderValues', () => {
     expect(prod['Referrer-Policy']).toBeUndefined();
   });
 
+  it('lets forms lead only to this site unless given other origins', () => {
+    expect(cspDirectives(prod)).toContain("form-action 'self'");
+
+    const signsIn = securityHeaderValues({
+      development: false,
+      nonce: 'test-nonce',
+      formActions: ['https://example.ciamlogin.com'],
+    });
+    expect(cspDirectives(signsIn)).toContain("form-action 'self' https://example.ciamlogin.com");
+  });
+
   it('carries the request nonce in script-src', () => {
     expect(cspDirectives(prod)).toContain("script-src 'self' 'nonce-test-nonce'");
   });

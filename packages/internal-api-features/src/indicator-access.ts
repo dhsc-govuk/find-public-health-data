@@ -1,5 +1,4 @@
-import { requireApiSession, requireJwtSession } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { type RequestAuthenticator, requireApiSession, requireUser } from '@fphd/api-server';
 import {
   canSeeIndicator,
   canUseInternalService,
@@ -37,7 +36,7 @@ function guardedLocals(response: Response): { guardedIndicator?: GuardedIndicato
  * - 403 when `allows` refuses a user who works on it
  */
 export function requireIndicatorAccess(
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
   indicators: IndicatorAccessReader,
   allows: IndicatorCheck,
 ): RequestHandler {
@@ -50,7 +49,7 @@ export function requireIndicatorAccess(
  * the user may not see.
  */
 export function requireIndicatorViewer(
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
   indicators: IndicatorAccessReader,
 ): RequestHandler {
   return guardIndicator(session, indicators, canSeeIndicator);
@@ -58,12 +57,12 @@ export function requireIndicatorViewer(
 
 /** Both guards: 404 for an indicator `shows` refuses, then 403 when `allows`, if any, refuses. */
 function guardIndicator(
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
   indicators: IndicatorAccessReader,
   shows: IndicatorCheck,
   allows?: IndicatorCheck,
 ): RequestHandler {
-  const requireSession = requireJwtSession(session, canUseInternalService);
+  const requireSession = requireUser(session, canUseInternalService);
 
   async function checkIndicator(request: Request, response: Response, next: NextFunction) {
     const id = indicatorIdSchema.safeParse(request.params.id);
@@ -91,7 +90,7 @@ function guardIndicator(
     next();
   }
 
-  // requireJwtSession drops whatever its next returns, so the indicator check hands its own
+  // requireUser drops whatever its next returns, so the indicator check hands its own
   // failure on.
   return (request, response, next) =>
     requireSession(request, response, (error?: unknown) => {

@@ -11,8 +11,8 @@ import {
   type FakeInternalRepositoryOverrides,
   handlerLogLines,
   testActor,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 import { updateDecisionRouter } from './update-decision.ts';
 
@@ -61,15 +61,15 @@ function createTestApp(
   return createRouterTestApp(
     updateDecisionRouter(
       repositories.indicators,
-      testSessionVerifier,
+      testAuthenticator,
       () => new Date('2026-11-02T12:00:00.000Z'),
     ),
     logger,
   );
 }
 
-function adminCookie() {
-  return testSessionCookie(['admin'], []);
+function adminAuthorization() {
+  return testAuthorization(['core-admin'], []);
 }
 
 describe('POST /api/internal/indicators/:id/update-decision', () => {
@@ -82,14 +82,14 @@ describe('POST /api/internal/indicators/:id/update-decision', () => {
   });
 
   it.each([
-    ['a publisher of its team', ['publisher'], [TEAM_ID]],
+    ['a publisher of its team', ['data-publisher'], [TEAM_ID]],
     ['the IMRG manager', ['imrg-manager'], []],
   ])('refuses %s', async (_, roles, teams) => {
     const decideUpdate = vi.fn();
 
     const response = await request(createTestApp({ decideUpdate }))
       .post(PATH)
-      .set('Cookie', await testSessionCookie(roles, teams))
+      .set('Authorization', await testAuthorization(roles, teams))
       .send({ submissionNumber: 2, decision: 'imrg_review' });
 
     expect(response.status).toBe(403);
@@ -104,7 +104,7 @@ describe('POST /api/internal/indicators/:id/update-decision', () => {
 
       const response = await request(createTestApp({ decideUpdate }, logger))
         .post(PATH)
-        .set('Cookie', await adminCookie())
+        .set('Authorization', await adminAuthorization())
         .send({ submissionNumber: 2, decision });
 
       expect(response.status).toBe(204);
@@ -124,7 +124,7 @@ describe('POST /api/internal/indicators/:id/update-decision', () => {
 
     const response = await request(createTestApp({ decideUpdate }))
       .post(PATH)
-      .set('Cookie', await adminCookie())
+      .set('Authorization', await adminAuthorization())
       .send(revisions);
 
     expect(response.status).toBe(204);
@@ -147,7 +147,7 @@ describe('POST /api/internal/indicators/:id/update-decision', () => {
 
     const response = await request(createTestApp({ decideUpdate }))
       .post(PATH)
-      .set('Cookie', await adminCookie())
+      .set('Authorization', await adminAuthorization())
       .send({ ...revisions, flags });
 
     expect(response.status).toBe(400);
@@ -172,7 +172,7 @@ describe('POST /api/internal/indicators/:id/update-decision', () => {
 
     const response = await request(createTestApp({ decideUpdate }))
       .post(PATH)
-      .set('Cookie', await adminCookie())
+      .set('Authorization', await adminAuthorization())
       .send(sent);
 
     expect(response.status).toBe(400);
@@ -189,7 +189,7 @@ describe('POST /api/internal/indicators/:id/update-decision', () => {
 
     const response = await request(createTestApp({ decideUpdate }))
       .post(PATH)
-      .set('Cookie', await adminCookie())
+      .set('Authorization', await adminAuthorization())
       .send({ submissionNumber: 2, decision: 'imrg_review' });
 
     expect(response.status).toBe(status);

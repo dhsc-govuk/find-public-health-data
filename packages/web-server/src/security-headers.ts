@@ -5,9 +5,19 @@ import type { RequestHandler } from 'express';
 interface SecurityHeaderOptions {
   development: boolean;
   nonce: string;
+  /**
+   * Origins a form may send the browser to besides this site's own. Browsers apply `form-action`
+   * to each redirect after a form is submitted, so sign-out, a form whose response redirects to
+   * the identity provider, needs the provider's origin here.
+   */
+  formActions?: readonly string[] | undefined;
 }
 
-function contentSecurityPolicy({ development, nonce }: SecurityHeaderOptions): string {
+function contentSecurityPolicy({
+  development,
+  nonce,
+  formActions = [],
+}: SecurityHeaderOptions): string {
   // Vite's middleware-mode dev server injects styles as inline <style> during HMR and talks to
   // the client over a websocket; neither exists in the production build, so relax only there.
   const styleSrc = development ? "style-src 'self' 'unsafe-inline'" : "style-src 'self'";
@@ -21,7 +31,7 @@ function contentSecurityPolicy({ development, nonce }: SecurityHeaderOptions): s
     "font-src 'self'",
     connectSrc,
     "base-uri 'self'",
-    "form-action 'self'",
+    ["form-action 'self'", ...formActions].join(' '),
     "frame-ancestors 'none'",
     "object-src 'none'",
   ].join('; ');
@@ -40,12 +50,16 @@ export function securityHeaderValues(options: SecurityHeaderOptions): Record<str
   };
 }
 
-export function securityHeaders({ development }: { development: boolean }): RequestHandler {
+export function securityHeaders({
+  development,
+  formActions,
+}: Omit<SecurityHeaderOptions, 'nonce'>): RequestHandler {
   return (_request, response, next) => {
     const nonce = randomBytes(16).toString('base64');
     response.locals.nonce = nonce;
+    const values = securityHeaderValues({ development, nonce, formActions });
 
-    for (const [header, value] of Object.entries(securityHeaderValues({ development, nonce }))) {
+    for (const [header, value] of Object.entries(values)) {
       response.setHeader(header, value);
     }
 

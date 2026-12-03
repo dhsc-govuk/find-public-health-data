@@ -1,5 +1,4 @@
-import { requireApiActor } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { type RequestAuthenticator, requireApiActor } from '@fphd/api-server';
 import { canEditIndicator } from '@fphd/auth/permissions';
 import { Router } from 'express';
 
@@ -208,7 +207,7 @@ export function indicatorSectionRouter<
   Context extends object = object,
 >(
   indicators: InternalIndicatorRepository,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
   section: IndicatorSection<Field, Values, Input, ErrorField, Answers>,
   columns: IndicatorSectionColumns<Field, Values, Answers>,
   draftContext?: IndicatorSectionDraftContext<Context, Field, Values, Input, ErrorField, Answers>,

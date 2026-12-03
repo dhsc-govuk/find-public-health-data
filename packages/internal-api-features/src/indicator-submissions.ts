@@ -1,5 +1,4 @@
-import { requireApiActor } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { type RequestAuthenticator, requireApiActor } from '@fphd/api-server';
 import type { IndicatorStepResult } from '@fphd/internal-workflow';
 import { type RequestHandler, type Response, Router } from 'express';
 
@@ -28,7 +27,7 @@ import type { InternalIndicatorRepository } from './repositories.ts';
 
 /** The guard on a workflow step's route: `requireIndicatorAccess` with the step's permission. */
 export function requireStep(
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
   indicators: IndicatorAccessReader,
   step: IndicatorStep,
 ): RequestHandler {
@@ -64,7 +63,7 @@ function reviewerListProblem(
  */
 export function indicatorSubmissionsRouter(
   indicators: InternalIndicatorRepository,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
   now: () => Date = () => new Date(),
 ): Router {
   const router = Router();

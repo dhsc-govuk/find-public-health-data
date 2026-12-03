@@ -1,5 +1,4 @@
 import { TEAM_IDS } from '@fphd/auth';
-import { createJwtSessionService, createJwtSessionVerifier } from '@fphd/auth/jwt-session';
 import { createFakeRepositories } from '@fphd/db/testing';
 import { request } from '@fphd/express/testing';
 import {
@@ -8,6 +7,10 @@ import {
 } from '@fphd/internal-api-features/contract';
 import {
   createFakeInternalRepositories,
+  TEST_USER_ID,
+  testAuthenticator,
+  testAuthorization,
+  testSignIns,
   unansweredDraft,
 } from '@fphd/internal-api-features/testing';
 import { createFakeBlobStorage } from '@fphd/internal-storage/testing';
@@ -16,15 +19,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from './app.ts';
 
-const session = createJwtSessionService({
-  audience: 'fphd-internal',
-  clock: () => new Date('2026-07-23T10:00:00.000Z'),
-  cookieName: 'fphd-internal-session',
-  issuer: 'fphd-auth',
-  secret: 'a-jwt-session-secret-that-is-long-enough-for-tests',
-  secure: false,
-});
-const verifier = createJwtSessionVerifier(session);
 const logger = createLogger({ name: 'internal-api', level: 'silent' });
 
 function createTestApp(
@@ -35,7 +29,8 @@ function createTestApp(
     logger,
     repositories,
     internalRepositories,
-    session: verifier,
+    session: testAuthenticator,
+    signIns: testSignIns,
     storage: createFakeBlobStorage(),
   });
 }
@@ -48,14 +43,8 @@ const stepRow = {
   draftReviewers: [],
 };
 
-async function createCookie(roles: readonly string[]): Promise<string> {
-  const token = await session.issueToken({
-    expiresInSeconds: 900,
-    roles,
-    subject: 'test-user',
-    teams: [TEAM_IDS.teamA],
-  });
-  return session.createCookieHeader(token, 900);
+function authorization(groups: readonly string[]): Promise<string> {
+  return testAuthorization(groups, [TEAM_IDS.teamA]);
 }
 
 describe('internal API', () => {
@@ -97,20 +86,19 @@ describe('internal API', () => {
   it('rejects a signed-in user who holds none of the internal roles', async () => {
     const response = await request(app)
       .get('/api/internal/indicators')
-      .set('Cookie', await createCookie([]));
+      .set('Authorization', await authorization([]));
 
     expect(response.status).toBe(403);
     expect(response.body).toEqual({ error: 'forbidden' });
   });
 
-  it('rejects and clears an invalid session', async () => {
+  it('rejects a token it cannot verify', async () => {
     const response = await request(app)
       .get('/api/internal/indicators')
-      .set('Cookie', 'fphd-internal-session=not-a-jwt');
+      .set('Authorization', 'Bearer not-a-jwt');
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ error: 'invalid_session' });
-    expect(response.get('Set-Cookie')?.[0]).toContain('Max-Age=0');
+    expect(response.body).toEqual({ error: 'invalid_token' });
   });
 
   // The superset rule is structural — both apps mount publicApiRoutes — but assert it here
@@ -125,6 +113,23 @@ describe('internal API', () => {
   });
 
   // Each section is found from the contract, so a new one is checked without an entry here.
+  it('mounts the sign-in endpoint behind the Directory.Report scope', async () => {
+    const withoutScope = await request(app)
+      .post('/api/internal/sign-ins')
+      .set('Authorization', await authorization(['data-publisher']))
+      .send({ name: 'Sam Taylor', teams: [] });
+    const withScope = await request(app)
+      .post('/api/internal/sign-ins')
+      .set(
+        'Authorization',
+        await testAuthorization(['data-publisher'], [TEAM_IDS.teamA], { directory: true }),
+      )
+      .send({ name: '', teams: [] });
+
+    expect(withoutScope.status).toBe(403);
+    expect(withScope.status).toBe(400);
+  });
+
   it('mounts the indicator list behind the internal roles', async () => {
     const internalRepositories = createFakeInternalRepositories({
       indicators: { listPage: async () => ({ indicators: [], total: 0 }) },
@@ -133,10 +138,10 @@ describe('internal API', () => {
 
     const asReviewer = await request(app)
       .get('/api/internal/indicators')
-      .set('Cookie', await createCookie(['imrg-reviewer']));
+      .set('Authorization', await authorization(['imrg-reviewer']));
     const asPublic = await request(app)
       .get('/api/internal/indicators')
-      .set('Cookie', await createCookie([]));
+      .set('Authorization', await authorization([]));
 
     expect(asReviewer.status).toBe(200);
     expect(asPublic.status).toBe(403);
@@ -181,10 +186,10 @@ describe('internal API', () => {
 
     const asPublisher = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['publisher']));
+      .set('Authorization', await authorization(['data-publisher']));
     const asAdmin = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['admin']));
+      .set('Authorization', await authorization(['core-admin']));
 
     expect(asPublisher.status).toBe(200);
     expect(asAdmin.status).toBe(403);
@@ -206,11 +211,11 @@ describe('internal API', () => {
 
     const asPublisher = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['publisher']))
+      .set('Authorization', await authorization(['data-publisher']))
       .send(body);
     const asAdmin = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['admin']))
+      .set('Authorization', await authorization(['core-admin']))
       .send(body);
 
     expect(asPublisher.status).toBe(204);
@@ -230,11 +235,11 @@ describe('internal API', () => {
 
     const asPublisher = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['publisher']))
+      .set('Authorization', await authorization(['data-publisher']))
       .send(body);
     const asAdmin = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['admin']))
+      .set('Authorization', await authorization(['core-admin']))
       .send(body);
 
     expect(asPublisher.status).toBe(204);
@@ -253,10 +258,10 @@ describe('internal API', () => {
 
     const asPublisher = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['publisher']));
+      .set('Authorization', await authorization(['data-publisher']));
     const asAdmin = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['admin']));
+      .set('Authorization', await authorization(['core-admin']));
 
     expect(asPublisher.status).toBe(204);
     expect(asAdmin.status).toBe(403);
@@ -279,11 +284,11 @@ describe('internal API', () => {
 
     const asManager = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['imrg-manager']))
+      .set('Authorization', await authorization(['imrg-manager']))
       .send(body);
     const asPublisher = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['publisher']))
+      .set('Authorization', await authorization(['data-publisher']))
       .send(body);
 
     expect(asManager.status).toBe(204);
@@ -310,11 +315,11 @@ describe('internal API', () => {
 
     const asAdmin = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['admin']))
+      .set('Authorization', await authorization(['core-admin']))
       .send(body);
     const asPublisher = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['publisher']))
+      .set('Authorization', await authorization(['data-publisher']))
       .send(body);
 
     expect(asAdmin.status).toBe(204);
@@ -339,11 +344,11 @@ describe('internal API', () => {
 
     const asAdmin = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['admin']))
+      .set('Authorization', await authorization(['core-admin']))
       .send(body);
     const asPublisher = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['publisher']))
+      .set('Authorization', await authorization(['data-publisher']))
       .send(body);
 
     expect(asAdmin.status).toBe(204);
@@ -352,7 +357,7 @@ describe('internal API', () => {
     // Its own body limit, over the default 100 kB.
     const long = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['admin']))
+      .set('Authorization', await authorization(['core-admin']))
       .send({
         ...body,
         flags: flaggableTaskKeySchema.options.map((task) => ({ task, notes: '€'.repeat(10_000) })),
@@ -365,7 +370,7 @@ describe('internal API', () => {
       indicators: {
         findAccess: vi.fn().mockResolvedValue({
           ...stepRow,
-          draftReviewers: [{ id: 'test-user', name: 'A reviewer' }],
+          draftReviewers: [{ id: TEST_USER_ID, name: 'A reviewer' }],
         }),
         respond: async () => ({ ok: true }),
       },
@@ -382,11 +387,11 @@ describe('internal API', () => {
 
     const asReviewer = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['imrg-reviewer']))
+      .set('Authorization', await authorization(['imrg-reviewer']))
       .send(body);
     const asPublisher = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['publisher']))
+      .set('Authorization', await authorization(['data-publisher']))
       .send(body);
 
     expect(asReviewer.status).toBe(204);
@@ -395,7 +400,7 @@ describe('internal API', () => {
     // Its own body limit, over the default 100 kB.
     const long = await request(app)
       .post(path)
-      .set('Cookie', await createCookie(['imrg-reviewer']))
+      .set('Authorization', await authorization(['imrg-reviewer']))
       .send({
         ...body,
         flags: flaggableTaskKeySchema.options.map((task) => ({ task, notes: '€'.repeat(10_000) })),
@@ -432,10 +437,10 @@ describe('internal API', () => {
 
     const asManager = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['imrg-manager']));
+      .set('Authorization', await authorization(['imrg-manager']));
     const asPublisher = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['publisher']));
+      .set('Authorization', await authorization(['data-publisher']));
 
     expect(asManager.status).toBe(200);
     expect(asPublisher.status).toBe(403);
@@ -456,7 +461,7 @@ describe('internal API', () => {
 
     const asManager = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['imrg-manager']));
+      .set('Authorization', await authorization(['imrg-manager']));
 
     expect(asManager.status).toBe(200);
   });
@@ -482,7 +487,7 @@ describe('internal API', () => {
 
     const asManager = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['imrg-manager']));
+      .set('Authorization', await authorization(['imrg-manager']));
 
     expect(asManager.status).toBe(200);
     expect(asManager.body).toEqual({ entries: [] });
@@ -493,7 +498,7 @@ describe('internal API', () => {
       indicators: {
         findAccess: async () => ({
           teamId: TEAM_IDS.teamA,
-          draftReviewers: [{ id: 'test-user', name: 'Test User' }],
+          draftReviewers: [{ id: TEST_USER_ID, name: 'Test User' }],
         }),
       },
       reviewerNotes: { list: async () => [] },
@@ -503,7 +508,7 @@ describe('internal API', () => {
 
     const asReviewer = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['imrg-reviewer']));
+      .set('Authorization', await authorization(['imrg-reviewer']));
 
     expect(asReviewer.status).toBe(200);
     expect(asReviewer.body).toEqual({ notes: [] });
@@ -537,10 +542,10 @@ describe('internal API', () => {
 
     const asPublisher = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['publisher']));
+      .set('Authorization', await authorization(['data-publisher']));
     const asManager = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['imrg-manager']));
+      .set('Authorization', await authorization(['imrg-manager']));
 
     expect(asPublisher.status).toBe(200);
     expect(asPublisher.body).toMatchObject({ kind: 'minor_revisions', flaggedTaskCount: 1 });
@@ -556,10 +561,10 @@ describe('internal API', () => {
 
     const asManager = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['imrg-manager']));
+      .set('Authorization', await authorization(['imrg-manager']));
     const asPublisher = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['publisher']));
+      .set('Authorization', await authorization(['data-publisher']));
 
     expect(asManager.status).toBe(200);
     expect(asPublisher.status).toBe(403);
@@ -574,10 +579,10 @@ describe('internal API', () => {
 
     const asReviewer = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['imrg-reviewer']));
+      .set('Authorization', await authorization(['imrg-reviewer']));
     const asPublisher = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['publisher']));
+      .set('Authorization', await authorization(['data-publisher']));
 
     expect(asReviewer.status).toBe(200);
     expect(asPublisher.status).toBe(403);
@@ -592,10 +597,10 @@ describe('internal API', () => {
 
     const asAdmin = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['admin']));
+      .set('Authorization', await authorization(['core-admin']));
     const asManager = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['imrg-manager']));
+      .set('Authorization', await authorization(['imrg-manager']));
 
     expect(asAdmin.status).toBe(200);
     expect(asManager.status).toBe(403);
@@ -610,10 +615,10 @@ describe('internal API', () => {
 
     const asAdmin = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['admin']));
+      .set('Authorization', await authorization(['core-admin']));
     const asManager = await request(app)
       .get(path)
-      .set('Cookie', await createCookie(['imrg-manager']));
+      .set('Authorization', await authorization(['imrg-manager']));
 
     expect(asAdmin.status).toBe(200);
     expect(asManager.status).toBe(403);
@@ -638,10 +643,10 @@ describe('internal API', () => {
 
     const asAdmin = await request(app)
       .get('/api/internal/topics')
-      .set('Cookie', await createCookie(['publisher', 'admin']));
+      .set('Authorization', await authorization(['data-publisher', 'core-admin']));
     const asPublisher = await request(app)
       .get('/api/internal/topics')
-      .set('Cookie', await createCookie(['publisher']));
+      .set('Authorization', await authorization(['data-publisher']));
 
     expect(asAdmin.status).toBe(200);
     expect(asAdmin.body[0]).toMatchObject({ id: '00000000-0000-7000-8000-000000000001' });
@@ -718,7 +723,7 @@ describe('the indicator routes', () => {
   it.each(routes)('answer a publisher in another team 404 on %s', async (_, method, path) => {
     const response = await request(createTeamBApp())
       [method](path)
-      .set('Cookie', await createCookie(['publisher']));
+      .set('Authorization', await authorization(['data-publisher']));
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'not_found' });
@@ -729,7 +734,7 @@ describe('the indicator routes', () => {
     async (_, method, path) => {
       const response = await request(createTeamBApp())
         [method](path)
-        .set('Cookie', await createCookie(['admin']));
+        .set('Authorization', await authorization(['core-admin']));
 
       expect(response.status).toBe(403);
       expect(response.body).toEqual({ error: 'forbidden' });
@@ -741,7 +746,7 @@ describe('the indicator routes', () => {
     async (_, method, path) => {
       const response = await request(createTeamBApp())
         [method](path.replace(id, 'not-an-id'))
-        .set('Cookie', await createCookie(['publisher']));
+        .set('Authorization', await authorization(['data-publisher']));
 
       expect(response.status).toBe(400);
       expect(response.body).toEqual({ error: 'invalid_id' });
@@ -784,7 +789,7 @@ describe('the indicator preview', () => {
   it('answers the detail as found, with its data state', async () => {
     const response = await request(app)
       .get(`${prefix}/api/indicators/108`)
-      .set('Cookie', await createCookie(['publisher']));
+      .set('Authorization', await authorization(['data-publisher']));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
@@ -807,7 +812,7 @@ describe('the indicator preview', () => {
   ])('mounts %s on the preview repositories', async (path) => {
     const response = await request(app)
       .get(`${prefix}${path}`)
-      .set('Cookie', await createCookie(['publisher']));
+      .set('Authorization', await authorization(['data-publisher']));
 
     expect(response.status).toBe(200);
   });
@@ -834,7 +839,7 @@ describe('the indicator preview', () => {
   it("answers a publisher in another team another indicator's detail as not found", async () => {
     const response = await request(teamB)
       .get(`${prefix}/api/indicators/555`)
-      .set('Cookie', await createCookie(['publisher']));
+      .set('Authorization', await authorization(['data-publisher']));
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'not_found' });
@@ -843,7 +848,7 @@ describe('the indicator preview', () => {
   it('answers a publisher in another team the detail alone, as metadata only', async () => {
     const response = await request(teamB)
       .get(`${prefix}/api/indicators/108`)
-      .set('Cookie', await createCookie(['publisher']));
+      .set('Authorization', await authorization(['data-publisher']));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
@@ -870,7 +875,7 @@ describe('the indicator preview', () => {
   ])('answers a publisher in another team not found for %s', async (path) => {
     const response = await request(teamB)
       .get(`${prefix}${path}`)
-      .set('Cookie', await createCookie(['publisher']));
+      .set('Authorization', await authorization(['data-publisher']));
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'not_found' });
@@ -879,7 +884,7 @@ describe('the indicator preview', () => {
   it('serves the search in any case to a user who works on the indicator', async () => {
     const response = await request(app)
       .get(`${prefix}/api/indicators/Search?q=draft`)
-      .set('Cookie', await createCookie(['publisher']));
+      .set('Authorization', await authorization(['data-publisher']));
 
     expect(response.status).toBe(200);
   });

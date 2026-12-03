@@ -15,8 +15,8 @@ import type { InternalIndicatorRepository } from './repositories.ts';
 import {
   createRouterTestApp,
   TEST_USER_ID,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const path = '/api/internal/indicators-under-review';
@@ -78,20 +78,20 @@ function createTestApp(
   return createRouterTestApp(
     internalIndicatorsUnderReviewRouter(
       { listUnderReview, listToReview, listScheduled, listAwaitingDecision },
-      testSessionVerifier,
+      testAuthenticator,
     ),
   );
 }
 
-function managerCookie() {
-  return testSessionCookie(['imrg-manager'], []);
+function managerAuthorization() {
+  return testAuthorization(['imrg-manager'], []);
 }
 
 describe('GET /api/internal/indicators-under-review', () => {
   it('answers both tables in the shape the contract describes', async () => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await managerCookie());
+      .set('Authorization', await managerAuthorization());
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
@@ -106,7 +106,7 @@ describe('GET /api/internal/indicators-under-review', () => {
 
     await request(createTestApp(listUnderReview))
       .get(path)
-      .set('Cookie', await managerCookie());
+      .set('Authorization', await managerAuthorization());
 
     expect(listUnderReview).toHaveBeenCalledWith({ all: true }, undefined);
   });
@@ -118,27 +118,27 @@ describe('GET /api/internal/indicators-under-review', () => {
   });
 
   it.each([
-    ['a publisher', ['publisher']],
-    ['an admin', ['admin']],
+    ['a publisher', ['data-publisher']],
+    ['an admin', ['core-admin']],
     ['a reviewer', ['imrg-reviewer']],
   ])('rejects %s', async (_, roles) => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await testSessionCookie(roles));
+      .set('Authorization', await testAuthorization(roles));
 
     expect(response.status).toBe(403);
   });
 });
 
 describe('GET /api/internal/indicators-to-review', () => {
-  function reviewerCookie() {
-    return testSessionCookie(['imrg-reviewer'], []);
+  function reviewerAuthorization() {
+    return testAuthorization(['imrg-reviewer'], []);
   }
 
   it('answers the list in the shape the contract describes', async () => {
     const response = await request(createTestApp())
       .get(toReviewPath)
-      .set('Cookie', await reviewerCookie());
+      .set('Authorization', await reviewerAuthorization());
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
@@ -152,7 +152,7 @@ describe('GET /api/internal/indicators-to-review', () => {
 
     await request(createTestApp(undefined, listToReview))
       .get(toReviewPath)
-      .set('Cookie', await testSessionCookie(['publisher', 'imrg-reviewer']));
+      .set('Authorization', await testAuthorization(['data-publisher', 'imrg-reviewer']));
 
     expect(listToReview).toHaveBeenCalledWith(TEST_USER_ID, undefined);
   });
@@ -164,27 +164,27 @@ describe('GET /api/internal/indicators-to-review', () => {
   });
 
   it.each([
-    ['a publisher', ['publisher']],
-    ['an admin', ['admin']],
+    ['a publisher', ['data-publisher']],
+    ['an admin', ['core-admin']],
     ['an IMRG manager', ['imrg-manager']],
   ])('rejects %s', async (_, roles) => {
     const response = await request(createTestApp())
       .get(toReviewPath)
-      .set('Cookie', await testSessionCookie(roles));
+      .set('Authorization', await testAuthorization(roles));
 
     expect(response.status).toBe(403);
   });
 });
 
 describe('GET /api/internal/indicators-scheduled', () => {
-  function adminCookie() {
-    return testSessionCookie(['admin'], []);
+  function adminAuthorization() {
+    return testAuthorization(['core-admin'], []);
   }
 
   it('answers the list in the shape the contract describes', async () => {
     const response = await request(createTestApp())
       .get(scheduledPath)
-      .set('Cookie', await adminCookie());
+      .set('Authorization', await adminAuthorization());
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
@@ -198,7 +198,7 @@ describe('GET /api/internal/indicators-scheduled', () => {
 
     await request(createTestApp(undefined, undefined, listScheduled))
       .get(scheduledPath)
-      .set('Cookie', await adminCookie());
+      .set('Authorization', await adminAuthorization());
 
     expect(listScheduled).toHaveBeenCalledWith({ all: true }, undefined);
   });
@@ -210,27 +210,27 @@ describe('GET /api/internal/indicators-scheduled', () => {
   });
 
   it.each([
-    ['a publisher', ['publisher']],
+    ['a publisher', ['data-publisher']],
     ['the IMRG manager', ['imrg-manager']],
     ['a reviewer', ['imrg-reviewer']],
   ])('rejects %s', async (_, roles) => {
     const response = await request(createTestApp())
       .get(scheduledPath)
-      .set('Cookie', await testSessionCookie(roles));
+      .set('Authorization', await testAuthorization(roles));
 
     expect(response.status).toBe(403);
   });
 });
 
 describe('GET /api/internal/updates-awaiting-decision', () => {
-  function adminCookie() {
-    return testSessionCookie(['admin'], []);
+  function adminAuthorization() {
+    return testAuthorization(['core-admin'], []);
   }
 
   it('answers the list in the shape the contract describes', async () => {
     const response = await request(createTestApp())
       .get(awaitingPath)
-      .set('Cookie', await adminCookie());
+      .set('Authorization', await adminAuthorization());
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
@@ -244,7 +244,7 @@ describe('GET /api/internal/updates-awaiting-decision', () => {
 
     await request(createTestApp(undefined, undefined, undefined, listAwaitingDecision))
       .get(awaitingPath)
-      .set('Cookie', await adminCookie());
+      .set('Authorization', await adminAuthorization());
 
     expect(listAwaitingDecision).toHaveBeenCalledWith({ all: true }, undefined);
   });
@@ -256,20 +256,20 @@ describe('GET /api/internal/updates-awaiting-decision', () => {
   });
 
   it.each([
-    ['a publisher', ['publisher']],
+    ['a publisher', ['data-publisher']],
     ['the IMRG manager', ['imrg-manager']],
     ['a reviewer', ['imrg-reviewer']],
   ])('rejects %s', async (_, roles) => {
     const response = await request(createTestApp())
       .get(awaitingPath)
-      .set('Cookie', await testSessionCookie(roles));
+      .set('Authorization', await testAuthorization(roles));
 
     expect(response.status).toBe(403);
   });
 });
 
 describe('the search on each queue', () => {
-  const ALL_ROLES = ['imrg-manager', 'imrg-reviewer', 'admin'];
+  const ALL_ROLES = ['imrg-manager', 'imrg-reviewer', 'core-admin'];
 
   function queues() {
     const lists = {
@@ -297,7 +297,7 @@ describe('the search on each queue', () => {
 
     const response = await request(app)
       .get(`${queuePath}?search=%20life%20expectancy%20`)
-      .set('Cookie', await testSessionCookie(ALL_ROLES, []));
+      .set('Authorization', await testAuthorization(ALL_ROLES, []));
 
     expect(response.status).toBe(200);
     expect(lists[list]).toHaveBeenCalledWith(expect.anything(), 'life expectancy');
@@ -310,7 +310,7 @@ describe('the search on each queue', () => {
 
       const response = await request(app)
         .get(`${queuePath}?search=a&search=b`)
-        .set('Cookie', await testSessionCookie(ALL_ROLES, []));
+        .set('Authorization', await testAuthorization(ALL_ROLES, []));
 
       expect(response.status).toBe(400);
       expect(response.body).toEqual({ error: 'invalid_search' });

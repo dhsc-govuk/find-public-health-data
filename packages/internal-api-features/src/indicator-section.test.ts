@@ -24,8 +24,8 @@ import {
   inTestTeam,
   TEST_USER_ID,
   testActor,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 import { LONG_TEXT_MAX_LENGTH } from './text-contract.ts';
 
@@ -67,7 +67,7 @@ function createTestApp(
   return createRouterTestApp(
     indicatorSectionRouter(
       repositories.indicators,
-      testSessionVerifier,
+      testAuthenticator,
       definitionAndRationaleSection,
       definitionAndRationaleColumns,
     ),
@@ -75,8 +75,8 @@ function createTestApp(
   );
 }
 
-function publisherCookie(roles: readonly string[] = ['publisher']) {
-  return testSessionCookie(roles);
+function publisherAuthorization(roles: readonly string[] = ['data-publisher']) {
+  return testAuthorization(roles);
 }
 
 describe.each(['get', 'put'] as const)('%s on a section', (method) => {
@@ -90,7 +90,7 @@ describe.each(['get', 'put'] as const)('%s on a section', (method) => {
   it('rejects an admin, who may see the indicator but not edit it', async () => {
     const response = await request(createTestApp())
       [method](path)
-      .set('Cookie', await publisherCookie(['admin']))
+      .set('Authorization', await publisherAuthorization(['core-admin']))
       .send(save);
 
     expect(response.status).toBe(403);
@@ -103,7 +103,7 @@ describe.each(['get', 'put'] as const)('%s on a section', (method) => {
 
     const response = await request(createTestApp({ findDraftState, updateDraft }))
       [method]('/api/internal/indicators/108/definition-and-rationale')
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(save);
 
     expect(response.status).toBe(400);
@@ -119,7 +119,7 @@ describe.each(['get', 'put'] as const)('%s on a section', (method) => {
       createTestApp({ findAccess: async () => undefined, updateDraft }),
     )
       [method](path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(save);
 
     expect(response.status).toBe(404);
@@ -135,7 +135,7 @@ describe.each(['get', 'put'] as const)('%s on a section', (method) => {
       }),
     )
       [method](path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(save);
 
     expect(response.status).toBe(404);
@@ -150,7 +150,7 @@ describe.each(['get', 'put'] as const)('%s on a section', (method) => {
       }),
     )
       [method](path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(save);
 
     expect(response.status).toBe(409);
@@ -164,7 +164,7 @@ describe('GET on a section', () => {
 
     const response = await request(createTestApp({ findDraftState }))
       .get(path)
-      .set('Cookie', await publisherCookie());
+      .set('Authorization', await publisherAuthorization());
 
     expect(response.status).toBe(200);
     expect(findDraftState).toHaveBeenCalledWith(id);
@@ -179,7 +179,7 @@ describe('PUT on a section', () => {
 
     const response = await request(createTestApp({ updateDraft, findDraftState }))
       .put(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(save);
 
     expect(response.status).toBe(200);
@@ -204,7 +204,7 @@ describe('PUT on a section', () => {
       createTestApp({ updateDraft, findDraftState: vi.fn().mockResolvedValue(draftState) }),
     )
       .put(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(save);
 
     const versionOf = updateDraft.mock.lastCall?.[5].versionOf;
@@ -223,7 +223,7 @@ describe('PUT on a section', () => {
       }),
     )
       .put(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(save);
 
     expect(response.status).toBe(409);
@@ -240,7 +240,7 @@ describe('PUT on a section', () => {
 
     const response = await request(createTestApp({ updateDraft }))
       .put(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(body);
 
     expect(response.status).toBe(400);
@@ -254,7 +254,7 @@ describe('PUT on a section', () => {
 
     const response = await request(createTestApp({ updateDraft, findById }))
       .put(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send({ answers: { definition: '', rationale: 108 }, version: storedVersion });
 
     expect(response.status).toBe(400);
@@ -274,7 +274,7 @@ describe('PUT on a section', () => {
 
     const response = await request(createTestApp({ updateDraft, findById }))
       .put(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send({ answers: { definition: 'A definition' }, version: storedVersion });
 
     expect(response.status).toBe(400);
@@ -293,7 +293,7 @@ describe('PUT on a section', () => {
 
     const response = await request(createTestApp({ findById }))
       .put(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send({ answers: { definition: '' }, version: storedVersion });
 
     expect(response.status).toBe(400);
@@ -306,7 +306,7 @@ describe('PUT on a section', () => {
 
     const response = await request(createTestApp({ updateDraft, findById }))
       .put(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send({ answers: { definition: '' }, version: storedVersion });
 
     expect(response.status).toBe(409);
@@ -327,7 +327,7 @@ describe('PUT on a section', () => {
       ),
     )
       .put(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(save);
 
     expect(await handlerLogLines(lines)).toEqual([
@@ -357,7 +357,7 @@ describe('PUT on a section', () => {
       ),
     )
       .put(path)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(save);
 
     expect(await handlerLogLines(lines)).toEqual([]);
@@ -390,7 +390,7 @@ describe('PUT on the justifications section', () => {
     const app = createRouterTestApp(
       indicatorSectionRouter(
         repositories.indicators,
-        testSessionVerifier,
+        testAuthenticator,
         justificationsSection,
         justificationsColumns,
       ),
@@ -401,7 +401,7 @@ describe('PUT on the justifications section', () => {
 
     const response = await request(app)
       .put(`/api/internal/indicators/${id}/justifications`)
-      .set('Cookie', await publisherCookie())
+      .set('Authorization', await publisherAuthorization())
       .send(sent);
 
     expect(response.status).toBe(200);

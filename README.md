@@ -84,13 +84,8 @@ else, because every managed Postgres this deploys to requires it. Certificates a
 Node's CA store — so it is not a way to accept an unknown certificate, and no CA bundle has to be
 shipped. Set it only to override the default in a deployed environment.
 
-`SESSION_JWT_SECRET` signs JWT session cookies issued by the authentication backend. The example
-value is for local development only; internal-web and the internal API must each receive a secret of
-at least 32 bytes from the deployment environment, and the same one, since internal-web issues the
-session and the API validates it. `WEB_SESSION_SECRET` signs internal-web's own cookie session.
-internal-web validates the JWT before exposing its subject and roles to route middleware, and
-personalized responses are marked private and non-cacheable. public-web has no sign-in and takes
-neither secret.
+`WEB_SESSION_SECRET` signs internal-web's flash cookie, which carries messages across a redirect.
+The example value is for local development only. public-web has no sign-in and doesn't take it.
 
 public-web sits behind a private beta while it is invite-only. `BETA_ACCESS_INVITEES` lists the
 invited email addresses, and any domains whose every address is invited. Each invitee asks for a
@@ -100,14 +95,17 @@ on with one local invitee, `developer@example.com`. With no email service, as in
 the page shows the link instead of sending it. See
 [`@fphd/beta-access`](packages/beta-access/README.md).
 
-Authentication currently uses fixed fake users. The sign-in form posts to the web backend, which
-creates a one-use authorization code; its callback exchanges that code for an eight-hour JWT cookie.
-Public routes are anonymous apart from the private beta, and the public app has no sign-in. Internal
-routes send a signed-out visitor to a landing page that leads to sign-in, and accept only fake users
-holding one of the internal roles: publisher, IMRG manager, IMRG reviewer or admin. The management
-navigation, the `/manage` routes and the topics API are for admins. The public surface of the
-internal API remains open, but every `/api/internal` route independently validates the JWT and
-applies the permission check it names. Sign-out clears the JWT cookie.
+internal-web signs people in with OpenID Connect, through Microsoft Entra External ID when deployed
+and through the mock OIDC server in [`tools/mock-oidc`](tools/mock-oidc/README.md) locally and in
+CI, which signs in the fake users. `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `API_SCOPES` configure it,
+and `.env.example` points them at the mock. internal-web keeps each session server-side, in Redis
+when deployed (`REDIS_HOST`) or in memory locally, sealed with a key that only the session cookie
+holds. It calls internal-api with the person's access token, and internal-api checks each token's
+issuer (`OIDC_ISSUER`), audience (`API_AUDIENCE`) and signature. Each `/api/internal` route then
+applies the permission check it names, from the app roles and team groups in the token. Public
+routes are anonymous apart from the private beta, and the public app has no sign-in. Internal routes
+send a signed-out visitor to a landing page that leads to sign-in. Sign-out ends the session and
+signs out of the issuer too.
 
 ## Commands
 
@@ -280,7 +278,7 @@ To add real ones:
   (`e2e/tests/internal/sign-in.setup.ts`) signs each internal user in once a run and saves the
   session under `e2e/.auth`, and a spec picks one with
   `test.use({ storageState: PUBLISHER.storageState })` (or `ADMIN`). Only the specs that test
-  signing in, and the access-denied spec, drive the sign-in form.
+  signing in, and the access-denied spec, drive the mock OIDC server's sign-in page.
 
   Every page has a spec with a test that it renders and a separate test that it has no WCAG 2.2 AA
   violations, scanned with axe-core through `expectNoAccessibilityViolations` from

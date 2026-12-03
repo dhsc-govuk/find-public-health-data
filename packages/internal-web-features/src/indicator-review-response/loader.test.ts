@@ -1,3 +1,4 @@
+import { apiRolesOf } from '@fphd/auth';
 import {
   type ApiClient,
   type ApiClientOptions,
@@ -67,7 +68,7 @@ async function run(
   handler: (args: never) => Promise<unknown>,
   api: ApiClient,
   request: Request,
-  roles: readonly string[] = ['imrg-reviewer'],
+  roles: readonly string[] = apiRolesOf(['imrg-reviewer']),
 ) {
   const context = withFlashStorage(await signedInContext(roles, []));
   context.set(apiContext, api);
@@ -126,8 +127,8 @@ describe('the response pages', () => {
   ];
 
   it.each([
-    ['a publisher', ['publisher']],
-    ['an IMRG manager without the reviewer role', ['imrg-manager']],
+    ['a publisher', apiRolesOf(['data-publisher'])],
+    ['an IMRG manager without the reviewer role', apiRolesOf(['imrg-manager'])],
   ])('do not exist for %s', async (_, roles) => {
     for (const [name, handler, request] of pages) {
       const api = createFakeApiClient();
@@ -175,7 +176,7 @@ describe('the response pages', () => {
       loadResponseType,
       reading({ ...inReview, draftReviewers: [], actions: [] }),
       new Request(`https://internal.test${REVIEW}/response-type`),
-      ['publisher', 'imrg-reviewer'],
+      apiRolesOf(['data-publisher', 'imrg-reviewer']),
     );
 
     expect(await redirectWithFlash(response)).toEqual({
@@ -263,7 +264,7 @@ describe('the response pages', () => {
   });
 
   it('show on the date page the rule a refused date breaks', async () => {
-    const context = withFlashStorage(await signedInContext(['imrg-reviewer'], []));
+    const context = withFlashStorage(await signedInContext(apiRolesOf(['imrg-reviewer']), []));
     context.set(apiContext, reading(inReview));
     const request = new Request(
       `https://internal.test${REVIEW}/date?submission=2&reviewedOn=2999-01-01`,
@@ -280,7 +281,7 @@ describe('the response pages', () => {
   });
 
   it('show on the date page why the API refused the date', async () => {
-    const context = withFlashStorage(await signedInContext(['imrg-reviewer'], []));
+    const context = withFlashStorage(await signedInContext(apiRolesOf(['imrg-reviewer']), []));
     context.set(apiContext, reading(inReview));
     const request = new Request(
       `https://internal.test${REVIEW}/date?submission=2&reviewedOn=2026-10-20`,

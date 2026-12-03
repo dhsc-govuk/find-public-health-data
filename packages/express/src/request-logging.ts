@@ -12,9 +12,12 @@ function pathOf(url: string | undefined): string {
   return url?.split('?', 1)[0] ?? '';
 }
 
-/** A `token` query parameter, such as a sign-in link's, would let anyone reading the log use it. */
-function withoutTokens(url: string): string {
-  return url.replace(/([?&]token=)[^&#]*/g, '$1[redacted]');
+/**
+ * Removes query parameters that would let anyone reading the log sign in: a sign-in link's
+ * `token`, and the authorisation `code` that the identity provider sends to the sign-in callback.
+ */
+function withoutSecrets(url: string): string {
+  return url.replace(/([?&](?:token|code)=)[^&#]*/g, '$1[redacted]');
 }
 
 interface ErrorObject {
@@ -73,7 +76,7 @@ export function requestLogging(
       req: (request: StdSerializedResults['req']) => ({
         id: request.id,
         method: request.method,
-        url: withoutTokens(request.url),
+        url: withoutSecrets(request.url),
         // Front Door's reference for the request, the same value its access log records.
         ...optional('azureRef', singleHeader(request.headers['x-azure-ref'])),
         ...(servesWebApps

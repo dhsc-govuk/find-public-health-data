@@ -20,6 +20,11 @@
       "types": "./src/api-context.ts",
       "default": "./dist/api-context.js"
     },
+    "./directory": {
+      "development": "./src/directory.ts",
+      "types": "./src/directory.ts",
+      "default": "./dist/directory.js"
+    },
     "./entry-server": {
       "development": "./src/entry-server.tsx",
       "types": "./src/entry-server.tsx",
@@ -35,15 +40,20 @@
       "types": "./src/flash.ts",
       "default": "./dist/flash.js"
     },
-    "./fake-auth": {
-      "development": "./src/fake-auth.ts",
-      "types": "./src/fake-auth.ts",
-      "default": "./dist/fake-auth.js"
+    "./oidc-auth": {
+      "development": "./src/oidc-auth.ts",
+      "types": "./src/oidc-auth.ts",
+      "default": "./dist/oidc-auth.js"
     },
-    "./fake-auth-react-router": {
-      "development": "./src/fake-auth-react-router-app.ts",
-      "types": "./src/fake-auth-react-router-app.ts",
-      "default": "./dist/fake-auth-react-router-app.js"
+    "./oidc-react-router": {
+      "development": "./src/oidc-react-router-app.ts",
+      "types": "./src/oidc-react-router-app.ts",
+      "default": "./dist/oidc-react-router-app.js"
+    },
+    "./session-store": {
+      "development": "./src/session-store.ts",
+      "types": "./src/session-store.ts",
+      "default": "./dist/session-store.js"
     },
     "./feedback-mailbox-context": {
       "development": "./src/feedback-mailbox-context.ts",
@@ -64,6 +74,11 @@
       "development": "./src/react-router-app.ts",
       "types": "./src/react-router-app.ts",
       "default": "./dist/react-router-app.js"
+    },
+    "./redis-connection": {
+      "development": "./src/redis-connection.ts",
+      "types": "./src/redis-connection.ts",
+      "default": "./dist/redis-connection.js"
     },
     "./request-id-headers": {
       "development": "./src/request-id-headers.ts",
@@ -97,26 +112,32 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@azure/identity": "catalog:",
     "@fphd/auth": "workspace:*",
     "@fphd/config": "workspace:*",
     "@fphd/express": "workspace:*",
     "@fphd/logger": "workspace:*",
     "@react-router/express": "catalog:",
     "@react-router/node": "catalog:",
+    "@redis/entraid": "catalog:",
     "basic-auth": "catalog:",
     "compression": "catalog:",
     "express": "catalog:",
+    "openid-client": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-router": "catalog:"
+    "react-router": "catalog:",
+    "redis": "catalog:"
   },
   "devDependencies": {
+    "@fphd/mock-oidc": "workspace:*",
     "@fphd/ui": "workspace:*",
     "@types/compression": "catalog:",
     "@types/express": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "jose": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

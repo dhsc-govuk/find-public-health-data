@@ -21,14 +21,21 @@ interface HostOptions {
   /** Puts everything but the probes behind HTTP basic auth; off when undefined. */
   basicAuth: BasicAuthCredentials | undefined;
   development: boolean;
+  /** Origins besides this site's that its forms may lead to, as `securityHeaders` describes. */
+  formActions?: readonly string[] | undefined;
   serviceName: string;
 }
 
-function createHost({ basicAuth: credentials, development, serviceName }: HostOptions) {
+function createHost({
+  basicAuth: credentials,
+  development,
+  formActions,
+  serviceName,
+}: HostOptions) {
   const app = createBaseApp({ serviceName });
 
   // After the base, so its JSON probe responses answer without a CSP.
-  app.use(securityHeaders({ development }));
+  app.use(securityHeaders({ development, formActions }));
   // After the base too, so Container Apps can probe without credentials.
   if (credentials !== undefined) app.use(basicAuth(credentials));
   // At the host so static assets compress too; Front Door does not compress.
@@ -49,6 +56,7 @@ function loggerLocals(logger: Logger): RequestHandler {
 interface ProductionHostOptions {
   basicAuth?: BasicAuthCredentials | undefined;
   clientDirectory: string;
+  formActions?: readonly string[] | undefined;
   logger: Logger;
   requestHandler: RequestHandler;
   serviceName: string;
@@ -57,11 +65,12 @@ interface ProductionHostOptions {
 export function createProductionHost({
   basicAuth,
   clientDirectory,
+  formActions,
   logger,
   requestHandler,
   serviceName,
 }: ProductionHostOptions): Express {
-  const app = createHost({ basicAuth, development: false, serviceName });
+  const app = createHost({ basicAuth, development: false, formActions, serviceName });
 
   app.use(
     '/assets',
@@ -93,9 +102,19 @@ function readRequestHandler(serverModule: unknown): RequestHandler {
   return serverModule.app;
 }
 
+/** The server build's own cleanup, such as closing its Redis connection, if it exports one. */
+function readClose(serverModule: unknown): (() => Promise<void>) | undefined {
+  if (typeof serverModule !== 'object' || serverModule === null || !('close' in serverModule)) {
+    return undefined;
+  }
+  const { close } = serverModule;
+  return typeof close === 'function' ? () => Promise.resolve(close()) : undefined;
+}
+
 interface ReactRouterServerOptions extends Omit<StartServerOptions, 'app'> {
   basicAuth?: BasicAuthCredentials | undefined;
   development: boolean;
+  formActions?: readonly string[] | undefined;
   logger: Logger;
   rootDirectory: string;
   /** Names this app in its health responses. */
@@ -105,6 +124,7 @@ interface ReactRouterServerOptions extends Omit<StartServerOptions, 'app'> {
 export async function startReactRouterServer({
   basicAuth,
   development,
+  formActions,
   logger,
   onShutdown,
   rootDirectory,
@@ -115,6 +135,7 @@ export async function startReactRouterServer({
   // The handle that would otherwise keep the process alive after the HTTP server has closed,
   // including on every `tsx watch` restart.
   let closeDevServer: (() => Promise<void>) | undefined;
+  let closeServerModule: (() => Promise<void>) | undefined;
 
   if (development) {
     const vite = await import('vite').then(({ createServer }) =>
@@ -130,7 +151,7 @@ export async function startReactRouterServer({
     // watcher's own ignore list still excludes node_modules.
     vite.watcher.add(join(rootDirectory, '..', '..', 'packages'));
 
-    app = createHost({ basicAuth, development: true, serviceName });
+    app = createHost({ basicAuth, development: true, formActions, serviceName });
     app.use(vite.middlewares);
     // After Vite's handlers, as production sits after the static ones: page requests only.
     app.use(requestLogging(logger));
@@ -139,6 +160,7 @@ export async function startReactRouterServer({
       try {
         const serverModule: unknown = await vite.ssrLoadModule('./server/app.ts');
         const requestHandler = readRequestHandler(serverModule);
+        closeServerModule = readClose(serverModule);
         await requestHandler(request, response, next);
       } catch (error) {
         if (error instanceof Error) vite.ssrFixStacktrace(error);
@@ -150,10 +172,12 @@ export async function startReactRouterServer({
     const buildUrl = pathToFileURL(join(rootDirectory, 'dist/server/index.js')).href;
     const serverModule: unknown = await import(buildUrl);
     const requestHandler = readRequestHandler(serverModule);
+    closeServerModule = readClose(serverModule);
 
     app = createProductionHost({
       basicAuth,
       clientDirectory,
+      formActions,
       logger,
       requestHandler,
       serviceName,
@@ -166,6 +190,7 @@ export async function startReactRouterServer({
     // `finally`, so a Vite close that rejects does not take the caller's cleanup with it.
     onShutdown: async (signal) => {
       try {
+        await closeServerModule?.();
         await closeDevServer?.();
       } finally {
         await onShutdown?.(signal);

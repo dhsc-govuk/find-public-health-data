@@ -1,0 +1,27 @@
+{
+  "name": "@fphd/mock-oidc",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/provider.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env --conditions=development src/server.ts",
+    "start": "tsx --conditions=development src/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fphd/auth": "workspace:*",
+    "express": "catalog:",
+    "jose": "catalog:"
+  },
+  "devDependencies": {
+    "openid-client": "catalog:",
+    "tsx": "catalog:",
+    "@types/express": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from './load-config.ts';
 
 describe('loadConfig', () => {
-  const sessionSecret = 'a-jwt-session-secret-that-is-long-enough';
+  const issuer = 'https://login.example.test/tenant/v2.0';
+  const audience = '00000000-0000-7000-8000-0000000000aa';
   const required = {
     INTERNAL_API_PASSWORD: 'pw',
-    SESSION_JWT_SECRET: sessionSecret,
+    OIDC_ISSUER: issuer,
+    API_AUDIENCE: audience,
     STORAGE_CONTAINER: 'uploads',
   };
   const local = {
@@ -17,6 +19,7 @@ describe('loadConfig', () => {
   const deployed = {
     ...required,
     APP_ENV: 'dev',
+    TEAM_PARENT_GROUPS: '{"01a22cb0-0000-7000-8000-000000000001":"publishing"}',
     STORAGE_ACCOUNT_URL: 'https://fphddev.blob.core.windows.net',
     AZURE_CLIENT_ID: '00000000-0000-0000-0000-000000000000',
   };
@@ -29,7 +32,7 @@ describe('loadConfig', () => {
       revision: 'unknown',
       log: { level: 'debug', pretty: true, requestDetails: false },
       shutdown: { drainDelayMs: 0, gracePeriodMs: 25_000 },
-      session: { secret: sessionSecret, secure: false },
+      identity: { issuer, audience, teamParentGroups: {} },
       db: {
         host: 'localhost',
         port: 5432,
@@ -54,7 +57,9 @@ describe('loadConfig', () => {
       DB_PORT: '5433',
       POSTGRES_DB: 'fphd_prod',
       INTERNAL_API_PASSWORD: 'pw',
-      SESSION_JWT_SECRET: sessionSecret,
+      OIDC_ISSUER: issuer,
+      API_AUDIENCE: audience,
+      TEAM_PARENT_GROUPS: '{"01a22cb0-0000-7000-8000-000000000001":"publishing"}',
       STORAGE_CONTAINER: 'uploads',
       STORAGE_ACCOUNT_URL: 'https://fphdprod.blob.core.windows.net',
       AZURE_CLIENT_ID: '00000000-0000-0000-0000-000000000000',
@@ -67,7 +72,11 @@ describe('loadConfig', () => {
       revision: 'f3c1a0d5e2b4c6d8e0f1a2b3c4d5e6f7a8b9c0d1',
       log: { level: 'warn', pretty: false, requestDetails: false },
       shutdown: { drainDelayMs: 5_000, gracePeriodMs: 25_000 },
-      session: { secret: sessionSecret, secure: true },
+      identity: {
+        issuer,
+        audience,
+        teamParentGroups: { '01a22cb0-0000-7000-8000-000000000001': 'publishing' },
+      },
       db: {
         host: 'db.internal',
         port: 5433,
@@ -93,12 +102,6 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...deployed, APP_ENV: 'production', DB_TLS: '0' }).db.ssl).toBe(false);
   });
 
-  it('secures session cookies everywhere but this machine', () => {
-    expect(loadConfig({ ...local }).session.secure).toBe(false);
-    expect(loadConfig({ ...local, APP_ENV: 'test' }).session.secure).toBe(false);
-    expect(loadConfig({ ...deployed }).session.secure).toBe(true);
-  });
-
   it('allows pretty logging only locally, where it defaults on', () => {
     expect(loadConfig({ ...local }).log.pretty).toBe(true);
     expect(loadConfig({ ...local, LOG_PRETTY: '0' }).log.pretty).toBe(false);
@@ -109,7 +112,7 @@ describe('loadConfig', () => {
 
   it('requires APP_ENV rather than assuming the environment that relaxes TLS', () => {
     expect(() =>
-      loadConfig({ INTERNAL_API_PASSWORD: 'pw', SESSION_JWT_SECRET: sessionSecret }),
+      loadConfig({ INTERNAL_API_PASSWORD: 'pw', OIDC_ISSUER: issuer, API_AUDIENCE: audience }),
     ).toThrow(/APP_ENV/);
   });
 
@@ -119,17 +122,38 @@ describe('loadConfig', () => {
   });
 
   it('refuses the Azurite connection string in a deployed environment', () => {
-    expect(() => loadConfig({ ...local, APP_ENV: 'dev' })).toThrow(/STORAGE_CONNECTION_STRING/);
+    expect(() =>
+      loadConfig({ ...local, APP_ENV: 'dev', TEAM_PARENT_GROUPS: deployed.TEAM_PARENT_GROUPS }),
+    ).toThrow(/STORAGE_CONNECTION_STRING/);
+  });
+
+  it('requires the team parent groups when deployed, with none meaning no one has a team', () => {
+    const { TEAM_PARENT_GROUPS: _, ...withoutParents } = deployed;
+    expect(() => loadConfig(withoutParents)).toThrow(/TEAM_PARENT_GROUPS/);
   });
 
   it('rejects an invalid PORT', () => {
     expect(() => loadConfig({ ...local, PORT: 'abc' })).toThrow(/PORT/);
   });
 
-  it('requires a JWT session secret', () => {
-    expect(() => loadConfig({ APP_ENV: 'local', INTERNAL_API_PASSWORD: 'pw' })).toThrow(
-      /SESSION_JWT_SECRET/,
-    );
+  it('requires the issuer and the audience of the tokens it accepts', () => {
+    const { OIDC_ISSUER: _issuer, ...withoutIssuer } = local;
+    const { API_AUDIENCE: _audience, ...withoutAudience } = local;
+
+    expect(() => loadConfig(withoutIssuer)).toThrow(/OIDC_ISSUER/);
+    expect(() => loadConfig(withoutAudience)).toThrow(/API_AUDIENCE/);
+  });
+
+  it('refuses team parent groups that are not a JSON object of group ids and team types', () => {
+    for (const value of [
+      'not json',
+      '{"not-a-uuid":"publishing"}',
+      '{"01a22cb0-0000-7000-8000-000000000001":"other"}',
+    ]) {
+      expect(() => loadConfig({ ...local, TEAM_PARENT_GROUPS: value }), value).toThrow(
+        /TEAM_PARENT_GROUPS/,
+      );
+    }
   });
 
   it('signs in to the database with the same managed identity as storage under DB_AUTH=entra', () => {

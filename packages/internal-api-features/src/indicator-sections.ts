@@ -1,4 +1,4 @@
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import type { RequestAuthenticator } from '@fphd/api-server';
 import { Router } from 'express';
 
 import {
@@ -62,7 +62,7 @@ export function indicatorSectionsRouter(
     InternalRepositories,
     'indicators' | 'ciMethods' | 'tags' | 'dataProviders' | 'valueTypesAndUnits'
   >,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
   now: () => Date = () => new Date(),
 ): Router {
   return Router().use(

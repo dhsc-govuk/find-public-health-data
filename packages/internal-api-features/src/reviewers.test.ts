@@ -11,8 +11,8 @@ import {
   createRouterTestApp,
   type FakeInternalRepositoryOverrides,
   TEST_TEAM_ID,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 
 const ID = '00000000-0000-7000-8000-000000000001';
@@ -55,12 +55,12 @@ function createTestApp(
   const repositories = createFakeInternalRepositories({ reviewers: overrides });
 
   return createRouterTestApp(
-    internalReviewersRouter(repositories.reviewers, indicators, testSessionVerifier),
+    internalReviewersRouter(repositories.reviewers, indicators, testAuthenticator),
   );
 }
 
-function managerCookie() {
-  return testSessionCookie(['imrg-manager'], []);
+function managerAuthorization() {
+  return testAuthorization(['imrg-manager'], []);
 }
 
 describe('GET /api/internal/indicators/:id/reviewer-options', () => {
@@ -69,7 +69,7 @@ describe('GET /api/internal/indicators/:id/reviewer-options', () => {
 
     const response = await request(createTestApp({ listOptions }))
       .get(path)
-      .set('Cookie', await managerCookie());
+      .set('Authorization', await managerAuthorization());
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ reviewers });
@@ -84,12 +84,12 @@ describe('GET /api/internal/indicators/:id/reviewer-options', () => {
   });
 
   it.each([
-    ['a publisher', ['publisher']],
-    ['an admin', ['admin']],
+    ['a publisher', ['data-publisher']],
+    ['an admin', ['core-admin']],
   ])('rejects %s', async (_, roles) => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await testSessionCookie(roles));
+      .set('Authorization', await testAuthorization(roles));
 
     expect(response.status).toBe(403);
   });
@@ -97,7 +97,7 @@ describe('GET /api/internal/indicators/:id/reviewer-options', () => {
   it('answers a reviewer, who may not see the indicator, as not found', async () => {
     const response = await request(createTestApp())
       .get(path)
-      .set('Cookie', await testSessionCookie(['imrg-reviewer']));
+      .set('Authorization', await testAuthorization(['imrg-reviewer']));
 
     expect(response.status).toBe(404);
   });
@@ -105,7 +105,7 @@ describe('GET /api/internal/indicators/:id/reviewer-options', () => {
   it('answers 400 for an id that is not one', async () => {
     const response = await request(createTestApp())
       .get('/api/internal/indicators/not-an-id/reviewer-options')
-      .set('Cookie', await managerCookie());
+      .set('Authorization', await managerAuthorization());
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: 'invalid_id' });
@@ -118,7 +118,7 @@ describe('GET /api/internal/indicators/:id/reviewer-options', () => {
       createTestApp({ listOptions }, { findAccess: async () => undefined }),
     )
       .get(path)
-      .set('Cookie', await managerCookie());
+      .set('Authorization', await managerAuthorization());
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'not_found' });

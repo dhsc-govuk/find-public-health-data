@@ -64,6 +64,20 @@ describe('requestLogging', () => {
     });
   });
 
+  it('redacts the authorisation code sent to the sign-in callback', async () => {
+    const { app, lines } = createApp();
+
+    await request(app).get(
+      '/auth/callback?code=1.secret-code&state=abc&iss=https%3A%2F%2Fexample.com',
+    );
+    await settled(lines);
+
+    expect(JSON.stringify(lines[0])).not.toContain('secret');
+    expect(lines[0]?.req).toMatchObject({
+      url: '/auth/callback?code=[redacted]&state=abc&iss=https%3A%2F%2Fexample.com',
+    });
+  });
+
   it('gives every request its own id', async () => {
     const { app, lines } = createApp();
 

@@ -1,5 +1,4 @@
-import { requireApiActor, requireJwtSession } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { type RequestAuthenticator, requireApiActor, requireUser } from '@fphd/api-server';
 import { canManage } from '@fphd/auth/permissions';
 import type { Topic } from '@fphd/db';
 import { Router } from 'express';
@@ -43,10 +42,10 @@ function toDetail(topic: Topic): TopicAdminDetail {
  */
 export function internalTopicsRouter(
   topics: InternalTopicRepository,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
 ): Router {
   const router = Router();
-  const requireManager = requireJwtSession(session, canManage);
+  const requireManager = requireUser(session, canManage);
 
   router.get('/api/internal/topics', requireManager, async (_request, response) => {
     response.status(200).json((await topics.list()).map(toSummary));

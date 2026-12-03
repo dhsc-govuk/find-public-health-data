@@ -1,4 +1,4 @@
-import type { Role } from './roles.ts';
+import type { ApiRole } from './roles.ts';
 
 /** Who is asking, as a verified session states it. */
 export interface SessionUser {
@@ -9,7 +9,8 @@ export interface SessionUser {
 
 /** What the checks need to know about an indicator. */
 export interface IndicatorAccess {
-  readonly teamId: string;
+  /** The team that owns it, or null when no team does. */
+  readonly teamId: string | null;
   /** The IMRG reviewers assigned to its draft's latest submission. */
   readonly reviewerIds: readonly string[];
 }
@@ -22,25 +23,23 @@ export type IndicatorListScope =
   | { readonly all: true; readonly exceptTeamIds?: readonly string[] }
   | { readonly all: false; readonly teamIds: readonly string[] };
 
-const INTERNAL_ROLES: readonly Role[] = ['publisher', 'imrg-manager', 'imrg-reviewer', 'admin'];
-
-function holds(user: Pick<SessionUser, 'roles'>, role: Role): boolean {
+function holds(user: Pick<SessionUser, 'roles'>, role: ApiRole): boolean {
   return user.roles.includes(role);
 }
 
-/** Whether the user may use the internal service at all: they hold one of its four roles. */
+/** Whether the user may use the internal service in this environment at all. */
 export function canUseInternalService(user: Pick<SessionUser, 'roles'>): boolean {
-  return INTERNAL_ROLES.some((role) => holds(user, role));
+  return holds(user, 'Access');
 }
 
 /** Whether the user may open the indicator list; `canSeeIndicator` decides which ones it shows. */
 export function canListIndicators(user: SessionUser): boolean {
-  return INTERNAL_ROLES.some((role) => holds(user, role));
+  return holds(user, 'Access');
 }
 
 /** The teams a new indicator may join: its creator's, who chooses one when there are several. */
 export function teamsForNewIndicator(user: SessionUser): readonly string[] {
-  return holds(user, 'publisher') ? user.teams : [];
+  return holds(user, 'Indicator.Create') ? user.teams : [];
 }
 
 export function canCreateIndicator(user: SessionUser): boolean {
@@ -53,14 +52,21 @@ export function canCreateIndicatorInTeam(user: SessionUser, teamId: string): boo
 
 /** Whether the user edits indicators at all; `canEditIndicator` decides which ones. */
 export function canEditIndicators(user: SessionUser): boolean {
-  return holds(user, 'publisher');
+  return holds(user, 'Indicator.Edit') || holds(user, 'Indicator.Edit.All');
 }
 
+/**
+ * Whether the user may edit the indicator: a member of the team that owns it, or anyone who may
+ * edit every indicator. An indicator with no team has no members, so only the latter.
+ */
 export function canEditIndicator(
   user: SessionUser,
   { teamId }: Pick<IndicatorAccess, 'teamId'>,
 ): boolean {
-  return canEditIndicators(user) && user.teams.includes(teamId);
+  return (
+    holds(user, 'Indicator.Edit.All') ||
+    (holds(user, 'Indicator.Edit') && teamId !== null && user.teams.includes(teamId))
+  );
 }
 
 /** Whether the user may submit the indicator's draft for approval. The editors, for now. */
@@ -92,7 +98,7 @@ export function canDiscardDraft(
 
 /** Whether the user may be assigned indicators to review; `canReviewIndicator` decides which. */
 export function canReviewIndicators(user: Pick<SessionUser, 'roles'>): boolean {
-  return holds(user, 'imrg-reviewer');
+  return holds(user, 'Indicator.Review');
 }
 
 export function canReviewIndicator(
@@ -121,15 +127,21 @@ export function canWriteReviewerNotes(
   return canReviewIndicator(user, indicator);
 }
 
+/** Whether the user sees everything about every indicator, whoever owns it. */
+function readsEveryIndicator(user: SessionUser): boolean {
+  return holds(user, 'Indicator.Read.All');
+}
+
 /**
- * Whether the user may read every reviewer's notes on the indicator: its assigned reviewers, the
- * IMRG manager and admins. Never a publisher, for whom they are not written.
+ * Whether the user may read every reviewer's notes on the indicator: its assigned reviewers, and
+ * anyone who sees everything about every indicator. Never an editor, for whom they are not
+ * written.
  */
 export function canReadReviewerNotes(
   user: SessionUser,
   indicator: Pick<IndicatorAccess, 'reviewerIds'>,
 ): boolean {
-  return holds(user, 'imrg-manager') || holds(user, 'admin') || canReviewIndicator(user, indicator);
+  return readsEveryIndicator(user) || canReviewIndicator(user, indicator);
 }
 
 /**
@@ -139,8 +151,7 @@ export function canReadReviewerNotes(
  */
 export function canSeeNotesForReviewers(user: SessionUser, indicator: IndicatorAccess): boolean {
   return (
-    holds(user, 'imrg-manager') ||
-    holds(user, 'admin') ||
+    readsEveryIndicator(user) ||
     canEditIndicator(user, indicator) ||
     canReviewIndicator(user, indicator)
   );
@@ -153,65 +164,81 @@ export function canSeeNotesForReviewers(user: SessionUser, indicator: IndicatorA
  */
 export function canSeeIndicatorHistory(user: SessionUser, indicator: IndicatorAccess): boolean {
   return (
-    holds(user, 'admin') ||
-    holds(user, 'imrg-manager') ||
+    readsEveryIndicator(user) ||
     canEditIndicator(user, indicator) ||
     canReviewIndicator(user, indicator)
   );
 }
 
 /**
- * Whether the user works on the indicator: an admin, an IMRG manager, one of its editors or one
- * of its assigned reviewers. Only they may open anything of the indicator's beyond its overview
- * and its metadata-only preview, and the API answers anyone else as if it did not exist.
+ * Whether the user works on the indicator: anyone who sees every indicator in full, one of its
+ * editors or one of its assigned reviewers. Only they may open anything of the indicator's beyond
+ * its overview and its metadata-only preview, and the API answers anyone else as if it did not
+ * exist.
  */
 export function canWorkOnIndicator(user: SessionUser, indicator: IndicatorAccess): boolean {
   return (
-    holds(user, 'admin') ||
-    holds(user, 'imrg-manager') ||
+    readsEveryIndicator(user) ||
     canEditIndicator(user, indicator) ||
     canReviewIndicator(user, indicator)
   );
 }
 
 /**
- * Whether the user may see the indicator's overview and preview. A publisher sees every team's
- * indicators, read only, and the preview shows them only the metadata of one they don't work on.
+ * Whether the user may see the indicator's overview and preview: anyone who sees every
+ * indicator's overview, read only, and anyone who works on it. The preview shows only the
+ * metadata of one they don't work on.
  */
 export function canSeeIndicator(user: SessionUser, indicator: IndicatorAccess): boolean {
-  return canEditIndicators(user) || canWorkOnIndicator(user, indicator);
+  return holds(user, 'Indicator.ReadOverview.All') || canWorkOnIndicator(user, indicator);
 }
 
 export function canAssignReviewers(user: SessionUser): boolean {
-  return holds(user, 'imrg-manager');
+  return holds(user, 'Indicator.AssignReviewers');
 }
 
 /** Whether the user may confirm an approved indicator's publication date, and change it after. */
 export function canSchedulePublication(user: SessionUser): boolean {
-  return holds(user, 'admin');
+  return holds(user, 'Indicator.ApproveDate');
+}
+
+/** Whether the user may decide if a submitted update shows in the indicator's public history. */
+export function canSetUpdateVisibility(user: SessionUser): boolean {
+  return holds(user, 'Indicator.SetUpdateVisibility');
+}
+
+/** Whether the user may decide if a submitted update needs IMRG's review before publishing. */
+export function canSetReviewRequirement(user: SessionUser): boolean {
+  return holds(user, 'Indicator.SetReviewRequirement');
 }
 
 /**
  * Whether the user may decide what happens to a submitted update to a live indicator: send it to
- * IMRG, send it back for revisions, or approve it for publishing. The core team decides, and
- * holds the admin role.
+ * IMRG, send it back for revisions, or approve it for publishing. The one decision covers both
+ * of the document's permissions, so it needs both, until the page offers them apart.
  */
 export function canDecideUpdates(user: SessionUser): boolean {
-  return holds(user, 'admin');
+  return canSetUpdateVisibility(user) && canSetReviewRequirement(user);
 }
 
 /** Whether the user may manage the service's shared content, such as its topics. */
 export function canManage(user: SessionUser): boolean {
-  return holds(user, 'admin');
+  return holds(user, 'Topic.Edit');
 }
 
 export function canMoveIndicatorBetweenTeams(user: SessionUser): boolean {
-  return holds(user, 'admin');
+  return holds(user, 'Indicator.MoveTeam');
 }
 
-/** Whether the user browses every indicator from the dashboard, whatever other roles they hold. */
+/**
+ * Whether the user browses every indicator from the dashboard in one list, whatever other roles
+ * they hold: the core team. It checks `Team.Read.All`, which only they hold, rather than
+ * `Indicator.Read.All`, which IMRG managers hold too and would give them the list as well. It's a
+ * stand-in, which keeps today's dashboards until it's decided who should see every indicator in one
+ * list.
+ */
 export function canBrowseAllIndicators(user: SessionUser): boolean {
-  return holds(user, 'admin');
+  return holds(user, 'Team.Read.All');
 }
 
 /**
@@ -223,7 +250,7 @@ export function canBrowseOtherTeamsIndicators(user: SessionUser): boolean {
 }
 
 export function canSeeTeamsAndUsers(user: SessionUser): boolean {
-  return holds(user, 'admin');
+  return holds(user, 'Team.Read.All');
 }
 
 /**
@@ -231,7 +258,7 @@ export function canSeeTeamsAndUsers(user: SessionUser): boolean {
  * assigned to review an indicator adds nothing to the scope.
  */
 export function indicatorListScope(user: SessionUser): IndicatorListScope {
-  if (holds(user, 'admin') || holds(user, 'imrg-manager') || canEditIndicators(user)) {
+  if (holds(user, 'Indicator.ReadOverview.All') || readsEveryIndicator(user)) {
     return { all: true };
   }
 
@@ -240,7 +267,7 @@ export function indicatorListScope(user: SessionUser): IndicatorListScope {
 
 /** The teams the user publishes for. */
 function publishingTeams(user: SessionUser): readonly string[] {
-  return canEditIndicators(user) ? user.teams : [];
+  return holds(user, 'Indicator.Edit') ? user.teams : [];
 }
 
 /** The indicators of the teams the user publishes for, however many more they may see. */

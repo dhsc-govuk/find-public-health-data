@@ -1,5 +1,4 @@
-import { requireApiActor } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { type RequestAuthenticator, requireApiActor } from '@fphd/api-server';
 import { Router } from 'express';
 
 import {
@@ -19,7 +18,7 @@ import type { InternalIndicatorRepository } from './repositories.ts';
  */
 export function indicatorSchedulingRouter(
   indicators: Pick<InternalIndicatorRepository, 'findAccess' | 'schedule'>,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
   now: () => Date = () => new Date(),
 ): Router {
   const router = Router();

@@ -7,8 +7,8 @@ import {
   createFakeInternalRepositories,
   type FakeInternalRepositoryOverrides,
   TEST_USER_ID,
-  testSessionCookie,
-  testSessionVerifier,
+  testAuthenticator,
+  testAuthorization,
 } from './testing.ts';
 import type { TopicRow } from './topic-repository.ts';
 import { internalTopicsRouter } from './topics.ts';
@@ -35,13 +35,13 @@ function createTestApp(overrides: FakeInternalRepositoryOverrides['topics'] = {}
   const app = express();
 
   app.use(express.json());
-  app.use(internalTopicsRouter(repositories.topics, testSessionVerifier));
+  app.use(internalTopicsRouter(repositories.topics, testAuthenticator));
 
   return app;
 }
 
-function adminCookie(roles: readonly string[] = ['publisher', 'admin']) {
-  return testSessionCookie(roles);
+function adminAuthorization(roles: readonly string[] = ['data-publisher', 'core-admin']) {
+  return testAuthorization(roles);
 }
 
 describe('the internal topics surface', () => {
@@ -63,7 +63,7 @@ describe('the internal topics surface', () => {
   it.each(paths)('rejects a signed-in non-admin %s %s', async (method, path) => {
     const response = await request(createTestApp())
       [method](path)
-      .set('Cookie', await adminCookie(['publisher']));
+      .set('Authorization', await adminAuthorization(['data-publisher']));
 
     expect(response.status).toBe(403);
     expect(response.body).toEqual({ error: 'forbidden' });
@@ -74,7 +74,7 @@ describe('GET /api/internal/topics', () => {
   it('lists topics with their ids, as ISO timestamps', async () => {
     const response = await request(createTestApp({ list: async () => [topic] }))
       .get('/api/internal/topics')
-      .set('Cookie', await adminCookie());
+      .set('Authorization', await adminAuthorization());
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([
@@ -93,7 +93,7 @@ describe('POST /api/internal/topics', () => {
   async function post(app: Express, body: unknown) {
     return request(app)
       .post('/api/internal/topics')
-      .set('Cookie', await adminCookie())
+      .set('Authorization', await adminAuthorization())
       .send(body as object);
   }
 
@@ -187,7 +187,7 @@ describe('GET /api/internal/topics/:id', () => {
 
     const response = await request(app)
       .get(`/api/internal/topics/${topic.id}`)
-      .set('Cookie', await adminCookie());
+      .set('Authorization', await adminAuthorization());
 
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
@@ -205,7 +205,7 @@ describe('GET /api/internal/topics/:id', () => {
     });
     const response = await request(app)
       .get('/api/internal/topics/00000000-0000-7000-8000-0000000000ff')
-      .set('Cookie', await adminCookie());
+      .set('Authorization', await adminAuthorization());
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'not_found' });
@@ -214,7 +214,7 @@ describe('GET /api/internal/topics/:id', () => {
   it('refuses a malformed id rather than handing it to the database', async () => {
     const response = await request(createTestApp())
       .get('/api/internal/topics/not-a-uuid')
-      .set('Cookie', await adminCookie());
+      .set('Authorization', await adminAuthorization());
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: 'invalid_id' });
@@ -225,7 +225,7 @@ describe('PUT /api/internal/topics/:id', () => {
   async function put(app: Express, body: object, id: string = topic.id) {
     return request(app)
       .put(`/api/internal/topics/${id}`)
-      .set('Cookie', await adminCookie())
+      .set('Authorization', await adminAuthorization())
       .send({ version: topicVersion, ...body });
   }
 
@@ -375,7 +375,7 @@ describe('DELETE /api/internal/topics/:id', () => {
   async function del(app: Express, id: string = topic.id) {
     return request(app)
       .delete(`/api/internal/topics/${id}`)
-      .set('Cookie', await adminCookie());
+      .set('Authorization', await adminAuthorization());
   }
 
   it('deletes the topic as the signed-in user', async () => {
@@ -389,7 +389,7 @@ describe('DELETE /api/internal/topics/:id', () => {
 
     await request(app)
       .delete(`/api/internal/topics/${topic.id}`)
-      .set('Cookie', await adminCookie());
+      .set('Authorization', await adminAuthorization());
 
     expect(writer).toEqual({ userId: TEST_USER_ID, requestId: null });
   });

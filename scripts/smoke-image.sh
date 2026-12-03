@@ -29,9 +29,10 @@ fail() {
   exit 1
 }
 
-# The union of every app's required config, bar the session secrets; each app ignores the keys it
-# does not read. DB_HOST points at nothing: an API logs the unreachable database and carries on
-# serving, and a service container would add a minute per image for nothing this test checks.
+# The union of every app's required config, bar the internal apps' sign-in settings; each app
+# ignores the keys it does not read. DB_HOST points at nothing: an API logs the unreachable
+# database and carries on serving, and a service container would add a minute per image for
+# nothing this test checks.
 env_args=(
   -e APP_ENV=dev
   -e DB_HOST=127.0.0.1
@@ -46,17 +47,58 @@ env_args=(
   -e AZURE_CLIENT_ID=00000000-0000-0000-0000-000000000000
 )
 
-# Only the apps that sign or verify a session get its secrets, so public-web shows it starts
-# without them.
+# The internal apps read their OIDC issuer's discovery document before they listen. A container
+# from the same image serves a stand-in one, on a network of its own, since the apps fetch nothing
+# else from the issuer at start-up. internal-web runs as APP_ENV=test, where it keeps sessions in
+# memory, because deployed it connects to Redis first.
+issuer_cid=''
+network=''
+cleanup() {
+  if [ -n "${issuer_cid}" ]; then docker rm -f "${issuer_cid}" > /dev/null; fi
+  if [ -n "${network}" ]; then docker network rm "${network}" > /dev/null; fi
+}
+trap cleanup EXIT
+
 case "${app}" in
-  internal-api) env_args+=(-e SESSION_JWT_SECRET=smoke-test-only-jwt-secret-at-least-32-bytes) ;;
-  internal-web)
+  internal-api | internal-web)
+    network="smoke-${app}-$$"
+    docker network create "${network}" > /dev/null
+    issuer_cid=$(docker run -d --network "${network}" --network-alias issuer --entrypoint node \
+      "${image}" -e "
+        const issuer = 'http://issuer:8080';
+        const document = JSON.stringify({
+          issuer,
+          authorization_endpoint: issuer + '/authorize',
+          token_endpoint: issuer + '/token',
+          jwks_uri: issuer + '/jwks',
+          response_types_supported: ['code'],
+          subject_types_supported: ['public'],
+          id_token_signing_alg_values_supported: ['RS256'],
+        });
+        require('node:http')
+          .createServer((request, response) => {
+            response.setHeader('Content-Type', 'application/json');
+            response.end(document);
+          })
+          .listen(8080);
+      ")
     env_args+=(
-      -e SESSION_JWT_SECRET=smoke-test-only-jwt-secret-at-least-32-bytes
-      -e WEB_SESSION_SECRET=smoke-test-only-web-secret-at-least-32-bytes
+      --network "${network}"
+      -e OIDC_ISSUER=http://issuer:8080
+      -e API_AUDIENCE=smoke-test-only
+      -e 'TEAM_PARENT_GROUPS={"01a22cc1-0000-7000-8000-000000000000":"publishing"}'
     )
     ;;
 esac
+if [ "${app}" = 'internal-web' ]; then
+  env_args+=(
+    -e APP_ENV=test
+    -e OIDC_CLIENT_ID=smoke-test-only
+    -e API_SCOPES=access_as_user
+    -e DIRECTORY=fake
+    -e WEB_SESSION_SECRET=smoke-test-only-web-secret-at-least-32-bytes
+  )
+fi
 
 if [ "${app}" = 'operations' ]; then
   # With no arguments the CLI prints its usage and exits 2, which means config.ts and every module

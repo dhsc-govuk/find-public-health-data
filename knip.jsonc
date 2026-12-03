@@ -6,6 +6,8 @@
   "ignoreUnresolved": ["^\\./\\+types/"],
   // corepack is installed by scripts/install-corepack.sh at the catalog's version.
   "ignoreDependencies": ["corepack"],
+  // client-auth.test.ts makes a throwaway certificate with the system's openssl.
+  "ignoreBinaries": ["openssl"],
   "workspaces": {
     "apps/*-web": {
       "entry": ["server/app.ts"],

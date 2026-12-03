@@ -1,27 +1,24 @@
 # @fphd/auth
 
-The session model shared by internal-web, the API apps and `@fphd/web-server`: which audience a
-session is for (internal-web is the only app with sign-in), the roles and teams, the fake users
-local sign-in offers, the JWT cookie that carries a session from a web app to its API, and the
-permission checks over it.
+The identity model shared by internal-web, the API apps and `@fphd/web-server`: which audience a
+session is for (internal-web is the only app with sign-in), the Entra app roles and role groups, the
+teams, the fake users the mock OIDC server signs in, reading an Entra access token's claims, and the
+permission checks over them.
 
 Built package.
 
-| Entry              | Purpose                                                                                                                                     |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.`                | `AppAudience`, `sessionCookieName`, `ROLES`, `TEAMS`, the fake user list, `normalizeReturnTo`                                               |
-| `./permissions`    | The `can*` checks each role decision goes through, and `indicatorListScope`, the list filter `canSeeIndicator` implies                      |
-| `./jwt-session`    | `createJwtSessionService` issues and verifies the session JWT; `createJwtSessionVerifier` narrows it to the verify-only shape the APIs need |
-| `./cookies`        | `readCookie`, the one cookie parser both sides use                                                                                          |
-| `./session-errors` | `InvalidJwtSessionError`, thrown by verification and mapped to a cleared cookie by callers                                                  |
+| Entry           | Purpose                                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `.`             | `AppAudience`, `API_ROLES`, `WEB_ROLES`, `ROLE_GROUPS` and which roles each holds, `TEAMS`, the fake user list, `normalizeReturnTo` |
+| `./permissions` | The `can*` checks each role decision goes through, and `indicatorListScope`, the list filter `canSeeIndicator` implies              |
+| `./claims`      | `identityFromClaims`, the only code that knows Entra's claim names, which turns a verified access token into an identity            |
+| `./cookies`     | `readCookie`, the one cookie parser both sides use                                                                                  |
 
-Sessions are stateless: nothing is stored server-side, so a session ends when its cookie expires or
-is cleared.
-
-The session carries the user's `app_user` id as its subject, their roles, and the ids of their
-teams. A fake user's roles and teams are fixed here, keyed by the user's id; the ids match the
-`app_user` and `team` rows the migrations in `@fphd/db-operations` insert, which a test there
-checks.
+Entra decides a person's roles, through the role groups they're in, and their teams, through the
+groups nested in a role group. The role tables here say which roles each role group holds, as
+`identity/` in the infra repo assigns them, so that the fake users and the mock OIDC server hand out
+the same roles locally. A fake user's ids match the `app_user` and `team` rows the migrations in
+`@fphd/db-operations` insert.
 
 Every decision about what a role may do goes through a `can*` function in `./permissions`, in the
 APIs and the web apps alike, so no guard, route, loader, repository or page tests a role itself. The

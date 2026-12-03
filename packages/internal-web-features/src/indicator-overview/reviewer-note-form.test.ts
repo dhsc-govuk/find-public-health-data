@@ -1,3 +1,4 @@
+import { apiRolesOf } from '@fphd/auth';
 import { apiContext } from '@fphd/web-server/api-context';
 import {
   createFakeApiClient,
@@ -32,7 +33,7 @@ function post(fields: Record<string, string>): Request {
 async function save(
   api: FakeApiClient,
   request: Request,
-  roles: readonly string[] = ['imrg-reviewer'],
+  roles: readonly string[] = apiRolesOf(['imrg-reviewer']),
 ) {
   const context = withFlashStorage(await signedInContext(roles));
   context.set(apiContext, api);
@@ -158,12 +159,14 @@ describe('saveReviewerNote', () => {
     expect(response).toBe(forbidden);
   });
 
-  it.each([['publisher'], ['imrg-manager'], ['admin']])(
+  it.each(['data-publisher', 'imrg-manager', 'core-admin'] as const)(
     'answers 404 to a %s without the reviewer role',
-    async (role) => {
-      const { response } = await save(createFakeApiClient(), post({ reviewerNote: 'Mine' }), [
-        role,
-      ]);
+    async (group) => {
+      const { response } = await save(
+        createFakeApiClient(),
+        post({ reviewerNote: 'Mine' }),
+        apiRolesOf([group]),
+      );
 
       expect(response.status).toBe(404);
     },

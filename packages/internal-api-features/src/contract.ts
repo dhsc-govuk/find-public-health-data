@@ -580,4 +580,5 @@ export * from './notes-for-reviewers-contract.ts';
 export * from './review-response-contract.ts';
 export * from './reviewer-notes-contract.ts';
 export * from './revision-response-contract.ts';
+export * from './sign-ins-contract.ts';
 export * from './update-decision-contract.ts';

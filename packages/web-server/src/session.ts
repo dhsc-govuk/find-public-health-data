@@ -1,5 +1,3 @@
-import type { JwtSessionClaims, JwtSessionVerifier } from '@fphd/auth/jwt-session';
-import { InvalidJwtSessionError } from '@fphd/auth/session-errors';
 import {
   createContext,
   type MiddlewareFunction,
@@ -8,14 +6,14 @@ import {
   redirect,
 } from 'react-router';
 
+import type { WebSessionUser } from './oidc-auth.ts';
 import { pagePath } from './page-url.ts';
 
 type SessionContextReader = {
   get<T>(context: RouterContext<T>): T;
 };
 
-const sessionServiceContext = createContext<JwtSessionVerifier>();
-const requestSessionContext = createContext<JwtSessionClaims | undefined>();
+const requestSessionContext = createContext<WebSessionUser | undefined>();
 
 /** Sends a visitor without a session to sign in, and one `allows` refuses to `forbiddenPath`. */
 export function createRequireSessionMiddleware({
@@ -23,7 +21,7 @@ export function createRequireSessionMiddleware({
   forbiddenPath,
   signInPath,
 }: {
-  allows: (session: JwtSessionClaims) => boolean;
+  allows: (session: WebSessionUser) => boolean;
   forbiddenPath: string;
   signInPath: string;
 }): MiddlewareFunction<Response> {
@@ -43,45 +41,14 @@ export function createRequireSessionMiddleware({
   };
 }
 
-export const sessionMiddleware: MiddlewareFunction<Response> = async (
-  { context, request },
-  next,
-) => {
-  const service = context.get(sessionServiceContext);
-  const token = service.readToken(request.headers.get('Cookie'));
-  let invalidToken = false;
-  let session: JwtSessionClaims | undefined;
-
-  if (token !== undefined) {
-    try {
-      session = await service.verifyToken(token);
-    } catch (error) {
-      if (!(error instanceof InvalidJwtSessionError)) throw error;
-      invalidToken = true;
-    }
-  }
-
-  context.set(requestSessionContext, session);
-  try {
-    const response = await next();
-
-    if (invalidToken) response.headers.append('Set-Cookie', service.clearCookieHeader());
-
-    return response;
-  } catch (error) {
-    if (invalidToken && error instanceof Response) {
-      error.headers.append('Set-Cookie', service.clearCookieHeader());
-    }
-    throw error;
-  }
-};
-
-export function getSession(context: SessionContextReader): JwtSessionClaims | undefined {
+/** The signed-in person, as the Express host found them for this request. */
+export function getSession(context: SessionContextReader): WebSessionUser | undefined {
   return context.get(requestSessionContext);
 }
 
-export function createSessionContext(service: JwtSessionVerifier): RouterContextProvider {
+/** A loader's context holding the signed-in person, or nobody. */
+export function createSessionContext(user: WebSessionUser | undefined): RouterContextProvider {
   const context = new RouterContextProvider();
-  context.set(sessionServiceContext, service);
+  context.set(requestSessionContext, user);
   return context;
 }

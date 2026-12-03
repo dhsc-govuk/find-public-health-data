@@ -1,5 +1,4 @@
-import { requireApiActor } from '@fphd/api-server';
-import type { JwtSessionVerifier } from '@fphd/auth/jwt-session';
+import { type RequestAuthenticator, requireApiActor } from '@fphd/api-server';
 import { canEditIndicator } from '@fphd/auth/permissions';
 import { Router } from 'express';
 
@@ -22,7 +21,7 @@ import type { InternalDataUploadRepository } from './repositories.ts';
 export function dataTableCheckRouter(
   dataUploads: InternalDataUploadRepository,
   indicators: IndicatorAccessReader,
-  session: JwtSessionVerifier,
+  session: RequestAuthenticator,
 ): Router {
   const router = Router();
   const requireEditor = requireIndicatorAccess(session, indicators, canEditIndicator);

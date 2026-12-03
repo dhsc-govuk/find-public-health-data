@@ -4,6 +4,7 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { createGunzip } from 'node:zlib';
 
+import { fakeUsers } from '@fphd/auth';
 import { DEV_CLASS_APP_ENVS, isDevClassEnv } from '@fphd/config';
 import { createDbFromTransaction, schema } from '@fphd/db';
 import { READ_MODEL_TABLES } from '@fphd/internal-read-models';
@@ -213,7 +214,7 @@ export interface SeedSummary {
  */
 export async function seedDummyTables(
   tx: postgres.TransactionSql,
-  directory = seedDir,
+  { directory = seedDir, oidcIssuer }: { directory?: string; oidcIssuer?: string | undefined } = {},
 ): Promise<SeedSummary> {
   // Read before any database work, so a bad file fails while the transaction has done nothing.
   const relationshipFile = readDummyRelationships();
@@ -234,11 +235,22 @@ export async function seedDummyTables(
     WHERE i.short_id = 93995 AND a.code = 'E92000001'
   `;
   tables.observation = (tables.observation ?? 0) + hidden.count;
+  if (oidcIssuer !== undefined) await linkFakeUsers(tx, oidcIssuer);
   const relationships = await applyIndicatorTopics(createDbFromTransaction(tx), relationshipFile);
   // Freshly loaded tables have no statistics, and the planner's guesses are wrong by enough
   // to turn an indexed observation lookup into a sequential scan over the whole table.
   await tx.unsafe(`ANALYZE ${analyzableTables()}`);
   return { tables, relationships };
+}
+
+/** Gives each fake user the identity the mock OIDC server signs them in with. */
+async function linkFakeUsers(tx: postgres.TransactionSql, oidcIssuer: string): Promise<void> {
+  for (const user of fakeUsers) {
+    await tx`
+      UPDATE app_user SET oidc_issuer = ${oidcIssuer}, oidc_subject = ${user.oid}
+      WHERE id = ${user.id}
+    `;
+  }
 }
 
 /** Loads the snapshot CSVs and the workbook's explicit taxonomy assignments. */

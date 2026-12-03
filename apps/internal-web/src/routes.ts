@@ -6,6 +6,7 @@ export default withRouteIds([
   index('./home.tsx'),
   route('sign-in', './sign-in.tsx'),
   route('access-denied', './access-denied.tsx'),
+  route('sign-in-failed', './sign-in-failed.tsx'),
   layout('./authenticated.tsx', [
     route('search', './search.tsx'),
     route('topics', '../../../packages/public-web-features/src/topic/list-route.tsx'),
