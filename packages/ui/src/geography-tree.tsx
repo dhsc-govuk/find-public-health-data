@@ -283,10 +283,8 @@ export function GeographyTree({
     (flat ||
       (completedQuery !== null &&
         (searchGroups.length > 0 || (completedQuery === query.trim() && searchStatus === 'idle'))));
-  // Single-choice search results show each type as a heading, so a type with no match is left out.
-  const searchResultGroups = single
-    ? searchGroups.filter(({ areas }) => areas.length > 0)
-    : searchGroups;
+  // Search results show each type with its matches under it, so a type with no match is left out.
+  const searchResultGroups = searchGroups.filter(({ areas }) => areas.length > 0);
   const groups =
     flat && searching
       ? browseGroups.map((group) => ({
@@ -302,9 +300,7 @@ export function GeographyTree({
         : browseGroups;
   const isOpenGroup = (groupName: string) =>
     flat ||
-    (showingSearchResults
-      ? !(single && searchCollapsed.includes(groupName))
-      : expanded.includes(groupName));
+    (showingSearchResults ? !searchCollapsed.includes(groupName) : expanded.includes(groupName));
   const shownFor = (group: { name: string; areas: GeographyArea[] }) =>
     // Ticked areas stay rendered past the cap, so their state remains visible.
     group.areas
@@ -553,31 +549,27 @@ export function GeographyTree({
                   <div
                     className={`fphd-geo-alt__group${single ? ' fphd-geo-alt__group--single' : ''}`}
                   >
-                    {showingSearchResults && !single ? null : (
-                      <button
-                        aria-expanded={isOpen}
-                        className={`fphd-geo-alt__toggle${isOpen ? ' fphd-geo-alt__toggle--open' : ''}`}
-                        onClick={() =>
-                          showingSearchResults
-                            ? setSearchCollapsed((current) =>
-                                current.includes(group.name)
-                                  ? current.filter((value) => value !== group.name)
-                                  : [...current, group.name],
-                              )
-                            : toggleExpanded(group.name)
-                        }
-                        type="button"
+                    <button
+                      aria-expanded={isOpen}
+                      className={`fphd-geo-alt__toggle${isOpen ? ' fphd-geo-alt__toggle--open' : ''}`}
+                      onClick={() =>
+                        showingSearchResults
+                          ? setSearchCollapsed((current) =>
+                              current.includes(group.name)
+                                ? current.filter((value) => value !== group.name)
+                                : [...current, group.name],
+                            )
+                          : toggleExpanded(group.name)
+                      }
+                      type="button"
+                    >
+                      <span className="fphd-geo-alt__chevron" aria-hidden="true" />
+                      <span
+                        className={single ? 'fphd-geo-alt__toggle-label' : 'govuk-visually-hidden'}
                       >
-                        <span className="fphd-geo-alt__chevron" aria-hidden="true" />
-                        <span
-                          className={
-                            single ? 'fphd-geo-alt__toggle-label' : 'govuk-visually-hidden'
-                          }
-                        >
-                          {single ? group.name : `${isOpen ? 'Collapse' : 'Expand'} ${group.name}`}
-                        </span>
-                      </button>
-                    )}
+                        {single ? group.name : `${isOpen ? 'Collapse' : 'Expand'} ${group.name}`}
+                      </span>
+                    </button>
                     {single ? null : (
                       <Checkboxes
                         className="fphd-geo-alt__group-cb"
