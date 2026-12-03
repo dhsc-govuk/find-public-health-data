@@ -11,7 +11,8 @@ import {
 import { ENGLAND_AREA_CODE } from '@fphd/utils/observation-series';
 import { type ApiClient, type ApiResponseSchema, apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
-import { type LoaderFunctionArgs, RouterContextProvider } from 'react-router';
+import { pageSearch } from '@fphd/web-server/page-url';
+import { type LoaderFunctionArgs, RouterContextProvider, redirect } from 'react-router';
 import { areasInGeographyGroup } from '../geography/groups.ts';
 import { loadInBatches } from '../indicator/batches.ts';
 import { loadIndicatorTableData } from '../indicator/loader.ts';
@@ -63,6 +64,12 @@ export async function loadTopicPage(args: LoaderFunctionArgs) {
   if (!slug) throw new Error('loadTopicPage expects a slug param');
   const topic = await sharedApi.get(apiPath`/api/topics/${slug}`, topicDetailSchema);
   const url = new URL(args.request.url);
+  // A case variant has one permanent home, so it 301s. A slug the topic carried before a rename
+  // 302s, because the topic could be renamed back to it.
+  if (topic.slug !== slug) {
+    const status = slug.toLowerCase() === topic.slug ? 301 : 302;
+    throw redirect(`/topics/${topic.slug}${pageSearch(url)}`, status);
+  }
   indicatorPeriodFiltersSchema.parse(Object.fromEntries(url.searchParams));
   // Filter forms redirect before any streaming response has started.
   if (DIMENSIONS.some(({ param }) => url.searchParams.has(`${param}-add`))) {
@@ -198,16 +205,17 @@ export async function loadTopic(
 
   const topic = await context.get(apiContext).get(apiPath`/api/topics/${slug}`, topicDetailSchema);
   const url = new URL(request.url);
-  const path = `/topics/${encodeURIComponent(slug)}`;
+  // The topic's own slug, not the address's, which may be a case variant or an earlier slug.
+  const path = `/topics/${encodeURIComponent(topic.slug)}`;
   if (tab === null || tab === 'overview') {
-    const loadedSearch = await loadSearch(args, { topicSlug: slug, path });
+    const loadedSearch = await loadSearch(args, { topicSlug: topic.slug, path });
     const search = {
       ...loadedSearch,
       gaCodes: loadedSearch.gaCodes.slice(0, 1),
       geoLevels: [] as string[],
     };
     const chosen = search.gaCodes[0];
-    const trendsPath = apiPath`/api/topics/${slug}/trends`;
+    const trendsPath = apiPath`/api/topics/${topic.slug}/trends`;
     const trendsFor = (areaCode?: string) =>
       context
         .get(apiContext)
@@ -221,7 +229,7 @@ export async function loadTopic(
       return { trends, unavailable: chosen !== undefined && trends.total === 0 };
     };
     const highlighted = async () => {
-      const preferred = topic.content?.highlightedIndicatorIds ?? [];
+      const preferred = topic.content?.highlightedShortIds ?? [];
       const searchIds = search.searchResult.indicators.map(({ shortId }) => shortId);
       const availablePreferred = (
         await Promise.all(
@@ -287,7 +295,7 @@ export async function loadTopic(
       : Promise.resolve([]);
   const searchFor = (geographyGroup?: string) =>
     loadSearch(args, {
-      topicSlug: slug,
+      topicSlug: topic.slug,
       path,
       complete: true,
       ...(geographyGroup ? { geographyGroup, geographyPreviews: areaGroups } : {}),
@@ -303,7 +311,7 @@ export async function loadTopic(
     summaryGroup !== requestedGroup &&
     loadedSearch.gaCodes.length === 0 &&
     loadedSearch.searchResult.total === 0
-      ? await topicAreaGroupWithData(context.get(apiContext), slug, loadedSearch)
+      ? await topicAreaGroupWithData(context.get(apiContext), topic.slug, loadedSearch)
       : summaryGroup;
   const search = openingGroup === summaryGroup ? loadedSearch : await searchFor(openingGroup);
   const listing = {

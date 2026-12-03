@@ -1,7 +1,9 @@
 import { type Database, schema } from '@fphd/db';
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 
-const { SYSTEM_USER_IDS, topic } = schema;
+const { SYSTEM_USER_IDS, topic, topicSlug } = schema;
+
+type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 export interface ExistingTopic {
   id: string;
@@ -98,6 +100,39 @@ export async function upsertTopics(
           .returning({ id: topic.id, wasInsert: sql<boolean>`xmax = 0` })
       : [];
 
+    await recordTopicSlugs(tx, records);
+
     return { summary: summarizeUpsert(records.length, outcomes), orphaned };
   });
+}
+
+/**
+ * Adds each imported topic's slug to the slugs it has carried, so a rename in the import keeps
+ * the old address working. A slug another topic has carried stops the import, because that
+ * topic's old links would otherwise land on this one.
+ */
+async function recordTopicSlugs(tx: Transaction, records: schema.TopicRecord[]): Promise<void> {
+  if (!records.length) return;
+
+  await tx
+    .insert(topicSlug)
+    .values(records.map(({ id, slug }) => ({ slug, topicId: id })))
+    .onConflictDoNothing();
+
+  const owners = await tx
+    .select({ slug: topicSlug.slug, topicId: topicSlug.topicId })
+    .from(topicSlug)
+    .where(
+      inArray(
+        topicSlug.slug,
+        records.map(({ slug }) => slug),
+      ),
+    );
+  const ownerBySlug = new Map(owners.map(({ slug, topicId }) => [slug, topicId]));
+  const clashes = records.filter(({ id, slug }) => ownerBySlug.get(slug) !== id);
+
+  if (clashes.length) {
+    const named = clashes.map(({ slug }) => slug).join(', ');
+    throw new Error(`Topic slugs another topic has carried: ${named}`);
+  }
 }

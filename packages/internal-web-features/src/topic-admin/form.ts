@@ -8,7 +8,6 @@ import {
 
 export interface TopicFormValues {
   title: string;
-  slug: string;
   description: string;
 }
 
@@ -16,7 +15,7 @@ type TopicFormResult =
   | { ok: true; values: TopicUpdate }
   | { ok: false; fieldErrors: TopicFieldErrors };
 
-const EMPTY_FORM: TopicFormValues = { title: '', slug: '', description: '' };
+const EMPTY_FORM: TopicFormValues = { title: '', description: '' };
 
 /** The raw strings as typed, so a failed save re-renders the form exactly as submitted. */
 export function readTopicForm(formData: FormData): TopicFormValues {
@@ -25,7 +24,7 @@ export function readTopicForm(formData: FormData): TopicFormValues {
     return typeof value === 'string' ? value : EMPTY_FORM[name];
   };
 
-  return { title: read('title'), slug: read('slug'), description: read('description') };
+  return { title: read('title'), description: read('description') };
 }
 
 /** The API's schema, applied here first so an invalid submission re-renders with no round trip. */

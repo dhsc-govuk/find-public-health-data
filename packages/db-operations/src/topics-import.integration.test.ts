@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { upsertTopics } from './topic-import.ts';
 
-const { SYSTEM_USER_IDS, topic } = schema;
+const { SYSTEM_USER_IDS, topic, topicSlug } = schema;
 
 let testDb: TestDb;
 let db: Database;
@@ -32,6 +32,15 @@ const topicB: schema.TopicRecord = {
   title: 'Topic B',
   description: 'The second topic.',
 };
+
+async function slugsOf(id: string): Promise<string[]> {
+  const rows = await db
+    .select({ slug: topicSlug.slug })
+    .from(topicSlug)
+    .where(eq(topicSlug.topicId, id))
+    .orderBy(topicSlug.slug);
+  return rows.map(({ slug }) => slug);
+}
 
 async function requireRow(id: string) {
   const rows = await db
@@ -123,6 +132,25 @@ describe('topics import (integration)', () => {
 
     const rows = await db.select().from(topic);
     expect(rows.map((row) => row.id).sort()).toEqual([topicA.id, topicB.id].sort());
+  });
+
+  it('keeps the slug a renamed topic carried before', async () => {
+    expect(await slugsOf(topicA.id)).toEqual(['topic-a', 'topic-a-new']);
+    expect(await slugsOf(topicB.id)).toEqual(['topic-b']);
+  });
+
+  it('stops at a slug another topic carried before, changing nothing', async () => {
+    const takesOldSlug: schema.TopicRecord = { ...topicB, slug: 'topic-a' };
+
+    await expect(
+      upsertTopics(db, [
+        { ...topicA, title: 'Topic A Renamed', slug: 'topic-a-new' },
+        takesOldSlug,
+      ]),
+    ).rejects.toThrow('Topic slugs another topic has carried: topic-a');
+
+    expect((await requireRow(topicB.id)).slug).toBe('topic-b');
+    expect(await slugsOf(topicB.id)).toEqual(['topic-b']);
   });
 
   it('reports a row missing from the file without deleting it', async () => {

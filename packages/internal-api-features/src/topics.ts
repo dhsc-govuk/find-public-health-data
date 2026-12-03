@@ -1,14 +1,17 @@
 import { type RequestAuthenticator, requireApiActor, requireUser } from '@fphd/api-server';
 import { canManage } from '@fphd/auth/permissions';
 import type { Topic } from '@fphd/db';
+import { slugify } from '@fphd/utils/slug';
 import { Router } from 'express';
 
 import {
   editVersionedSchema,
+  TOPIC_NAME_TAKEN,
   type TopicAdminDetail,
   type TopicAdminDetailWithLinkCount,
   type TopicAdminSummary,
   type TopicDeleteError,
+  type TopicUpdate,
   toFieldErrors,
   topicFieldSchema,
   topicIdSchema,
@@ -36,6 +39,13 @@ function toDetail(topic: Topic): TopicAdminDetail {
   return { ...toSummary(topic), description: topic.description, version: topicVersion(topic) };
 }
 
+/** The topic's address comes from its name. The form's schema has refused a name that yields none. */
+function withSlug(submission: TopicUpdate) {
+  return { ...submission, slug: slugify(submission.title) };
+}
+
+const SLUG_TAKEN = { error: 'slug_taken', fieldErrors: { title: TOPIC_NAME_TAKEN } } as const;
+
 /**
  * The admin's view of topics: the same rows the public API serves, plus the ids a write
  * needs to address. Mounted only by `internal-api`; `public-api` must 404 every path here.
@@ -62,12 +72,13 @@ export function internalTopicsRouter(
       return;
     }
 
-    const result = await topics.create(submission.data, requireApiActor(request, response));
+    const result = await topics.create(
+      withSlug(submission.data),
+      requireApiActor(request, response),
+    );
 
     if (!result.ok) {
-      response
-        .status(409)
-        .json({ error: 'slug_taken', fieldErrors: { slug: 'This slug is already used' } });
+      response.status(409).json(SLUG_TAKEN);
       return;
     }
 
@@ -126,7 +137,7 @@ export function internalTopicsRouter(
 
     const result = await topics.update(
       id.data,
-      submission.data,
+      withSlug(submission.data),
       requireApiActor(request, response),
       { version: versioned.data.version, versionOf: topicVersion },
     );
@@ -142,9 +153,7 @@ export function internalTopicsRouter(
         return;
       }
 
-      response
-        .status(409)
-        .json({ error: 'slug_taken', fieldErrors: { slug: 'This slug is already used' } });
+      response.status(409).json(SLUG_TAKEN);
       return;
     }
 

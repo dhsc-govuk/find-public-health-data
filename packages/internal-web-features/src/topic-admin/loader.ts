@@ -86,8 +86,8 @@ export interface SaveTopicFailure extends FormRefusal<TopicField> {
 
 /**
  * Redirects on success so a refresh does not re-submit; the outcome arrives as a flash. The
- * redirect is by id, so editing the slug leaves the publisher where they were. If the topic
- * has changed since the page was shown, nothing is saved.
+ * redirect is by id, so a rename, which changes the slug, leaves the publisher where they were.
+ * If the topic has changed since the page was shown, nothing is saved.
  */
 export const saveTopic = versionedAction(
   async ({ context, params }, { formData, version }): Promise<SaveTopicFailure | Response> => {

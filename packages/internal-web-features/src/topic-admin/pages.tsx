@@ -21,9 +21,9 @@ import type { TopicAdminDetailWithLinkCount, TopicAdminSummary } from './loader.
 import { deleteTopicPath, editTopicPath, NEW_TOPIC_PATH, TOPICS_ADMIN_PATH } from './paths.ts';
 
 /** Summary order follows the form, so an error summary reads in the order the fields do. */
-const FIELD_ORDER = ['title', 'slug', 'description'] as const;
+const FIELD_ORDER = ['title', 'description'] as const;
 
-const EMPTY_VALUES: TopicFormValues = { title: '', slug: '', description: '' };
+const EMPTY_VALUES: TopicFormValues = { title: '', description: '' };
 
 function indicatorsLinked(count: number): string {
   return count === 1 ? '1 indicator is linked' : `${count} indicators are linked`;
@@ -87,13 +87,6 @@ function TopicFields({ fieldErrors, values, submitLabel, version }: TopicFieldsP
         error={fieldErrors.title}
         label="Topic name"
         name="title"
-      />
-      <TextInput
-        defaultValue={values.slug}
-        error={fieldErrors.slug}
-        hint="Lowercase letters or numbers, separated by hyphens. It appears in the page address."
-        label="Slug"
-        name="slug"
       />
       <Textarea
         defaultValue={values.description}

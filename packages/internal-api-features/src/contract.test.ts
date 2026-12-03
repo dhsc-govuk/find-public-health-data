@@ -105,6 +105,26 @@ describe('indicatorNameSchema', () => {
   });
 });
 
+describe('topicUpdateSchema', () => {
+  it('takes the name and description without their surrounding spaces', () => {
+    const result = topicUpdateSchema.safeParse({ title: ' Smoking ', description: ' About it. ' });
+
+    expect(result.success && result.data).toEqual({ title: 'Smoking', description: 'About it.' });
+  });
+
+  it.each([
+    ['2024', 'Enter a name that is not only numbers'],
+    ['!!!', 'Enter a name that includes letters or numbers'],
+    ['Search', 'Enter a different name, this one is reserved for the service'],
+  ])('refuses the name %o, which yields no usable slug', (title, message) => {
+    const result = topicUpdateSchema.safeParse({ title, description: 'About it.' });
+
+    expect(!result.success && toFieldErrors(result.error, topicFieldSchema)).toEqual({
+      title: message,
+    });
+  });
+});
+
 describe('toFieldErrors', () => {
   function topicErrors(submission: unknown) {
     const result = topicUpdateSchema.safeParse(submission);
@@ -113,21 +133,21 @@ describe('toFieldErrors', () => {
   }
 
   it('reports one message per field, in the order the schema states them', () => {
-    expect(topicErrors({ title: '', slug: 'Not A Slug', description: '' })).toEqual({
+    expect(topicErrors({ title: '', description: '' })).toEqual({
       title: 'Enter a topic name',
-      slug: 'Slug must be lowercase letters or numbers, separated by hyphens',
       description: 'Enter a description',
     });
   });
 
   it('keeps the first message when a value breaks two rules', () => {
-    expect(topicErrors({ title: 'A topic', slug: '', description: 'About it.' })).toEqual({
-      slug: 'Enter a slug',
+    // A blank name is both missing and a name that yields no slug.
+    expect(topicErrors({ title: '   ', description: 'About it.' })).toEqual({
+      title: 'Enter a topic name',
     });
   });
 
   it('drops an issue on a field the form does not show', () => {
-    const result = topicUpdateSchema.safeParse({ title: '', slug: 'a-slug', description: 'A.' });
+    const result = topicUpdateSchema.safeParse({ title: '', description: 'A.' });
     if (result.success) throw new Error('expected the submission to be refused');
     const [reported] = result.error.issues;
     if (reported === undefined) throw new Error('expected an issue to copy');
@@ -139,9 +159,8 @@ describe('toFieldErrors', () => {
   });
 
   it('gives a written message to an answer that is missing or of the wrong type', () => {
-    expect(topicErrors({ slug: 108, description: ['About it.'] })).toEqual({
+    expect(topicErrors({ title: 108, description: ['About it.'] })).toEqual({
       title: ANSWER_NOT_READ,
-      slug: ANSWER_NOT_READ,
       description: ANSWER_NOT_READ,
     });
   });

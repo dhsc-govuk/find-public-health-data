@@ -373,14 +373,20 @@ const forms: {
     name: 'new topic',
     route: newTopic,
     pageTitle: 'Add a topic',
-    rejected: { values: topic, fieldErrors: { slug: 'This slug is already used' } },
+    rejected: {
+      values: topic,
+      fieldErrors: { title: 'Enter a different name, another topic has used this one' },
+    },
   },
   {
     name: 'edit topic',
     route: editTopic,
     pageTitle: 'Edit topic',
     loaderData: { topic },
-    rejected: { values: topic, fieldErrors: { slug: 'This slug is already used' } },
+    rejected: {
+      values: topic,
+      fieldErrors: { title: 'Enter a different name, another topic has used this one' },
+    },
   },
 ];
 

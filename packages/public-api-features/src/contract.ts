@@ -119,7 +119,7 @@ export const topicSummaryListSchema = z.array(topicSummarySchema);
 
 export const topicContentSchema = z.object({
   overviewIntro: z.string().min(1),
-  highlightedIndicatorIds: z.array(z.number().int().positive()).max(4),
+  highlightedShortIds: z.array(z.number().int().positive()).max(4),
   highlightIntro: z.string().min(1),
   highlightPoints: z.array(z.string().min(1)),
   moreInformation: z.object({

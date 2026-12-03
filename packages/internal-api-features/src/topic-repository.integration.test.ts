@@ -2,6 +2,7 @@ import { FAKE_USER_IDS } from '@fphd/auth';
 import { type Database, schema } from '@fphd/db';
 import type { Actor } from '@fphd/db/audit-log';
 import { apiLogin, auditEntriesFor, createTestDb, type TestDb } from '@fphd/db/testing';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { editVersion } from './edit-version.ts';
@@ -37,7 +38,28 @@ async function givenTopic() {
   await db
     .insert(schema.topic)
     .values({ ...record, createdBy: OTHER_ACTOR, updatedBy: OTHER_ACTOR });
+  await db.insert(schema.topicSlug).values({ slug: record.slug, topicId: record.id });
   return record;
+}
+
+/** The topic renamed, with the slug the new name gives. */
+function renamed(topic: { title: string; slug: string; description: string }) {
+  return { ...topic, title: `${topic.title} renamed`, slug: `${topic.slug}-renamed` };
+}
+
+/** Another topic's name and slug, as a rename to that name would send them. */
+function named(topic: { title: string; slug: string }) {
+  return { title: topic.title, slug: topic.slug };
+}
+
+/** Every slug the topic has carried, its current one included, in alphabetical order. */
+async function slugsOf(topicId: string): Promise<string[]> {
+  const rows = await db
+    .select({ slug: schema.topicSlug.slug })
+    .from(schema.topicSlug)
+    .where(eq(schema.topicSlug.topicId, topicId))
+    .orderBy(schema.topicSlug.slug);
+  return rows.map(({ slug }) => slug);
 }
 
 beforeAll(async () => {
@@ -64,7 +86,7 @@ describe('getTopicById', () => {
 describe('updateTopic', () => {
   const editableFields: [string, Partial<Awaited<ReturnType<typeof givenTopic>>>][] = [
     ['title', { title: 'A renamed topic' }],
-    ['slug', { slug: 'a-renamed-topic' }],
+    ['title and slug', { title: 'A renamed topic', slug: 'a-renamed-topic' }],
     ['description', { description: 'A rewritten description.' }],
   ];
 
@@ -112,11 +134,56 @@ describe('updateTopic', () => {
     const target = await givenTopic();
     const other = await givenTopic();
 
-    const result = await updateTopic(db, target.id, { ...target, slug: other.slug }, AS_ACTOR);
+    const result = await updateTopic(db, target.id, { ...target, ...named(other) }, AS_ACTOR);
 
     expect(result).toEqual({ ok: false, reason: 'slug_taken' });
     expect(await getTopicById(db, target.id)).toMatchObject(target);
     expect(await getTopicById(db, other.id)).toMatchObject(other);
+  });
+
+  it('keeps the slug a renamed topic carried before', async () => {
+    const topic = await givenTopic();
+
+    await updateTopic(db, topic.id, renamed(topic), AS_ACTOR);
+
+    expect(await slugsOf(topic.id)).toEqual([topic.slug, `${topic.slug}-renamed`]);
+  });
+
+  it('keeps the slug when the name is kept, whatever slug is sent', async () => {
+    const topic = await givenTopic();
+
+    const result = await updateTopic(
+      db,
+      topic.id,
+      { ...topic, slug: 'not-from-the-name', description: 'New words.' },
+      AS_ACTOR,
+    );
+
+    expect(result).toMatchObject({ ok: true, changed: true, topic: { slug: topic.slug } });
+    expect(await slugsOf(topic.id)).toEqual([topic.slug]);
+  });
+
+  it('lets a topic return to a slug it carried before', async () => {
+    const topic = await givenTopic();
+    await updateTopic(db, topic.id, renamed(topic), AS_ACTOR);
+
+    const result = await updateTopic(db, topic.id, topic, AS_ACTOR);
+
+    expect(result).toMatchObject({ ok: true, changed: true, topic: { slug: topic.slug } });
+    expect(await slugsOf(topic.id)).toEqual([topic.slug, `${topic.slug}-renamed`]);
+  });
+
+  it('refuses a slug another topic carried before, leaving the topic as it was', async () => {
+    const target = await givenTopic();
+    const other = await givenTopic();
+    await updateTopic(db, other.id, renamed(other), AS_ACTOR);
+
+    const result = await updateTopic(db, target.id, { ...target, ...named(other) }, AS_ACTOR);
+
+    expect(result).toEqual({ ok: false, reason: 'slug_taken' });
+    expect(await getTopicById(db, target.id)).toMatchObject(target);
+    expect(await slugsOf(target.id)).toEqual([target.slug]);
+    expect(await auditEntriesFor(db, target.id)).toEqual([]);
   });
 
   describe('given the version a form was shown', () => {
@@ -202,6 +269,31 @@ describe('createTopic', () => {
 
     expect(result).toEqual({ ok: false, reason: 'slug_taken' });
   });
+
+  it('records the new topic slug among those it has carried', async () => {
+    const result = await createTopic(
+      db,
+      { slug: 'a-recorded-topic', title: 'A recorded topic', description: 'Recorded.' },
+      AS_ACTOR,
+    );
+
+    if (!result.ok) throw new Error('expected the topic to be created');
+    expect(await slugsOf(result.topic.id)).toEqual(['a-recorded-topic']);
+  });
+
+  it('refuses a slug another topic carried before, creating nothing', async () => {
+    const other = await givenTopic();
+    await updateTopic(db, other.id, renamed(other), AS_ACTOR);
+
+    const result = await createTopic(
+      db,
+      { slug: other.slug, title: 'Different title', description: 'Different description.' },
+      AS_ACTOR,
+    );
+
+    expect(result).toEqual({ ok: false, reason: 'slug_taken' });
+    expect(await db.$client`SELECT 1 FROM topic WHERE title = 'Different title'`).toHaveLength(0);
+  });
 });
 
 describe('deleteTopic', () => {
@@ -261,7 +353,7 @@ describe('the audit log of topic writes', () => {
     const other = await givenTopic();
 
     await updateTopic(db, topic.id, topic, AS_ACTOR);
-    await updateTopic(db, topic.id, { ...topic, slug: other.slug }, AS_ACTOR);
+    await updateTopic(db, topic.id, { ...topic, ...named(other) }, AS_ACTOR);
 
     expect(await auditEntriesFor(db, topic.id)).toEqual([]);
   });
@@ -378,7 +470,7 @@ describe('the topic write surface', () => {
 
   // Connected as internal_api rather than the owner, which can write anything whatever the
   // statement names: this is what proves the app's own write path works under the grants.
-  it('creates and deletes through the repository connected as internal_api', async () => {
+  it('creates, renames and deletes through the repository connected as internal_api', async () => {
     const apiDb = testDb.connectDb({ login: apiLogin('internal_api') });
 
     try {
@@ -397,9 +489,22 @@ describe('the topic write surface', () => {
       if (created.ok) {
         expect(created.topic.id).toMatch(/^[0-9a-f-]{36}$/);
         expect(created.topic.createdAt).toBeInstanceOf(Date);
+        const result = await updateTopic(
+          apiDb,
+          created.topic.id,
+          { ...created.topic, title: 'Internal API renamed', slug: 'internal-api-renamed' },
+          AS_ACTOR,
+        );
+        expect(result).toMatchObject({ ok: true, changed: true });
+        expect(await slugsOf(created.topic.id)).toEqual([
+          'internal-api-create',
+          'internal-api-renamed',
+        ]);
         expect(await deleteTopic(apiDb, created.topic.id, AS_ACTOR)).toEqual({ ok: true });
+        expect(await slugsOf(created.topic.id)).toEqual([]);
         expect(await auditEntriesFor(apiDb, created.topic.id)).toMatchObject([
           { action: 'topic.created' },
+          { action: 'topic.updated' },
           { action: 'topic.deleted' },
         ]);
       }

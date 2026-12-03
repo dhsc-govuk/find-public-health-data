@@ -4,7 +4,7 @@ import { INDICATOR_STATUSES, type IndicatorStatus } from '@fphd/utils/indicator-
 import { INDICATOR_STEPS, type IndicatorStep } from '@fphd/utils/indicator-step';
 import { INDICATOR_SUBMISSION_STATUSES } from '@fphd/utils/indicator-submission-status';
 import { INDICATOR_TASK_KEYS } from '@fphd/utils/indicator-task-key';
-import { SLUG_PATTERN, type SlugProblem, slugProblem } from '@fphd/utils/slug';
+import { type SlugProblem, slugProblem } from '@fphd/utils/slug';
 import { UPDATE_DECISIONS } from '@fphd/utils/update-decision';
 
 import { editVersionSchema } from './edit-version-contract.ts';
@@ -16,13 +16,20 @@ import { shortText } from './text-contract.ts';
  * The wire contract for the internal API, shared by its routers and the internal web app's
  * loaders. Like the public contract it imports only zod and the slug rule, on its own subpath,
  * so the web app takes no Express or database dependency. Ids appear here and nowhere in the
- * public contract: a write needs a stable address, and the slug is editable.
+ * public contract: a write needs a stable address, and the slug changes with the name.
  */
 /**
  * Where the internal API mounts the public API again for the preview of indicator `:id`. A public
  * API path appended to it asks the same of the indicator's draft or scheduled version.
  */
 export const PREVIEW_API_PATH = '/api/internal/indicators/:id/preview';
+
+/** Why the slug rule refuses a name, in the words the publisher reads. */
+const SLUG_PROBLEM_MESSAGES: Record<SlugProblem, string> = {
+  digits: 'Enter a name that is not only numbers',
+  empty: 'Enter a name that includes letters or numbers',
+  reserved: 'Enter a different name, this one is reserved for the service',
+};
 
 export const topicIdSchema = z.uuid();
 
@@ -48,20 +55,29 @@ export const topicAdminDetailWithLinkCountSchema = topicAdminDetailSchema.extend
 });
 
 /**
- * The import rules (`topicRecordSchema`) plus the messages a form shows. Values are trimmed
- * before they are measured. Uniqueness is left to the database, which reports it as a field error.
+ * What the topic form asks for, with the messages it shows. Values are trimmed before they are
+ * measured. The topic's slug comes from its name, so the name is held to the slug rule here.
+ * Whether another topic has used the slug is left to the database, which reports it on the name.
  */
 export const topicUpdateSchema = z.object({
-  title: z.string().trim().min(1, 'Enter a topic name'),
-  slug: z
+  title: z
     .string()
     .trim()
-    .min(1, 'Enter a slug')
-    .regex(SLUG_PATTERN, 'Slug must be lowercase letters or numbers, separated by hyphens'),
+    .min(1, 'Enter a topic name')
+    .superRefine((title, ctx) => {
+      const problem = slugProblem(title);
+
+      if (problem !== undefined) {
+        ctx.addIssue({ code: 'custom', message: SLUG_PROBLEM_MESSAGES[problem] });
+      }
+    }),
   description: z.string().trim().min(1, 'Enter a description'),
 });
 
-export const topicFieldSchema = z.enum(['title', 'slug', 'description']);
+/** The message for a name whose slug another topic carries, or carried before a rename. */
+export const TOPIC_NAME_TAKEN = 'Enter a different name, another topic has used this one';
+
+export const topicFieldSchema = z.enum(['title', 'description']);
 
 export const topicFieldErrorsSchema = z.partialRecord(topicFieldSchema, z.string());
 
@@ -276,13 +292,6 @@ export const indicatorAdminDetailSchema = indicatorAdminSummarySchema.extend({
   canDiscardDraft: z.boolean(),
   actions: indicatorActionsSchema,
 });
-
-/** Why the slug rule refuses a name, in the words the publisher reads. */
-const SLUG_PROBLEM_MESSAGES: Record<SlugProblem, string> = {
-  digits: 'Enter a name that is not only numbers',
-  empty: 'Enter a name that includes letters or numbers',
-  reserved: 'Enter a different name, this one is reserved for the service',
-};
 
 /**
  * The one answer the name page asks for, whether it starts an indicator or renames a draft.
