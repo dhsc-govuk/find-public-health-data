@@ -44,7 +44,7 @@ describe('public application routes', () => {
     expect(screen.getByRole('link', { name: 'GOV.UK' })).toBeTruthy();
   });
 
-  it('renders the contact page and links Contact in the footer to it', async () => {
+  it('renders the contact page and links Contact us in the menu and Contact in the footer to it', async () => {
     const Routes = createRoutesStub([
       {
         path: '/',
@@ -56,6 +56,7 @@ describe('public application routes', () => {
     render(<Routes initialEntries={['/contact']} />);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Contact us' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Contact us' }).getAttribute('href')).toBe('/contact');
     expect(
       within(screen.getByRole('contentinfo'))
         .getByRole('link', { name: 'Contact' })
