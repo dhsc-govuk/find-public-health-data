@@ -255,15 +255,18 @@ test('compares a chosen area with England and shows minimum and maximum values',
 test('lists only the area types a Data tab geography search matches, each with its toggle', async ({
   page,
 }, testInfo) => {
-  await page.route('**/geographies?*', (route) =>
-    route.fulfill({
-      json: {
-        groups: [
-          { name: 'Upper-tier local authorities', areas: [{ code: 'E10000016', name: 'Kent' }] },
-          { name: 'Lower-tier local authorities', areas: [] },
-        ],
-      },
-    }),
+  // Only the search is stubbed: a type's own ?level= request still reaches the real lookup.
+  await page.route(
+    (url) => url.pathname.endsWith('/geographies') && url.searchParams.has('q'),
+    (route) =>
+      route.fulfill({
+        json: {
+          groups: [
+            { name: 'Upper-tier local authorities', areas: [{ code: 'E10000016', name: 'Kent' }] },
+            { name: 'Lower-tier local authorities', areas: [] },
+          ],
+        },
+      }),
   );
   await openTopicPage(page, '/topics/diabetes?tab-topic=data');
   const panel = page.getByRole('tabpanel', { name: 'Data', exact: true });
