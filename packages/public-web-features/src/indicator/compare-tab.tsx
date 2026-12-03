@@ -8,7 +8,7 @@ import {
   Radios,
 } from '@fphd/ui';
 import { Form, Link, useLocation } from 'react-router';
-import { neighbourAnchors } from './area-comparison.ts';
+import { neighbourAnchors, withoutHighlightTicks } from './area-comparison.ts';
 import { AreaControls } from './area-controls.tsx';
 import { scatterPair } from './charts/chart-data.ts';
 import { CompareIndicatorsChart } from './charts/scatter-chart.tsx';
@@ -96,13 +96,7 @@ export function CompareIndicatorsTab({
     next.delete('neighbours', code);
     return compareTabUrl(next);
   };
-  // Region ticks belong to the Compare areas tab, so they stay.
-  const removeAreas = () => {
-    const next = new URLSearchParams(params);
-    next.delete('highlight');
-    next.delete('neighbours');
-    return compareTabUrl(next);
-  };
+  const removeAreas = () => compareTabUrl(withoutHighlightTicks(params));
   const selected = compared
     ? scatterPair([{ detail }, { detail: compared }], params).filter((entry) => entry !== undefined)
     : [];

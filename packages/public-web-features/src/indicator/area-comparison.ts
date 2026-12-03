@@ -142,6 +142,18 @@ export function withoutHighlightedAreas(params: URLSearchParams): URLSearchParam
   return next;
 }
 
+/**
+ * The query with no area ticked to highlight, as the Compare indicators tab clears it. Region ticks
+ * belong to the Compare areas tab, so they stay, and so do the statistical neighbours ticked there
+ * for the areas in those regions.
+ */
+export function withoutHighlightTicks(params: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(params);
+  for (const code of params.getAll('highlight')) next.delete('neighbours', code);
+  next.delete('highlight');
+  return next;
+}
+
 /** Highlighted areas that have statistical neighbours, in the order they were highlighted. */
 export function neighbourAnchors<T extends AreaOption>(highlighted: string[], areas: T[]): T[] {
   const byCode = new Map(areas.map((area) => [area.code, area]));
