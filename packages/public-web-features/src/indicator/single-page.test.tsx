@@ -165,6 +165,49 @@ it.each([
   },
 );
 
+it('offers a choice of sex on the Inequalities tab when the Indicator tab has none, as for 90632', async () => {
+  page([sexedInequalities({ headlineSexes: false })], '/indicator/indicator-90632');
+  const indicator = screen.getByRole('tabpanel', { name: 'Indicator' });
+  expect(within(indicator).queryByLabelText('Select sex')).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: 'Inequalities' }));
+  const inequalities = screen.getByRole('tabpanel', { name: 'Inequalities' });
+  const select = within(inequalities).getByRole('combobox', { name: 'Sex' }) as HTMLSelectElement;
+  expect([...select.options].map(({ textContent }) => textContent)).toEqual([
+    'All',
+    'Female',
+    'Male',
+  ]);
+  expect(select.value).toBe('');
+  fireEvent.click(within(inequalities).getByLabelText('Ethnic groups'));
+  const white = () => within(inequalities).getByText('White', { selector: 'th' }).closest('tr');
+  await waitFor(() => expect(white()?.textContent).toContain('52.0%'));
+
+  fireEvent.change(select, { target: { value: 'Male' } });
+  await waitFor(() => expect(white()?.textContent).toContain('42.0%'));
+  expect(
+    within(inequalities).getByText('England', { selector: 'th' }).closest('tr')?.textContent,
+  ).toContain('40.0%');
+  expect(within(inequalities).getByRole('table').querySelector('caption')?.textContent).toContain(
+    'Male',
+  );
+  const href = within(inequalities)
+    .getByText("Download data for the areas you've chosen (CSV)")
+    .getAttribute('href');
+  expect(new URL(href ?? '', 'http://localhost').searchParams.get('sex-90632')).toBe('Male');
+
+  // The Indicator tab offers no sex here, so it keeps showing all persons' figures.
+  fireEvent.click(screen.getByRole('tab', { name: 'Indicator' }));
+  expect(within(indicator).queryByLabelText('Select sex')).toBeNull();
+  expect(within(indicator).getByRole('table', { name: /^Table:/ }).textContent).toContain('50.0%');
+  expect(within(indicator).getByRole('table', { name: /^Table:/ }).textContent).not.toContain(
+    '40.0%',
+  );
+  fireEvent.click(screen.getByRole('tab', { name: 'Inequalities' }));
+
+  fireEvent.change(select, { target: { value: '' } });
+  await waitFor(() => expect(white()?.textContent).toContain('52.0%'));
+});
+
 it('opens one indicator with the five prototype tabs and no selection controls', () => {
   page([selected(241, 'Diabetes prevalence', 7.9)], '/indicator/indicator-241');
   expect(screen.getByRole('heading', { level: 1, name: 'Diabetes prevalence' })).toBeTruthy();

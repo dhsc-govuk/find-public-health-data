@@ -9,6 +9,34 @@ import { inequalityTableModel } from './inequalities.ts';
 import { observation, selected, sex } from './view.testing.ts';
 
 describe('inequality table model', () => {
+  it.each([true, false])(
+    'offers the sexes the breakdowns are published for, whatever the headline (%s)',
+    (headlineSexes) => {
+      const model = inequalityTableModel(
+        sexedInequalities({ headlineSexes }),
+        new URLSearchParams(),
+      );
+      expect(model.sex).toBe('');
+      expect(model.sexes).toEqual(['Female', 'Male']);
+    },
+  );
+  it('offers no choice of one sex, unless it is the chosen one', () => {
+    const indicator = sexedInequalities();
+    const england = indicator.areaData[0];
+    if (!england) throw new Error('Missing test England series');
+    england.observations = england.observations.filter(
+      ({ dimensions }) =>
+        !dimensions.some(({ type, value }) => type === SEX_DIMENSION_NAME && value === 'Male') ||
+        dimensions.length === 1,
+    );
+    expect(inequalityTableModel(indicator, new URLSearchParams()).sexes).toEqual([]);
+    const female = inequalityTableModel(indicator, new URLSearchParams('sex-90632=Female'));
+    expect(female.sexes).toEqual(['Female']);
+    const male = inequalityTableModel(indicator, new URLSearchParams('sex-90632=Male'));
+    expect(male.sex).toBe('Male');
+    expect(male.categories).toEqual([]);
+    expect(male.sexes).toEqual(['Female', 'Male']);
+  });
   it('chooses a published breakdown area and aligns England to its sex and period', () => {
     const model = inequalityTableModel(selected(), new URLSearchParams());
     expect(model.area?.areaName).toBe('Cornwall');

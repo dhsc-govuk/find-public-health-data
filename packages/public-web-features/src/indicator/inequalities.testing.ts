@@ -1,7 +1,12 @@
 import type { IndicatorObservation, SelectedIndicator } from './loader.ts';
 import { deprivation, indicatorDetail, observation, sex } from './view.testing.ts';
 
-export function sexedInequalities(): SelectedIndicator {
+/**
+ * England's figures by sex, ethnic group and deprivation. With `headlineSexes: false` the
+ * indicator publishes its headline figures for all persons only, as 90632 does: Male and Female
+ * then appear only within the breakdowns, and the Indicator tab offers no choice of sex.
+ */
+export function sexedInequalities({ headlineSexes = true } = {}): SelectedIndicator {
   const white = {
     type: 'Ethnic groups',
     value: 'White',
@@ -27,7 +32,16 @@ export function sexedInequalities(): SelectedIndicator {
     ];
   };
   return {
-    detail: indicatorDetail(90632),
+    detail: {
+      ...indicatorDetail(90632),
+      ...(headlineSexes
+        ? {}
+        : {
+            publishedGroupings: [
+              { sex: null, age: 'All ages', yearRange: 1, periodKind: 'annual' as const },
+            ],
+          }),
+    },
     areaData: [
       {
         areaCode: 'E92000001',

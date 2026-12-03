@@ -41,6 +41,17 @@ export function inequalityTableModel(indicator: SelectedIndicator, params: URLSe
     areas.find(({ areaCode }) => areaCode === params.get(`ig-${id}`)) ??
     areas.find(({ areaCode }) => areaCode === 'E92000001') ??
     areas[0];
+  // The tab's own sex choice offers only the sexes this area has breakdowns for. These come from
+  // the breakdowns themselves, not the headline series: an indicator such as 90632 publishes
+  // Male and Female only within its breakdowns, so the Indicator tab offers no sex for it.
+  // The chosen sex stays on offer even without breakdowns, so the choice can be seen and undone.
+  // A single sex is no choice, as on the Indicator tab, unless it is the one chosen.
+  const sexesWithBreakdowns = sexes.filter(
+    (value) =>
+      value === sex ||
+      inequalityCategories(filterObservations(area?.observations ?? [], { sex: value })).length > 0,
+  );
+  const sexOptions = sexesWithBreakdowns.length > 1 || sex ? sexesWithBreakdowns : [];
   const observations = observationsForSex(area?.observations ?? []);
   const categories = inequalityCategories(observations);
   const requestedCategory = params.get(`ic-${id}`) ?? '';
@@ -91,6 +102,7 @@ export function inequalityTableModel(indicator: SelectedIndicator, params: URLSe
     : undefined;
   return {
     sex,
+    sexes: sexOptions,
     areas,
     area,
     categories,

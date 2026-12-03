@@ -138,7 +138,11 @@ it.each([
       .getByRole('link', { name: "Download data for the areas you've chosen (CSV)" })
       .getAttribute('href');
     expect(new URL(href ?? '', 'http://localhost').searchParams.get('sex-90632')).toBe(sexValue);
-    expect(screen.queryByRole('combobox', { name: 'Select sex' })).toBeNull();
+    const sexSelect = screen.getByRole('combobox', { name: 'Sex' }) as HTMLSelectElement;
+    expect(sexSelect.value).toBe(sexValue);
+    const sexForm = sexSelect.closest('form');
+    if (!sexForm) throw new Error('Missing inequalities sex form');
+    expect(new FormData(sexForm).getAll('sex-90632')).toEqual([sexValue]);
   },
 );
 
@@ -158,6 +162,9 @@ it('uses the empty inequality state when a valid Male selection has no breakdown
     screen.queryByRole('link', { name: "Download data for the areas you've chosen (CSV)" }),
   ).toBeNull();
   expect(screen.queryByRole('combobox', { name: 'Time period' })).toBeNull();
+  expect(screen.queryByRole('radio')).toBeNull();
+  const sexSelect = screen.getByRole('combobox', { name: 'Sex' }) as HTMLSelectElement;
+  expect(sexSelect.value).toBe('Male');
 });
 
 it('shows the default Persons view without a stale sex label or empty state', () => {
