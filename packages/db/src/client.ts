@@ -71,7 +71,10 @@ export function createPostgresClient(
  * its members.
  */
 export type DbSessionSettings = {
-  /** Names the app in `pg_stat_activity`, where the ops `sessions` command lists it. */
+  /**
+   * Names the app in `pg_stat_activity`, so the ops `db diagnose` command shows which app is
+   * running a statement.
+   */
   applicationName: string;
   /**
    * How long one statement may run before Postgres cancels it. Left out, statements run until
