@@ -15,6 +15,22 @@ export const topic = pgTable('topic', {
 });
 
 /**
+ * Every slug a topic has carried, its current one included, so a link made before a rename
+ * still finds the topic. The slug is the key, so a slug belongs to one topic for good: no other
+ * topic can take it, even after the first topic moves on. Deleting the topic deletes its slugs.
+ */
+export const topicSlug = pgTable(
+  'topic_slug',
+  {
+    slug: text().primaryKey(),
+    topicId: uuid()
+      .notNull()
+      .references(() => topic.id, { onDelete: 'cascade' }),
+  },
+  (t) => [index('idx_topic_slug_topic').on(t.topicId)],
+);
+
+/**
  * Which topics an indicator version belongs to. Many-to-many in both directions: an
  * indicator is reachable from several topics, and a topic lists many indicators.
  */

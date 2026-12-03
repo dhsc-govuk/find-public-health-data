@@ -5,7 +5,9 @@ import { countDistinct, eq, sql } from 'drizzle-orm';
 import type { EditPrecondition } from './edit-version.ts';
 import { violatesConstraint } from './indicator-repository-sql.ts';
 
-const { indicatorVersion, indicatorVersionTopic, subtopic, topic } = schema;
+const { indicatorVersion, indicatorVersionTopic, subtopic, topic, topicSlug } = schema;
+
+type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /** A topic row with its writers, which only the internal surface reads. */
 export type TopicRow = typeof topic.$inferSelect;
@@ -28,6 +30,24 @@ export type UpdateTopicResult =
 export type DeleteTopicResult = { ok: true } | { ok: false; reason: 'not_found' | 'in_use' };
 
 const UNIQUE_VIOLATION = '23505';
+
+/** Thrown inside a write's transaction to roll it back when another topic carried the slug. */
+class SlugTaken extends Error {}
+
+/**
+ * Adds the slug to those the topic has carried. A topic may return to one of its own earlier
+ * slugs, but never take one another topic has carried, so that topic's old links keep working.
+ */
+async function recordSlug(tx: Transaction, topicId: string, slug: string): Promise<void> {
+  await tx.insert(topicSlug).values({ slug, topicId }).onConflictDoNothing();
+
+  const [owner] = await tx
+    .select({ topicId: topicSlug.topicId })
+    .from(topicSlug)
+    .where(eq(topicSlug.slug, slug));
+
+  if (owner?.topicId !== topicId) throw new SlugTaken();
+}
 
 /** Drizzle wraps the driver error, so the SQLSTATE is on a `cause` rather than the error thrown. */
 function isUniqueViolation(error: unknown): boolean {
@@ -63,21 +83,25 @@ function matches(current: TopicRow, update: TopicUpdate): boolean {
  * The row lock makes the version and unchanged checks safe. Without it, two saves at once
  * could both read the old row, and the later one would overwrite the earlier. Returns
  * `changed`, with the current version, if the topic has changed since the form was shown.
+ * The slug changes only with the name: the core data import sets its own slugs, so a save
+ * that keeps the name keeps the topic's address too.
  */
 export async function updateTopic(
   db: Database,
   id: string,
-  { description, slug, title }: TopicUpdate,
+  submitted: TopicUpdate,
   actor: Actor,
   precondition?: EditPrecondition<TopicRow>,
 ): Promise<UpdateTopicResult> {
-  const update = { description, slug, title };
-
   try {
     return await db.transaction(async (tx) => {
       const [current] = await tx.select().from(topic).where(eq(topic.id, id)).for('update');
 
       if (current === undefined) return { ok: false, reason: 'not_found' };
+
+      const { description, title } = submitted;
+      const slug = title === current.title ? current.slug : submitted.slug;
+      const update = { description, slug, title };
 
       if (precondition !== undefined) {
         const version = precondition.versionOf(current);
@@ -104,6 +128,8 @@ export async function updateTopic(
         throw new Error(`updateTopic locked topic ${id} but updated no row`);
       }
 
+      if (updated.slug !== current.slug) await recordSlug(tx, id, updated.slug);
+
       await recordAudit(tx, actor, [
         { action: 'topic.updated', entityId: id, changes: changesBetween(current, updated) },
       ]);
@@ -111,7 +137,8 @@ export async function updateTopic(
       return { ok: true, topic: updated, changed: true };
     });
   } catch (error) {
-    if (isUniqueViolation(error)) return { ok: false, reason: 'slug_taken' };
+    if (error instanceof SlugTaken || isUniqueViolation(error))
+      return { ok: false, reason: 'slug_taken' };
     throw error;
   }
 }
@@ -131,6 +158,8 @@ export async function createTopic(
 
       if (created === undefined) throw new Error('createTopic inserted no row');
 
+      await recordSlug(tx, created.id, created.slug);
+
       await recordAudit(tx, actor, [
         { action: 'topic.created', entityId: created.id, changes: changesBetween(null, created) },
       ]);
@@ -138,7 +167,8 @@ export async function createTopic(
       return { ok: true, topic: created };
     });
   } catch (error) {
-    if (isUniqueViolation(error)) return { ok: false, reason: 'slug_taken' };
+    if (error instanceof SlugTaken || isUniqueViolation(error))
+      return { ok: false, reason: 'slug_taken' };
     throw error;
   }
 }

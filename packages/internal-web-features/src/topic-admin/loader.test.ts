@@ -55,7 +55,7 @@ const listed = {
 /** The topic as its edit and delete pages read it, with the count that decides a delete. */
 const unlinked = { ...topic, linkedIndicatorCount: 0 };
 
-const valid = { title: 'Air quality', slug: 'air-quality', description: 'About air quality.' };
+const valid = { title: 'Air quality', description: 'About air quality.' };
 
 const TOPICS = '/api/internal/topics';
 const TOPIC = `/api/internal/topics/${topic.id}` as const;
@@ -190,7 +190,7 @@ describe('saveTopic', () => {
   });
 
   // Redirecting rather than rendering is what stops a refresh re-submitting, and addressing
-  // the redirect by id is what keeps an edited slug from moving the publisher.
+  // the redirect by id is what keeps a rename, which changes the slug, from moving the publisher.
   it.each([true, false])(
     'redirects back to the same edit page when changed is %s',
     async (changed) => {
@@ -208,14 +208,17 @@ describe('saveTopic', () => {
     [
       'a rejected submission',
       400,
-      { error: 'validation_failed', fieldErrors: { slug: 'Enter a slug' } },
-      { slug: 'Enter a slug' },
+      { error: 'validation_failed', fieldErrors: { description: 'Enter a description' } },
+      { description: 'Enter a description' },
     ],
     [
-      'a slug already in use',
+      'a name another topic has used',
       409,
-      { error: 'slug_taken', fieldErrors: { slug: 'This slug is already used' } },
-      { slug: 'This slug is already used' },
+      {
+        error: 'slug_taken',
+        fieldErrors: { title: 'Enter a different name, another topic has used this one' },
+      },
+      { title: 'Enter a different name, another topic has used this one' },
     ],
   ])('renders %s against its field', async (_case, status, error, fieldErrors) => {
     const api = createFakeApiClient({ [`PUT ${TOPIC}`]: refused(status, error) });
@@ -253,16 +256,16 @@ describe('saveTopic', () => {
     const api = createFakeApiClient({
       [`PUT ${TOPIC}`]: refused(409, {
         error: 'slug_taken',
-        fieldErrors: { slug: 'This slug is already used' },
+        fieldErrors: { title: 'Enter a different name, another topic has used this one' },
       }),
     });
 
     const { outcome } = await save(createContext(api), {
       ...valid,
-      slug: 'taken-slug',
+      title: 'Taken name',
     });
 
-    expect(outcome).toMatchObject({ values: { ...valid, slug: 'taken-slug' } });
+    expect(outcome).toMatchObject({ values: { ...valid, title: 'Taken name' } });
   });
 });
 
@@ -294,22 +297,22 @@ describe('createTopic', () => {
     expect(response.headers.get('Set-Cookie')).toContain('fphd-internal-flash=');
   });
 
-  it('keeps the submitted values against the field when the slug is taken', async () => {
+  it('keeps the submitted values against the name when another topic has used it', async () => {
     const api = createFakeApiClient({
       [`POST ${TOPICS}`]: refused(409, {
         error: 'slug_taken',
-        fieldErrors: { slug: 'This slug is already used' },
+        fieldErrors: { title: 'Enter a different name, another topic has used this one' },
       }),
     });
 
     const { outcome } = await create(createContext(api), {
       ...valid,
-      slug: 'taken-slug',
+      title: 'Taken name',
     });
 
     expect(outcome).toEqual({
-      values: { ...valid, slug: 'taken-slug' },
-      fieldErrors: { slug: 'This slug is already used' },
+      values: { ...valid, title: 'Taken name' },
+      fieldErrors: { title: 'Enter a different name, another topic has used this one' },
     });
   });
 

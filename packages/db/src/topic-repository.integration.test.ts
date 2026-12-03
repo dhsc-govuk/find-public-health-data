@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Database } from './client.ts';
-import { publishedViews, SYSTEM_USER_IDS, type TopicRecord, topic } from './schema.ts';
+import { publishedViews, SYSTEM_USER_IDS, type TopicRecord, topic, topicSlug } from './schema.ts';
 import { apiLogin, createTestDb, type TestDb } from './testing.ts';
 import { getTopicBySlug, listTopics } from './topic-repository.ts';
 
@@ -33,6 +33,9 @@ beforeAll(async () => {
       updatedBy: SYSTEM_USER_IDS.testSeed,
     })),
   );
+  // Zebra was called Striped topic before a rename. Its current slug is left unrecorded, as a
+  // fixture that inserts a topic directly leaves it, and is still found.
+  await db.insert(topicSlug).values({ slug: 'striped-topic', topicId: zebra.id });
 });
 
 afterAll(async () => {
@@ -72,6 +75,12 @@ describe('getTopicBySlug', () => {
     });
   });
 
+  it('returns the topic for a slug it carried before a rename', async () => {
+    const found = await getTopicBySlug(db, publishedViews, 'striped-topic');
+
+    expect(found).toMatchObject({ id: zebra.id, slug: 'zebra-topic' });
+  });
+
   it('returns undefined for an unknown slug', async () => {
     expect(await getTopicBySlug(db, publishedViews, 'no-such-topic')).toBeUndefined();
   });
@@ -82,13 +91,17 @@ describe('the topic read surface', () => {
   // in @fphd/internal-api-features.
   const apiLogins = [apiLogin('public_api'), apiLogin('internal_api')];
 
-  it.each(apiLogins)('lets $user select topics through the published view', async (login) => {
-    const client = testDb.connect({ login });
+  it.each(apiLogins)(
+    'lets $user select topics and their slugs through the published views',
+    async (login) => {
+      const client = testDb.connect({ login });
 
-    try {
-      await expect(client`SELECT * FROM published.topic`).resolves.toBeDefined();
-    } finally {
-      await client.end();
-    }
-  });
+      try {
+        await expect(client`SELECT * FROM published.topic`).resolves.toBeDefined();
+        await expect(client`SELECT * FROM published.topic_slug`).resolves.toBeDefined();
+      } finally {
+        await client.end();
+      }
+    },
+  );
 });

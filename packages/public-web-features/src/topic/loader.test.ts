@@ -3,6 +3,7 @@ import {
   createFakeApiClient,
   type FakeApiCall,
   type FakeApiClient,
+  type FakeApiStub,
   type FakeApiStubs,
   fails,
 } from '@fphd/web-server/testing';
@@ -75,18 +76,18 @@ function tableData(shortId: number) {
 
 /**
  * Answers to a topic page's reads for the topic at `slug`, whose search finds `indicators` and
- * whose overview highlights `highlightedIndicatorIds`. An indicator in `unavailableIds` is
+ * whose overview highlights `highlightedShortIds`. An indicator in `unavailableIds` is
  * not found.
  */
 function topicStubs(
   indicators: ListedIndicator[] = [],
-  highlightedIndicatorIds: number[] = [],
+  highlightedShortIds: number[] = [],
   unavailableIds: number[] = [],
   slug = 'topic-a',
 ): FakeApiStubs {
   const topicPath = `/api/topics/${encodeURIComponent(slug)}`;
   const highlighted = Object.fromEntries(
-    highlightedIndicatorIds.map((id) => [
+    highlightedShortIds.map((id) => [
       `GET /api/indicators/${id}`,
       unavailableIds.includes(id)
         ? fails(new Response('Not Found', { status: 404 }))
@@ -103,7 +104,7 @@ function topicStubs(
       updatedAt: '2026-01-02T00:00:00.000Z',
       content: {
         overviewIntro: 'About topic A.',
-        highlightedIndicatorIds,
+        highlightedShortIds,
         highlightIntro: 'Highlights.',
         highlightPoints: [],
         moreInformation: { intro: 'More information.', sections: [] },
@@ -158,6 +159,46 @@ function topicApi(...stubs: Parameters<typeof topicStubs>) {
 function paths(api: FakeApiClient) {
   return api.calls.map(({ path }) => path);
 }
+
+/** A client that answers the topic's reads, and finds the topic at `segment` too. */
+function topicApiAt(segment: string) {
+  const stubs = topicStubs();
+  return createFakeApiClient({
+    ...stubs,
+    [`GET /api/topics/${segment}`]: stubs['GET /api/topics/topic-a'] as FakeApiStub,
+  });
+}
+
+describe('a topic addressed by a case variant or an earlier slug', () => {
+  async function redirected(segment: string, query = '') {
+    const result = await loadTopicPage(loaderArgs(topicApiAt(segment), { slug: segment }, query))
+      // The redirect is thrown, so the loader's rejection is the answer under test.
+      .catch((error: unknown) => error);
+    if (!(result instanceof Response)) throw new Error('Expected a redirect');
+    return { status: result.status, location: result.headers.get('Location') };
+  }
+
+  it('moves a case variant permanently to the topic page, keeping the query', async () => {
+    expect(await redirected('Topic-A', '?tab-topic=data&_routes=routes%2Ftopic')).toEqual({
+      status: 301,
+      location: '/topics/topic-a?tab-topic=data',
+    });
+  });
+
+  it('moves an earlier slug temporarily, since the topic could be renamed back', async () => {
+    expect(await redirected('topic-before')).toEqual({ status: 302, location: '/topics/topic-a' });
+  });
+
+  it('searches the topic by its own slug, as the table download does at an old address', async () => {
+    const api = topicApiAt('topic-before');
+
+    await loadTopic(loaderArgs(api, { slug: 'topic-before' }, '?tab-topic=data'));
+
+    const searched = api.calls.filter(({ path }) => path.startsWith('/api/indicators/search'));
+    expect(searched.length).toBeGreaterThan(0);
+    expect(searched.map((call) => query(call).get('t'))).toEqual(searched.map(() => 'topic-a'));
+  });
+});
 
 describe('loadTopic', () => {
   it('identifies streamed filter results by the page URL rather than its data transport', async () => {

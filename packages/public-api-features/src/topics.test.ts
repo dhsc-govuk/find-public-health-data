@@ -15,6 +15,9 @@ const topicA: Topic = {
   updatedAt: new Date('2024-01-02T00:00:00.000Z'),
 };
 
+/** The diabetes topic's id in the core data import, which its reviewed content is keyed by. */
+const DIABETES_ID = '019f93b8-2b47-75d0-b03a-edb8e3fdd4b8';
+
 const topicB: Topic = {
   id: '00000000-0000-7000-8000-000000000002',
   slug: 'topic-b',
@@ -103,19 +106,59 @@ describe('GET /api/topics/:slug', () => {
     expect(response.body).toEqual({ error: 'not_found' });
   });
 
+  it('answers a case variant or an earlier slug with the topic and its current slug', async () => {
+    const asked: string[] = [];
+    const app = createTestApp({
+      findBySlug: async (slug) => {
+        asked.push(slug);
+        return topicA;
+      },
+      listSubtopics: async () => [],
+    });
+
+    const variant = await request(app).get('/api/topics/Topic-A');
+    const earlier = await request(app).get('/api/topics/topic-a-before');
+
+    expect([variant.status, earlier.status]).toEqual([200, 200]);
+    expect([variant.body.slug, earlier.body.slug]).toEqual(['topic-a', 'topic-a']);
+    expect(asked).toEqual(['topic-a', 'topic-a-before']);
+  });
+
   it('serves reviewed diabetes overview and publication links', async () => {
     const app = createTestApp({
-      findBySlug: async () => ({ ...topicA, slug: 'diabetes' }),
+      findBySlug: async () => ({ ...topicA, id: DIABETES_ID, slug: 'diabetes' }),
       listSubtopics: async () => [{ slug: 'prevalence-and-risk', title: 'Prevalence and risk' }],
     });
     const response = await request(app).get('/api/topics/diabetes');
     expect(response.body.subtopics).toEqual([
       { slug: 'prevalence-and-risk', title: 'Prevalence and risk' },
     ]);
-    expect(response.body.content.highlightedIndicatorIds).toEqual([241, 93995, 94262, 94273]);
+    expect(response.body.content.highlightedShortIds).toEqual([241, 93995, 94262, 94273]);
     expect(response.body.content.moreInformation.sections[0].links[0].url).toBe(
       'https://www.gov.uk/government/statistics/diabetes-profile-update-april-2026',
     );
+  });
+
+  it("keeps a topic's content after a rename, because it follows the topic id", async () => {
+    const app = createTestApp({
+      findBySlug: async () => ({ ...topicA, id: DIABETES_ID, slug: 'diabetes-mellitus' }),
+      listSubtopics: async () => [],
+    });
+
+    const response = await request(app).get('/api/topics/diabetes-mellitus');
+
+    expect(response.body.content.highlightedShortIds).toEqual([241, 93995, 94262, 94273]);
+  });
+
+  it('serves no content for another topic, even under the slug diabetes had', async () => {
+    const app = createTestApp({
+      findBySlug: async () => ({ ...topicA, slug: 'diabetes' }),
+      listSubtopics: async () => [],
+    });
+
+    const response = await request(app).get('/api/topics/diabetes');
+
+    expect(response.body.content).toBeNull();
   });
 });
 
@@ -186,7 +229,7 @@ describe('a segment that is not a slug', () => {
     '/api/topics/%00',
     '/api/topics/%00/trends',
     '/api/topics/topic%7Fa',
-    '/api/topics/Topic-A',
+    '/api/topics/topic_a',
     `/api/topics/${'a'.repeat(201)}`,
   ])('answers %s with not-found without touching the repository', async (path) => {
     // No stub: reaching the repository would throw and answer 500.

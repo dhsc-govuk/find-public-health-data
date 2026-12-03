@@ -63,6 +63,14 @@ export const publishedTopic = publishedSchema
   })
   .existing();
 
+/** Every slug a topic has carried, so a topic's earlier addresses resolve. */
+export const publishedTopicSlug = publishedSchema
+  .view('topic_slug', {
+    slug: text('slug').notNull(),
+    topicId: uuid('topic_id').notNull(),
+  })
+  .existing();
+
 export const publishedClassification = publishedSchema
   .view('classification', {
     id: uuid('id').notNull(),
@@ -576,6 +584,7 @@ export const publishedViews = {
   noteType: publishedNoteType,
   subtopic: publishedSubtopic,
   topic: publishedTopic,
+  topicSlug: publishedTopicSlug,
   valueType: publishedValueType,
   ...publishedVersionedViews,
 };

@@ -1,5 +1,5 @@
 import { ENGLAND_AREA_CODE } from '@fphd/utils/observation-series';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, inArray, or } from 'drizzle-orm';
 
 import type { DatabaseReader } from './client.ts';
 import { indicatorTrendDirections } from './indicator-trends.ts';
@@ -14,14 +14,33 @@ export async function listTopics(db: DatabaseReader, views: ViewSet): Promise<To
   return db.select().from(publishedTopic).orderBy(asc(publishedTopic.title));
 }
 
-/** The topic with the given slug, or `undefined` if no topic matches. */
+/**
+ * The topic that carries the slug now or carried it before a rename, so a link made before the
+ * rename still finds the topic. `undefined` if no topic has carried it. A slug belongs to one
+ * topic for good, so at most one topic matches. The caller lower-cases the slug first, and tells
+ * an earlier slug from the current one by comparing it with the topic's own.
+ */
 export async function getTopicBySlug(
   db: DatabaseReader,
   views: ViewSet,
   slug: string,
 ): Promise<Topic | undefined> {
-  const { topic: publishedTopic } = views;
-  const rows = await db.select().from(publishedTopic).where(eq(publishedTopic.slug, slug));
+  const { topic: publishedTopic, topicSlug: publishedTopicSlug } = views;
+  const rows = await db
+    .select()
+    .from(publishedTopic)
+    .where(
+      or(
+        eq(publishedTopic.slug, slug),
+        inArray(
+          publishedTopic.id,
+          db
+            .select({ topicId: publishedTopicSlug.topicId })
+            .from(publishedTopicSlug)
+            .where(eq(publishedTopicSlug.slug, slug)),
+        ),
+      ),
+    );
   return rows[0];
 }
 

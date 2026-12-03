@@ -16,8 +16,17 @@ function toSummary({ slug, title, description, createdAt, updatedAt }: Topic): T
   };
 }
 
-/** A segment that isn't a slug names no topic, so it never reaches the database. */
-async function findTopic(topics: Repositories['topics'], slug: string): Promise<Topic | undefined> {
+/**
+ * A topic is found by its slug in any case, or by a slug it carried before a rename, and both
+ * answer 200 with the current slug: a client that kept an old address is served, not
+ * redirected. A segment that isn't a slug names no topic, so it never reaches the database.
+ */
+async function findTopic(
+  topics: Repositories['topics'],
+  segment: string,
+): Promise<Topic | undefined> {
+  const slug = segment.toLowerCase();
+
   return SLUG_PATTERN.test(slug) && slug.length <= SLUG_MAX_LENGTH
     ? topics.findBySlug(slug)
     : undefined;
@@ -45,7 +54,7 @@ export function topicsRouter(topics: Repositories['topics']): Router {
     response.status(200).json({
       ...toSummary(topic),
       subtopics: await topics.listSubtopics(topic.slug),
-      content: contentForTopic(topic.slug),
+      content: contentForTopic(topic.id),
     });
   });
 

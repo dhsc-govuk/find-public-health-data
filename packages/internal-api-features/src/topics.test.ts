@@ -24,9 +24,13 @@ const topic: TopicRow = {
   updatedBy: TEST_USER_ID,
 };
 
-const validSubmission = { title: 'Topic A', slug: 'topic-a', description: 'All about topic A.' };
+const validSubmission = { title: 'Topic A', description: 'All about topic A.' };
 
-const topicVersion = editVersion(validSubmission);
+const topicVersion = editVersion({
+  title: validSubmission.title,
+  slug: 'topic-a',
+  description: validSubmission.description,
+});
 
 // The router alone, on a bare Express app: these tests cover its status mapping, not what
 // `createApiApp` wraps around it.
@@ -125,9 +129,23 @@ describe('POST /api/internal/topics', () => {
       },
     });
 
-    await post(app, { title: '  Topic A  ', slug: ' topic-a ', description: ' A description. ' });
+    await post(app, { title: '  Topic A  ', description: ' A description. ' });
 
     expect(written).toEqual({ title: 'Topic A', slug: 'topic-a', description: 'A description.' });
+  });
+
+  it('takes the slug from the name and ignores any slug sent', async () => {
+    let written: unknown;
+    const app = createTestApp({
+      create: async (values) => {
+        written = values;
+        return { ok: true, topic };
+      },
+    });
+
+    await post(app, { title: 'Sexual & reproductive health', slug: 'chosen', description: 'A.' });
+
+    expect(written).toMatchObject({ slug: 'sexual-reproductive-health' });
   });
 
   it('creates the topic as the signed-in user', async () => {
@@ -154,7 +172,7 @@ describe('POST /api/internal/topics', () => {
     });
   });
 
-  it('returns a 409 with a slug field message when the slug is taken', async () => {
+  it('returns a 409 with a message on the name when another topic has used its slug', async () => {
     const app = createTestApp({ create: async () => ({ ok: false, reason: 'slug_taken' }) });
 
     const response = await post(app, validSubmission);
@@ -162,13 +180,13 @@ describe('POST /api/internal/topics', () => {
     expect(response.status).toBe(409);
     expect(response.body).toEqual({
       error: 'slug_taken',
-      fieldErrors: { slug: 'This slug is already used' },
+      fieldErrors: { title: 'Enter a different name, another topic has used this one' },
     });
   });
 
   it('does not reach the repository when the submission is invalid', async () => {
     // Nothing is stubbed, so any repository call throws and the response would be a 500.
-    const response = await post(createTestApp(), { title: '', slug: '', description: '' });
+    const response = await post(createTestApp(), { title: '', description: '' });
 
     expect(response.status).toBe(400);
   });
@@ -302,7 +320,7 @@ describe('PUT /api/internal/topics/:id', () => {
       },
     });
 
-    await put(app, { title: '  Topic A  ', slug: ' topic-a ', description: ' A description. ' });
+    await put(app, { title: '  Topic A  ', description: ' A description. ' });
 
     expect(written).toEqual({
       title: 'Topic A',
@@ -351,7 +369,7 @@ describe('PUT /api/internal/topics/:id', () => {
     expect(response.body).toEqual({ error: 'not_found' });
   });
 
-  it('returns a 409 with a slug field message when the slug is taken', async () => {
+  it('returns a 409 with a message on the name when another topic has used its slug', async () => {
     const app = createTestApp({ update: async () => ({ ok: false, reason: 'slug_taken' }) });
 
     const response = await put(app, validSubmission);
@@ -359,13 +377,13 @@ describe('PUT /api/internal/topics/:id', () => {
     expect(response.status).toBe(409);
     expect(response.body).toEqual({
       error: 'slug_taken',
-      fieldErrors: { slug: 'This slug is already used' },
+      fieldErrors: { title: 'Enter a different name, another topic has used this one' },
     });
   });
 
   it('does not reach the repository when the submission is invalid', async () => {
     // Nothing is stubbed, so any repository call throws and the response would be a 500.
-    const response = await put(createTestApp(), { title: '', slug: '', description: '' });
+    const response = await put(createTestApp(), { title: '', description: '' });
 
     expect(response.status).toBe(400);
   });

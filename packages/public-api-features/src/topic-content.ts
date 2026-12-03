@@ -1,11 +1,16 @@
 import { topicContentSchema } from './contract.ts';
 
-/** Reviewed editorial copy and links served with public topic detail. */
-const content = {
-  diabetes: {
+/**
+ * Reviewed editorial copy and links served with public topic detail, keyed by topic id so that
+ * renaming a topic keeps its content. The ids are the core data import's (`topics.json`), which
+ * are the same in every environment.
+ */
+const content: Record<string, unknown> = {
+  // Diabetes
+  '019f93b8-2b47-75d0-b03a-edb8e3fdd4b8': {
     overviewIntro:
       'Diabetes is one of the most common long-term conditions. More than 3 million people in England have it. Managing and monitoring it well can reduce illness and early death.',
-    highlightedIndicatorIds: [241, 93995, 94262, 94273],
+    highlightedShortIds: [241, 93995, 94262, 94273],
     highlightIntro: 'Highlighted indicators give headline information about:',
     highlightPoints: ['prevalence (number of cases)', 'health service activity', 'health outcomes'],
     moreInformation: {
@@ -47,9 +52,9 @@ const content = {
       ],
     },
   },
-} as const;
+};
 
-export function contentForTopic(slug: string) {
-  const entry = content[slug as keyof typeof content];
+export function contentForTopic(topicId: string) {
+  const entry = content[topicId];
   return entry ? topicContentSchema.parse(entry) : null;
 }

@@ -8,7 +8,7 @@ function formData(values: Record<string, string>): FormData {
   return data;
 }
 
-const valid = { title: 'Air quality', slug: 'air-quality', description: 'About air quality.' };
+const valid = { title: 'Air quality', description: 'About air quality.' };
 
 describe('readTopicForm', () => {
   it('returns what was typed, untrimmed, so the form can be re-rendered as submitted', () => {
@@ -19,7 +19,7 @@ describe('readTopicForm', () => {
   });
 
   it('treats a field the browser did not send as empty', () => {
-    expect(readTopicForm(new FormData())).toEqual({ title: '', slug: '', description: '' });
+    expect(readTopicForm(new FormData())).toEqual({ title: '', description: '' });
   });
 });
 
@@ -35,35 +35,25 @@ describe('parseTopicForm', () => {
     ['an empty name', { title: '' }, { title: 'Enter a topic name' }],
     ['a whitespace-only name', { title: '   ' }, { title: 'Enter a topic name' }],
     ['an empty description', { description: '' }, { description: 'Enter a description' }],
-    ['an empty slug', { slug: '' }, { slug: 'Enter a slug' }],
     [
-      'a slug with spaces',
-      { slug: 'air quality' },
-      { slug: 'Slug must be lowercase letters or numbers, separated by hyphens' },
-    ],
-    [
-      'an uppercase slug',
-      { slug: 'Air-Quality' },
-      { slug: 'Slug must be lowercase letters or numbers, separated by hyphens' },
+      'a name with no letters or numbers',
+      { title: '???' },
+      { title: 'Enter a name that includes letters or numbers' },
     ],
   ])('rejects %s', (_case, change, fieldErrors) => {
     expect(parseTopicForm(formData({ ...valid, ...change }))).toEqual({ ok: false, fieldErrors });
   });
 
   it('reports every invalid field at once, so the summary lists them all', () => {
-    expect(parseTopicForm(formData({ title: '', slug: 'Not A Slug', description: '' }))).toEqual({
+    expect(parseTopicForm(formData({ title: '', description: '' }))).toEqual({
       ok: false,
-      fieldErrors: {
-        title: 'Enter a topic name',
-        slug: 'Slug must be lowercase letters or numbers, separated by hyphens',
-        description: 'Enter a description',
-      },
+      fieldErrors: { title: 'Enter a topic name', description: 'Enter a description' },
     });
   });
 
   it('gives a field one message even when it breaks two rules', () => {
-    const result = parseTopicForm(formData({ ...valid, slug: '' }));
+    const result = parseTopicForm(formData({ ...valid, title: '' }));
 
-    expect(result).toEqual({ ok: false, fieldErrors: { slug: 'Enter a slug' } });
+    expect(result).toEqual({ ok: false, fieldErrors: { title: 'Enter a topic name' } });
   });
 });

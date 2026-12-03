@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { TOPIC_NAME_TAKEN } from '@fphd/internal-api-features/contract';
 import { serviceName } from '@fphd/ui';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -45,7 +46,7 @@ function renderEditPage(linkedIndicatorCount: number) {
   );
 }
 
-const values = { title: 'Smoking', slug: 'smoking', description: 'About smoking.' };
+const values = { title: 'Smoking', description: 'About smoking.' };
 
 function renderInRouter(page: ReactNode) {
   return render(<MemoryRouter>{page}</MemoryRouter>);
@@ -102,12 +103,10 @@ describe('NewTopicPage', () => {
   });
 
   it('keeps what was typed and shows field errors when a create is rejected', () => {
-    renderInRouter(
-      <NewTopicPage fieldErrors={{ slug: 'This slug is already used' }} values={values} />,
-    );
+    renderInRouter(<NewTopicPage fieldErrors={{ title: TOPIC_NAME_TAKEN }} values={values} />);
 
     expect(screen.getByLabelText('Topic name').getAttribute('value')).toBe('Smoking');
-    expect(screen.getByRole('alert').textContent).toContain('This slug is already used');
+    expect(screen.getByRole('alert').textContent).toContain(TOPIC_NAME_TAKEN);
   });
 
   it('titles the document after the page', () => {
@@ -151,7 +150,7 @@ describe('EditTopicPage', () => {
     render(
       <MemoryRouter>
         <EditTopicPage
-          fieldErrors={{ slug: 'This slug is already used' }}
+          fieldErrors={{ title: TOPIC_NAME_TAKEN }}
           linkedIndicatorCount={0}
           topicId={topic.id}
           values={values}
@@ -193,11 +192,11 @@ describe('EditTopicPage', () => {
     );
   });
 
-  it('pre-fills the form and offers a way back to the list', () => {
+  it('pre-fills the form, asks for no slug and offers a way back to the list', () => {
     renderEditPage(0);
 
     expect(screen.getByLabelText('Topic name').getAttribute('value')).toBe('Smoking');
-    expect(screen.getByLabelText('Slug').getAttribute('value')).toBe('smoking');
+    expect(screen.queryByLabelText('Slug')).toBeNull();
     expect(screen.getByLabelText('Description').textContent).toBe('About smoking.');
     expect(screen.getByRole('link', { name: 'Return to topic list' }).getAttribute('href')).toBe(
       TOPICS_ADMIN_PATH,
@@ -261,15 +260,19 @@ describe('EditTopicPage', () => {
     const { container } = renderInRouter(
       <EditTopicPage
         linkedIndicatorCount={0}
-        fieldErrors={{ slug: 'Enter a slug' }}
+        fieldErrors={{ description: 'Enter a description' }}
         topicId={topic.id}
-        values={{ ...values, slug: '', title: 'A half-finished edit' }}
+        values={{ ...values, description: '', title: 'A half-finished edit' }}
         version={SHOWN_VERSION}
       />,
     );
 
-    expect(screen.getByLabelText('Slug').getAttribute('aria-describedby')).toContain('slug-error');
-    expect(container.querySelector('#slug-error')?.textContent).toContain('Enter a slug');
+    expect(screen.getByLabelText('Description').getAttribute('aria-describedby')).toContain(
+      'description-error',
+    );
+    expect(container.querySelector('#description-error')?.textContent).toContain(
+      'Enter a description',
+    );
     expect(screen.getByLabelText('Topic name').getAttribute('value')).toBe('A half-finished edit');
   });
 
