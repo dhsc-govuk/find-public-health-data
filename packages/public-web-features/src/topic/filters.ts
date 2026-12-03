@@ -22,6 +22,26 @@ export function topicDisplayParams(params: URLSearchParams) {
   );
 }
 
+/**
+ * The topic query with these areas and geography types chosen on a tab. The page of results goes,
+ * as the new choice changes what the results are.
+ */
+export function topicGeographyParams(
+  params: URLSearchParams,
+  tab: 'overview' | 'data' | 'areas',
+  gaCodes: readonly string[],
+  geoLevels: readonly string[],
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  next.delete('ga');
+  next.delete('geo');
+  next.delete('page');
+  next.set('tab-topic', tab);
+  for (const code of gaCodes) next.append('ga', code);
+  for (const level of geoLevels) next.append('geo', level);
+  return next;
+}
+
 export function topicDataKey(url: { pathname: string; search: string }) {
   const params = new URLSearchParams(url.search);
   params.delete('columns-topic');

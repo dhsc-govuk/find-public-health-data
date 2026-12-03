@@ -232,7 +232,7 @@ async function loadDataTab(query = '') {
         decreasing: 0,
         unavailable: 1,
       },
-      'GET /api/areas/display-groups': [],
+      'GET /api/areas/display-groups': ['Statistical regions'],
       'GET /api/areas': [],
       'GET /api/indicators/facets': {
         topics: [],
@@ -355,4 +355,37 @@ it.each([
           `h${heading.tagName.slice(1)} ${heading.getAttribute('aria-label') ?? heading.textContent}`,
       ),
   ).toEqual(headings);
+});
+
+it('removes the Data tab’s geographies one at a time or all at once, but never England', async () => {
+  await renderDataListing('&geo=Statistical+regions&ga=E12000007&sort=name-asc&page=2');
+  const showing = screen.getByRole('group', { name: 'Showing:' });
+  expect(showing.id).toBe('topic-data-showing');
+  expect(showing.getAttribute('tabindex')).toBe('-1');
+  expect(
+    [...showing.querySelectorAll('.fphd-filter-chip span')].map((chip) => chip.textContent),
+  ).toEqual(['England', 'Statistical regions', 'London']);
+  expect(screen.queryByRole('link', { name: 'Remove England filter' })).toBeNull();
+  // Each link keeps the tab and the sort, starts the results again, and moves focus to the chips.
+  const query = (name: string) => {
+    const href = screen.getByRole('link', { name }).getAttribute('href') ?? '';
+    expect(href).toMatch(/^\/topics\/example\?.*#topic-data-showing$/);
+    const params = new URL(href, 'http://local').searchParams;
+    expect(params.get('tab-topic')).toBe('data');
+    expect(params.get('sort')).toBe('name-asc');
+    expect(params.has('page')).toBe(false);
+    return { ga: params.getAll('ga'), geo: params.getAll('geo') };
+  };
+  expect(query('Remove Statistical regions filter')).toEqual({ ga: ['E12000007'], geo: [] });
+  expect(query('Remove London filter')).toEqual({ ga: [], geo: ['Statistical regions'] });
+  expect(query('Clear all')).toEqual({ ga: [], geo: [] });
+});
+
+it('offers no Clear all on the Data tab while it shows England alone', async () => {
+  await renderDataListing();
+  const showing = screen.getByRole('group', { name: 'Showing:' });
+  expect(
+    [...showing.querySelectorAll('.fphd-filter-chip span')].map((chip) => chip.textContent),
+  ).toEqual(['England']);
+  expect(screen.queryByRole('link', { name: 'Clear all' })).toBeNull();
 });

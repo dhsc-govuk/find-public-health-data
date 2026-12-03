@@ -1,7 +1,7 @@
 import { A, FilterChip, FilterChips, GridColumn, GridRow } from '@fphd/ui';
 import { isOneOf } from '@fphd/utils/is-one-of';
 import { publishedSeries } from '@fphd/utils/observation-series';
-import { useLocation, useNavigation } from 'react-router';
+import { Link, useLocation, useNavigation } from 'react-router';
 import { DownloadShareData } from '../download-share.tsx';
 import type { GeographyOptions } from '../geography/loader.ts';
 import { AgeWarning } from './age-warning.tsx';
@@ -35,7 +35,7 @@ import {
   useOptionParamNavigation,
   usePanelOptions,
 } from './options.tsx';
-import { indicatorSelectionUrl } from './paths.ts';
+import { clearedIndicatorSelectionUrl, indicatorSelectionUrl } from './paths.ts';
 import { Showing, toShowing } from './showing.tsx';
 import { TrendTable } from './tables/trend-table.tsx';
 import {
@@ -215,6 +215,11 @@ export function IndicatorTab({
   };
   const selectionUrl = (areaCodes: string[], areaLevels: string[]) =>
     toShowing(indicatorSelectionUrl(location, areaCodes, areaLevels, id), SHOWING_ID);
+  const benchmarkChips = (
+    hasPickedAreas ? benchmarkOptions : [{ value: 'goal' as const, label: 'Policy goal' }]
+  ).filter(({ value }) => benchmarks.includes(value));
+  const clearable =
+    selection.areaLevels.length > 0 || selection.areaCodes.length > 0 || benchmarkChips.length > 0;
   const showing = (
     <Showing id={SHOWING_ID}>
       <FilterChips collapse>
@@ -251,28 +256,35 @@ export function IndicatorTab({
             </FilterChip>
           );
         })}
-        {(hasPickedAreas ? benchmarkOptions : [{ value: 'goal' as const, label: 'Policy goal' }])
-          .filter(({ value }) => benchmarks.includes(value))
-          .map(({ value, label }) => {
-            const next = new URLSearchParams(location.search);
-            setBenchmarkParams(
-              next,
-              id,
-              options.benchmarks.filter((choice) => choice !== value),
-            );
-            return (
-              <FilterChip
-                key={value}
-                value={value}
-                removeLabel={label}
-                onRemove={toShowing(`${location.pathname}?${next}`, SHOWING_ID)}
-                replace
-              >
-                {label}
-              </FilterChip>
-            );
-          })}
+        {benchmarkChips.map(({ value, label }) => {
+          const next = new URLSearchParams(location.search);
+          setBenchmarkParams(
+            next,
+            id,
+            options.benchmarks.filter((choice) => choice !== value),
+          );
+          return (
+            <FilterChip
+              key={value}
+              value={value}
+              removeLabel={label}
+              onRemove={toShowing(`${location.pathname}?${next}`, SHOWING_ID)}
+              replace
+            >
+              {label}
+            </FilterChip>
+          );
+        })}
       </FilterChips>
+      {clearable ? (
+        <Link
+          className="govuk-link govuk-body-s"
+          preventScrollReset
+          to={toShowing(clearedIndicatorSelectionUrl(location, id), SHOWING_ID)}
+        >
+          Clear all
+        </Link>
+      ) : null}
     </Showing>
   );
   const nothingShown = !hasEngland && !hasPickedAreas;

@@ -8,8 +8,8 @@ import {
   Radios,
   UntilHydrated,
 } from '@fphd/ui';
-import { Form, useLocation } from 'react-router';
-import { neighbourAnchors } from './area-comparison.ts';
+import { Form, Link, useLocation } from 'react-router';
+import { neighbourAnchors, withoutHighlightTicks } from './area-comparison.ts';
 import { AreaControls } from './area-controls.tsx';
 import { scatterPair } from './charts/chart-data.ts';
 import { CompareIndicatorsChart } from './charts/scatter-chart.tsx';
@@ -85,14 +85,19 @@ export function CompareIndicatorsTab({
   const highlighted = areaDetail.areas.filter(({ code }) =>
     params.getAll('highlight').includes(code),
   );
+  // The tab is named in the query, as the fragment names the chips rather than the tab.
+  const compareTabUrl = (next: URLSearchParams) => {
+    const withTab = new URLSearchParams(next);
+    withTab.set('tab-indicator', 'compare');
+    return toShowing(`${location.pathname}?${withTab}`, SHOWING_ID);
+  };
   const removeArea = (code: string) => {
     const next = new URLSearchParams(params);
     next.delete('highlight', code);
     next.delete('neighbours', code);
-    // The tab is named in the query, as the fragment names the chips rather than the tab.
-    next.set('tab-indicator', 'compare');
-    return toShowing(`${location.pathname}?${next}`, SHOWING_ID);
+    return compareTabUrl(next);
   };
+  const removeAreas = () => compareTabUrl(withoutHighlightTicks(params));
   const selected = compared
     ? scatterPair([{ detail }, { detail: compared }], params).filter((entry) => entry !== undefined)
     : [];
@@ -182,6 +187,16 @@ export function CompareIndicatorsTab({
                     <FilterChip value="E92000001">England</FilterChip>
                   )}
                 </FilterChips>
+                {highlighted.length ? (
+                  <Link
+                    className="govuk-link govuk-body-s"
+                    preventScrollReset
+                    replace
+                    to={removeAreas()}
+                  >
+                    Clear all
+                  </Link>
+                ) : null}
               </Showing>
               <IndicatorViewDownload slug={detail.slug} tab="compare" />
               <div className="fphd-indicator-chart fphd-indicator-chart--scatter">
