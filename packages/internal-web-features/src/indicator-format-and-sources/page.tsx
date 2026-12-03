@@ -336,6 +336,8 @@ function DataValues({
   fieldErrors: FieldErrors;
 }) {
   const canAddDataValue = dataValues.length < MAX_DATA_VALUES;
+  // The last data value's Remove button sits right above the Add button; the two share one gap.
+  const removeSitsAboveAdd = dataValues.length > 1 && canAddDataValue;
 
   return (
     <>
@@ -382,7 +384,7 @@ function DataValues({
               <Button
                 classModifiers="secondary"
                 className={
-                  index === dataValues.length - 1 && canAddDataValue
+                  index === dataValues.length - 1 && removeSitsAboveAdd
                     ? 'govuk-!-margin-top-6 govuk-!-margin-bottom-4'
                     : 'govuk-!-margin-top-6'
                 }
@@ -398,9 +400,9 @@ function DataValues({
       {canAddDataValue ? (
         <Button
           classModifiers="secondary"
-          // With more than one data value the Remove button above already provides the gap.
+          // When the Remove button sits above, its bottom margin is the gap.
           className={
-            dataValues.length > 1
+            removeSitsAboveAdd
               ? 'govuk-!-margin-bottom-0'
               : 'govuk-!-margin-top-6 govuk-!-margin-bottom-0'
           }
