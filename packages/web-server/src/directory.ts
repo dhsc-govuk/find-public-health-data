@@ -9,8 +9,8 @@ export interface DirectoryTeam {
 
 /** What internal-web asks Entra about people and groups. */
 export interface Directory {
-  /** The groups the person is a direct member of that are teams. */
-  teamsForUser(oid: string): Promise<DirectoryTeam[]>;
+  /** Which of these groups, the ones in a person's ID token, are teams, with their names. */
+  teamsAmong(groupIds: readonly string[]): Promise<DirectoryTeam[]>;
   /** The object ids of the people who are direct members of the group. */
   memberIds(groupId: string): Promise<string[]>;
 }
@@ -58,24 +58,22 @@ export function createGraphDirectory({
   }
 
   return {
-    // Each parent's child groups, and the person's own groups, so it's one call per parent and
-    // one for the person, however many groups they're in.
-    async teamsForUser(oid) {
-      const [mine, ...children] = await Promise.all([
-        get<GraphGroup>(
-          `/users/${encodeURIComponent(oid)}/memberOf/microsoft.graph.group?$select=id`,
-        ),
-        ...parentGroupIds.map((parentGroupId) =>
+    // One call for each parent's child groups, however many groups the person is in. Listing a
+    // person's own groups, with memberOf, needs Directory.Read.All as an application, which
+    // GroupMember.Read.All doesn't cover, so their groups come from their ID token instead.
+    async teamsAmong(groupIds) {
+      const mine = new Set(groupIds);
+      const children = await Promise.all(
+        parentGroupIds.map((parentGroupId) =>
           get<GraphGroup>(
             `/groups/${encodeURIComponent(parentGroupId)}/members/microsoft.graph.group?$select=id,displayName`,
           ),
         ),
-      ]);
-      const myGroupIds = new Set((mine ?? []).map(({ id }) => id));
+      );
 
       return parentGroupIds.flatMap((parentGroupId, index) =>
         (children[index] ?? []).flatMap((group) =>
-          myGroupIds.has(group.id) && group.displayName
+          mine.has(group.id) && group.displayName
             ? [{ groupId: group.id, name: group.displayName, parentGroupId }]
             : [],
         ),
@@ -95,14 +93,14 @@ export function createFakeDirectory({
   teams,
   members,
 }: {
-  /** Each person's teams, by their object id. */
-  teams: Readonly<Record<string, readonly DirectoryTeam[]>>;
+  /** The groups that are teams. */
+  teams: readonly DirectoryTeam[];
   /** Each group's members' object ids, by the group's id. */
   members: Readonly<Record<string, readonly string[]>>;
 }): Directory {
   return {
-    async teamsForUser(oid) {
-      return [...(teams[oid] ?? [])];
+    async teamsAmong(groupIds) {
+      return teams.filter(({ groupId }) => groupIds.includes(groupId));
     },
     async memberIds(groupId) {
       return [...(members[groupId] ?? [])];

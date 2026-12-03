@@ -19,11 +19,8 @@ function graph(answers: Record<string, unknown>) {
 }
 
 describe('createGraphDirectory', () => {
-  it("finds the person's groups whose parent holds teams, with their names", async () => {
+  it('names the groups from the token that are teams, listing only the parent groups', async () => {
     const fetch = graph({
-      '/users/oid-1/memberOf/microsoft.graph.group?$select=id': {
-        value: [{ id: PUBLISHERS }, { id: 'team-1' }, { id: 'other' }],
-      },
       '/groups/publishers/members/microsoft.graph.group?$select=id,displayName': {
         value: [
           { id: 'team-1', displayName: 'Mental health' },
@@ -33,10 +30,11 @@ describe('createGraphDirectory', () => {
     });
     const directory = createGraphDirectory({ credential, parentGroupIds: [PUBLISHERS], fetch });
 
-    expect(await directory.teamsForUser('oid-1')).toEqual([
+    expect(await directory.teamsAmong([PUBLISHERS, 'team-1', 'other'])).toEqual([
       { groupId: 'team-1', name: 'Mental health', parentGroupId: PUBLISHERS },
     ]);
-    expect(fetch).toHaveBeenCalledTimes(2);
+    // memberOf needs Directory.Read.All as an application, so it's never called.
+    expect(fetch).toHaveBeenCalledOnce();
     expect(fetch.mock.calls[0]?.[1]).toEqual({ headers: { Authorization: 'Bearer graph-token' } });
   });
 
@@ -63,13 +61,10 @@ describe('createGraphDirectory', () => {
 describe('createFakeDirectory', () => {
   it('answers from the people and groups it was given', async () => {
     const team = { groupId: 'team-1', name: 'Team A', parentGroupId: PUBLISHERS };
-    const directory = createFakeDirectory({
-      teams: { 'oid-1': [team] },
-      members: { reviewers: ['oid-2'] },
-    });
+    const directory = createFakeDirectory({ teams: [team], members: { reviewers: ['oid-2'] } });
 
-    expect(await directory.teamsForUser('oid-1')).toEqual([team]);
-    expect(await directory.teamsForUser('oid-9')).toEqual([]);
+    expect(await directory.teamsAmong(['team-1', 'other'])).toEqual([team]);
+    expect(await directory.teamsAmong(['other'])).toEqual([]);
     expect(await directory.memberIds('reviewers')).toEqual(['oid-2']);
   });
 });

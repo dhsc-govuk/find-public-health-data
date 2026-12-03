@@ -31,7 +31,11 @@ export function createSignInRecorder({
       return { refused: true };
     }
 
-    const teams = await directory.teamsForUser(oid);
+    // Entra leaves the groups out, with a link to them, for someone in too many. The API refuses
+    // such a token too, so the sign-in can't go on.
+    if (claims._claim_names !== undefined && claims.groups === undefined) return { refused: true };
+
+    const teams = await directory.teamsAmong(strings(claims.groups));
     const response = await fetchApi(`${apiUrl}/api/internal/sign-ins`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },

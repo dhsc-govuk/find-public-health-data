@@ -21,18 +21,12 @@ const GROUP_ID_OF_TEAM: Readonly<Record<string, string>> = {
  * and tests against the mock OIDC server. Teams A, B and C sit in Test publishers.
  */
 export function createFakeUsersDirectory(): Directory {
-  const teams = Object.fromEntries(
-    fakeUsers.map((user) => [
-      user.oid,
-      user.teamIds.flatMap((teamId) => {
-        const groupId = GROUP_ID_OF_TEAM[teamId];
-        const name = TEAMS.find(({ id }) => id === teamId)?.name;
-        return groupId === undefined || name === undefined
-          ? []
-          : [{ groupId, name, parentGroupId: TEST_PUBLISHERS_GROUP_ID }];
-      }),
-    ]),
-  );
+  const teams = TEAMS.flatMap(({ id, name }) => {
+    const groupId = GROUP_ID_OF_TEAM[id];
+    return groupId === undefined
+      ? []
+      : [{ groupId, name, parentGroupId: TEST_PUBLISHERS_GROUP_ID }];
+  });
   const members = Object.fromEntries(
     ROLE_GROUPS.map((group) => [
       FAKE_ROLE_GROUP_IDS[group],

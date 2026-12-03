@@ -141,6 +141,7 @@ export async function createMockOidcProvider({
           oid: user.oid,
           name: user.name,
           roles: user.webRoles,
+          groups: groupsOf(user),
           ...(nonce === undefined ? {} : { nonce }),
         },
         clientId,
