@@ -51,9 +51,9 @@ function noLongerReviewer(context: Context): Response {
 /**
  * Posts the response and answers where the reviewer goes next: the overview, which says what was
  * sent or why it no longer could be; the dashboard for a reviewer no longer assigned; the date
- * page for a date the API refused; or the page again, with the fields at fault. A 403, for a
- * reviewer removed who may still see the indicator, falls to the error page as every refused
- * write does.
+ * page for a date the API refused; or the page again, with the fields at fault. The API client
+ * throws the API's 403, for a reviewer removed who may still see the indicator, as a 404, so that
+ * reviewer goes to the dashboard too.
  */
 export async function sendReviewResponse(
   context: Context,

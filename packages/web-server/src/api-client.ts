@@ -28,6 +28,12 @@ export type ApiResponseSchema<T> = z.ZodType<T>;
 
 export type ApiWriteResult<T, E> = { ok: true; data: T } | { ok: false; status: number; error: E };
 
+/**
+ * Every method throws a 403 from the API as a 404 `Response`, so the not-found page renders. The
+ * API answers 403 to a user who may see an indicator but not do this to it, which can happen when
+ * their reviewer assignment changes while a page is open. The apps show refused access as not
+ * found, and the root error boundary keeps its 403 page for requests the gateway blocks.
+ */
 export interface ApiClient {
   /**
    * GET `path`, parse the body with `schema`, and return the result. A 404 is rethrown as a
@@ -39,8 +45,8 @@ export interface ApiClient {
 
   /**
    * PUT `body` to `path`. A 400 or 409 comes back as a value parsed with `errorSchema`, for a
-   * form to render. A 404 throws for the not-found boundary; anything else, including a 401 or
-   * 403 the route middleware should have refused first, is a 502.
+   * form to render. A 404 throws for the not-found boundary; anything else, including a 401 the
+   * route middleware should have refused first, is a 502.
    */
   put<T, E>(
     path: string,
@@ -315,6 +321,7 @@ export function createApiClient({
       combined.throwIfAborted();
       const response = await fetch(`${baseUrl}${path}`, { ...init, method, signal: combined });
       status = response.status;
+      if (status === 403) notFound();
       const result = await answer(response);
       logger.debug({ api: fields() }, 'API call');
       return result;

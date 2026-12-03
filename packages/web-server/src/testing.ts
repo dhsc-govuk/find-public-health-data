@@ -78,11 +78,11 @@ function describeCall({ method, path }: FakeApiCall): string {
 
 /**
  * The stub for what the real `get` throws when the API answers `status`: a 409 becomes an
- * `ApiConflictError`, a 404 stays a 404 `Response`, and anything else becomes a 502.
+ * `ApiConflictError`, a 404 or 403 becomes a 404 `Response`, and anything else becomes a 502.
  */
 function getFailureFor(status: number): string {
   if (status === 409) return 'fails(new ApiConflictError(path, body))';
-  if (status === 404) return "fails(new Response('Not Found', { status: 404 }))";
+  if (status === 404 || status === 403) return "fails(new Response('Not Found', { status: 404 }))";
   return "fails(new Response('Bad Gateway', { status: 502 }))";
 }
 
