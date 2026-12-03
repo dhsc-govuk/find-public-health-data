@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  ContactRoute,
   HomeRoute,
   IndicatorRoute,
   PublicHomePage,
@@ -41,6 +42,21 @@ describe('public application routes', () => {
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toBeTruthy();
     expect(screen.getByText('Beta')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'GOV.UK' })).toBeTruthy();
+  });
+
+  it('renders the contact page and links Contact us in the shell navigation to it', async () => {
+    const Routes = createRoutesStub([
+      {
+        path: '/',
+        Component: PublicApp,
+        children: [{ path: 'contact', Component: ContactRoute }],
+      },
+    ]);
+
+    render(<Routes initialEntries={['/contact']} />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Contact us' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Contact us' }).getAttribute('href')).toBe('/contact');
   });
 
   it('renders the topics page as an alphabetical list of links from loader data', async () => {

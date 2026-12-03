@@ -19,6 +19,7 @@ const PAGE_SPECS: Readonly<Record<string, string>> = {
   '/topics/:slug': 'topic.spec.ts',
   '/indicator/:slug': 'indicator.spec.ts',
   '/private-beta': 'private-beta.spec.ts',
+  '/contact': 'contact.spec.ts',
   '/dashboard': 'dashboard.spec.ts',
   '/dashboard/indicators/:id': 'indicator-overview.spec.ts',
   '/dashboard/indicators/:id/preview': 'indicator-preview.spec.ts',

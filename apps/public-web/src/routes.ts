@@ -12,6 +12,7 @@ export default withRouteIds([
   layout('./private-beta-gate.tsx', [
     index('../../../packages/public-web-features/src/home/route.tsx'),
     route('search', '../../../packages/public-web-features/src/search/route.tsx'),
+    route('contact', '../../../packages/public-web-features/src/contact/route.tsx'),
     route('topics', '../../../packages/public-web-features/src/topic/list-route.tsx'),
     route('topics/:slug', '../../../packages/public-web-features/src/topic/route.tsx'),
     route(
