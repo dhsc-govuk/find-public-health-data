@@ -335,6 +335,10 @@ function DataValues({
   providers: readonly DataProvider[];
   fieldErrors: FieldErrors;
 }) {
+  const canAddDataValue = dataValues.length < MAX_DATA_VALUES;
+  // The last data value's Remove button sits right above the Add button; the two share one gap.
+  const removeSitsAboveAdd = dataValues.length > 1 && canAddDataValue;
+
   return (
     <>
       {dataValues.map((dataValue, index) => {
@@ -377,17 +381,31 @@ function DataValues({
               value={dataValue.disclosureControl}
             />
             {dataValues.length > 1 ? (
-              <Button classModifiers="secondary" name="intent" value={removeDataValueIntent(index)}>
+              <Button
+                classModifiers="secondary"
+                className={
+                  index === dataValues.length - 1 && removeSitsAboveAdd
+                    ? 'govuk-!-margin-top-6 govuk-!-margin-bottom-4'
+                    : 'govuk-!-margin-top-6'
+                }
+                name="intent"
+                value={removeDataValueIntent(index)}
+              >
                 Remove data value {number}
               </Button>
             ) : null}
           </div>
         );
       })}
-      {dataValues.length < MAX_DATA_VALUES ? (
+      {canAddDataValue ? (
         <Button
           classModifiers="secondary"
-          className="govuk-!-margin-bottom-0"
+          // When the Remove button sits above, its bottom margin is the gap.
+          className={
+            removeSitsAboveAdd
+              ? 'govuk-!-margin-bottom-0'
+              : 'govuk-!-margin-top-6 govuk-!-margin-bottom-0'
+          }
           name="intent"
           value={ADD_DATA_VALUE_INTENT}
         >
