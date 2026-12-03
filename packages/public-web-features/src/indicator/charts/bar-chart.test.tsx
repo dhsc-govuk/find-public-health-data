@@ -290,6 +290,30 @@ it('omits the line and comparisons when no England benchmark exists', () => {
   expect(screen.queryByRole('list', { name: 'Comparison key' })).toBeNull();
 });
 
+it('draws the deciles in decile order, whatever their values', () => {
+  const { container } = render(
+    <InequalitiesChart
+      id="inequalities"
+      observations={[12, 8, 15, 9].map((value, index) => ({
+        ...observation(value, [
+          { ...deprivation, value: `Decile ${index + 1}`, sortOrder: index + 1 },
+        ]),
+        comparison: 'none',
+      }))}
+      indicator={indicatorDetail(108, { unit: '%' })}
+      confidence="none"
+      benchmark={null}
+      areaName="Cornwall"
+    />,
+  );
+  expect(
+    [...container.querySelectorAll('text.recharts-text > title')].map((title) => title.textContent),
+  ).toEqual(['Decile 1', 'Decile 2', 'Decile 3', 'Decile 4']);
+  expect(
+    [...container.querySelectorAll('.fphd-bar-value')].map((label) => label.textContent),
+  ).toEqual(['12.0%', '8.0%', '15.0%', '9.0%']);
+});
+
 function ethnicGroupsIndicator(): SelectedIndicator {
   const period = { fromDate: '2018-04-01', toDate: '2019-03-31' };
   const england = { ...observation(56.5), ...period, count: 50732 };
@@ -381,22 +405,27 @@ function expectMatchingInequalityJudgements(primary: SelectedIndicator, search: 
     none: '#505a5f',
   };
   const bars = [...chart.querySelectorAll('.recharts-bar-rectangle path')];
-  const sorted = [...model.rows].sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity));
+  const categoryName = (row: (typeof model.rows)[number]) =>
+    row.dimensions.find(({ type }) => type === model.category)?.value ?? '';
+  // The bars run in the table's order, not by value.
+  expect(
+    [...chart.querySelectorAll('text.recharts-text > title')].map((title) => title.textContent),
+  ).toEqual(model.rows.map(categoryName));
   const judgementLevel =
     model.comparisonConfidence === 'none'
       ? model.confidenceLevels.includes('99.8')
         ? '99.8'
         : '95'
       : model.comparisonConfidence;
-  expect(bars).toHaveLength(sorted.length);
-  sorted.forEach((row, index) => {
+  expect(bars).toHaveLength(model.rows.length);
+  model.rows.forEach((row, index) => {
     const judgement = benchmarkJudgement(
       row,
       model.benchmark?.value ?? null,
       primary.detail,
       judgementLevel,
     );
-    const name = row.dimensions.find(({ type }) => type === model.category)?.value ?? '';
+    const name = categoryName(row);
     const tableRow = within(table).getByRole('rowheader', { name }).closest('tr');
     const tableLabel = tableRow?.lastElementChild?.textContent;
     expect(tableLabel, name).toBe(expectedLabels[judgement]);
