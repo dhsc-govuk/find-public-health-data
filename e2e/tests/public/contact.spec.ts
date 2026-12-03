@@ -5,10 +5,10 @@ import { expectNoAccessibilityViolations } from '../support/accessibility.ts';
 const fingertipsContactUrl =
   'https://fingertips.phe.org.uk/profile/guidance/supporting-information/contactus';
 
-test('reaches the contact page from Contact us in the site menu', async ({ page }) => {
+test('reaches the contact page from Contact in the footer', async ({ page }) => {
   await page.goto('/');
 
-  await page.getByRole('navigation').getByRole('link', { name: 'Contact us' }).click();
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Contact', exact: true }).click();
 
   await expect(page).toHaveURL(/\/contact$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Contact us' })).toBeVisible();

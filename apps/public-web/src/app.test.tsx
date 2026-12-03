@@ -8,7 +8,7 @@ import {
   TopicsRoute,
 } from '@fphd/public-web-features';
 import { serviceName } from '@fphd/ui';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { createRoutesStub, Meta } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -44,7 +44,7 @@ describe('public application routes', () => {
     expect(screen.getByRole('link', { name: 'GOV.UK' })).toBeTruthy();
   });
 
-  it('renders the contact page and links Contact us in the shell navigation to it', async () => {
+  it('renders the contact page and links Contact in the footer to it', async () => {
     const Routes = createRoutesStub([
       {
         path: '/',
@@ -56,7 +56,11 @@ describe('public application routes', () => {
     render(<Routes initialEntries={['/contact']} />);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Contact us' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Contact us' }).getAttribute('href')).toBe('/contact');
+    expect(
+      within(screen.getByRole('contentinfo'))
+        .getByRole('link', { name: 'Contact' })
+        .getAttribute('href'),
+    ).toBe('/contact');
   });
 
   it('renders the topics page as an alphabetical list of links from loader data', async () => {

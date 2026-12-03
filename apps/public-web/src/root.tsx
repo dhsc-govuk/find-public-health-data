@@ -31,7 +31,6 @@ const navigation = [
   { href: href('/'), text: 'Home' },
   { href: href('/search'), text: 'Search' },
   { href: href('/topics'), text: 'Topics' },
-  { href: href('/contact'), text: 'Contact us' },
 ];
 
 /**

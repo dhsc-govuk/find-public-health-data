@@ -6,6 +6,7 @@ import { EnvironmentBanner } from './environment-banner.tsx';
 import { serviceName } from './service-name.ts';
 
 const footerLinks = [
+  { text: 'Contact', href: '/contact' },
   {
     text: 'Government Digital Service',
     href: 'https://www.gov.uk/government/organisations/government-digital-service',
