@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  ContactRoute,
   HomeRoute,
   IndicatorRoute,
   PublicHomePage,
@@ -7,7 +8,7 @@ import {
   TopicsRoute,
 } from '@fphd/public-web-features';
 import { serviceName } from '@fphd/ui';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { createRoutesStub, Meta } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -41,6 +42,26 @@ describe('public application routes', () => {
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toBeTruthy();
     expect(screen.getByText('Beta')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'GOV.UK' })).toBeTruthy();
+  });
+
+  it('renders the contact page and links Contact us in the menu and Contact in the footer to it', async () => {
+    const Routes = createRoutesStub([
+      {
+        path: '/',
+        Component: PublicApp,
+        children: [{ path: 'contact', Component: ContactRoute }],
+      },
+    ]);
+
+    render(<Routes initialEntries={['/contact']} />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Contact us' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Contact us' }).getAttribute('href')).toBe('/contact');
+    expect(
+      within(screen.getByRole('contentinfo'))
+        .getByRole('link', { name: 'Contact' })
+        .getAttribute('href'),
+    ).toBe('/contact');
   });
 
   it('renders the topics page as an alphabetical list of links from loader data', async () => {

@@ -9,6 +9,8 @@ export default withRouteIds([
     'private-beta/sign-in',
     '../../../packages/public-web-features/src/private-beta/sign-in-route.ts',
   ),
+  // Outside the gate too, so that people without access can find out how to get in touch.
+  route('contact', '../../../packages/public-web-features/src/contact/route.tsx'),
   layout('./private-beta-gate.tsx', [
     index('../../../packages/public-web-features/src/home/route.tsx'),
     route('search', '../../../packages/public-web-features/src/search/route.tsx'),

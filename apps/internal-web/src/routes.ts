@@ -9,6 +9,7 @@ export default withRouteIds([
   route('sign-in-failed', './sign-in-failed.tsx'),
   layout('./authenticated.tsx', [
     route('search', './search.tsx'),
+    route('contact', '../../../packages/public-web-features/src/contact/route.tsx'),
     route('topics', '../../../packages/public-web-features/src/topic/list-route.tsx'),
     route('topics/:slug', '../../../packages/public-web-features/src/topic/route.tsx'),
     route(

@@ -78,7 +78,7 @@ it('asks for feedback by emailing us when there is no feedback mailbox', () => {
   expect(screen.queryByRole('link', { name: /@/ })).toBeNull();
 });
 
-it('links the footer only to GDS, the Open Government Licence and Crown copyright', () => {
+it('links the footer only to Contact, GDS, the Open Government Licence and Crown copyright', () => {
   renderShell();
 
   const footer = screen.getByRole('contentinfo');
@@ -86,5 +86,10 @@ it('links the footer only to GDS, the Open Government Licence and Crown copyrigh
     within(footer)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['Government Digital Service', 'Open Government Licence v3.0', '© Crown copyright']);
+  ).toEqual([
+    'Contact',
+    'Government Digital Service',
+    'Open Government Licence v3.0',
+    '© Crown copyright',
+  ]);
 });
