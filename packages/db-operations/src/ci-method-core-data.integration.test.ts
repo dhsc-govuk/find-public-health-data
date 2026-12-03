@@ -184,6 +184,7 @@ describe('loadIndicatorVersions', () => {
       versions: 1,
       legacySources: 0,
       sources: 0,
+      goals: 0,
     });
     expect(rows).toEqual([{ name: 'Wald normal approximation' }]);
     await sql`DELETE FROM indicator_version WHERE indicator_id = ${indicatorId}`;

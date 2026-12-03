@@ -16,6 +16,7 @@ import {
 import { validateMigrationHeader } from './data-migration-header.ts';
 import { dataMigrationKey } from './data-migration-manifest.ts';
 import { assertMigrationPublisherRowsUnchanged } from './data-migration-publisher-work.ts';
+import { FINGERTIPS_GOAL_COLUMN_DEFINITIONS } from './fingertips-goals.ts';
 import { LEGACY_STAGED_COLUMN_DEFINITIONS } from './legacy-format-and-sources.ts';
 import { needsReferenceMapping, remapReferenceColumns } from './reference-data-maps.ts';
 import { readCsvHeader } from './seeding.ts';
@@ -104,9 +105,9 @@ async function stageCoreDataMap(
 }
 
 /**
- * Stages indicator_version rows (with legacy source and core data columns), builds the core data
- * maps, then inserts into indicator_version with FK references rewritten to core data IDs. Mirrors
- * seeding.ts's loadIndicatorVersions.
+ * Stages indicator_version rows (with legacy source, goal and core data columns), builds the core
+ * data maps, then inserts into indicator_version with FK references rewritten to core data IDs.
+ * Mirrors seeding.ts's loadIndicatorVersions.
  */
 export async function applyIndicatorVersionRows(
   tx: postgres.TransactionSql,
@@ -121,7 +122,7 @@ export async function applyIndicatorVersionRows(
     `CREATE TEMP TABLE migration_source_indicator_version (LIKE indicator_version INCLUDING DEFAULTS) ON COMMIT DROP`,
   );
   await tx.unsafe(
-    `ALTER TABLE migration_source_indicator_version ${LEGACY_STAGED_COLUMN_DEFINITIONS}`,
+    `ALTER TABLE migration_source_indicator_version ${LEGACY_STAGED_COLUMN_DEFINITIONS}, ${FINGERTIPS_GOAL_COLUMN_DEFINITIONS}`,
   );
   await shapeStage(tx, 'indicator_version', 'migration_source_indicator_version');
   await copyInto(

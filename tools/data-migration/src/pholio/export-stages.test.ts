@@ -815,6 +815,7 @@ function indicatorQueries(
     frequencyProse?: string;
     frequencies?: { IndicatorID: number; FrequencyID: number | null; Name: string | null }[];
     ciMethodId?: number | null;
+    targets?: Record<string, unknown>[];
   } = {},
   profileMetadata: Record<string, unknown>[] = [],
 ) {
@@ -876,6 +877,7 @@ function indicatorQueries(
         EnteredAt: new Date('2020-01-01T00:00:00Z'),
       })),
     )
+    .mockResolvedValueOnce(metadata.targets ?? [])
     .mockResolvedValueOnce(metadata.baselines ?? [])
     .mockResolvedValueOnce(uploads)
     .mockResolvedValueOnce([
@@ -973,6 +975,50 @@ it('writes each exported version published and locked', async () => {
   expect((await rows('indicator_version'))[0]).toMatchObject({
     status: 'published',
     is_locked: 't',
+  });
+});
+it('writes each target as a policy goal and counts the goals it writes and leaves out', async () => {
+  indicatorQueries('No unit', undefined, [], {
+    targets: [
+      {
+        IndicatorID: 108,
+        LowerLimit: 2400,
+        UpperLimit: 3250,
+        BespokeTargetKey: null,
+        PolarityId: 1,
+        UseCIsForLimitComparison: false,
+      },
+      {
+        IndicatorID: 109,
+        LowerLimit: 66.7,
+        UpperLimit: null,
+        BespokeTargetKey: null,
+        PolarityId: 1,
+        UseCIsForLimitComparison: true,
+      },
+    ],
+  });
+  const exported = await exportIndicators({
+    ...options,
+    indicatorSelection: { kind: 'approved', indicators: [108, 109] },
+  });
+  const [withGoal, leftOut] = await rows('indicator_version');
+  expect(withGoal).toMatchObject({
+    has_goal_benchmark: 't',
+    goal_lower_comparison: 'less-than',
+    goal_lower_value: '2400',
+    goal_upper_comparison: 'more-than-or-equal',
+    goal_upper_value: '3250',
+    goal_polarity: 'higher-is-better',
+  });
+  expect(leftOut).toMatchObject({
+    has_goal_benchmark: DATA_MIGRATION_NULL,
+    goal_lower_value: DATA_MIGRATION_NULL,
+    goal_polarity: DATA_MIGRATION_NULL,
+  });
+  expect(exported.policyGoals).toEqual({
+    exported: 1,
+    excluded: [{ indicator_id: 109, reason: 'single-limit target compares confidence intervals' }],
   });
 });
 it('writes the indicator frequency from source prose', async () => {

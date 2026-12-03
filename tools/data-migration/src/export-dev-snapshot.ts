@@ -39,6 +39,7 @@ interface PholioSourceManifest {
   indicator_name_mappings?: unknown;
   observation_exclusions?: Record<string, number>;
   grouping_baseline_exclusions?: GroupingBaselineExclusion[];
+  policy_goals?: unknown;
   tables: Record<string, { rows: number; bytes: number; sha256: string }>;
 }
 
@@ -87,6 +88,7 @@ export async function exportDevSnapshot(options: ExportDevSnapshotOptions): Prom
     excluded_observations: exported.excluded_observations,
     observation_exclusions: exported.observation_exclusions,
     grouping_baseline_exclusions: exported.grouping_baseline_exclusions,
+    policy_goals: exported.policy_goals,
     source_csv_null: DATA_MIGRATION_NULL,
   };
   await writeFile(

@@ -202,6 +202,7 @@ describe('loadIndicatorVersions with Fingertips sources', () => {
       versions: 1,
       legacySources: 1,
       sources: 2,
+      goals: 0,
     });
     expect(rows).toEqual([
       { part: 'data-value', source: 'Mid-year population estimates' },
