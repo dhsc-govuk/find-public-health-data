@@ -183,7 +183,14 @@ export function uncertainSeriesAge(
   observations: IndicatorObservation[],
   segments: Pick<IndicatorObservation, 'dimensions'>[],
 ): string | undefined {
-  const shown = trendSeries(observations).at(-1);
+  return uncertainSegmentAge(trendSeries(observations).at(-1), segments);
+}
+
+/** The age of the `shown` segment, when that age may be only part of the indicator's population. */
+export function uncertainSegmentAge(
+  shown: Pick<IndicatorObservation, 'dimensions'> | undefined,
+  segments: Pick<IndicatorObservation, 'dimensions'>[],
+): string | undefined {
   if (!shown || !uncertainHeadlineAge(segments, shown)) return undefined;
   return shown.dimensions.find(({ type }) => type === AGE_DIMENSION_NAME)?.value;
 }

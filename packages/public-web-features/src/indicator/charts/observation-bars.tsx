@@ -34,7 +34,7 @@ import {
   barMean,
   barPalettes,
 } from './bar-comparison.ts';
-import { bounds, errorOffsets, quintileColours, quintileLabel } from './chart-data.ts';
+import { bounds, errorOffsets } from './chart-data.ts';
 import {
   axisColour,
   ChartCanvas,
@@ -95,7 +95,6 @@ export interface BarRow {
   name: string;
   observation: IndicatorObservation | undefined;
   comparison?: BenchmarkJudgement;
-  quintile?: number | null;
 }
 
 const comparisonColours = {
@@ -132,7 +131,6 @@ export function ObservationBars({
   benchmark: suppliedBenchmark,
   colourMode = 'magnitude',
   comparisonConfidence = '95',
-  colourByQuintile = false,
 }: {
   rows: BarRow[];
   confidence: ConfidenceLevel;
@@ -143,7 +141,6 @@ export function ObservationBars({
   benchmark?: { name: string; value: number };
   colourMode?: BarColourMode;
   comparisonConfidence?: ConfidenceLevel;
-  colourByQuintile?: boolean;
 }) {
   const selection = useChartSelection<string>();
   const active = selection.active;
@@ -167,43 +164,27 @@ export function ObservationBars({
       : null;
   const [width, setWidth] = useState(640);
   const colour = (row: BarRow) => {
-    if (colourByQuintile) return quintileColours[(row.quintile ?? 0) - 1] ?? axisColour;
     if (suppliedBenchmark)
       return judgementColour(row.comparison ?? 'none', indicator.polarity === 'no-polarity');
     const status = comparison(row);
     return benchmark && status ? barPalettes[mode][status] : seriesColours[0];
   };
   const comparisonLabel = (row: BarRow) => {
-    if (colourByQuintile)
-      return row.quintile ? quintileLabel(row.quintile) : 'Quintile unavailable';
     if (suppliedBenchmark) return comparisonText[row.comparison ?? 'none'];
     return barComparisonText(comparison(row), mode);
   };
-  const key = colourByQuintile
+  const key = benchmark
     ? [
-        ...new Set(
+        ...new Map(
           rows
             .filter(({ observation }) => observation?.value != null)
-            .map(({ quintile }) => quintile ?? null),
-        ),
+            .map((row) => [
+              comparisonLabel(row),
+              { fill: colour(row), label: comparisonLabel(row) },
+            ]),
+        ).values(),
       ]
-        .sort((a, b) => (a ?? 6) - (b ?? 6))
-        .map((quintile) => ({
-          fill: quintileColours[(quintile ?? 0) - 1] ?? axisColour,
-          label: quintile ? quintileLabel(quintile) : 'Quintile unavailable',
-        }))
-    : benchmark
-      ? [
-          ...new Map(
-            rows
-              .filter(({ observation }) => observation?.value != null)
-              .map((row) => [
-                comparisonLabel(row),
-                { fill: colour(row), label: comparisonLabel(row) },
-              ]),
-          ).values(),
-        ]
-      : [];
+    : [];
   const labelWidth = Math.min(190, Math.max(100, Math.round(width * 0.36)));
   const labelCharacters = Math.max(10, Math.floor((labelWidth - 12) / 8));
   const lines = (name: string) => wrapCategory(name, labelCharacters);
@@ -350,7 +331,7 @@ export function ObservationBars({
                 <Cell
                   key={row.key}
                   fill={active === null || active === row.key ? colour(row) : gridColour}
-                  stroke={colourByQuintile ? '#0b0c0c' : '#505a5f'}
+                  stroke="#505a5f"
                   strokeWidth={0.6}
                 />
               ))}
@@ -414,11 +395,6 @@ export function ObservationBars({
                       <strong>{confidence}% confidence interval:</strong> {interval(row)}
                     </div>
                   ) : null}
-                  {colourByQuintile ? (
-                    <div>
-                      <strong>Quintile:</strong> {comparisonLabel(row)}
-                    </div>
-                  ) : null}
                 </>
               )}
             </BarTooltip>
@@ -426,10 +402,7 @@ export function ObservationBars({
         )}
       </ChartCanvas>
       {key.length > 0 ? (
-        <ul
-          className="govuk-list fphd-chart-key"
-          aria-label={colourByQuintile ? 'Quintile key' : 'Comparison key'}
-        >
+        <ul className="govuk-list fphd-chart-key" aria-label="Comparison key">
           {key.map(({ fill, label }) => (
             <li key={label}>
               <svg width="15" height="15" aria-hidden="true">

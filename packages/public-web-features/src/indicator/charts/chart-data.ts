@@ -5,23 +5,6 @@ import { type ConfidenceLevel, sameSegment, trendSeries } from '../data.ts';
 import type { IndicatorAreaData, IndicatorObservation, IndicatorPageDetail } from '../loader.ts';
 
 export const englandCode = 'E92000001';
-export const quintileColours = ['#c5eee9', '#84cac2', '#27a096', '#027068', '#004842'] as const;
-
-export function quintileParam(indicator: number | 'compare') {
-  return `quintile-${indicator}`;
-}
-
-export function areaQuintile(
-  value: number | null | undefined,
-  cutoffs: number[] | null | undefined,
-) {
-  if (value == null || !cutoffs) return null;
-  return cutoffs.filter((cutoff) => value > cutoff).length + 1;
-}
-
-export function quintileLabel(group: number) {
-  return `Quintile ${group}${group === 1 ? ' (lowest)' : group === 5 ? ' (highest)' : ''}`;
-}
 
 function periodKey({ fromDate, toDate }: Pick<IndicatorObservation, 'fromDate' | 'toDate'>) {
   return `${fromDate}|${toDate}`;
@@ -71,7 +54,7 @@ export function valueExtent(
 }
 
 /** The area whose headline series a comparison chart aligns every area to. */
-export function seriesReferenceArea<T extends IndicatorAreaData>(areas: T[]): T | undefined {
+function seriesReferenceArea<T extends IndicatorAreaData>(areas: T[]): T | undefined {
   return (
     areas.find(({ observations }) => observations.some(({ value }) => value !== null)) ??
     areas.find(({ observations }) => observations.length)

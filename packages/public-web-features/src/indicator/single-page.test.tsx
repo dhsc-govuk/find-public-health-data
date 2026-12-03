@@ -119,11 +119,6 @@ function pageProps(
       },
     },
     comparison: {
-      areaChart: compactIndicator({
-        ...primary,
-        areaData: [...areas, ...(entries[0]?.areaData ?? [])],
-      }),
-      compareAreaRanges: [],
       scatter: scatter ? compactScatterComparison(scatter) : undefined,
       englandOnly,
       ...indicatorComparisonModel(entries, {
@@ -303,14 +298,10 @@ it('keeps England as the benchmark when comparing local areas', () => {
   const bar = slough?.querySelector('svg svg rect');
   expect(bar?.getAttribute('fill')).toBe('#0E3F69');
   expect(Number(bar?.getAttribute('width'))).toBeCloseTo((11 / 15) * 100);
-  const chart = within(screen.getByRole('tabpanel', { name: 'Compare areas' })).getByRole(
-    'region',
-    {
-      name: /^Compare areas: Diabetes prevalence/,
-    },
-  );
-  expect(chart.textContent).not.toContain('View chart data as a table');
-  expect(screen.getByLabelText('Colour areas by')).toBeTruthy();
+  // The table's bars are the tab's only bar chart.
+  const panel = within(screen.getByRole('tabpanel', { name: 'Compare areas' }));
+  expect(panel.queryByRole('region', { name: /^Compare areas:/ })).toBeNull();
+  expect(panel.queryByLabelText('Colour areas by')).toBeNull();
 });
 
 it('shows one compared indicator in an area-aligned comparison table', () => {
@@ -417,8 +408,6 @@ it('replaces deferred comparison models after changing geography', async () => {
             selection: { areaCodes: [], areaLevels: [], shortIds: [241] },
           }),
           comparison: Promise.resolve({
-            areaChart: compactIndicator({ ...primary, areaData: [...areas, ...primary.areaData] }),
-            compareAreaRanges: [],
             scatter: undefined,
             ...indicatorComparisonModel([primary], {
               compareAreasData: areas,
@@ -491,8 +480,6 @@ it('keeps benchmark controls interactive while replacement indicator data is def
               findSubject=""
               findResults={[]}
               comparison={{
-                areaChart: compactIndicator(primary),
-                compareAreaRanges: [],
                 scatter: undefined,
                 englandOnly: false,
                 ...indicatorComparisonModel([primary], {
@@ -588,8 +575,6 @@ it('keeps a geography unchecked when earlier benchmark data resolves during navi
           findResults: [],
           data: params.get('cmp-108') === 'england' ? data : benchmark.promise,
           comparison: {
-            areaChart: compactIndicator(primary),
-            compareAreaRanges: [],
             scatter: undefined,
             ...indicatorComparisonModel([primary], {
               compareAreasData: [],
@@ -706,7 +691,7 @@ it.each([
     'Compare areas',
     'tab-indicator=areas',
     ['h2 Compare areas', 'h2 Geographies', 'h2 Display options', 'h3 Table and map options'],
-    ['h2 Map view', 'h2 Chart of area comparison', 'h3 2024/25'],
+    ['h2 Map view'],
   ],
   [
     'Compare indicators',
@@ -850,6 +835,35 @@ it('warns on Indicator and Compare areas when another age falls outside the one 
     ).toBeTruthy();
 });
 
+it('warns on Compare areas for an indicator with data only for England', () => {
+  const primary = selected(241, 'Diabetes prevalence', 7.9);
+  const older = ageObservation('65+ yrs', 'P65Y');
+  page(
+    [
+      {
+        ...primary,
+        areaData: [
+          {
+            areaCode: 'E92000001',
+            areaName: 'England',
+            observations: [older, ageObservation('45-64 yrs', 'P45Y', 'P65Y')],
+          },
+        ],
+      },
+    ],
+    '/indicator/indicator-241',
+    [],
+    undefined,
+    undefined,
+    true,
+  );
+  expect(
+    within(screen.getByRole('tabpanel', { name: 'Compare areas', hidden: true })).getByText(
+      ageWarning,
+    ),
+  ).toBeTruthy();
+});
+
 it("never pairs a new indicator's comparison with the previous indicator's ages", async () => {
   const url = '/indicator/indicator-241';
   const primary = selected(241, 'Diabetes prevalence', 7.9);
@@ -909,11 +923,6 @@ function indicatorPage<
     data: { ...page.data, selected: selected.slice(0, 1).map(compactIndicator) },
     comparison: {
       ...indicatorComparisonModel(selected, page.comparison),
-      areaChart: compactIndicator({
-        detail: selected[0]?.detail as SelectedIndicator['detail'],
-        areaData: page.comparison.compareAreasData,
-      }),
-      compareAreaRanges: [],
       scatter: undefined,
     },
     findResults: page.data.findResults,

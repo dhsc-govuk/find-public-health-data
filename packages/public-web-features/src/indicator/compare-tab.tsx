@@ -14,16 +14,10 @@ import { AreaControls } from './area-controls.tsx';
 import { scatterPair } from './charts/chart-data.ts';
 import { CompareIndicatorsChart } from './charts/scatter-chart.tsx';
 import type { ScatterComparison } from './charts/scatter-loader.ts';
-import type { compactIndicator } from './compact-data.ts';
 import { useCompareAreaDetail } from './compare-area-detail.ts';
 import { ComparePicker } from './compare-picker.tsx';
 import type { IndicatorComparisonModel } from './comparison-model.ts';
-import type {
-  IndicatorPageDetail,
-  IndicatorRangePeriod,
-  IndicatorSummary,
-  SelectedIndicator,
-} from './loader.ts';
+import type { IndicatorPageDetail, IndicatorSummary, SelectedIndicator } from './loader.ts';
 import { usePanelOptions } from './options.tsx';
 import { Showing, toShowing } from './showing.tsx';
 import { IndicatorPairTable } from './tables/indicator-pair-table.tsx';
@@ -31,8 +25,6 @@ import { IndicatorViewDownload } from './view-download.tsx';
 
 export interface ComparisonTabProps extends IndicatorComparisonModel {
   primary: Pick<SelectedIndicator, 'detail'>;
-  areaChart: ReturnType<typeof compactIndicator>;
-  compareAreaRanges: IndicatorRangePeriod[];
   scatter: ScatterComparison | undefined;
   /** Whether England is the only geography the indicator has data for. */
   englandOnly: boolean;

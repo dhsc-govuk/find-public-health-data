@@ -129,48 +129,44 @@ it.each(['', 'columns-108=value,minmax', 'columns-108=none'])(
   },
 );
 
-it.each(['chart', 'compare-areas', 'table'] as const)(
-  'preserves selections for absent controls in a %s form submission',
-  (panel) => {
-    const Routes = createRoutesStub([
-      {
-        path: '/',
-        Component: () => (
-          <PanelOptionsPanel
-            panel={panel}
-            label="Options"
-            scope={108}
-            confidenceLevels={[]}
-            sexes={[]}
-            showConfidence={false}
-            options={{
-              benchmarks: [],
-              confidence: '95',
-              periodType: '3-year',
-              sex: 'Female',
-            }}
-            onChange={() => {}}
-            target={{ tabParam: 'tab-indicator', tabValue: 'indicator', anchor: 'indicator-data' }}
-          />
-        ),
-      },
-    ]);
-    render(
-      <Routes
-        initialEntries={['/?ci-108=95&sex-108=Female&pt-108=3-year&cr-108=yes&cr-compare=no']}
-      />,
-    );
-    const form = screen.getByText('Options').closest('details')?.querySelector('form');
-    expect(form).toBeTruthy();
-    if (!form) throw new Error('Options form missing');
-    const submitted = new FormData(form);
-    expect(submitted.getAll('ci-108')).toEqual(['95']);
-    expect(submitted.getAll('sex-108')).toEqual(['Female']);
-    expect(submitted.getAll('pt-108')).toEqual(['3-year']);
-    expect(submitted.has('cr-108')).toBe(false);
-    expect(submitted.has('cr-compare')).toBe(false);
-  },
-);
+it('preserves selections for absent controls in a form submission', () => {
+  const Routes = createRoutesStub([
+    {
+      path: '/',
+      Component: () => (
+        <PanelOptionsPanel
+          label="Options"
+          scope={108}
+          confidenceLevels={[]}
+          sexes={[]}
+          showConfidence={false}
+          options={{
+            benchmarks: [],
+            confidence: '95',
+            periodType: '3-year',
+            sex: 'Female',
+          }}
+          onChange={() => {}}
+          target={{ tabParam: 'tab-indicator', tabValue: 'indicator', anchor: 'indicator-data' }}
+        />
+      ),
+    },
+  ]);
+  render(
+    <Routes
+      initialEntries={['/?ci-108=95&sex-108=Female&pt-108=3-year&cr-108=yes&cr-compare=no']}
+    />,
+  );
+  const form = screen.getByText('Options').closest('details')?.querySelector('form');
+  expect(form).toBeTruthy();
+  if (!form) throw new Error('Options form missing');
+  const submitted = new FormData(form);
+  expect(submitted.getAll('ci-108')).toEqual(['95']);
+  expect(submitted.getAll('sex-108')).toEqual(['Female']);
+  expect(submitted.getAll('pt-108')).toEqual(['3-year']);
+  expect(submitted.has('cr-108')).toBe(false);
+  expect(submitted.has('cr-compare')).toBe(false);
+});
 
 it.each([108, 'compare'] as const)(
   'drops obsolete range options on a %s option change',

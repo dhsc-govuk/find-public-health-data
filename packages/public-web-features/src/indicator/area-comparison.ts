@@ -256,6 +256,11 @@ export function areaComparisonRows(
     rows: england ? [england, ...areas] : areas,
     period: row?.period || englandRow?.period || '',
     multiYear: reference ? isRollingPeriod(reference) : false,
+    /**
+     * The latest observation of the series the table shows: the areas' series, or England's when
+     * the table has no other areas.
+     */
+    shownSeries: reference ?? benchmarkCell?.series.at(-1),
   };
 }
 

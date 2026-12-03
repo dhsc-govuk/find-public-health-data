@@ -1,5 +1,4 @@
 import { ChartSection, FilterChip, FilterChips, GridColumn, GridRow } from '@fphd/ui';
-import { useMemo } from 'react';
 import { Link, useLocation } from 'react-router';
 import { geographyGroupLabel } from '../geography/groups.ts';
 import { AgeWarning } from './age-warning.tsx';
@@ -12,20 +11,10 @@ import {
   withoutHighlightedAreas,
 } from './area-comparison.ts';
 import { AreaControls, AreaSortControl } from './area-controls.tsx';
-import { CompareAreasChart } from './charts/bar-chart.tsx';
-import { quintileParam, seriesReferenceArea } from './charts/chart-data.ts';
-import { expandIndicator } from './compact-data.ts';
 import { useCompareAreaDetail } from './compare-area-detail.ts';
 import type { ComparisonTabProps } from './compare-tab.tsx';
-import {
-  availableConfidenceLevels,
-  availablePeriodTypes,
-  dimensionValues,
-  filterObservations,
-  uncertainSeriesAge,
-} from './data.ts';
+import { uncertainSegmentAge } from './data.ts';
 import type { IndicatorObservation } from './loader.ts';
-import { PanelOptionsPanel, usePanelOptions } from './options.tsx';
 import { Showing, toShowing } from './showing.tsx';
 import { AreaComparisonTable } from './tables/area-comparison-table.tsx';
 import { IndicatorViewDownload } from './view-download.tsx';
@@ -39,8 +28,6 @@ export function CompareAreasTab({
   compareAreaOptions,
   compareAreaGroup,
   comparisonDisplayGroups,
-  areaChart,
-  compareAreaRanges = [],
   englandOnly,
   segments,
 }: ComparisonTabProps & {
@@ -61,30 +48,7 @@ export function CompareAreasTab({
     areas: compareAreaOptions,
     params,
   });
-  const compareAreasData = useMemo(() => expandIndicator(areaChart).areaData, [areaChart]);
-  const observations = compareAreasData.flatMap(({ observations }) => observations);
-  const confidenceLevels = availableConfidenceLevels(observations);
-  const periodTypes = availablePeriodTypes(observations);
-  const [options, applyOptions] = usePanelOptions(detail.shortId, periodTypes);
-  const sexes = dimensionValues(observations, 'Sex');
-  const confidence = confidenceLevels.includes(options.confidence as '95' | '99.8')
-    ? options.confidence
-    : 'none';
-  const colourByQuintile = params.get(quintileParam(detail.shortId)) === 'yes';
-  const chartAreas = compareAreasData.map((area) => ({
-    ...area,
-    observations: filterObservations(area.observations, {
-      sex: sexes.includes(options.sex) ? options.sex : '',
-      periodType:
-        options.periodType !== 'all' && periodTypes.includes(options.periodType)
-          ? options.periodType
-          : 'all',
-    }),
-  }));
-  const uncertainAge = uncertainSeriesAge(
-    seriesReferenceArea(chartAreas)?.observations ?? [],
-    segments,
-  );
+  const uncertainAge = uncertainSegmentAge(comparison.segment, segments);
   const shownAreas = highlightedAreas(params, areaOptions);
   // The tab is named in the query, as the fragment names the chips rather than the tab.
   const areasTabUrl = (next: URLSearchParams) => {
@@ -193,40 +157,6 @@ export function CompareAreasTab({
               </div>
             </GridColumn>
           </GridRow>
-          <h2 className="govuk-heading-s govuk-!-margin-bottom-2">Chart of area comparison</h2>
-          <div className="fphd-indicator-chart fphd-indicator-chart--areas">
-            <PanelOptionsPanel
-              confidenceLevels={confidenceLevels}
-              colourByQuintile={colourByQuintile}
-              label="Area comparison options"
-              onChange={applyOptions}
-              options={options}
-              panel="compare-areas"
-              period={
-                periodTypes.length > 1
-                  ? { options: ['all', ...periodTypes], value: options.periodType }
-                  : undefined
-              }
-              scope={detail.shortId}
-              sexes={sexes}
-              showConfidence
-              target={{
-                tabParam: 'tab-indicator',
-                tabValue: 'areas',
-                anchor: 'indicator-compare-areas',
-              }}
-            />
-            <CompareAreasChart
-              areas={chartAreas}
-              confidence={confidence}
-              indicator={detail}
-              colourByQuintile={colourByQuintile}
-              levelByCode={Object.fromEntries(
-                compareAreaOptions.map(({ code }) => [code, compareAreaGroup]),
-              )}
-              ranges={{ [compareAreaGroup]: compareAreaRanges }}
-            />
-          </div>
         </GridColumn>
       </GridRow>
     </>
