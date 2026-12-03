@@ -2,6 +2,7 @@ import { VALUE_TYPE_IDS } from '@fphd/utils/value-type-and-unit';
 import { describe, expect, it } from 'vitest';
 
 import {
+  ENTER_OTHER_STANDARD_POPULATION,
   ENTER_POPULATION,
   SELECT_STANDARD_POPULATION,
   valueTypeAndUnitsSection as section,
@@ -150,7 +151,7 @@ describe('valueTypeAndUnitsSection', () => {
         standardPopulation: 'other',
         standardPopulationOther: ' ',
       },
-      { standardPopulationOther: ENTER_POPULATION },
+      { standardPopulationOther: ENTER_OTHER_STANDARD_POPULATION },
     ],
     [
       'an indirectly standardised rate with no reference population',
@@ -227,7 +228,7 @@ describe('valueTypeAndUnitsSection', () => {
         rateObject: 'people',
       },
       {
-        standardPopulationOther: ENTER_POPULATION,
+        standardPopulationOther: ENTER_OTHER_STANDARD_POPULATION,
         countMeasureDetail: 'What the count is measuring must be 300 characters or fewer',
       },
     ],

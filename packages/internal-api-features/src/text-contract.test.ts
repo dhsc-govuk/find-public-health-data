@@ -256,7 +256,7 @@ const sections: [string, number, Refusals, Record<string, string>][] = [
     300,
     refusalsOf(valueTypeAndUnitsSection),
     {
-      standardPopulationOther: 'Standard or reference population',
+      standardPopulationOther: 'Other standard population',
       referencePopulation: 'Standard or reference population',
       countMeasureDetail: 'What the count is measuring',
       rateObjectDetail: 'What the rate or proportion is per',

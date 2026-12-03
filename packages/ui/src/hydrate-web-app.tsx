@@ -2,6 +2,7 @@ import { type ReactNode, StrictMode, startTransition, useEffect } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { HydratedRouter } from 'react-router/dom';
 
+import { markAppStarted } from './app-start.ts';
 import { initNotGovuk } from './init-not-govuk.ts';
 import { NonceProvider } from './nonce.tsx';
 
@@ -17,6 +18,7 @@ function NotGovukEnhancements({ children }: { children: ReactNode }) {
 }
 
 export function hydrateWebApp() {
+  markAppStarted();
   startTransition(() => {
     hydrateRoot(
       document,

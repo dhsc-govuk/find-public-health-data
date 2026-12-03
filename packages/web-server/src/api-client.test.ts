@@ -3,6 +3,7 @@ import { createCapturingLogger } from '@fphd/logger/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  type ApiClient,
   type ApiClientOptions,
   ApiConflictError,
   ApiTimeoutError,
@@ -213,9 +214,9 @@ describe('ApiClient.put', () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  // The route middleware already guaranteed the role, so an auth failure here is a
-  // misconfiguration rather than something the form can express.
-  it.each([401, 403, 500])('turns a %s into a 502', async (status) => {
+  // The route middleware already guaranteed the session, so a 401 here is a misconfiguration
+  // rather than something the form can express.
+  it.each([401, 500])('turns a %s into a 502', async (status) => {
     respondWith({}, status);
 
     await expect(
@@ -274,7 +275,7 @@ describe('ApiClient.patch', () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  it.each([401, 403, 500])('turns a %s into a 502', async (status) => {
+  it.each([401, 500])('turns a %s into a 502', async (status) => {
     respondWith({}, status);
 
     await expect(
@@ -329,7 +330,7 @@ describe('ApiClient.post', () => {
     expect(result).toEqual({ ok: false, status, error: { error: 'slug_taken' } });
   });
 
-  it.each([401, 403, 500])('turns a %s into a 502', async (status) => {
+  it.each([401, 500])('turns a %s into a 502', async (status) => {
     respondWith({}, status);
 
     await expect(
@@ -372,7 +373,7 @@ describe('ApiClient.postToMember', () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  it.each([200, 401, 403, 500])('turns a %s into a 502', async (status) => {
+  it.each([200, 401, 500])('turns a %s into a 502', async (status) => {
     respondWith({}, status);
 
     await expect(
@@ -464,7 +465,7 @@ describe('ApiClient.delete', () => {
     });
   });
 
-  it.each([400, 401, 403, 500])('turns a %s into a 502', async (status) => {
+  it.each([400, 401, 500])('turns a %s into a 502', async (status) => {
     respondWith({}, status);
 
     await expect(client().delete('/api/internal/topics/1', errorSchema)).rejects.toMatchObject({
@@ -618,6 +619,31 @@ describe('ApiClient.postStream', () => {
   });
 });
 
+describe('a 403 from the API', () => {
+  const streamed = () => ({ body: null, contentType: 'application/json' });
+
+  it.each([
+    ['get', (client: ApiClient) => client.get('/api/internal/a', schema)],
+    ['put', (client: ApiClient) => client.put('/api/internal/a', {}, topicSchema, errorSchema)],
+    ['patch', (client: ApiClient) => client.patch('/api/internal/a', {}, topicSchema, errorSchema)],
+    ['post', (client: ApiClient) => client.post('/api/internal/a', {}, topicSchema, errorSchema)],
+    [
+      'postToMember',
+      (client: ApiClient) => client.postToMember('/api/internal/a', {}, errorSchema),
+    ],
+    [
+      'postStream',
+      (client: ApiClient) =>
+        client.postStream('/api/internal/a', streamed(), topicSchema, errorSchema),
+    ],
+    ['delete', (client: ApiClient) => client.delete('/api/internal/a', errorSchema)],
+  ] as const)('%s throws it as a 404 so the not-found page renders', async (_method, call) => {
+    respondWith({ error: 'forbidden' }, 403);
+
+    await expect(call(createApiClient(baseOptions()))).rejects.toMatchObject({ status: 404 });
+  });
+});
+
 describe('API call logging', () => {
   const DEBUG = 20;
   const ERROR = 50;
@@ -645,6 +671,7 @@ describe('API call logging', () => {
 
   it.each([
     ['a 404 rethrown for the not-found boundary', 404, 'GET'],
+    ['a 403 rethrown for the not-found boundary', 403, 'PUT'],
     ['a 409 rethrown as a conflict', 409, 'GET'],
     ['a 400 returned to the form', 400, 'PUT'],
     ['a 409 returned to the form', 409, 'PUT'],

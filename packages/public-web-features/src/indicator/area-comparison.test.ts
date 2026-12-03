@@ -16,6 +16,7 @@ import {
   statisticalNeighbourAreas,
   withoutHighlightedArea,
   withoutHighlightedAreas,
+  withoutHighlightTicks,
 } from './area-comparison.ts';
 import { indicatorPair } from './indicator-pair.ts';
 import type { IndicatorObservation, SelectedIndicator } from './loader.ts';
@@ -93,6 +94,17 @@ it('keeps the region ticks when an area is removed before the regions have loade
   );
   expect(next.toString()).toBe('tab-indicator=areas&highlight=b&highlightRegion=r');
   expect(highlightedAreaCodes(next, regionAreas)).toEqual(['b', 'a']);
+});
+
+it('clears the highlight ticks and their neighbours, keeping region ticks and their neighbours', () => {
+  const next = withoutHighlightTicks(
+    new URLSearchParams(
+      'tab-indicator=compare&highlight=c&highlight=b&highlightRegion=r&neighbours=a&neighbours=c&compareWith=241',
+    ),
+  );
+  expect(next.toString()).toBe(
+    'tab-indicator=compare&highlightRegion=r&neighbours=a&compareWith=241',
+  );
 });
 
 it('clears every highlighted area and statistical neighbour but keeps the other choices', () => {

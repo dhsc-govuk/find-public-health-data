@@ -2,6 +2,7 @@ import { RouteAnnouncer } from '@react-foundry/router';
 import type { ReactNode } from 'react';
 import { Links, Meta, Scripts, ScrollRestoration } from 'react-router';
 
+import { APP_START_SCRIPT } from './app-start.ts';
 import { useNonce } from './nonce.tsx';
 
 interface AppDocumentProps {
@@ -30,10 +31,7 @@ export function AppDocument({ children }: AppDocumentProps) {
           // match the real value both renders agree on.
           suppressHydrationWarning
           // GOV.UK Frontend enhances interactive components when this class is present.
-          dangerouslySetInnerHTML={{
-            __html:
-              "if ('noModule' in HTMLScriptElement.prototype) document.body.classList.add('govuk-frontend-supported');",
-          }}
+          dangerouslySetInnerHTML={{ __html: APP_START_SCRIPT }}
         />
         {children}
         <RouteAnnouncer />

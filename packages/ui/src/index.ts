@@ -63,3 +63,4 @@ export { serviceName } from './service-name.ts';
 export { TableScrollRegion } from './table-scroll-region.tsx';
 export { TableSize } from './table-size.tsx';
 export { Tabs } from './tabs.tsx';
+export { UntilHydrated } from './until-hydrated.tsx';

@@ -426,8 +426,8 @@ describe('ColumnFilters', () => {
       return {
         form,
         fields: [...new FormData(form)].map(([name, value]) => `${name}=${value}`),
-        buttons: [...form.querySelectorAll('noscript')].map(
-          ({ innerHTML }) => /value="([^"]*)"/.exec(innerHTML)?.[1],
+        buttons: [...form.querySelectorAll('.fphd-until-hydrated button')].map((button) =>
+          button.getAttribute('value'),
         ),
       };
     }

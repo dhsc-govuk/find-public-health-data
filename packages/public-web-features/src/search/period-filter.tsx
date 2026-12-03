@@ -1,4 +1,4 @@
-import { Button, CollapsibleFilterCard, Select, TextInput } from '@fphd/ui';
+import { Button, CollapsibleFilterCard, Select, TextInput, UntilHydrated } from '@fphd/ui';
 import { Form } from 'react-router';
 import { HiddenFilters } from './filter-fields.tsx';
 import { type SearchState, searchUrl } from './url.ts';
@@ -58,9 +58,9 @@ export function SearchPeriodFilter({
             className="govuk-input--width-4"
             defaultValue={state.toYear ?? ''}
           />
-          <noscript>
+          <UntilHydrated>
             <Button type="submit">Apply years</Button>
-          </noscript>
+          </UntilHydrated>
         </Form>
       </CollapsibleFilterCard>
       <CollapsibleFilterCard
@@ -85,9 +85,9 @@ export function SearchPeriodFilter({
             ]}
             onChange={(event) => event.currentTarget.form?.requestSubmit()}
           />
-          <noscript>
+          <UntilHydrated>
             <Button type="submit">Apply last updated</Button>
-          </noscript>
+          </UntilHydrated>
         </Form>
       </CollapsibleFilterCard>
     </>

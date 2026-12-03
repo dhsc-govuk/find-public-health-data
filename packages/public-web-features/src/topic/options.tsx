@@ -1,4 +1,4 @@
-import { Button, Checkboxes, CollapsibleFilterCard, SearchField } from '@fphd/ui';
+import { Button, Checkboxes, CollapsibleFilterCard, SearchField, UntilHydrated } from '@fphd/ui';
 import { Form, Link, useLocation, useNavigate, useNavigation } from 'react-router';
 import { TOPIC_AREA_COLUMNS, TOPIC_COLUMNS, topicColumns } from './data.ts';
 
@@ -101,9 +101,9 @@ export function TopicTableColumns() {
               );
             }}
           />
-          <noscript>
+          <UntilHydrated>
             <Button type="submit">Apply columns</Button>
-          </noscript>
+          </UntilHydrated>
         </Form>
       </CollapsibleFilterCard>
     </>

@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
 import { EMPTY_SEARCH_STATE } from '../search/url.ts';
-import { narrowsTopicIndicators, topicDataKey, topicDisplayParams, topicSort } from './filters.ts';
+import {
+  narrowsTopicIndicators,
+  topicDataKey,
+  topicDisplayParams,
+  topicGeographyParams,
+  topicSort,
+} from './filters.ts';
 
 it('revalidates server filters while keeping tab and column switches local', () => {
   const base = new URL('http://local/topics/diabetes');
@@ -54,4 +60,20 @@ it('counts a search term, filter, period or chosen area as narrowing the topic, 
     { gaCodes: ['E40000003'] },
   ])
     expect(narrowsTopicIndicators({ ...EMPTY_SEARCH_STATE, ...narrowed })).toBe(true);
+});
+
+it('replaces the chosen geographies on a tab and starts its results again', () => {
+  const params = new URLSearchParams(
+    'tab-topic=overview&ga=E12000007&geo=NHS+regions&page=3&sort=name-asc&subtopic=care',
+  );
+  expect(
+    topicGeographyParams(params, 'data', ['E10000032', 'E08000003'], ['Statistical regions']),
+  ).toEqual(
+    new URLSearchParams(
+      'tab-topic=data&sort=name-asc&subtopic=care&ga=E10000032&ga=E08000003&geo=Statistical+regions',
+    ),
+  );
+  expect(params.toString()).toBe(
+    'tab-topic=overview&ga=E12000007&geo=NHS+regions&page=3&sort=name-asc&subtopic=care',
+  );
 });

@@ -97,8 +97,9 @@ function refused(values: ReviewerNoteValues, error: ReviewerNoteError): Reviewer
 
 /**
  * Adds the reviewer's note, or saves the one the form edits, and returns to the Actions tab. A
- * reviewer no longer assigned goes to the dashboard, which says so. Any other failure of the
- * API, a 403 included, falls to the error page as every refused write does.
+ * reviewer no longer assigned goes to the dashboard, which says so, including one the API
+ * refuses with a 403, which the API client throws as a 404. Any other failure of the API falls
+ * to the error page.
  */
 export async function saveReviewerNote({
   context,

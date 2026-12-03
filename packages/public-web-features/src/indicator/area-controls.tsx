@@ -1,4 +1,4 @@
-import { Button, CollapsibleFilterCard, GeographyTree, Select } from '@fphd/ui';
+import { Button, CollapsibleFilterCard, GeographyTree, Select, UntilHydrated } from '@fphd/ui';
 import { useEffect, useState } from 'react';
 import { Form, useLocation, useNavigate, useNavigation } from 'react-router';
 import { geographyGroupLabel } from '../geography/groups.ts';
@@ -80,9 +80,9 @@ export function AreaSortControl({ areas }: { areas: CompareAreaOption[] }) {
         ]}
         onChange={(event) => update('areaSort', event.currentTarget.value)}
       />
-      <noscript>
+      <UntilHydrated>
         <Button type="submit">Sort</Button>
-      </noscript>
+      </UntilHydrated>
     </Form>
   );
 }
@@ -162,9 +162,9 @@ function NeighbourControl({
           </button>
         ) : null}
       </fieldset>
-      <noscript>
+      <UntilHydrated>
         <Button type="submit">Show neighbours</Button>
-      </noscript>
+      </UntilHydrated>
     </Form>
   );
 }
@@ -216,9 +216,9 @@ export function AreaControls({
             options={groups.map((value) => ({ value, label: value }))}
             onChange={(event) => update('areaType', event.currentTarget.value)}
           />
-          <noscript>
+          <UntilHydrated>
             <Button type="submit">Change geography type</Button>
-          </noscript>
+          </UntilHydrated>
         </Form>
         <Form method="get" action={action}>
           {hidden(['geo-q', 'highlight', 'highlightRegion', 'highlightRegionBefore'])}
@@ -250,9 +250,9 @@ export function AreaControls({
             onChange={(codes) => update('highlight', codes)}
             onLevelsChange={() => {}}
           />
-          <noscript>
+          <UntilHydrated>
             <Button type="submit">Apply highlights</Button>
-          </noscript>
+          </UntilHydrated>
         </Form>
         {anchors.length ? (
           <NeighbourControl
@@ -284,9 +284,9 @@ export function AreaControls({
                 ]}
                 onChange={(event) => update('areaColour', event.currentTarget.value)}
               />
-              <noscript>
+              <UntilHydrated>
                 <Button type="submit">Apply display options</Button>
-              </noscript>
+              </UntilHydrated>
             </Form>
           </CollapsibleFilterCard>
         </>

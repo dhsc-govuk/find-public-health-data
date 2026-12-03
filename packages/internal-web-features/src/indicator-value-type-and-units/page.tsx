@@ -1,5 +1,6 @@
 import {
   countsAndValuesOf,
+  ENTER_OTHER_STANDARD_POPULATION,
   ENTER_POPULATION,
   type ValueTypeAndUnitOptions,
   type ValueTypeAndUnitsField,
@@ -245,7 +246,7 @@ export function ValueTypeAndUnitsPage({ valueTypes, ...form }: ValueTypeAndUnits
                         {...live.hint('Only needed for Other standard populations')}
                         defaultValue={values.standardPopulationOther}
                         error={fieldErrors.standardPopulationOther}
-                        label={ENTER_POPULATION}
+                        label={ENTER_OTHER_STANDARD_POPULATION}
                         labelHeading="h3"
                         name="standardPopulationOther"
                       />

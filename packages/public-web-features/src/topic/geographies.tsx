@@ -1,11 +1,11 @@
-import { Button, CollapsibleFilterCard, GeographyTree, Radios } from '@fphd/ui';
+import { Button, CollapsibleFilterCard, GeographyTree, Radios, UntilHydrated } from '@fphd/ui';
 import { useEffect, useState } from 'react';
 import { Form, useLocation, useNavigate, useNavigation } from 'react-router';
 import { HiddenFilters } from '../search/filter-fields.tsx';
 import { SearchGeographies } from '../search/geographies.tsx';
 import type { loadSearch } from '../search/loader.ts';
 import { DEFAULT_TOPIC_AREA_GROUP, TOPIC_AREA_GROUPS } from './data.ts';
-import { topicDisplayParams } from './filters.ts';
+import { topicDisplayParams, topicGeographyParams } from './filters.ts';
 
 type Search = Awaited<ReturnType<typeof loadSearch>>;
 
@@ -30,16 +30,8 @@ export function TopicGeographies({
     ...topicDisplayParams(params),
     'tab-topic': tab,
   };
-  const urlFor = (gaCodes: string[], geoLevels: string[]) => {
-    const next = new URLSearchParams(params);
-    next.delete('ga');
-    next.delete('geo');
-    next.delete('page');
-    next.set('tab-topic', tab);
-    for (const code of gaCodes) next.append('ga', code);
-    for (const level of geoLevels) next.append('geo', level);
-    return `${path}?${next}`;
-  };
+  const urlFor = (gaCodes: string[], geoLevels: string[]) =>
+    `${path}?${topicGeographyParams(params, tab, gaCodes, geoLevels)}`;
   const action = `${path}#${tab === 'areas' ? 'topic-area-summaries' : `topic-${tab}`}`;
   // Without a type in the link, Area summaries shows the type the loader opened it on.
   const loadedGroup = search.geoLevels[0] ?? DEFAULT_TOPIC_AREA_GROUP;
@@ -107,9 +99,9 @@ export function TopicGeographies({
                 });
               }}
             />
-            <noscript>
+            <UntilHydrated>
               <Button type="submit">Apply geographies</Button>
-            </noscript>
+            </UntilHydrated>
           </Form>
         </CollapsibleFilterCard>
       </div>

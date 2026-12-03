@@ -7,8 +7,10 @@ import type postgres from 'postgres';
  * `fphd.preview_slug` the slug publishing it would give the indicator, which only the server can
  * work out. With no settings, every preview view shows what its published view shows.
  *
- * `db migrate` drops these views before it migrates, so that a migration can change a column a
- * preview view reads, and recreates them afterwards from the published views as they then are.
+ * `db migrate` drops these views before it applies migrations, so that a migration can change a
+ * column a preview view reads, and recreates them afterwards from the published views as they then
+ * are. With no migrations pending it replaces them in one transaction, so the preview keeps working
+ * while a deploy picks up changes to the definitions here.
  * The generator copies each published view that chooses its versions through
  * `current_published_version`, reading `preview.current_published_version` instead. The published views
  * that choose versions some other way have a preview view written here by hand, and any other
@@ -62,7 +64,7 @@ WHERE cpv.indicator_id IS DISTINCT FROM (
 /**
  * The preview views of the published views that choose their versions without
  * `current_published_version`. Each must have the columns of its published view, in the same
- * order, and `createPreviewViews` checks that it does.
+ * order, and `replacePreviewViews` checks that it does.
  */
 const HAND_WRITTEN_VIEWS: Record<string, string> = {
   indicator_grouping: `SELECT g.* FROM public.indicator_grouping g
@@ -304,15 +306,15 @@ function quoted(name: string): string {
 }
 
 /** Drops every view in the preview schema. There are none before the first migration. */
-export async function dropPreviewViews(sql: postgres.Sql): Promise<void> {
-  const views = await sql<{ name: string }[]>`
+export async function dropPreviewViews(tx: postgres.TransactionSql): Promise<void> {
+  const views = await tx<{ name: string }[]>`
     SELECT c.relname AS name
     FROM pg_catalog.pg_class c
     JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'preview' AND c.relkind = 'v'
   `;
   if (views.length === 0) return;
-  await sql.unsafe(
+  await tx.unsafe(
     `DROP VIEW ${views.map(({ name }) => `preview.${quoted(name)}`).join(', ')} CASCADE`,
   );
 }
@@ -394,12 +396,14 @@ async function assertColumnsMatch(tx: postgres.TransactionSql, names: string[]):
 }
 
 /**
- * Creates the preview views from the published views, in one transaction, and grants
- * internal_api SELECT on each. Run as the owner group, after every migration.
+ * Replaces the preview views with new ones copied from the published views, in one transaction,
+ * and grants internal_api SELECT on each. A preview read that arrives meanwhile waits for the
+ * transaction and then reads the new views. Run as the owner group.
  */
-export async function createPreviewViews(sql: postgres.Sql): Promise<PreviewViewPlan> {
+export async function replacePreviewViews(sql: postgres.Sql): Promise<PreviewViewPlan> {
   return sql.begin(async (tx) => {
     await tx`SET LOCAL search_path = ''`;
+    await dropPreviewViews(tx);
     const plan = planPreviewViews(await readPublishedViews(tx));
     await tx.unsafe(CURRENT_VERSION);
     for (const name of plan.generated) {

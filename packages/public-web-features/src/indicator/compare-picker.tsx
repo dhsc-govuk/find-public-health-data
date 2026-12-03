@@ -1,4 +1,4 @@
-import { Autocomplete, Button } from '@fphd/ui';
+import { Autocomplete, Button, UntilHydrated } from '@fphd/ui';
 import { useCallback } from 'react';
 import { Form, Link, useLocation, useNavigate } from 'react-router';
 import { DataSection } from '../data-section.tsx';
@@ -76,9 +76,9 @@ export function ComparePicker({
             Clear search
           </Link>
         ) : null}
-        <noscript>
+        <UntilHydrated>
           <Button type="submit">Search</Button>
-        </noscript>
+        </UntilHydrated>
       </Form>
       {findSubject ? (
         <DataSection label="indicator search results" resolve={findResults}>

@@ -204,6 +204,12 @@ it('shows area chips before removable benchmark chips and keeps the other choice
       toggle.getAttribute('aria-label'),
     ),
   ).toEqual(['Geographies', 'Benchmarks']);
+  const clearAll = new URL(
+    screen.getByRole('link', { name: 'Clear all' }).getAttribute('href') ?? '',
+    'http://localhost',
+  );
+  expect(clearAll.hash).toBe('#indicator-data-showing');
+  expect([...clearAll.searchParams]).toEqual([['ci-108', '95']]);
   const params = () => new URLSearchParams(screen.getByTestId('location').textContent ?? '');
   fireEvent.click(screen.getByRole('link', { name: 'Remove England filter' }));
   await waitFor(() => expect(params().getAll('cmp-108')).toEqual(['region']));
@@ -216,6 +222,39 @@ it('shows area chips before removable benchmark chips and keeps the other choice
   await waitFor(() => expect(params().getAll('cmp-108')).toEqual(['']));
   expect(screen.queryByRole('link', { name: 'Remove England filter' })).toBeNull();
 });
+
+it.each([
+  ['England alone', '/?sex-108=Female', false],
+  ['the policy goal', '/?sex-108=Female&cmp-108=goal', true],
+])(
+  'offers Clear all on the Indicator tab with %s only when it can remove something',
+  (_, entry, offered) => {
+    const fixture = benchmarkFixture();
+    const Routes = createRoutesStub([
+      {
+        path: '/',
+        Component: () => (
+          <IndicatorTab
+            primary={{
+              detail: fixture.detail,
+              areaData: fixture.areaData.filter(({ areaCode }) => areaCode === 'E92000001'),
+            }}
+            selectedAreas={[]}
+            benchmarkGeography={{ regionByCode: {}, levelByCode: {} }}
+            displayGroups={[]}
+            selection={{ areaCodes: [], areaLevels: [], shortIds: [108] }}
+          />
+        ),
+      },
+    ]);
+    render(<Routes initialEntries={[entry]} />);
+    // England is always shown, so it has no remove link.
+    expect(screen.queryByRole('link', { name: 'Remove England filter' })).toBeNull();
+    const clearAll = screen.queryByRole('link', { name: 'Clear all' });
+    if (!offered) expect(clearAll).toBeNull();
+    else expect(clearAll?.getAttribute('href')).toBe('/?sex-108=Female#indicator-data-showing');
+  },
+);
 
 function noEnglandRoutes(props: Partial<Parameters<typeof IndicatorTab>[0]>) {
   const fixture = benchmarkFixture();

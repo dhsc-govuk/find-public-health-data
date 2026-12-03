@@ -1,4 +1,13 @@
-import { Button, Checkboxes, CollapsibleFilterCard, Details, Hint, Radios, Select } from '@fphd/ui';
+import {
+  Button,
+  Checkboxes,
+  CollapsibleFilterCard,
+  Details,
+  Hint,
+  Radios,
+  Select,
+  UntilHydrated,
+} from '@fphd/ui';
 import { isObservationPeriodType } from '@fphd/utils/observation-series';
 import { type ReactNode, useId } from 'react';
 import { Form, useLocation, useNavigate, useNavigation } from 'react-router';
@@ -145,11 +154,11 @@ function OptionsForm({
       ))}
       <input name={target.tabParam} type="hidden" value={target.tabValue} />
       {children}
-      <noscript>
+      <UntilHydrated>
         <Button className="govuk-!-margin-bottom-0" type="submit">
           Apply options
         </Button>
-      </noscript>
+      </UntilHydrated>
     </Form>
   );
 }

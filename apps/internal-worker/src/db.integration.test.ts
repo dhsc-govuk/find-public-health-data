@@ -21,6 +21,13 @@ describe('worker database connection', () => {
     expect(row?.user).toBe('internal_api');
   });
 
+  it('names itself to the database and sets no statement timeout', async () => {
+    const [row] = await db.$client<{ application: string; timeout: string }[]>`
+      SELECT current_setting('application_name') AS application,
+        current_setting('statement_timeout') AS timeout`;
+    expect(row).toEqual({ application: 'fphd-internal-worker', timeout: '0' });
+  });
+
   it('sweeps a database where nothing is due', async () => {
     const logger = createLogger({ name: 'internal-worker', level: 'silent' });
 

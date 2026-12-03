@@ -64,15 +64,41 @@ export function createPostgresClient(
 }
 
 /**
- * Create a Drizzle client for the given connection. Each API passes its own role, so it
- * connects as its own database user.
+ * The session settings an app's connections open with. They go to the server when each
+ * connection opens rather than being set on the database roles, because under Entra sign-in an
+ * app logs in as its own principal. That principal is only a member of the `public_api` or
+ * `internal_api` role, and Postgres applies a role's settings to the role that logs in, not to
+ * its members.
  */
-export function createDb(connection: DbConnection): Database {
-  // Just-in-time compilation adds latency to short API reads.
-  return drizzle(createPostgresClient(connection, { connection: { jit: 'off' } }), {
-    schema,
-    casing: 'snake_case',
+export type DbSessionSettings = {
+  /**
+   * Names the app in `pg_stat_activity`, so the ops `db diagnose` command shows which app is
+   * running a statement.
+   */
+  applicationName: string;
+  /**
+   * How long one statement may run before Postgres cancels it. Left out, statements run until
+   * they finish.
+   */
+  statementTimeoutMs?: number;
+};
+
+/**
+ * Create a Drizzle client for the given connection. Each app passes its own role, so it
+ * connects as its own database user, and its own session settings.
+ */
+export function createDb(connection: DbConnection, settings: DbSessionSettings): Database {
+  const client = createPostgresClient(connection, {
+    connection: {
+      application_name: settings.applicationName,
+      // Just-in-time compilation adds latency to short API reads.
+      jit: 'off',
+      ...(settings.statementTimeoutMs === undefined
+        ? {}
+        : { statement_timeout: settings.statementTimeoutMs }),
+    },
   });
+  return drizzle(client, { schema, casing: 'snake_case' });
 }
 
 /** Rejects when the database refuses the connection or the login, or cannot be reached. */

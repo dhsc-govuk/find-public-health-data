@@ -1,8 +1,9 @@
-import { FilterChip, FilterChips, InsetText, Select } from '@fphd/ui';
+import { FilterChip, FilterChips, InsetText, Select, UntilHydrated } from '@fphd/ui';
 import { useId, useMemo } from 'react';
-import { Form, useLocation, useNavigation } from 'react-router';
+import { Form, Link, useLocation, useNavigation } from 'react-router';
 import { DownloadShareData } from '../download-share.tsx';
 import { geographyGroupLabel } from '../geography/groups.ts';
+import { Showing, toShowing } from '../indicator/showing.tsx';
 import { expandTopicTable } from './compact-table.ts';
 import {
   AREA_SUMMARY_SORTS,
@@ -12,7 +13,12 @@ import {
   topicAreaRowSort,
   topicColumns,
 } from './data.ts';
-import { narrowsTopicIndicators, topicDataKey, topicSort } from './filters.ts';
+import {
+  narrowsTopicIndicators,
+  topicDataKey,
+  topicGeographyParams,
+  topicSort,
+} from './filters.ts';
 import type { loadTopicPage } from './loader.ts';
 import { AreaSummariesTable } from './tables/area-summaries-table.tsx';
 import { TopicDataTable } from './tables/data-table.tsx';
@@ -68,6 +74,10 @@ export function TopicListing({ data, areas = false }: { data: TopicData; areas?:
   const total = search.searchResult.total;
   const hasRows = table.rows.length > 0;
   const sortParam = areas ? 'areaRowSort' : 'sort';
+  const showingId = `topic-${tab}-showing`;
+  // Area summaries always shows one type of geography, so only its chosen areas can be removed.
+  const geographyUrl = (gaCodes: string[], geoLevels: string[]) =>
+    toShowing(`${path}?${topicGeographyParams(params, tab, gaCodes, geoLevels)}`, showingId);
   const loading =
     data.dataKey !==
     topicDataKey(
@@ -87,22 +97,55 @@ export function TopicListing({ data, areas = false }: { data: TopicData; areas?:
           Skip to indicators table
         </a>
       ) : null}
-      <div className="fphd-indicator-showing">
-        <p className="govuk-body-s govuk-!-margin-bottom-1">Showing:</p>
+      <Showing id={showingId}>
         <FilterChips collapse>
           <FilterChip value="E92000001">England</FilterChip>
-          {search.geoLevels.map((level) => (
-            <FilterChip key={level} value={level}>
-              {areas ? `All ${geographyGroupLabel(level)}` : level}
-            </FilterChip>
-          ))}
-          {search.gaCodes.map((code) => (
-            <FilterChip key={code} value={code}>
-              {search.gaAreaNames[code] ?? code}
-            </FilterChip>
-          ))}
+          {search.geoLevels.map((level) =>
+            areas ? (
+              <FilterChip key={level} value={level}>
+                All {geographyGroupLabel(level)}
+              </FilterChip>
+            ) : (
+              <FilterChip
+                key={level}
+                value={level}
+                removeLabel={level}
+                onRemove={geographyUrl(
+                  search.gaCodes,
+                  search.geoLevels.filter((entry) => entry !== level),
+                )}
+              >
+                {level}
+              </FilterChip>
+            ),
+          )}
+          {search.gaCodes.map((code) => {
+            const name = search.gaAreaNames[code] ?? code;
+            return (
+              <FilterChip
+                key={code}
+                value={code}
+                removeLabel={name}
+                onRemove={geographyUrl(
+                  search.gaCodes.filter((entry) => entry !== code),
+                  search.geoLevels,
+                )}
+              >
+                {name}
+              </FilterChip>
+            );
+          })}
         </FilterChips>
-      </div>
+        {search.gaCodes.length || (!areas && search.geoLevels.length) ? (
+          <Link
+            className="govuk-link govuk-body-s"
+            preventScrollReset
+            to={geographyUrl([], areas ? search.geoLevels : [])}
+          >
+            Clear all
+          </Link>
+        ) : null}
+      </Showing>
       <div className="fphd-results-sort govuk-!-margin-bottom-3">
         <h2
           aria-atomic="true"
@@ -148,11 +191,11 @@ export function TopicListing({ data, areas = false }: { data: TopicData; areas?:
             }
             onChange={(event) => event.currentTarget.form?.requestSubmit()}
           />
-          <noscript>
+          <UntilHydrated>
             <button className="govuk-button govuk-button--secondary" type="submit">
               Sort indicators
             </button>
-          </noscript>
+          </UntilHydrated>
         </Form>
       </div>
       {search.searchResult.page === undefined &&

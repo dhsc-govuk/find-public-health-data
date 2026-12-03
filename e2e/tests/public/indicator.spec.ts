@@ -818,6 +818,82 @@ test('moves focus to what each tab shows when a chip is removed without JavaScri
   }
 });
 
+test('clears every area and benchmark from the Indicator tab at once', async ({
+  page,
+}, testInfo) => {
+  await openIndicatorPage(page, `${MORTALITY_PATH}?as=E08000003&as=E08000001&cmp-108=england`);
+  const showing = page.locator('#indicator-data-showing');
+  await expect(showing.getByRole('link', { name: /^Remove .* filter$/ })).toHaveCount(3);
+  await expectNoAccessibilityViolations(page, testInfo);
+  await showing.getByRole('link', { name: 'Clear all', exact: true }).click();
+  await expect(showing.getByRole('link', { name: /^Remove .* filter$/ })).toHaveCount(0);
+  await expect(showing.locator('.fphd-filter-chip span').first()).toHaveText('England');
+  await expect(showing.getByRole('link', { name: 'Clear all', exact: true })).toHaveCount(0);
+  await expect(page).not.toHaveURL(/[?&](as|als|cmp-108)=/);
+  await expect(showing).toBeFocused();
+  await expectNoAccessibilityViolations(page, testInfo);
+});
+
+test('clears every highlighted area from the Compare indicators tab at once', async ({
+  page,
+}, testInfo) => {
+  await openIndicatorPage(
+    page,
+    `${MORTALITY_PATH}?compareWith=241&highlight=E10000032&highlight=E06000001#indicator-compare-indicators`,
+  );
+  const panel = page.locator('#indicator-compare-indicators');
+  const showing = panel.locator('#indicator-compare-indicators-showing');
+  await expect(showing.getByRole('link', { name: /^Remove .* filter$/ })).toHaveCount(2);
+  await expectNoAccessibilityViolations(page, testInfo);
+  await showing.getByRole('link', { name: 'Clear all', exact: true }).click();
+  await expect(showing.locator('.fphd-filter-chip span')).toHaveText(['England']);
+  await expect(showing.getByRole('link', { name: 'Clear all', exact: true })).toHaveCount(0);
+  await expect(page).not.toHaveURL(/highlight=/);
+  await expect(page.getByRole('tab', { name: 'Compare indicators' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(showing).toBeFocused();
+  await expectNoAccessibilityViolations(page, testInfo);
+});
+
+test('clears the Indicator, Compare indicators and topic Data tabs at once without JavaScript', async ({
+  browser,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error('A base URL is required');
+  const context = await browser.newContext({
+    baseURL,
+    storageState: INVITEE_STORAGE_STATE,
+    javaScriptEnabled: false,
+  });
+  const withoutJs = await context.newPage();
+  try {
+    await withoutJs.goto(`${MORTALITY_PATH}?as=E08000003&as=E08000001&cmp-108=england`);
+    const showing = withoutJs.locator('#indicator-data-showing');
+    await showing.getByRole('link', { name: 'Clear all', exact: true }).click();
+    await expect(showing.getByRole('link', { name: /^Remove .* filter$/ })).toHaveCount(0);
+    await expect(showing).toBeFocused();
+
+    await withoutJs.goto(
+      `${MORTALITY_PATH}?tab-indicator=compare&compareWith=241&highlight=E10000032&highlight=E06000001`,
+    );
+    const compare = withoutJs.locator('#indicator-compare-indicators-showing');
+    await compare.getByRole('link', { name: 'Clear all', exact: true }).click();
+    await expect(compare.locator('.fphd-filter-chip span')).toHaveText(['England']);
+    await expect(compare).toBeFocused();
+
+    await withoutJs.goto('/topics/diabetes?tab-topic=data&geo=NHS+regions&ga=E10000032');
+    const topic = withoutJs.locator('#topic-data-showing');
+    await topic.getByRole('link', { name: 'Clear all', exact: true }).click();
+    await expect(topic.locator('.fphd-filter-chip span')).toHaveText(['England']);
+    await expect(topic).toBeFocused();
+    await expect(withoutJs.locator('#topic-data')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
 test('adds and removes regional and individual highlights without JavaScript', async ({
   browser,
   baseURL,

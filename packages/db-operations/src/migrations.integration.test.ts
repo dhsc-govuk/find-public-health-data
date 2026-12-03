@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { readAppliedMigrations, readLocalMigrations } from './migration-status.ts';
 import { migrateToLatest } from './migrations.ts';
+import { migrateBefore } from './testing.ts';
 
 // Must match MIGRATION_LOCK_KEY in migrations.ts. If it drifts, the lock test stops blocking
 // and fails, rather than passing while asserting nothing.
@@ -34,6 +35,13 @@ async function advisoryLockWaiters(sql: postgres.Sql): Promise<number> {
 
 function poolOf(size: number): postgres.Sql {
   return testDb.connect({ max: size });
+}
+
+async function previewViews(sql: postgres.Sql): Promise<string[]> {
+  const rows = await sql<{ name: string }[]>`
+    SELECT viewname AS name FROM pg_views WHERE schemaname = 'preview' ORDER BY viewname
+  `;
+  return rows.map(({ name }) => name);
 }
 
 describe('migrateToLatest', () => {
@@ -99,5 +107,80 @@ describe('migrateToLatest', () => {
         AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
     `;
     expect(held[0]?.count).toBe(0);
+  });
+
+  it('fails when a lock takes too long, leaves the preview views as they were, and can run again', async () => {
+    const before = await previewViews(sql);
+    const holder = testDb.connect({ max: 1 });
+    try {
+      await holder.begin(async (tx) => {
+        await tx`LOCK TABLE preview.indicator IN ACCESS SHARE MODE`;
+        await expect(migrateToLatest(sql, { lockTimeoutMs: 100 })).rejects.toMatchObject({
+          code: '55P03',
+        });
+      });
+    } finally {
+      await holder.end();
+    }
+
+    expect(await previewViews(sql)).toEqual(before);
+    await migrateToLatest(sql, { lockTimeoutMs: 100 });
+    expect(await previewViews(sql)).toEqual(before);
+  });
+
+  // Every migration from 0112 on is pending, and 0112 runs first. Its CREATE STATISTICS waits
+  // for the SHARE UPDATE EXCLUSIVE lock held here, while recreating the preview views needs
+  // only the ACCESS SHARE lock it leaves free, as a slow read would.
+  it('fails a pending migration that waits too long for a lock, and recreates the preview views', async () => {
+    const unmigrated = await createTestDb({ template: 'unmigrated' });
+    const holder = unmigrated.connect({ max: 1 });
+    try {
+      await migrateBefore(unmigrated.sql, '0112_observation-indicator-batch-statistics');
+      let lost: unknown;
+      await holder.begin(async (tx) => {
+        await tx`LOCK TABLE observation IN SHARE UPDATE EXCLUSIVE MODE`;
+        await expect(
+          migrateToLatest(unmigrated.sql, {
+            lockTimeoutMs: 100,
+            onPreviewViewsLost: (error) => {
+              lost = error;
+            },
+          }),
+          // Drizzle's migrator wraps the Postgres error in its own.
+        ).rejects.toMatchObject({ cause: { code: '55P03' } });
+      });
+      expect(lost).toBeUndefined();
+      expect(await previewViews(unmigrated.sql)).toContain('indicator');
+
+      await migrateToLatest(unmigrated.sql, { lockTimeoutMs: 100 });
+      expect(await readAppliedMigrations(unmigrated.sql)).toHaveLength(
+        readLocalMigrations().length,
+      );
+    } finally {
+      await holder.end();
+      await unmigrated.drop();
+    }
+  });
+
+  it('resets the session settings it changes afterwards', async () => {
+    await migrateToLatest(sql, { lockTimeoutMs: 100 });
+
+    const settings = await sql<{ name: string; setting: string }[]>`
+      SELECT name, setting FROM pg_settings
+      WHERE name IN ('lock_timeout', 'client_connection_check_interval')
+      ORDER BY name
+    `;
+    expect(settings).toEqual([
+      { name: 'client_connection_check_interval', setting: '0' },
+      { name: 'lock_timeout', setting: '0' },
+    ]);
+  });
+
+  it('recreates a missing preview view when no migration is pending', async () => {
+    await sql`DROP VIEW preview.indicator CASCADE`;
+
+    await migrateToLatest(sql);
+
+    expect(await previewViews(sql)).toContain('indicator');
   });
 });

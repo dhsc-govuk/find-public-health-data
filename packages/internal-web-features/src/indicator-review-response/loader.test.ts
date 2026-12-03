@@ -1,14 +1,18 @@
 import { apiRolesOf } from '@fphd/auth';
+import {
+  type ApiClient,
+  type ApiClientOptions,
+  createApiClient,
+} from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
 import {
   createFakeApiClient,
   type FakeApiAnswer,
-  type FakeApiClient,
   fails,
   noContent,
   refused,
 } from '@fphd/web-server/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   flashCookie,
@@ -62,7 +66,7 @@ function post(path: string, entries: [string, string][]): Request {
 
 async function run(
   handler: (args: never) => Promise<unknown>,
-  api: FakeApiClient,
+  api: ApiClient,
   request: Request,
   roles: readonly string[] = apiRolesOf(['imrg-reviewer']),
 ) {
@@ -553,6 +557,33 @@ describe('the response pages', () => {
       status: 302,
       location: '/dashboard',
       flash: 'no-longer-reviewer',
+    });
+  });
+
+  describe('through the real API client', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    // A reviewer unassigned while the page was open, who still works on the indicator as one of
+    // its team's publishers, gets a 403 from the API rather than a 404.
+    it('send a reviewer the API refuses with a 403 to the dashboard', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(Response.json({ error: 'forbidden' }, { status: 403 })),
+      );
+      const api = createApiClient({
+        baseUrl: 'http://api.test',
+        logger: { debug: vi.fn(), error: vi.fn() } as unknown as ApiClientOptions['logger'],
+        signal: new AbortController().signal,
+      });
+      const { response } = await run(sendRevisions, api, revisions.clone());
+
+      expect(await redirectWithFlash(response)).toEqual({
+        status: 302,
+        location: '/dashboard',
+        flash: 'no-longer-reviewer',
+      });
     });
   });
 

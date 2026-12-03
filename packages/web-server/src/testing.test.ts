@@ -84,6 +84,7 @@ describe('createFakeApiClient', () => {
     const api = createFakeApiClient({
       'GET /api/topics/air-quality': refused(409, { error: 'locked' }),
       'GET /api/topics/gone': refused(404, {}),
+      'GET /api/topics/refused': refused(403, {}),
     });
 
     await expect(api.get('/api/topics/air-quality', topicSchema)).rejects.toThrow(
@@ -91,6 +92,9 @@ describe('createFakeApiClient', () => {
     );
     await expect(api.get('/api/topics/gone', topicSchema)).rejects.toThrow(
       "fails(new Response('Not Found', { status: 404 }))",
+    );
+    await expect(api.get('/api/topics/refused', topicSchema)).rejects.toThrow(
+      "stub GET /api/topics/refused with fails(new Response('Not Found', { status: 404 }))",
     );
   });
 
