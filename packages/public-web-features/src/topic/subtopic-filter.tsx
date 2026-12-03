@@ -1,4 +1,4 @@
-import { Button, Checkboxes } from '@fphd/ui';
+import { Button, Checkboxes, UntilHydrated } from '@fphd/ui';
 import { Form, useLocation, useNavigate, useNavigation } from 'react-router';
 import { HiddenFilters } from '../search/filter-fields.tsx';
 import type { SearchState } from '../search/url.ts';
@@ -62,9 +62,9 @@ export function TopicSubtopicFilter({
           });
         }}
       />
-      <noscript>
+      <UntilHydrated>
         <Button type="submit">Apply subtopics</Button>
-      </noscript>
+      </UntilHydrated>
     </Form>
   );
 }

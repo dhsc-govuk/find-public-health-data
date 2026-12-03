@@ -1,4 +1,4 @@
-import { FilterChip, FilterChips, InsetText, Select } from '@fphd/ui';
+import { FilterChip, FilterChips, InsetText, Select, UntilHydrated } from '@fphd/ui';
 import { useId, useMemo } from 'react';
 import { Form, useLocation, useNavigation } from 'react-router';
 import { DownloadShareData } from '../download-share.tsx';
@@ -148,11 +148,11 @@ export function TopicListing({ data, areas = false }: { data: TopicData; areas?:
             }
             onChange={(event) => event.currentTarget.form?.requestSubmit()}
           />
-          <noscript>
+          <UntilHydrated>
             <button className="govuk-button govuk-button--secondary" type="submit">
               Sort indicators
             </button>
-          </noscript>
+          </UntilHydrated>
         </Form>
       </div>
       {search.searchResult.page === undefined &&

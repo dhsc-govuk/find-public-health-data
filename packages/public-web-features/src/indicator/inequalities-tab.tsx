@@ -6,6 +6,7 @@ import {
   GridColumn,
   GridRow,
   Select,
+  UntilHydrated,
 } from '@fphd/ui';
 import { Form, useLocation, useNavigation } from 'react-router';
 import { InequalitiesChart } from './charts/bar-chart.tsx';
@@ -70,9 +71,9 @@ export function InequalitiesTab({ primary }: { primary: SelectedIndicator }) {
                       applyOptionParams([[`ig-${id}`, event.currentTarget.value, 'E92000001']])
                     }
                   />
-                  <noscript>
+                  <UntilHydrated>
                     <Button type="submit">Apply geography</Button>
-                  </noscript>
+                  </UntilHydrated>
                 </Form>
               </CollapsibleFilterCard>
             </>

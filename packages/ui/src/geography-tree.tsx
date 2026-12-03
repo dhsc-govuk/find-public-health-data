@@ -6,6 +6,7 @@ import Radios from '@not-govuk/radios';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from './button.tsx';
+import { UntilHydrated } from './until-hydrated.tsx';
 
 export interface GeographyArea {
   code: string;
@@ -381,11 +382,11 @@ export function GeographyTree({
           value={query}
         />
       </div>
-      <noscript>
+      <UntilHydrated>
         <Button classModifiers="secondary" type="submit">
           Find geographies
         </Button>
-      </noscript>
+      </UntilHydrated>
       {showLimitHint && maxAreaTicks !== undefined ? (
         <Hint className="govuk-body-s">
           Select up to {maxAreaTicks} areas. England is included for comparison.
@@ -591,7 +592,7 @@ export function GeographyTree({
                   </div>
                 )}
 
-                <noscript>
+                <UntilHydrated>
                   <Button
                     className="govuk-!-margin-bottom-2"
                     classModifiers="secondary"
@@ -601,7 +602,7 @@ export function GeographyTree({
                   >
                     Show areas in {group.name}
                   </Button>
-                </noscript>
+                </UntilHydrated>
                 {failedLevels.includes(group.name) ? (
                   <p className="govuk-body-s" role="status">
                     Could not load {group.name}. Expand it to try again.

@@ -1,4 +1,4 @@
-import { Button, CollapsibleFilterCard, GeographyTree, Radios } from '@fphd/ui';
+import { Button, CollapsibleFilterCard, GeographyTree, Radios, UntilHydrated } from '@fphd/ui';
 import { useEffect, useState } from 'react';
 import { Form, useLocation, useNavigate, useNavigation } from 'react-router';
 import { HiddenFilters } from '../search/filter-fields.tsx';
@@ -107,9 +107,9 @@ export function TopicGeographies({
                 });
               }}
             />
-            <noscript>
+            <UntilHydrated>
               <Button type="submit">Apply geographies</Button>
-            </noscript>
+            </UntilHydrated>
           </Form>
         </CollapsibleFilterCard>
       </div>

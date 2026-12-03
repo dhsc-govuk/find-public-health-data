@@ -4,7 +4,7 @@ import {
   MAX_DATA_TABLE_FILTERS,
   MAX_LISTED_DATA_TABLE_VALUES,
 } from '@fphd/internal-api-features/contract';
-import { Button, Checkboxes, FilterChip, FilterChips, Input, Label } from '@fphd/ui';
+import { Button, Checkboxes, FilterChip, FilterChips, Input, Label, UntilHydrated } from '@fphd/ui';
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -203,7 +203,7 @@ export function ColumnFilters({ id, dataTable, filtersLimited, state }: ColumnFi
             value={search.text}
           />
         </div>
-        <noscript>
+        <UntilHydrated>
           <Button
             className="govuk-!-margin-bottom-2"
             classModifiers="secondary"
@@ -213,7 +213,7 @@ export function ColumnFilters({ id, dataTable, filtersLimited, state }: ColumnFi
           >
             Find values
           </Button>
-        </noscript>
+        </UntilHydrated>
         <section
           aria-label="Table columns and values"
           className="fphd-geo-alt__tree"
@@ -259,7 +259,7 @@ export function ColumnFilters({ id, dataTable, filtersLimited, state }: ColumnFi
             {counting ? `Add values (${pending.length})` : 'Add values'}
           </Button>
         ) : listed.length > 0 ? (
-          <noscript>
+          <UntilHydrated>
             <Button
               className="fphd-button--full-width govuk-!-margin-bottom-0"
               name="intent"
@@ -268,7 +268,7 @@ export function ColumnFilters({ id, dataTable, filtersLimited, state }: ColumnFi
             >
               Add values
             </Button>
-          </noscript>
+          </UntilHydrated>
         ) : null}
       </form>
     </div>
@@ -298,7 +298,7 @@ function TreeColumn({ column, values, pending, onTick }: TreeColumnProps) {
           <span className="govuk-body govuk-!-margin-bottom-0">{heading}</span>
         </button>
       </div>
-      <noscript>
+      <UntilHydrated>
         <Button
           className="govuk-!-margin-bottom-2"
           classModifiers="secondary"
@@ -308,7 +308,7 @@ function TreeColumn({ column, values, pending, onTick }: TreeColumnProps) {
         >
           Show values in {heading}
         </Button>
-      </noscript>
+      </UntilHydrated>
       {values.failed.includes(key) ? (
         <p className="govuk-body-s" role="status">
           Could not load {heading}. Expand it to try again.
