@@ -345,6 +345,7 @@ describe('the role-gated route tables', () => {
     expect(gated).toContain('publish/indicators/:id/discard-draft');
     expect(gated).toContain('publish/indicators/:id/start-update');
     expect(gated).toContain('publish/guidance');
+    expect(gated).toContain('publish/guidance/reference-data/:list');
   });
 
   it('keeps every manage route under the admin layout', () => {

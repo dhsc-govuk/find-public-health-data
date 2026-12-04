@@ -23,7 +23,8 @@ export const DATA_TABLE_COLUMNS = [
 
 export type DataTableColumn = (typeof DATA_TABLE_COLUMNS)[number];
 
-const REQUIRED_COLUMNS: readonly DataTableColumn[] = [
+/** The columns a data table must have, though a value cell may be empty. */
+export const REQUIRED_COLUMNS: readonly DataTableColumn[] = [
   'area_code',
   'period_start',
   'period_end',

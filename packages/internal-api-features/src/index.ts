@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { internalCiMethodsRouter } from './ci-methods.ts';
 import { internalDataProvidersRouter } from './data-providers.ts';
 import { dataTableCheckRouter } from './data-table-check.ts';
+import { dataTableReferenceRouter } from './data-table-reference.ts';
 import { dataUploadsRouter } from './data-uploads.ts';
 import { indicatorDiscardRouter } from './indicator-discard.ts';
 import { indicatorHistoryRouter } from './indicator-history.ts';
@@ -76,6 +77,7 @@ export function internalApiRoutes({
     dataUploadsRouter(repositories.dataUploads, repositories.indicators, storage, session),
   );
   router.use(dataTableCheckRouter(repositories.dataUploads, repositories.indicators, session));
+  router.use(dataTableReferenceRouter(repositories.dataUploads, session));
   router.use(internalCiMethodsRouter(repositories.ciMethods, session));
   router.use(internalTagsRouter(repositories.tags, session));
   router.use(internalDataProvidersRouter(repositories.dataProviders, session));

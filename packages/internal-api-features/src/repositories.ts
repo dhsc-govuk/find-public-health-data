@@ -26,6 +26,10 @@ import {
 } from './data-table-check-repository.ts';
 import type { DataTableColumnValues, DataTableValuesQuery } from './data-table-filter-contract.ts';
 import { type FilterableDataTable, listDataTableValues } from './data-table-filter-repository.ts';
+import type {
+  DataTableReferenceList,
+  DataTableReferenceRows,
+} from './data-table-reference-contract.ts';
 import {
   type DataUpload,
   type ProcessDataUploadResult,
@@ -35,6 +39,7 @@ import {
   findUploadDraftVersion,
   getLatestDataUpload,
   type LatestDataUploadRow,
+  listDataTableReferenceData,
   type UploadDraftRow,
 } from './data-upload-repository.ts';
 import type { EditPrecondition } from './edit-version.ts';
@@ -331,6 +336,8 @@ export interface InternalDataUploadRepository {
   ): Promise<DataTableColumnValues[]>;
   /** Confirms the draft's data table, as long as the draft still uses the batch named. */
   confirm(indicatorId: string, batchId: string, actor: Actor): Promise<ConfirmDataTableResult>;
+  /** One list of the reference data a data table's names and codes are matched to. */
+  listReferenceData(list: DataTableReferenceList): Promise<DataTableReferenceRows>;
 }
 
 /** The value types and units a publisher chooses from. */
@@ -377,6 +384,7 @@ export function createInternalRepositories(db: Database): InternalRepositories {
       readPage: (dataTable, request) => readDataTablePage(db, dataTable, request),
       listValues: (dataTable, query) => listDataTableValues(db, dataTable, query),
       confirm: (indicatorId, batchId, actor) => confirmDataTable(db, indicatorId, batchId, actor),
+      listReferenceData: (list) => listDataTableReferenceData(db, list),
     },
     indicators: {
       listPage: (page, pageSize, scope, search) =>

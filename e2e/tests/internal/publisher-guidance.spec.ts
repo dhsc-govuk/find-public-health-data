@@ -1,4 +1,5 @@
-import { expect, type Locator, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { expectNoAccessibilityViolations } from '../support/accessibility.ts';
 import { expectHydrated } from '../support/govuk-frontend.ts';
@@ -20,8 +21,45 @@ async function expectInOrder(elements: Locator[]) {
   expect(new Set(tops).size).toBe(tops.length);
 }
 
+/** Downloads one reference data list from the guidance, returning its file name and text. */
+async function downloadReferenceList(page: Page, file: string) {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: file, exact: true }).click(),
+  ]);
+  const path = await download.path();
+
+  return { name: download.suggestedFilename(), text: await readFile(path, 'utf-8') };
+}
+
 test.describe('as a publisher', () => {
   test.use({ storageState: PUBLISHER.storageState });
+
+  test('opens the guidance with the indicator data table format', async ({ page }) => {
+    await page.goto('/publish/guidance');
+
+    const contents = page.getByRole('navigation', { name: 'Contents' });
+    await expect(contents.getByRole('link').first()).toHaveText('Indicator data table format');
+    await expectInOrder([
+      page.getByRole('heading', { level: 2, name: 'Indicator data table format' }),
+      page.getByRole('table', { name: 'Columns' }),
+      page.getByRole('heading', { level: 2, name: 'Writing accessible content' }),
+    ]);
+  });
+
+  test('downloads each reference data list a data table must match', async ({ page }) => {
+    await page.goto('/publish/guidance#reference-data');
+
+    const sexes = await downloadReferenceList(page, 'sexes.csv');
+    expect(sexes.name).toBe('sexes.csv');
+    expect(sexes.text).toMatch(/^\uFEFFsex,notes\r\nPersons,/);
+    expect(sexes.text).toContain('\r\nFemale,\r\n');
+
+    const areas = await downloadReferenceList(page, 'areas.csv');
+    expect(areas.name).toBe('areas.csv');
+    expect(areas.text).toMatch(/^\uFEFFarea_code,area_name,area_type\r\n/);
+    expect(areas.text).toContain('\r\nE92000001,England,');
+  });
 
   test('shows a publisher the guidance, with its contents', async ({ page }) => {
     await page.goto('/publish/guidance');
@@ -129,6 +167,13 @@ test.describe('as a reviewer who does not publish', () => {
     const navigation = page.getByRole('navigation', { name: 'Menu' });
     await expect(navigation.getByRole('link', { name: 'Account' })).toBeVisible();
     await expect(navigation.getByRole('link', { name: 'Guidance', exact: true })).toHaveCount(0);
+  });
+
+  test('turns the reviewer away from the reference data downloads', async ({ page }) => {
+    const response = await page.goto('/publish/guidance/reference-data/sexes');
+
+    await expect(page).toHaveURL('/access-denied');
+    expect(response?.status()).toBe(403);
   });
 
   test('turns the reviewer away from the guidance', async ({ page }) => {

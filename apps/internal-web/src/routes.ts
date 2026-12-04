@@ -101,6 +101,10 @@ export default withRouteIds([
         '../../../packages/internal-web-features/src/publisher-guidance/route.tsx',
       ),
       route(
+        'publish/guidance/reference-data/:list',
+        '../../../packages/internal-web-features/src/publisher-guidance/reference-data-route.ts',
+      ),
+      route(
         'publish/indicators/new/team',
         '../../../packages/internal-web-features/src/indicator-team/route.tsx',
       ),

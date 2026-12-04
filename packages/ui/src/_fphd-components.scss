@@ -2732,6 +2732,32 @@ body:not(.govuk-frontend-supported) .fphd-share-link {
   margin-bottom: 0;
 }
 
+// A file's lines as a publisher writes them, which scroll sideways rather than wrap, so each line
+// of the file stays one line on the page.
+.fphd-guidance-file {
+  margin-bottom: govuk-spacing(6);
+  padding: govuk-spacing(3);
+  overflow-x: auto;
+  background-color: govuk-colour("black", $variant: "tint-95");
+
+  pre {
+    margin: 0;
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font-size: 0.9em;
+  }
+
+  // NotGovUK makes code in a pre a padded scroll box of its own, which the keyboard cannot reach.
+  // The labelled, focusable wrapper pads and scrolls instead.
+  pre code {
+    padding: 0;
+    overflow: visible;
+  }
+
+  &:focus-visible {
+    @include govuk-focused-box;
+  }
+}
+
 // Markdown shown as a publisher types it, in a fixed-width font so every marker can be seen.
 .fphd-code {
   padding: 0 2px;

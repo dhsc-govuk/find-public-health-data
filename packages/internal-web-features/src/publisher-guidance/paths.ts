@@ -1,3 +1,5 @@
+import type { DataTableReferenceList } from '@fphd/internal-api-features/contract';
+
 const PUBLISHER_GUIDANCE_PATH = '/publish/guidance';
 
 /**
@@ -5,6 +7,17 @@ const PUBLISHER_GUIDANCE_PATH = '/publish/guidance';
  * section pages' guidance links point at. The page's test checks that each one is on the page.
  */
 export const GUIDANCE_ANCHORS = [
+  'data-table-format',
+  'data-table-file-format',
+  'data-table-columns',
+  'data-table-values',
+  'data-table-periods',
+  'data-table-names',
+  'data-table-example',
+  'reference-data',
+  'data-table-problems',
+  'data-table-limits',
+  'data-table-contact',
   'accessible-content',
   'sentence-length',
   'technical-terms',
@@ -53,4 +66,9 @@ export type GuidanceAnchor = (typeof GUIDANCE_ANCHORS)[number];
 
 export function publisherGuidancePath(anchor: GuidanceAnchor): string {
   return `${PUBLISHER_GUIDANCE_PATH}#${anchor}`;
+}
+
+/** Where a publisher downloads one list of the reference data a data table must match. */
+export function referenceDataPath(list: DataTableReferenceList): string {
+  return `${PUBLISHER_GUIDANCE_PATH}/reference-data/${list}`;
 }

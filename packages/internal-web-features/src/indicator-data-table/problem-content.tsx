@@ -208,10 +208,15 @@ const CONTENT: Record<Exclude<DataTableProblemCode, 'missing_column'>, Content> 
   ),
 };
 
+/** The problem's title, as the problems table heads its row. A missing column names the column. */
+export function dataTableProblemTitle(code: DataTableProblemCode, column = '[column]'): string {
+  return code === 'missing_column' ? `${column} column missing` : CONTENT[code].problem;
+}
+
 /** A missing column is a row of its own, as each is its own fix. */
 function missingColumnRows(problem: DataTableProblem): ProblemRow[] {
   return problem.items.map((column) => ({
-    problem: `${column} column missing`,
+    problem: dataTableProblemTitle('missing_column', column),
     detail: (
       <>
         <p className="govuk-body">Data table either:</p>
