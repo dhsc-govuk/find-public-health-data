@@ -37,6 +37,14 @@ describe('referenceDataTable', () => {
     ]);
   });
 
+  it('lists the total once when the value differs from it only in spacing and capitals', () => {
+    expect(referenceDataTable('ages', [[' all\u00a0 AGES '], ['5-9 yrs']])).toEqual([
+      ['age', 'notes'],
+      ['All ages', 'The total for all ages. An empty cell means the same.'],
+      ['5-9 yrs', ''],
+    ]);
+  });
+
   it('puts the total first for sexes, as Persons', () => {
     expect(referenceDataTable('sexes', [['Male'], ['Female']])).toEqual([
       ['sex', 'notes'],

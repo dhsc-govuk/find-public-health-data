@@ -47,7 +47,7 @@ test.describe('as a publisher', () => {
     ]);
   });
 
-  test('downloads each reference data list a data table must match', async ({ page }) => {
+  test('downloads the reference data lists a data table must match', async ({ page }) => {
     await page.goto('/publish/guidance#reference-data');
 
     const sexes = await downloadReferenceList(page, 'sexes.csv');

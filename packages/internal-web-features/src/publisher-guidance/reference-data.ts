@@ -4,6 +4,7 @@ import {
   DATA_TABLE_REFERENCE_COLUMNS,
   type DataTableReferenceList,
   type DataTableReferenceRows,
+  nameKey,
 } from '@fphd/internal-api-features/contract';
 
 // Numbers in names sort by value, so "5-9 yrs" comes before "10-14 yrs".
@@ -49,9 +50,10 @@ export function referenceDataTable(
   if (total === undefined) return [columns, ...sorted];
 
   // The reference data can hold the total's name as a value too, which the upload never matches,
-  // as it reads that name as the total first. It is listed once, as the total.
-  const isTotal = ([name = '']: readonly string[]) =>
-    name.trim().toLowerCase() === total.name.toLowerCase();
+  // as it reads that name as the total first. It is listed once, as the total. Names are compared
+  // by the upload's own name key, so the download leaves out exactly what the upload reads as it.
+  const totalKey = nameKey(total.name);
+  const isTotal = ([name = '']: readonly string[]) => nameKey(name) === totalKey;
 
   return [
     [...columns, 'notes'],

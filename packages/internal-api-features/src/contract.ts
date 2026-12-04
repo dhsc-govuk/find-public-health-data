@@ -566,6 +566,7 @@ export {
   REQUIRED_COLUMNS,
 } from './data-table-columns.ts';
 export * from './data-table-filter-contract.ts';
+export { nameKey } from './data-table-names.ts';
 export * from './data-table-reference-contract.ts';
 export { ALL_AGES_NAME, ALL_SEXES_NAME } from './data-table-rows.ts';
 export * from './data-upload-contract.ts';

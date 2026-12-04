@@ -69,6 +69,17 @@ describe('listDataTableReferenceData', () => {
     },
   );
 
+  // The downloads are not formula-escaped, as escaping would change names a publisher must copy
+  // exactly. That is safe only while no name starts with a character a spreadsheet reads as a formula.
+  it.each(DATA_TABLE_REFERENCE_LISTS)(
+    'lists no %s that a spreadsheet would read as a formula',
+    async (list) => {
+      const rows = await listDataTableReferenceData(testDb.db, list);
+
+      expect(rows.flat().filter((cell) => /^[=+\-@\t\r]/.test(cell))).toEqual([]);
+    },
+  );
+
   it('lists only current areas', async () => {
     const rows = await listDataTableReferenceData(testDb.db, 'areas');
     const references = await loadDataTableReferences(testDb.db);
