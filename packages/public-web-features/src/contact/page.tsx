@@ -12,12 +12,12 @@ export function ContactPage() {
       </p>
       <p className="govuk-body">
         If you are an FPHD private beta research participant, please follow the guidance you were
-        given in your onboarding information to submit feedback, questions, or requests for support
-        to the FPHD team.
+        given in your onboarding information. You can submit feedback, questions or requests for
+        support to the FPHD team.
       </p>
       <p className="govuk-body">
-        Queries relating to the live Fingertips service should be sent via the existing routes -{' '}
-        <A href={fingertipsContactUrl}>{fingertipsContactUrl}</A>
+        If you have a query relating to the live Fingertips service, you should use the{' '}
+        <A href={fingertipsContactUrl}>existing contact routes</A>.
       </p>
     </PageIntro>
   );
