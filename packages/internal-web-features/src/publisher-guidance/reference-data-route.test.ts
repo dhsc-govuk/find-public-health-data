@@ -28,7 +28,10 @@ describe('reference data download', () => {
     expect(response.headers.get('Content-Disposition')).toBe(
       'attachment; filename="value-notes.csv"',
     );
-    expect(await response.text()).toBe('value_note\r\nValue suppressed\r\n');
+    // Decoding the body as text drops the byte order mark, so the bytes show it is sent.
+    const body = Buffer.from(await response.arrayBuffer());
+    expect(body.subarray(0, 3)).toEqual(Buffer.from([0xef, 0xbb, 0xbf]));
+    expect(body.subarray(3).toString('utf-8')).toBe('value_note\r\nValue suppressed\r\n');
   });
 
   it('answers not found for a list there is none of, without asking the API', async () => {
