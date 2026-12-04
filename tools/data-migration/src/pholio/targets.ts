@@ -3,9 +3,14 @@ import type { GoalLowerComparison, GoalUpperComparison } from '@fphd/utils/polic
 
 import type { PholioRow } from './source.ts';
 
-/** An indicator's target: its row of L_Targets, through IndicatorMetadata.TargetID. */
+/**
+ * An indicator's target: its row of L_Targets, through IndicatorMetadata.TargetID. FoundTargetID is
+ * L_Targets' own id, null when the indicator names a target that L_Targets doesn't hold.
+ */
 export interface PholioTarget extends PholioRow {
   IndicatorID: number;
+  TargetID: number;
+  FoundTargetID: number | null;
   LowerLimit: number | null;
   UpperLimit: number | null;
   BespokeTargetKey: string | null;
@@ -65,6 +70,7 @@ export function targetColumns(target: PholioTarget | undefined): {
     columns: NO_TARGET,
     exclusion: { indicator_id: target.IndicatorID, reason },
   });
+  if (target.FoundTargetID === null) return leaveOut(`target ${target.TargetID} not found`);
   const { LowerLimit: lower, UpperLimit: upper } = target;
   if (target.BespokeTargetKey !== null && target.BespokeTargetKey.trim() !== '')
     return leaveOut(`bespoke target ${target.BespokeTargetKey}`);

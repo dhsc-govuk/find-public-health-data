@@ -157,10 +157,11 @@ export async function exportIndicators(context: PholioExportOptions) {
 
   const targetRows = await queryPholio<PholioTarget>(
     pool,
-    `SELECT im.IndicatorID, t.LowerLimit, t.UpperLimit, t.BespokeTargetKey, t.PolarityId,
-       t.use_cis_for_limit_comparison AS UseCIsForLimitComparison
+    `SELECT im.IndicatorID, im.TargetID, t.TargetID AS FoundTargetID, t.LowerLimit, t.UpperLimit,
+       t.BespokeTargetKey, t.PolarityId, t.use_cis_for_limit_comparison AS UseCIsForLimitComparison
      FROM dbo.IndicatorMetadata im
-     JOIN dbo.L_Targets t ON t.TargetID = im.TargetID`,
+     LEFT JOIN dbo.L_Targets t ON t.TargetID = im.TargetID
+     WHERE im.TargetID IS NOT NULL`,
   );
   const targetById = new Map(targetRows.map((row) => [row.IndicatorID, row]));
   const targetExclusions: TargetExclusion[] = [];

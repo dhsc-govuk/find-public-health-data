@@ -6,6 +6,8 @@ import { NO_TARGET, type PholioTarget, targetColumns } from './targets.ts';
 function target(overrides: Partial<PholioTarget>): PholioTarget {
   return {
     IndicatorID: 90776,
+    TargetID: 7,
+    FoundTargetID: 7,
     LowerLimit: 2400,
     UpperLimit: 3250,
     BespokeTargetKey: null,
@@ -33,6 +35,24 @@ function verdict(source: PholioTarget, value: number) {
 describe('targetColumns', () => {
   it('gives an indicator without a target no goal', () => {
     expect(targetColumns(undefined)).toEqual({ columns: NO_TARGET, exclusion: null });
+  });
+
+  it('leaves out a target that L_Targets does not hold', () => {
+    expect(
+      targetColumns(
+        target({
+          TargetID: 41,
+          FoundTargetID: null,
+          LowerLimit: null,
+          UpperLimit: null,
+          PolarityId: null,
+          UseCIsForLimitComparison: null,
+        }),
+      ),
+    ).toEqual({
+      columns: NO_TARGET,
+      exclusion: { indicator_id: 90776, reason: 'target 41 not found' },
+    });
   });
 
   it('maps a two-limit target to a goal with both bands', () => {

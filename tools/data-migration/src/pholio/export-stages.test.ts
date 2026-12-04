@@ -982,6 +982,8 @@ it('writes each target as a policy goal and counts the goals it writes and leave
     targets: [
       {
         IndicatorID: 108,
+        TargetID: 1,
+        FoundTargetID: 1,
         LowerLimit: 2400,
         UpperLimit: 3250,
         BespokeTargetKey: null,
@@ -990,6 +992,8 @@ it('writes each target as a policy goal and counts the goals it writes and leave
       },
       {
         IndicatorID: 109,
+        TargetID: 2,
+        FoundTargetID: 2,
         LowerLimit: 66.7,
         UpperLimit: null,
         BespokeTargetKey: null,

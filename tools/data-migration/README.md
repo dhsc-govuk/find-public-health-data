@@ -107,9 +107,9 @@ moves to this service. The operations image applies the packages with `db migrat
   are below the lower limit and at or above the upper limit. With one limit, a value at the limit
   meets it. The export leaves out a single-limit target that compares confidence intervals, because
   the goal has no "similar" result. It also leaves out a bespoke target, a polarity that isn't RAG,
-  and limits the goal can't hold. The source manifest's `policy_goals` counts the goals written and
-  lists the targets left out, and the export logs both. A version file without the goal columns
-  gives its versions no goal.
+  limits the goal can't hold, and a target ID that `L_Targets` doesn't hold. The source manifest's
+  `policy_goals` counts the goals written and lists the targets left out, and the export logs both.
+  A version file without the goal columns gives its versions no goal.
 - UUIDs are deterministic from the source table and integer ID. The same source row keeps the same
   target ID across the baseline and every increment.
 - The bridge tables `observation_dimension` and `observation_note` have no ID. A bridge row is keyed
