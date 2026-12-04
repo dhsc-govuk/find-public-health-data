@@ -152,6 +152,7 @@ describe('internal API', () => {
     '/api/internal/tags',
     '/api/internal/data-providers',
     '/api/internal/value-types-and-units',
+    '/api/internal/data-table-reference/sexes',
     '/api/internal/indicators/00000000-0000-7000-8000-000000000001/data-uploads/latest',
     ...indicatorTaskKeySchema.options
       .filter((key) => key !== 'name')
@@ -179,6 +180,7 @@ describe('internal API', () => {
         findDraft: async () => ({ id: '00000000-0000-7000-8000-000000000002', isLocked: false }),
         findLatest: async () => undefined,
         findDraftDataTable: async () => ({ found: true, dataTable: null }),
+        listReferenceData: async () => [],
       },
       valueTypesAndUnits: { listOptions: async () => ({ valueTypes: [] }) },
     });

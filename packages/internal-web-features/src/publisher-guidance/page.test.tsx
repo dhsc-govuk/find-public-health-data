@@ -1,17 +1,25 @@
 // @vitest-environment jsdom
+
+import {
+  DATA_TABLE_COLUMNS,
+  DATA_TABLE_PROBLEM_CODES,
+  REQUIRED_COLUMNS,
+} from '@fphd/internal-api-features/contract';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { DATA_TABLE_TOO_SLOW } from '../indicator-data-table/loader.ts';
+import { dataTableProblemTitle } from '../indicator-data-table/problem-content.tsx';
 import { PublisherGuidancePage } from './page.tsx';
 import { GUIDANCE_ANCHORS } from './paths.ts';
 
 afterEach(cleanup);
 
-function renderPage() {
+function renderPage(feedbackMailbox?: string) {
   return render(
     <MemoryRouter initialEntries={['/publish/guidance']}>
-      <PublisherGuidancePage />
+      <PublisherGuidancePage feedbackMailbox={feedbackMailbox} />
     </MemoryRouter>,
   );
 }
@@ -44,6 +52,15 @@ describe('PublisherGuidancePage', () => {
     const links = contents().getAllByRole('link');
 
     expect(links.map((link) => link.textContent)).toEqual([
+      'Indicator data table format',
+      'File format',
+      'Columns',
+      'Rules for values',
+      'Example file',
+      'Reference data',
+      'If your data table does not upload',
+      'Known limits in private beta',
+      'Contact',
       'Writing accessible content',
       'Sentence and paragraph length',
       'Technical terms and acronyms',
@@ -71,11 +88,64 @@ describe('PublisherGuidancePage', () => {
     }
   });
 
-  it('leaves out the data table format section, which has no guidance yet', () => {
+  it('lists every column a data table may have, saying which are required', () => {
     renderPage();
+    const table = tableUnder('Columns');
+    const headers = table.getAllByRole('rowheader').map((header) => header.textContent);
 
-    expect(screen.queryByText('Indicator data table format')).toBeNull();
-    expect(screen.queryByText('TBD')).toBeNull();
+    expect(headers).toEqual([...DATA_TABLE_COLUMNS]);
+    for (const column of REQUIRED_COLUMNS) {
+      const row = table.getByRole('rowheader', { name: column }).closest('tr');
+      expect(row?.children[1]?.textContent, column).toMatch(/^Yes/);
+    }
+  });
+
+  it('lists every problem a refused data table can show, as the problems page heads it', () => {
+    renderPage();
+    const headers = tableUnder('If your data table does not upload')
+      .getAllByRole('rowheader')
+      .map((header) => header.textContent);
+
+    expect(headers).toEqual([
+      ...DATA_TABLE_PROBLEM_CODES.map((code) => dataTableProblemTitle(code)),
+      DATA_TABLE_TOO_SLOW,
+    ]);
+    expect(headers).toContain('[column] column missing');
+  });
+
+  it('links to a download of each reference data list', () => {
+    renderPage();
+    const table = tableUnder('Reference data');
+
+    expect(
+      table.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['sexes.csv', '/publish/guidance/reference-data/sexes'],
+      ['ages.csv', '/publish/guidance/reference-data/ages'],
+      ['categories.csv', '/publish/guidance/reference-data/categories'],
+      ['value-notes.csv', '/publish/guidance/reference-data/value-notes'],
+      ['areas.csv', '/publish/guidance/reference-data/areas'],
+    ]);
+    expect(table.getByRole('rowheader', { name: 'Sexes' }).closest('tr')?.textContent).toContain(
+      'sex, notes',
+    );
+  });
+
+  it('gives the service team mailbox for questions, when there is one', () => {
+    renderPage('team@example.com');
+
+    expect(screen.getByRole('link', { name: 'team@example.com' }).getAttribute('href')).toBe(
+      'mailto:team@example.com',
+    );
+  });
+
+  it('asks questions of the service team without an address, when there is no mailbox', () => {
+    const { container } = renderPage();
+    const contact = container.querySelector('#data-table-contact')?.nextElementSibling;
+
+    expect(contact?.textContent).toBe(
+      'For questions about formatting and uploading data tables, contact the service team.',
+    );
   });
 
   it('gives each question its guidance and examples, headed by the question', () => {

@@ -560,7 +560,14 @@ export type IndicatorWithdraw = z.infer<typeof indicatorWithdrawSchema>;
 export type IndicatorWithdrawError = z.infer<typeof indicatorWithdrawErrorSchema>;
 
 export * from './data-table-check-contract.ts';
+export {
+  DATA_TABLE_COLUMNS,
+  type DataTableColumn,
+  REQUIRED_COLUMNS,
+} from './data-table-columns.ts';
 export * from './data-table-filter-contract.ts';
+export { nameKey } from './data-table-names.ts';
+export * from './data-table-reference-contract.ts';
 export { ALL_AGES_NAME, ALL_SEXES_NAME } from './data-table-rows.ts';
 export * from './data-upload-contract.ts';
 export * from './edit-version-contract.ts';

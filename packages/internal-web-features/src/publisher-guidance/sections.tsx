@@ -1,5 +1,16 @@
 import type { ReactNode } from 'react';
 
+import {
+  DataTableColumns,
+  DataTableContact,
+  DataTableExample,
+  DataTableFileFormat,
+  DataTableIntroduction,
+  DataTableLimits,
+  DataTableProblems,
+  DataTableReferenceData,
+  DataTableValues,
+} from './data-table-format.tsx';
 import { DependentFields, MandatoryFields } from './metadata-fields.tsx';
 import type { GuidanceAnchor } from './paths.ts';
 import {
@@ -32,8 +43,43 @@ export interface GuidanceSection {
   parts?: readonly GuidancePart[];
 }
 
+/** How to lay out a data table, which names the service team's mailbox when there is one. */
+function dataTableSection(mailbox: string | undefined): GuidanceSection {
+  return {
+    anchor: 'data-table-format',
+    title: 'Indicator data table format',
+    content: <DataTableIntroduction />,
+    parts: [
+      { anchor: 'data-table-file-format', title: 'File format', content: <DataTableFileFormat /> },
+      { anchor: 'data-table-columns', title: 'Columns', content: <DataTableColumns /> },
+      { anchor: 'data-table-values', title: 'Rules for values', content: <DataTableValues /> },
+      { anchor: 'data-table-example', title: 'Example file', content: <DataTableExample /> },
+      { anchor: 'reference-data', title: 'Reference data', content: <DataTableReferenceData /> },
+      {
+        anchor: 'data-table-problems',
+        title: 'If your data table does not upload',
+        content: <DataTableProblems />,
+      },
+      {
+        anchor: 'data-table-limits',
+        title: 'Known limits in private beta',
+        content: <DataTableLimits />,
+      },
+      {
+        anchor: 'data-table-contact',
+        title: 'Contact',
+        content: <DataTableContact mailbox={mailbox} />,
+      },
+    ],
+  };
+}
+
 /** The guidance in the order the page shows it, which its contents list follows. */
-export const GUIDANCE_SECTIONS: readonly GuidanceSection[] = [
+export function guidanceSections(mailbox: string | undefined): readonly GuidanceSection[] {
+  return [dataTableSection(mailbox), ...SECTIONS_AFTER_DATA_TABLE];
+}
+
+const SECTIONS_AFTER_DATA_TABLE: readonly GuidanceSection[] = [
   {
     anchor: 'accessible-content',
     title: 'Writing accessible content',

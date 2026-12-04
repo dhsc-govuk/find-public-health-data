@@ -3,11 +3,15 @@ import { type Database, schema } from '@fphd/db';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 
 import { categoryKey, nameIndex, nameKey } from './data-table-names.ts';
+import type {
+  DataTableReferenceList,
+  DataTableReferenceRows,
+} from './data-table-reference-contract.ts';
 import type { DataTableReferences } from './data-table-rows.ts';
 import { type DataTableProblem, dataTableProblemSchema } from './data-upload-contract.ts';
 import { draftJoin, draftVersion } from './indicator-repository-sql.ts';
 
-const { area, dimensionType, dimensionValue, indicator, noteType, uploadBatch } = schema;
+const { area, areaType, dimensionType, dimensionValue, indicator, noteType, uploadBatch } = schema;
 
 // Only a failed upload stores problems, as JSON in validation_result.
 const storedProblemsSchema = z.array(dataTableProblemSchema);
@@ -99,4 +103,44 @@ export async function loadDataTableReferences(db: Database): Promise<DataTableRe
     ),
     noteTypeIds: nameIndex(notes.map(({ text, id }) => [nameKey(text), id])),
   };
+}
+
+/**
+ * One list of the reference data a data table can match, as `loadDataTableReferences` reads it:
+ * current areas only, and every dimension type other than sex and age as a category type.
+ */
+export async function listDataTableReferenceData(
+  db: Database,
+  list: DataTableReferenceList,
+): Promise<DataTableReferenceRows> {
+  if (list === 'areas') {
+    const areas = await db
+      .select({ code: area.code, name: area.name, type: areaType.name })
+      .from(area)
+      .innerJoin(areaType, eq(areaType.id, area.areaTypeId))
+      .where(eq(area.isCurrent, true));
+
+    return areas.map(({ code, name, type }) => [code, name, type]);
+  }
+
+  if (list === 'value-notes') {
+    const notes = await db.select({ text: noteType.text }).from(noteType);
+
+    return notes.map(({ text }) => [text]);
+  }
+
+  const values = await db
+    .select({ type: dimensionType.name, name: dimensionValue.name })
+    .from(dimensionValue)
+    .innerJoin(dimensionType, eq(dimensionType.id, dimensionValue.dimensionTypeId));
+
+  if (list === 'categories') {
+    return values
+      .filter(({ type }) => nameKey(type) !== SEX && nameKey(type) !== AGE)
+      .map(({ type, name }) => [type, name]);
+  }
+
+  const wanted = list === 'sexes' ? SEX : AGE;
+
+  return values.filter(({ type }) => nameKey(type) === wanted).map(({ name }) => [name]);
 }
