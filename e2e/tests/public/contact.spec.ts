@@ -38,7 +38,7 @@ test('sends queries about the live Fingertips service to the Fingertips contact 
   await page.goto('/contact');
 
   await expect(
-    page.getByRole('main').getByRole('link', { name: fingertipsContactUrl }),
+    page.getByRole('main').getByRole('link', { name: 'existing contact routes' }),
   ).toHaveAttribute('href', fingertipsContactUrl);
 });
 
