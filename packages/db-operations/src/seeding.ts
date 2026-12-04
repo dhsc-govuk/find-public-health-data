@@ -11,6 +11,11 @@ import { READ_MODEL_TABLES } from '@fphd/internal-read-models';
 import { isOneOf } from '@fphd/utils/is-one-of';
 import type postgres from 'postgres';
 
+import {
+  applyFingertipsGoals,
+  FINGERTIPS_GOAL_COLUMN_DEFINITIONS,
+  FINGERTIPS_GOAL_COLUMNS,
+} from './fingertips-goals.ts';
 import { type IndicatorTopicFile, parseIndicatorTopicFile } from './indicator-topic-file.ts';
 import {
   applyIndicatorTopics,
@@ -52,6 +57,7 @@ export const SEEDED_TABLES = [
       !isOneOf([...CORE_REFERENCE_TABLES, ...GEOGRAPHY_CORE_TABLES], table),
   ),
   'indicator_version_source',
+  'indicator_version_goal',
 ];
 
 const seedDir = fileURLToPath(new URL('../data/seed/', import.meta.url));
@@ -322,6 +328,7 @@ async function seedTables(
       counts.indicator_version = loaded.versions;
       counts.numerator_denominator_source = loaded.legacySources;
       counts.indicator_version_source = loaded.sources;
+      counts.indicator_version_goal = loaded.goals;
     } else if (table === 'upload_batch') {
       counts.upload_batch = await loadUploadBatches(
         tx,
@@ -527,7 +534,7 @@ const PHOLIO_CI_METHOD_NAMES: Record<string, string> = {
 const LEGACY_SOURCE_COLUMNS: readonly string[] = ['numerator_source_id', 'denominator_source_id'];
 
 /** The Fingertips columns the service holds in another form, which the versions' insert leaves out. */
-const LEGACY_COLUMNS: readonly string[] = LEGACY_STAGED_COLUMNS;
+const LEGACY_COLUMNS: readonly string[] = [...LEGACY_STAGED_COLUMNS, ...FINGERTIPS_GOAL_COLUMNS];
 
 /** A list the source carries its own rows of, whose versions point at the core rows instead. */
 interface CoreDataLookup {
@@ -569,6 +576,8 @@ export interface LoadedIndicatorVersions {
   legacySources: number;
   /** The providers and sources the versions were given in their place. */
   sources: number;
+  /** The policy goals the versions' Fingertips targets gave. */
+  goals: number;
 }
 
 /**
@@ -649,7 +658,9 @@ export async function loadIndicatorVersions(
   legacySourceMap: LegacySourceMap = readLegacySourceMap(),
 ): Promise<LoadedIndicatorVersions> {
   await tx`CREATE TEMP TABLE source_indicator_version (LIKE indicator_version INCLUDING DEFAULTS) ON COMMIT DROP`;
-  await tx.unsafe(`ALTER TABLE source_indicator_version ${LEGACY_STAGED_COLUMN_DEFINITIONS}`);
+  await tx.unsafe(
+    `ALTER TABLE source_indicator_version ${LEGACY_STAGED_COLUMN_DEFINITIONS}, ${FINGERTIPS_GOAL_COLUMN_DEFINITIONS}`,
+  );
   await loadTable(
     tx,
     'indicator_version',
@@ -699,8 +710,9 @@ export async function loadIndicatorVersions(
   const sources = hasLegacySources
     ? await loadLegacySources(tx, directory, idleTimeoutMs, completionTimeoutMs, legacySourceMap)
     : { legacySources: 0, sources: 0 };
+  const goals = await applyFingertipsGoals(tx, 'source_indicator_version');
 
-  return { ciMethods, comparatorMethods, versions: inserted.count, ...sources };
+  return { ciMethods, comparatorMethods, versions: inserted.count, ...sources, goals };
 }
 
 /**

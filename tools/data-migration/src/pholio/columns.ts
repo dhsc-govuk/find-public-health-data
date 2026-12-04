@@ -138,6 +138,12 @@ export const PHOLIO_EXPORT_COLUMNS: Readonly<Record<(typeof TABLES)[number], rea
     // Legacy source columns: stripped by the importer before the DB COPY.
     'numerator_source_id',
     'denominator_source_id',
+    // The Fingertips target, which the importer writes as the version's policy goal.
+    'goal_lower_comparison',
+    'goal_lower_value',
+    'goal_upper_comparison',
+    'goal_upper_value',
+    'goal_polarity',
   ],
   upload_batch: [
     'id',

@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest';
 import { TABLES } from '../tables.ts';
 import { exportPholio } from './export-pholio.ts';
 
-const { exclusions, close } = vi.hoisted(() => ({
+const { exclusions, policyGoals, close } = vi.hoisted(() => ({
   exclusions: [
     {
       indicator_id: 108,
@@ -15,6 +15,12 @@ const { exclusions, close } = vi.hoisted(() => ({
       reason: 'Academic quarters require a verified source date mapping',
     },
   ],
+  policyGoals: {
+    exported: 30,
+    excluded: [
+      { indicator_id: 92949, reason: 'single-limit target compares confidence intervals' },
+    ],
+  },
   close: vi.fn(),
 }));
 
@@ -34,11 +40,12 @@ vi.mock('./indicators.ts', () => ({
     tables: {},
     indicatorNames: new Map([[108, 'Example']]),
     groupingBaselineExclusions: exclusions,
+    policyGoals,
   }),
 }));
 vi.mock('./observations.ts', () => ({ exportObservations: async () => ({ tables: {} }) }));
 
-it('records skipped grouping baselines in the source export manifest', async () => {
+it('records skipped grouping baselines and policy goals in the source export manifest', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'fphd-export-manifest-'));
   try {
     await exportPholio({
@@ -49,6 +56,7 @@ it('records skipped grouping baselines in the source export manifest', async () 
     });
     const manifest = JSON.parse(await readFile(join(outDir, 'source-manifest.json'), 'utf8'));
     expect(manifest.grouping_baseline_exclusions).toEqual(exclusions);
+    expect(manifest.policy_goals).toEqual(policyGoals);
     expect(close).toHaveBeenCalledOnce();
   } finally {
     await rm(outDir, { recursive: true, force: true });

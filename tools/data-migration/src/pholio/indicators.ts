@@ -18,6 +18,7 @@ import {
 import type { PholioRow } from './source.ts';
 import { queryPholio, streamPholio } from './source.ts';
 import { TableWriter } from './table-writer.ts';
+import { type PholioTarget, type TargetExclusion, targetColumns } from './targets.ts';
 import {
   countsAndValuesColumns,
   unknownValueTypes,
@@ -153,6 +154,18 @@ export async function exportIndicators(context: PholioExportOptions) {
      LEFT JOIN dbo.L_YearTypes yt ON yt.YearTypeID = im.YearTypeID
      WHERE im.IndicatorID != 94204`,
   );
+
+  const targetRows = await queryPholio<PholioTarget>(
+    pool,
+    `SELECT im.IndicatorID, im.TargetID, t.TargetID AS FoundTargetID, t.LowerLimit, t.UpperLimit,
+       t.BespokeTargetKey, t.PolarityId, t.use_cis_for_limit_comparison AS UseCIsForLimitComparison
+     FROM dbo.IndicatorMetadata im
+     LEFT JOIN dbo.L_Targets t ON t.TargetID = im.TargetID
+     WHERE im.TargetID IS NOT NULL`,
+  );
+  const targetById = new Map(targetRows.map((row) => [row.IndicatorID, row]));
+  const targetExclusions: TargetExclusion[] = [];
+  let exportedGoals = 0;
 
   const groupings = await loadObservationGroupings(pool);
   const groupingBaselineExclusions: GroupingBaselineExclusion[] = [];
@@ -372,6 +385,9 @@ export async function exportIndicators(context: PholioExportOptions) {
       caveats: text?.Caveats ?? null,
       notes: text?.Notes ?? null,
     });
+    const target = targetColumns(targetById.get(id));
+    if (target.exclusion) targetExclusions.push(target.exclusion);
+    if (target.columns.has_goal_benchmark) exportedGoals += 1;
 
     const enteredAt = row.EnteredAt.toISOString();
     await indicatorWriter.write({
@@ -427,7 +443,7 @@ export async function exportIndicators(context: PholioExportOptions) {
         decimalPlaces: row.DecimalPlacesDisplayed ?? null,
       }),
       comparator_method_id: comparatorMethodId,
-      has_goal_benchmark: null,
+      has_goal_benchmark: target.columns.has_goal_benchmark,
       disclosure_control: nc.disclosure_control,
       disclosure_control_detail: nc.disclosure_control_detail,
       has_caveats: nc.has_caveats,
@@ -463,6 +479,11 @@ export async function exportIndicators(context: PholioExportOptions) {
       updated_by: 'pholio-migration',
       numerator_source_id: numeratorSourceId,
       denominator_source_id: denominatorSourceId,
+      goal_lower_comparison: target.columns.goal_lower_comparison,
+      goal_lower_value: target.columns.goal_lower_value,
+      goal_upper_comparison: target.columns.goal_upper_comparison,
+      goal_upper_value: target.columns.goal_upper_value,
+      goal_polarity: target.columns.goal_polarity,
     });
 
     const batchId = uploadBatchId(id);
@@ -484,6 +505,7 @@ export async function exportIndicators(context: PholioExportOptions) {
 
   return {
     groupingBaselineExclusions,
+    policyGoals: { exported: exportedGoals, excluded: targetExclusions },
     analyticalReconciliations: [...analyticalById.values()].flatMap(({ reconciliation }) =>
       reconciliation ? [reconciliation] : [],
     ),

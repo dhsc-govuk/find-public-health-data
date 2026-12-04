@@ -2,6 +2,7 @@ import type postgres from 'postgres';
 
 import { receiverColumns, tableColumns } from './data-migration-actors.ts';
 import { dataMigrationKey } from './data-migration-manifest.ts';
+import { FINGERTIPS_GOAL_COLUMNS } from './fingertips-goals.ts';
 import { LEGACY_STAGED_COLUMNS } from './legacy-format-and-sources.ts';
 import { readCsvHeader } from './seeding.ts';
 
@@ -31,7 +32,7 @@ export async function validateMigrationHeader(
   const rawHeader = await readCsvHeader(file);
   const targetInfo = await tableColumnInfo(tx, table);
   const targetNames = new Set(targetInfo.map(({ name }) => name));
-  const legacySet = new Set<string>(LEGACY_STAGED_COLUMNS);
+  const legacySet = new Set<string>([...LEGACY_STAGED_COLUMNS, ...FINGERTIPS_GOAL_COLUMNS]);
 
   const columns = tableColumns(
     table,

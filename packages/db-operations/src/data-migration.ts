@@ -20,6 +20,7 @@ import {
   applyUpserts,
   applyVersionBatchPointers,
 } from './data-migration-table-import.ts';
+import { applyFingertipsGoals } from './fingertips-goals.ts';
 import { type LegacySourceMap, readLegacySourceMap } from './legacy-sources.ts';
 import { stageReferenceMaps } from './reference-data-maps.ts';
 
@@ -67,6 +68,7 @@ async function applyBaseline(
       if (Number(row?.count) !== entry.rows)
         throw new Error(`Baseline row count failed for indicator_version`);
       await applyLegacySources(tx, directory, legacySourceMap);
+      await applyFingertipsGoals(tx, 'migration_source_indicator_version');
       changes[table] = { upserts: entry.rows, deletes: 0 };
       continue;
     }
@@ -109,6 +111,7 @@ async function applyIncremental(
         );
       }
       await applyLegacySources(tx, directory, legacySourceMap);
+      await applyFingertipsGoals(tx, 'migration_source_indicator_version');
       continue;
     }
     await applyUpserts(tx, table, `${directory}/${entry.upserts.file}`, entry.upserts.rows, report);

@@ -78,6 +78,10 @@ export async function exportPholio(options: ExportPholioOptions): Promise<void> 
     };
     for (const [table, file] of Object.entries(tables))
       console.log(`${table}: ${file?.rows.toLocaleString()} rows`);
+    const { exported: goals, excluded: leftOut } = indicators.policyGoals;
+    console.log(`policy goals: ${goals} written, ${leftOut.length} targets left out`);
+    for (const { indicator_id, reason } of leftOut)
+      console.log(`policy goals: left out indicator ${indicator_id}: ${reason}`);
     const missing = TABLES.filter((table) => !tables[table]);
     if (missing.length > 0) throw new Error(`Pholio export wrote no ${missing.join(', ')}`);
 
@@ -100,6 +104,7 @@ export async function exportPholio(options: ExportPholioOptions): Promise<void> 
           source_observations: observations.sourceObservations,
           indicator_selection: options.indicatorSelection,
           grouping_baseline_exclusions: indicators.groupingBaselineExclusions,
+          policy_goals: indicators.policyGoals,
           indicator_name_mappings: indicators.indicatorNameMappings,
           excluded_indicators: [...context.excludedIndicators].sort((a, b) => a - b),
           excluded_non_approved_indicators: indicators.excludedNonApprovedIndicators,
