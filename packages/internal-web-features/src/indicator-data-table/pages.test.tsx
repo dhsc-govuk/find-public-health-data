@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createRoutesStub, MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { RELATED_GUIDANCE_LINK } from '../testing.ts';
 import { BATCH, DATA_TABLE, FILTERS, ROW } from './check-data.testing.ts';
 import { DATA_TABLE_CHANGED } from './check-loader.ts';
 import type { DataTableProblem } from './loader.ts';
@@ -59,6 +60,19 @@ describe('UploadDataTablePage', () => {
     expect(fileField().type).toBe('file');
     expect(fileField().name).toBe('dataTable');
     expect(fileField().className).toBe('govuk-file-upload');
+  });
+
+  it('links to the data table format guidance between the heading and the field', () => {
+    renderUpload();
+    const link = screen.getByRole('link', { name: RELATED_GUIDANCE_LINK });
+
+    expect(link.getAttribute('href')).toBe('/publish/guidance#data-table-format');
+    expect(link.getAttribute('target')).toBe('_blank');
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      link.compareDocumentPosition(fileField()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('posts the file as a multipart form to its own page, with Continue', () => {

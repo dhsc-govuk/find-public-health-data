@@ -56,6 +56,21 @@ test('is reached from the data table task on the task list', async ({ page }) =>
   await expect(page.getByRole('heading', { level: 1, name: HEADING })).toBeVisible();
 });
 
+test('links to the data table format guidance in a new tab', async ({ page }) => {
+  await openUploadPage(page);
+  const link = page.getByRole('link', {
+    name: 'Related guidance for this section (opens in new tab)',
+  });
+
+  await expect(link).toHaveAttribute('href', '/publish/guidance#data-table-format');
+  const [guidance] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+
+  await expect(guidance).toHaveURL('/publish/guidance#data-table-format');
+  await expect(
+    guidance.getByRole('heading', { level: 2, name: 'Indicator data table format' }),
+  ).toBeInViewport();
+});
+
 test('uploads a data table and moves on to check it, leaving the task incomplete', async ({
   page,
 }) => {
