@@ -508,11 +508,19 @@ it.each([false, true])(
       await database.db.transaction((tx) => replaceObservationSeries(tx, id, batch.id, null));
     }
     const selected = await database.db
-      .selectDistinct({ periodType: observation.periodType })
+      .selectDistinct({ areaId: observationSeries.areaId, periodType: observation.periodType })
       .from(observationSeries)
       .innerJoin(observation, eq(observation.id, observationSeries.latestObservationId))
       .where(inArray(observationSeries.indicatorId, ids));
-    expect(selected).toEqual([{ periodType: 'cumulative-quarter-2022-04-01' }]);
+    expect(selected).toHaveLength(places.length);
+    expect(selected).toEqual(
+      expect.arrayContaining(
+        places.map((place) => ({
+          areaId: place.id,
+          periodType: place.code === 'E92000001' ? 'cumulative-quarter-2022-04-01' : null,
+        })),
+      ),
+    );
     const cached = await getCachedScatterAreas(db, publishedViews, ids, codes);
     expect(cached).toBeDefined();
     for (const id of ids) {
