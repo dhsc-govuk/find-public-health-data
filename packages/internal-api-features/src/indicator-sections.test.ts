@@ -23,6 +23,7 @@ import {
   varianceAndQualitySection,
 } from './contract.ts';
 import { editVersion } from './edit-version.ts';
+import { publishingDate } from './indicator-sections.testing.ts';
 import { indicatorSectionsRouter } from './indicator-sections.ts';
 import { periodTypeAnswers } from './period-type.testing.ts';
 import {
@@ -263,5 +264,54 @@ describe('the calculation section', () => {
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'no_draft' });
+  });
+});
+
+describe('the publishing date section', () => {
+  const path = '/api/internal/indicators/00000000-0000-7000-8000-000000000001/publishing-date';
+  // 09:30 BST on 14 September 2027, so 12 October is 4 weeks ahead and 9 November 8 weeks.
+  const now = new Date('2027-09-14T08:30:00.000Z');
+  const fourWeeksAhead = { ...publishingDate, publishingDateDay: '12', publishingDateMonth: '10' };
+
+  function publishingDateApp(
+    indicatorStatus: 'new' | 'live',
+    updateDraft = vi.fn().mockResolvedValue({ ok: true }),
+  ) {
+    const repositories = createFakeInternalRepositories({
+      indicators: {
+        ...inTestTeam,
+        updateDraft,
+        findDraftState: vi.fn().mockResolvedValue({ draft: unansweredDraft, indicatorStatus }),
+        findById: vi.fn().mockResolvedValue({ draftLocked: false }),
+      },
+    });
+    return request(
+      createRouterTestApp(indicatorSectionsRouter(repositories, testAuthenticator, () => now)),
+    );
+  }
+
+  it('saves an update dated 4 weeks ahead', async () => {
+    const updateDraft = vi.fn().mockResolvedValue({ ok: true });
+    const response = await publishingDateApp('live', updateDraft)
+      .put(path)
+      .set('Authorization', await testAuthorization(['data-publisher']))
+      .send({ answers: fourWeeksAhead, version: editVersion({}) });
+
+    expect(response.status).toBe(200);
+    expect(updateDraft).toHaveBeenCalled();
+  });
+
+  it('refuses a new indicator dated 4 weeks ahead, asking for 8 weeks', async () => {
+    const updateDraft = vi.fn();
+    const response = await publishingDateApp('new', updateDraft)
+      .put(path)
+      .set('Authorization', await testAuthorization(['data-publisher']))
+      .send({ answers: fourWeeksAhead, version: editVersion({}) });
+
+    expect(response.status).toBe(400);
+    expect(response.body.fieldErrors).toMatchObject({
+      publishingDateDay: 'Publishing date and time must be at least 8 weeks in the future',
+    });
+    expect(updateDraft).not.toHaveBeenCalled();
   });
 });
