@@ -29,7 +29,13 @@ test('moves focus to the new page heading when following a link', async ({ page 
 test('puts the ways to find data side by side on desktop and one under the other on mobile', async ({
   page,
 }) => {
-  const cards = page.getByRole('main').getByRole('listitem');
+  // Only the cards, which have headings, not the bullet points further down the page. Role
+  // locators skip hidden elements, so if the cards were hidden this would match nothing and the
+  // guards below would fail, rather than the bullet points standing in for the cards.
+  const cards = page
+    .getByRole('main')
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { level: 3 }) });
   // Measures both cards in one call, so their positions come from the same layout. When the
   // viewport narrows, GOV.UK Frontend collapses the service navigation behind a Menu button,
   // which moves the cards up. Two separate boundingBox() calls can land either side of that.
