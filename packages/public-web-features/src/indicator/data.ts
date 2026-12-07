@@ -722,6 +722,10 @@ export function inequalityCategoryOptions(
   });
 }
 
+function inequalityPeriodKey(observation: IndicatorObservation): string {
+  return `${observation.fromDate}/${observation.toDate}/${observationPeriodType(observation)}`;
+}
+
 /** The periods an indicator reports for one inequality category, most recent last. */
 export function inequalityPeriods(
   observations: IndicatorObservation[],
@@ -732,10 +736,7 @@ export function inequalityPeriods(
   const periods = new Map<string, string>();
   for (const observation of filterSeries(observations, {})) {
     if (isPureCategory(observation, category, reference)) {
-      periods.set(
-        `${observation.fromDate}/${observation.toDate}`,
-        periodLabel(observation, yearType),
-      );
+      periods.set(inequalityPeriodKey(observation), periodLabel(observation, yearType));
     }
   }
   return [...periods.entries()]
@@ -753,7 +754,7 @@ export function inequalityBreakdown(
   return filterSeries(observations, {})
     .filter(
       (observation) =>
-        `${observation.fromDate}/${observation.toDate}` === period &&
+        inequalityPeriodKey(observation) === period &&
         isPureCategory(observation, category, reference),
     )
     .sort(

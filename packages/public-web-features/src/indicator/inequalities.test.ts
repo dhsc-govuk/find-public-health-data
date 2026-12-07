@@ -1,14 +1,42 @@
 import {
   ENGLAND_AREA_CODE,
   headlineSeries,
+  observationPeriodType,
   SEX_DIMENSION_NAME,
 } from '@fphd/utils/observation-series';
 import { describe, expect, it } from 'vitest';
-import { sexedInequalities } from './inequalities.testing.ts';
+import { sexedInequalities, sparseDeciles } from './inequalities.testing.ts';
 import { inequalityTableModel } from './inequalities.ts';
 import { observation, selected, sex } from './view.testing.ts';
 
 describe('inequality table model', () => {
+  it.each([false, true])(
+    'separates sparse deciles with identical dates and different period types (reversed: %s)',
+    (reversed) => {
+      const indicator = sparseDeciles();
+      if (reversed) indicator.areaData[0]?.observations.reverse();
+      const model = inequalityTableModel(indicator, new URLSearchParams());
+      expect(model.periods).toEqual([
+        { value: '2022-04-01/2023-03-31/1-year', label: '2022/23' },
+        {
+          value: '2022-04-01/2023-03-31/cumulative-quarter-2022-04-01',
+          label: '2022/23 Q1 - 2022/23 Q4',
+        },
+      ]);
+      for (const [index, type, value] of [
+        [0, '1-year', 92],
+        [1, 'cumulative-quarter-2022-04-01', 11],
+      ] as const) {
+        const selected = inequalityTableModel(
+          indicator,
+          new URLSearchParams({ 'ip-108': model.periods[index]?.value ?? '' }),
+        );
+        expect(selected.rows.map(observationPeriodType)).toEqual([type]);
+        expect(selected.rows.map(({ value }) => value)).toEqual([value]);
+      }
+    },
+  );
+
   it.each([true, false])(
     'offers the sexes the breakdowns are published for, whatever the headline (%s)',
     (headlineSexes) => {
@@ -51,7 +79,7 @@ describe('inequality table model', () => {
       new URLSearchParams('ig-108=unknown&ic-108=unpublished&ip-108=missing&ci-108=invalid'),
     );
     expect(model.category).toBe('Deprivation decile');
-    expect(model.period).toBe('2024-01-01/2024-12-31');
+    expect(model.period).toBe('2024-01-01/2024-12-31/1-year');
     expect(model.confidence).toBe('none');
     expect(model.comparisonConfidence).toBe('none');
   });
@@ -110,8 +138,8 @@ describe('inequality table model', () => {
       expect(model.benchmark?.dimensions).toEqual([sex(sexValue)]);
       expect(model.categories).toEqual(categories);
       expect(model.periods.map(({ value }) => value)).toEqual([
-        `${earlier}-01-01/${earlier}-12-31`,
-        '2024-01-01/2024-12-31',
+        `${earlier}-01-01/${earlier}-12-31/1-year`,
+        '2024-01-01/2024-12-31/1-year',
       ]);
     },
   );
@@ -119,10 +147,12 @@ describe('inequality table model', () => {
   it('resolves a stale category and period within the selected sex', () => {
     const model = inequalityTableModel(
       sexedInequalities(),
-      new URLSearchParams('sex-90632=Male&ic-90632=Disability&ip-90632=2023-01-01/2023-12-31'),
+      new URLSearchParams(
+        'sex-90632=Male&ic-90632=Disability&ip-90632=2023-01-01/2023-12-31/1-year',
+      ),
     );
     expect(model.category).toBe('Deprivation decile');
-    expect(model.period).toBe('2024-01-01/2024-12-31');
+    expect(model.period).toBe('2024-01-01/2024-12-31/1-year');
     expect(model.rows.map(({ value }) => value)).toEqual([46]);
     expect(model.benchmark?.value).toBe(40);
   });
@@ -134,8 +164,8 @@ describe('inequality table model', () => {
     );
     expect(model.categories).toEqual(['Deprivation decile', 'Ethnic groups']);
     expect(model.periods.map(({ value }) => value)).toEqual([
-      '2022-01-01/2022-12-31',
-      '2024-01-01/2024-12-31',
+      '2022-01-01/2022-12-31/1-year',
+      '2024-01-01/2024-12-31/1-year',
     ]);
   });
 
