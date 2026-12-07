@@ -22,6 +22,7 @@ import {
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { indicatorDataTableCheckPath, indicatorDataTablePath } from '../publish-paths.ts';
+import { RelatedGuidanceLink } from '../related-guidance-link.tsx';
 import { checkColumns, dataChanges, rowsShowing, uploadSummary } from './check-data.ts';
 import type { DataTableCheckData } from './check-loader.ts';
 import { ColumnFilters, FilterInputs } from './column-filters.tsx';
@@ -138,6 +139,9 @@ export function UploadDataTablePage({ fieldErrors = {}, formError }: UploadDataT
                   {UPLOAD_HEADING}
                 </Label>
               </h1>
+              {/* Under the heading, as on the section pages. The heading is the field's label, so
+                  the link sits inside the form group, before the field. */}
+              <RelatedGuidanceLink anchor="data-table-format" />
               {error === undefined ? null : <ErrorMessage id={ERROR_ID}>{error}</ErrorMessage>}
               <Input
                 accept=".csv"
