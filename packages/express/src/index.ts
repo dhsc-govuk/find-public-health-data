@@ -12,6 +12,10 @@ export {
 } from './dependency-check.ts';
 export { REQUEST_ID_HEADER, requestId } from './request-id.ts';
 export {
+  addToRequestLine,
+  identifyRequest,
+  type LoggedUser,
+  loggedUserFields,
   type RequestLoggingOptions,
   requestAwareLogger,
   requestLogging,
