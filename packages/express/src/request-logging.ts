@@ -15,9 +15,11 @@ function pathOf(url: string | undefined): string {
 /**
  * Removes query parameters that would let anyone reading the log sign in: a sign-in link's
  * `token`, and the authorisation `code` that the identity provider sends to the sign-in callback.
+ * Also removes the `error_description` that the identity provider sends to the callback when a
+ * sign-in fails, because Entra's can name the person signing in.
  */
 function withoutSecrets(url: string): string {
-  return url.replace(/([?&](?:token|code)=)[^&#]*/g, '$1[redacted]');
+  return url.replace(/([?&](?:token|code|error_description)=)[^&#]*/g, '$1[redacted]');
 }
 
 interface ErrorObject {

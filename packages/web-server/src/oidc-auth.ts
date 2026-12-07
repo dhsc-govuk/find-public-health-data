@@ -116,6 +116,36 @@ function loggerOf(response: Response): Pick<Logger, 'error' | 'info' | 'warn'> {
   return authLocals(response).logger ?? { error: () => {}, info: () => {}, warn: () => {} };
 }
 
+function ownString(error: Error, key: string): string | undefined {
+  const value: unknown = Object.hasOwn(error, key) ? Reflect.get(error, key) : undefined;
+  return typeof value === 'string' ? value : undefined;
+}
+
+/**
+ * A sign-in or renewal error, for the log, with only what says which failure it was: its name,
+ * message and stack, and the OAuth error code, library code and HTTP status where it has them.
+ * The issuer's error description and response body are left out, because Entra's can name the
+ * person signing in.
+ */
+function signInFailure(error: unknown): unknown {
+  if (!(error instanceof Error)) return error;
+
+  const status: unknown = Object.hasOwn(error, 'status') ? Reflect.get(error, 'status') : undefined;
+  const failure = Object.assign(new Error(error.message), {
+    name: error.name,
+    ...optionalField('code', ownString(error, 'code')),
+    ...optionalField('error', ownString(error, 'error')),
+    ...(typeof status === 'number' ? { status } : {}),
+  });
+  if (error.stack !== undefined) failure.stack = error.stack;
+
+  return failure;
+}
+
+function optionalField<K extends string>(key: K, value: string | undefined) {
+  return value === undefined ? {} : ({ [key]: value } as Record<K, string>);
+}
+
 /**
  * Puts who made the request on its line and on every line its loaders and actions write. It runs
  * once a request at most: the session middleware finds no signed-in person at the sign-in
@@ -254,7 +284,10 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
             // A refusal by the issuer is expected, such as for a revoked session. Anything else is
             // worth a warning.
             if (!refused) {
-              loggerOf(response).warn({ err: error, ...sessionUser }, 'Session renewal failed');
+              loggerOf(response).warn(
+                { err: signInFailure(error), ...sessionUser },
+                'Session renewal failed',
+              );
             }
             return refused ? 'refused' : 'failed';
           },
@@ -368,7 +401,7 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
       } catch (error) {
         // This catches someone who cancels at the issuer, or who comes back with a stale or forged
         // answer.
-        loggerOf(response).warn({ err: error }, 'Sign-in failed');
+        loggerOf(response).warn({ err: signInFailure(error) }, 'Sign-in failed');
         response.setHeader('Set-Cookie', cookieHeader('', 0));
         response.redirect(303, failedPath);
         return;
@@ -406,7 +439,7 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
     } catch (error) {
       // The API or Graph can fail while the app finds out who the person is. The web host has no
       // error handler that logs, so this logs the failure under the request id.
-      loggerOf(response).error({ err: error }, 'Sign-in failed');
+      loggerOf(response).error({ err: signInFailure(error) }, 'Sign-in failed');
       next(error);
     }
   });

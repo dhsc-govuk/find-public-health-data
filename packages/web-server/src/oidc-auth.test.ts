@@ -391,6 +391,55 @@ describe('createOidcAuth', () => {
     ]);
   });
 
+  it("logs a failed sign-in by its error code, without the issuer's description", async () => {
+    const { authorizeUrl, cookie } = await startSignIn(app);
+    const callback = new URL(`${app.url}/auth/callback`);
+    callback.searchParams.set('error', 'access_denied');
+    callback.searchParams.set('error_description', 'AADSTS50034: jo.bloggs@example.com declined');
+    callback.searchParams.set('state', authorizeUrl.searchParams.get('state') ?? '');
+
+    await fetch(callback, { headers: { cookie }, redirect: 'manual' });
+
+    expect(await app.logged('Sign-in failed')).toEqual([
+      expect.objectContaining({
+        err: expect.objectContaining({
+          name: 'AuthorizationResponseError',
+          code: 'OAUTH_AUTHORIZATION_RESPONSE_ERROR',
+          error: 'access_denied',
+        }),
+      }),
+    ]);
+    expect(JSON.stringify(app.lines)).not.toContain('bloggs');
+  });
+
+  it("logs a failed renewal by its error code, without the issuer's description or body", async () => {
+    const { cookie } = await signIn(app);
+    app.advance(56 * 60 * 1000);
+    const description = 'AADSTS50173: jo.bloggs@example.com';
+    app.onTokens.mockRejectedValueOnce(
+      Object.assign(new Error('server responded with an error in the response body'), {
+        name: 'ResponseBodyError',
+        error: 'temporarily_unavailable',
+        error_description: description,
+        status: 503,
+        cause: { error: 'temporarily_unavailable', error_description: description },
+      }),
+    );
+
+    await whoami(app, cookie);
+
+    expect(await app.logged('Session renewal failed')).toEqual([
+      expect.objectContaining({
+        err: expect.objectContaining({
+          name: 'ResponseBodyError',
+          error: 'temporarily_unavailable',
+          status: 503,
+        }),
+      }),
+    ]);
+    expect(JSON.stringify(app.lines)).not.toContain('bloggs');
+  });
+
   it('logs a session that renewal ended', async () => {
     const { cookie } = await signIn(app);
     app.advance(56 * 60 * 1000);

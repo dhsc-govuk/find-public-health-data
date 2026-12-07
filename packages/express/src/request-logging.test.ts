@@ -87,6 +87,20 @@ describe('requestLogging', () => {
     });
   });
 
+  it("redacts the identity provider's error description, which can name the person", async () => {
+    const { app, lines } = createApp();
+
+    await request(app).get(
+      '/auth/callback?error=access_denied&error_description=AADSTS50034%3A+jo.bloggs%40example.com&state=abc',
+    );
+    await settled(lines);
+
+    expect(JSON.stringify(lines[0])).not.toContain('bloggs');
+    expect(lines[0]?.req).toMatchObject({
+      url: '/auth/callback?error=access_denied&error_description=[redacted]&state=abc',
+    });
+  });
+
   it('gives every request its own id', async () => {
     const { app, lines } = createApp();
 
