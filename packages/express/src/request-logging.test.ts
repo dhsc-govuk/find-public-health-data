@@ -1,8 +1,17 @@
+import { Writable } from 'node:stream';
+
+import { createLogger } from '@fphd/logger';
 import { createCapturingLogger } from '@fphd/logger/testing';
 import express from 'express';
 import { describe, expect, it } from 'vitest';
 
-import { createBaseApp, requestAwareLogger, requestLogging } from './index.ts';
+import {
+  addToRequestLine,
+  createBaseApp,
+  identifyRequest,
+  requestAwareLogger,
+  requestLogging,
+} from './index.ts';
 import { request } from './testing.ts';
 
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -75,6 +84,20 @@ describe('requestLogging', () => {
     expect(JSON.stringify(lines[0])).not.toContain('secret');
     expect(lines[0]?.req).toMatchObject({
       url: '/auth/callback?code=[redacted]&state=abc&iss=https%3A%2F%2Fexample.com',
+    });
+  });
+
+  it("redacts the identity provider's error description, which can name the person", async () => {
+    const { app, lines } = createApp();
+
+    await request(app).get(
+      '/auth/callback?error=access_denied&error_description=AADSTS50034%3A+jo.bloggs%40example.com&state=abc',
+    );
+    await settled(lines);
+
+    expect(JSON.stringify(lines[0])).not.toContain('bloggs');
+    expect(lines[0]?.req).toMatchObject({
+      url: '/auth/callback?error=access_denied&error_description=[redacted]&state=abc',
     });
   });
 
@@ -288,5 +311,145 @@ describe('requestAwareLogger', () => {
 
     expect(seen).toBe(logger);
     expect(await settled(lines)).toHaveLength(0);
+  });
+});
+
+describe('addToRequestLine', () => {
+  it('puts the fields on the request line, merged with any added before', async () => {
+    const { logger, lines } = createCapturingLogger('internal-api');
+    const app = express();
+    app.use(requestLogging(logger));
+    app.get('/topics', (_request, response) => {
+      addToRequestLine(response, { refusal: { error: 'first' } });
+      addToRequestLine(response, { refusal: { error: 'second' }, other: 1 });
+      response.status(409).json({});
+    });
+
+    await request(app).get('/topics');
+    await settled(lines);
+
+    expect(lines).toEqual([
+      expect.objectContaining({
+        res: { statusCode: 409 },
+        refusal: { error: 'second' },
+        other: 1,
+      }),
+    ]);
+  });
+
+  it('puts the fields on a server error line too', async () => {
+    const { logger, lines } = createCapturingLogger('internal-api');
+    const app = express();
+    app.use(requestLogging(logger));
+    app.get('/broken', (_request, response) => {
+      addToRequestLine(response, { stage: 'save' });
+      response.status(500).json({});
+    });
+
+    await request(app).get('/broken');
+    await settled(lines);
+
+    expect(lines).toEqual([
+      expect.objectContaining({ level: 50, res: { statusCode: 500 }, stage: 'save' }),
+    ]);
+  });
+
+  it('keeps each request to its own fields when two are in flight at once', async () => {
+    const { logger, lines } = createCapturingLogger('internal-api');
+    const app = express();
+    app.use(requestLogging(logger));
+    app.get('/topics/:name', async (request, response) => {
+      addToRequestLine(response, { name: request.params.name });
+      // The first request finishes after the second has started and added its own field.
+      await new Promise((resolve) => setTimeout(resolve, request.params.name === 'a' ? 20 : 0));
+      response.json({});
+    });
+
+    await Promise.all([request(app).get('/topics/a'), request(app).get('/topics/b')]);
+    await settled(lines);
+
+    expect(lines.map((line) => [(line.req as { url: string }).url, line.name]).sort()).toEqual([
+      ['/topics/a', 'a'],
+      ['/topics/b', 'b'],
+    ]);
+  });
+});
+
+describe('addToRequestLine from another copy of this package', () => {
+  it('reaches the line, as a web app server build bundling its own copy needs', async () => {
+    // The query makes a second instance of the module, as a bundler's copy is. TypeScript can't
+    // resolve a specifier with a query, so it is passed as a value.
+    const copy = './request-logging.ts?bundled-copy';
+    const bundled: typeof import('./request-logging.ts') = await import(copy);
+    expect(bundled.addToRequestLine).not.toBe(addToRequestLine);
+
+    const { logger, lines } = createCapturingLogger('internal-web');
+    const app = express();
+    app.use(requestLogging(logger));
+    app.get('/dashboard', (_request, response) => {
+      bundled.addToRequestLine(response, { from: 'bundle' });
+      response.json({});
+    });
+
+    await request(app).get('/dashboard');
+    await settled(lines);
+
+    expect(lines).toEqual([expect.objectContaining({ from: 'bundle' })]);
+  });
+});
+
+describe('identifyRequest', () => {
+  it("puts the user's id and roles on every later line and on the request line", async () => {
+    const { logger, lines } = createCapturingLogger('internal-api');
+    const app = express();
+    app.use(requestLogging(logger));
+    app.get('/topics', (request, response) => {
+      request.log.info('Before');
+      identifyRequest(request, response, { id: 'user-1', roles: ['Publisher'] });
+      request.log.info('After');
+      response.json({});
+    });
+
+    await request(app).get('/topics');
+    await settled(lines);
+
+    const user = { id: 'user-1', roles: ['Publisher'] };
+    expect(lines).toEqual([
+      expect.not.objectContaining({ user: expect.anything() }),
+      expect.objectContaining({ msg: 'After', user }),
+      expect.objectContaining({ res: { statusCode: 200 }, user }),
+    ]);
+    expect(lines[0]).toMatchObject({ msg: 'Before' });
+  });
+
+  it('replaces the user when a request is identified twice, rather than writing the key twice', async () => {
+    // Raw text, since parsing the JSON would hide a repeated key.
+    const raw: string[] = [];
+    const logger = createLogger({
+      name: 'internal-api',
+      destination: new Writable({
+        write(chunk, _encoding, callback) {
+          raw.push(String(chunk));
+          callback();
+        },
+      }),
+    });
+    const app = express();
+    app.use(requestLogging(logger));
+    app.get('/topics', (request, response) => {
+      identifyRequest(request, response, { id: 'user-1', roles: ['Publisher'] });
+      identifyRequest(request, response, { id: 'user-1', roles: ['Publisher', 'Reviewer'] });
+      request.log.info('Handled');
+      response.json({});
+    });
+
+    await request(app).get('/topics');
+    await settled(raw);
+
+    expect(raw).toHaveLength(2);
+    for (const line of raw) {
+      expect(line.match(/"user":/g)).toHaveLength(1);
+      expect(JSON.parse(line).user).toEqual({ id: 'user-1', roles: ['Publisher', 'Reviewer'] });
+    }
   });
 });

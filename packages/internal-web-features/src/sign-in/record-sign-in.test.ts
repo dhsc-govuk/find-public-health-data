@@ -28,6 +28,9 @@ function createRecorder() {
   return { fetch, record: createSignInRecorder({ apiUrl: 'http://api.test', directory, fetch }) };
 }
 
+// The page request's id, which the API logs the sign-in under.
+const requestHeaders = { 'x-fphd-request-id': '019924a1-2c40-7000-8000-000000000001' };
+
 const claims = {
   oid: 'oid-1',
   name: 'Sam Taylor',
@@ -39,8 +42,12 @@ describe('createSignInRecorder', () => {
   it("reports the teams among the ID token's groups, and answers who the API says they are", async () => {
     const { fetch, record } = createRecorder();
 
-    const outcome = await record({ accessToken: 'token', claims });
+    const outcome = await record({ accessToken: 'token', claims, requestHeaders });
 
+    expect(fetch.mock.calls[0]?.[1]?.headers).toMatchObject({
+      ...requestHeaders,
+      Authorization: 'Bearer token',
+    });
     expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({
       name: 'Sam Taylor',
       teams: [team],
@@ -64,6 +71,7 @@ describe('createSignInRecorder', () => {
     const outcome = await record({
       accessToken: 'token',
       claims: { ...withoutGroups, _claim_names: { groups: 'src1' } },
+      requestHeaders,
     });
 
     expect(outcome).toEqual({ refused: true });
@@ -73,7 +81,9 @@ describe('createSignInRecorder', () => {
   it("refuses someone without the web app's Access role", async () => {
     const { fetch, record } = createRecorder();
 
-    expect(await record({ accessToken: 'token', claims: { ...claims, roles: [] } })).toEqual({
+    expect(
+      await record({ accessToken: 'token', claims: { ...claims, roles: [] }, requestHeaders }),
+    ).toEqual({
       refused: true,
     });
     expect(fetch).not.toHaveBeenCalled();

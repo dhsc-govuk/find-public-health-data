@@ -1,4 +1,5 @@
 import { type EntraIdentity, identityFromClaims, UnusableClaimsError } from '@fphd/auth/claims';
+import { identifyRequest } from '@fphd/express';
 import type { Request, RequestHandler, Response } from 'express';
 import { createRemoteJWKSet, errors, type JWTVerifyGetKey, jwtVerify } from 'jose';
 
@@ -186,6 +187,9 @@ export function requireUser(
       response.status(403).json({ error: 'unknown_user' });
       return;
     }
+
+    // Before the permission check, so a refusal's line says whom it refused.
+    identifyRequest(request, response, { id: session.sub, roles: session.roles });
 
     if (!allows(session)) {
       response.status(403).json({ error: 'forbidden' });

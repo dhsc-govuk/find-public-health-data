@@ -82,6 +82,7 @@ export function internalTopicsRouter(
       return;
     }
 
+    request.log.info({ topicId: result.topic.id }, 'Topic created');
     response.status(201).json({ topic: toDetail(result.topic) });
   });
 
@@ -157,6 +158,7 @@ export function internalTopicsRouter(
       return;
     }
 
+    request.log.info({ topicId: result.topic.id, changed: result.changed }, 'Topic updated');
     response.status(200).json({ changed: result.changed, topic: toDetail(result.topic) });
   });
 
@@ -180,6 +182,7 @@ export function internalTopicsRouter(
       return;
     }
 
+    request.log.info({ topicId: id.data }, 'Topic deleted');
     response.status(204).end();
   });
 
