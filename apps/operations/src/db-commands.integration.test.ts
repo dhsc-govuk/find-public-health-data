@@ -161,9 +161,9 @@ describe('db seed-dummy-data (integration)', () => {
 
 describe('db reset (integration)', () => {
   it('refuses in production', async () => {
-    await expect(reset(testContext(emptySql, emptyDb.name, 'production'))).rejects.toThrow(
-      /Refusing to reset/,
-    );
+    const context = testContext(emptySql, emptyDb.name, 'production');
+
+    await expect(resolveCommand(['db', 'reset']).run(context)).rejects.toThrow(/Refusing to reset/);
   });
 
   it('resets production when the command allows it', async () => {
