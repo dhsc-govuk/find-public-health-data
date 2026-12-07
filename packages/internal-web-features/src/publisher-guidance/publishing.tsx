@@ -1,3 +1,4 @@
+import { WarningText } from '@fphd/ui';
 import {
   hasUpdateFrequencyReason,
   UPDATE_FREQUENCIES,
@@ -34,8 +35,14 @@ export function PublishingDate() {
       </p>
       <p className="govuk-body">
         The time between the date you submit for review and the proposed publishing date must be at
-        least 8 weeks, to allow for possible IMRG review turnaround. If you need to fast-track an
-        indicator or update, you must provide a reason.
+        least:
+      </p>
+      <ul className="govuk-list govuk-list--bullet">
+        <li>8 weeks for new indicators</li>
+        <li>4 weeks for updates</li>
+      </ul>
+      <p className="govuk-body">
+        If you need to fast-track an indicator or update, you must provide a reason.
       </p>
     </>
   );
@@ -93,11 +100,21 @@ export function NewIndicatorsReview() {
 export function UpdatesReview() {
   return (
     <>
+      <WarningText>
+        In private beta, update uploads currently replace the indicator’s whole data table. To add
+        new data or revise some values, you need to upload the complete correct file.
+      </WarningText>
       <p className="govuk-body">An update can include any of the following:</p>
       <ul className="govuk-list govuk-list--bullet">
-        <li>adding new data only</li>
-        <li>revising existing data</li>
-        <li>replacing all existing data</li>
+        <li>adding new data - most likely for the most recent time period</li>
+        <li>
+          revising any existing data - the service will check the uploaded data against the existing
+          data
+        </li>
+        <li>
+          replacing all existing data - this will completely replace the existing data, without
+          checks
+        </li>
         <li>changing any metadata</li>
       </ul>
       <p className="govuk-body">
@@ -127,13 +144,18 @@ export function UpdatesReview() {
         should be:
       </p>
       <ul className="govuk-list govuk-list--bullet">
-        <li>sent for IMRG review</li>
-        <li>revised</li>
-        <li>published with visibility in history</li>
         <li>
-          published without visibility in history - this would only be for minor changes like fixing
-          a typo in metadata
+          published with visibility in history - for adding new time series data or minor changes to
+          metadata
         </li>
+        <li>
+          published without visibility in history - for minor changes like fixing a typo in metadata
+        </li>
+        <li>
+          sent for IMRG review - for significant changes to the definition or data sources of the
+          indicator
+        </li>
+        <li>revised - if there are clear issues that need to be resolved</li>
       </ul>
       <p className="govuk-body">
         Revisions and IMRG review will follow the same process as for new indicators.

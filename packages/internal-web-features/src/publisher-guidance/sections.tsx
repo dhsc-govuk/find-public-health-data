@@ -127,10 +127,12 @@ const SECTIONS_AFTER_DATA_TABLE: readonly GuidanceSection[] = [
   },
   {
     anchor: 'review-process',
-    title: 'Review process',
-    parts: [
-      { anchor: 'new-indicators', title: 'New indicators', content: <NewIndicatorsReview /> },
-      { anchor: 'indicator-updates', title: 'Updates to indicators', content: <UpdatesReview /> },
-    ],
+    title: 'Review process for new indicators',
+    content: <NewIndicatorsReview />,
+  },
+  {
+    anchor: 'updating-indicators',
+    title: 'Updating indicators',
+    content: <UpdatesReview />,
   },
 ];

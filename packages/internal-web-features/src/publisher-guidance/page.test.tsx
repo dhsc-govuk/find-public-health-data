@@ -75,9 +75,8 @@ describe('PublisherGuidancePage', () => {
       'Update frequency',
       'Publishing date',
       'Notes for reviewers (only for internal use and for new indicators)',
-      'Review process',
-      'New indicators',
-      'Updates to indicators',
+      'Review process for new indicators',
+      'Updating indicators',
     ]);
     for (const link of links) {
       const { hash, pathname } = new URL(link.getAttribute('href') ?? '', 'http://localhost');
