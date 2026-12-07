@@ -113,6 +113,7 @@ test('table options update the series and keep their choices on reload', async (
   await expect(table).toHaveAccessibleName(
     /<75 yrs, Male\s*, table with \d+ rows and \d+ columns$/,
   );
+  await expectNoAccessibilityViolations(page, testInfo);
   await options.getByLabel('Type of time period').selectOption('3 year rolling average');
   await expect(page).toHaveURL(/pt-108=3-year/);
   await expect(table.getByRole('rowheader', { name: '2015 to 2017', exact: true })).toBeVisible();
@@ -384,6 +385,25 @@ test('a stale inequalities sex falls back to Persons in the table, chart and CSV
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
+  test('keeps the chosen age when a native sex-change submit shows no age select', async ({
+    page,
+  }) => {
+    await page.goto(`${MORTALITY_PATH}?age-108=%3C75+yrs`);
+    const options = filterCard(page, 'Table columns');
+    await expect(page.getByLabel('Select age')).toHaveCount(0);
+    await expect(trendTable(page)).toHaveAccessibleName(/<75 yrs/);
+    await options.getByLabel('Select sex').selectOption('Male');
+    await options.getByRole('button', { name: 'Apply options' }).click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.searchParams.get('age-108') === '<75 yrs' && url.searchParams.get('sex-108') === 'Male',
+    );
+    await expect(trendTable(page)).toHaveAccessibleName(
+      /<75 yrs, Male\s*, table with \d+ rows and \d+ columns$/,
+    );
+    await expect(page.getByLabel('Select age')).toHaveCount(0);
+  });
+
   test('applies IMD 2025 and neighbours together through the benchmark GET form', async ({
     page,
   }) => {
@@ -518,6 +538,20 @@ test.describe('without JavaScript', () => {
     await expect(inequalityTable.locator('caption')).toContainText(period.label);
     await expect(page).toHaveURL(/sex-108=Male/);
   });
+});
+
+test('lists All ages first in the age select', async ({ page }, testInfo) => {
+  await openIndicatorPage(
+    page,
+    '/indicator/attended-contacts-with-community-and-outpatient-mental-health-services-per-100000',
+  );
+  const options = filterCard(page, 'Table columns');
+  await options.getByRole('button', { name: 'Table columns', exact: true }).click();
+  await expect(options.getByLabel('Select age').locator('option')).toHaveText([
+    'All ages',
+    '<18 yrs',
+  ]);
+  await expectNoAccessibilityViolations(page, testInfo);
 });
 
 test('hides the age selector for one published age and ignores an unpublished age URL', async ({
