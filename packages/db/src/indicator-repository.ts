@@ -429,7 +429,7 @@ export async function getIndicatorDetailsByIds(
         SELECT coalesce(json_agg(json_build_object(
           'sex', sex.name, 'age', coalesce(age.name, 'All ages'),
           'yearRange', g.year_range, 'periodKind', g.period_kind
-        ) ORDER BY age.sort_order, age.name, sex.sort_order, g.year_range, g.period_kind), '[]')
+        ) ORDER BY age.sort_order NULLS FIRST, age.name NULLS FIRST, sex.sort_order, g.year_range, g.period_kind), '[]')
         FROM ${indicatorGrouping} g
         LEFT JOIN ${dimensionValue} sex ON sex.id = g.sex_id
         LEFT JOIN ${dimensionValue} age ON age.id = g.age_id

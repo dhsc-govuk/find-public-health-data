@@ -1,12 +1,91 @@
 // @vitest-environment jsdom
+
+import { publishedAgeChoice } from '@fphd/utils/observation-series';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { createRoutesStub, useLocation } from 'react-router';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createMemoryRouter, createRoutesStub, RouterProvider, useLocation } from 'react-router';
 import { afterEach, expect, it } from 'vitest';
 import { selectedBenchmarks } from './benchmarks.ts';
 import { BenchmarksPanel, PanelOptionsPanel, usePanelOptions } from './options.tsx';
 import { selectedTrendColumns } from './trend.ts';
 
 afterEach(cleanup);
+
+it.each([
+  ['absent', undefined],
+  ['empty', []],
+  ['single', ['65+ yrs']],
+  ['multiple', ['All ages', '65+ yrs']],
+] as const)(
+  'preserves age on a server-rendered native sex-switch submit with %s age options',
+  (_, ageOptions) => {
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/',
+          element: (
+            <PanelOptionsPanel
+              label="Options"
+              scope={108}
+              confidenceLevels={[]}
+              sexes={['Female', 'Male']}
+              age={ageOptions ? { options: [...ageOptions], value: '65+ yrs' } : undefined}
+              showConfidence={false}
+              options={{
+                benchmarks: [],
+                confidence: 'none',
+                periodType: 'all',
+                sex: 'Female',
+                age: '65+ yrs',
+              }}
+              onChange={() => {}}
+              target={{
+                tabParam: 'tab-indicator',
+                tabValue: 'indicator',
+                anchor: 'indicator-data',
+              }}
+            />
+          ),
+        },
+      ],
+      { initialEntries: ['/?sex-108=Female&age-108=65%2B+yrs'] },
+    );
+    const html = renderToStaticMarkup(<RouterProvider router={router} />);
+    router.dispose();
+    const document = new DOMParser().parseFromString(html, 'text/html');
+    const form = document.querySelector('form');
+    if (!form) throw new Error('Options form missing');
+    const sex = form.querySelector<HTMLSelectElement>('select[name="sex-108"]');
+    if (!sex) throw new Error('Sex select missing');
+    sex.value = 'Male';
+    const hasAgeSelect = (ageOptions?.length ?? 0) > 1;
+    expect(form.querySelector('select[name="age-108"]') !== null).toBe(hasAgeSelect);
+    expect(form.querySelectorAll('input[type="hidden"][name="age-108"]')).toHaveLength(
+      hasAgeSelect ? 0 : 1,
+    );
+    const submitted = () => {
+      const params = new URLSearchParams();
+      for (const [name, value] of new FormData(form)) params.append(name, String(value));
+      return params;
+    };
+    expect(submitted().getAll('age-108')).toEqual(['65+ yrs']);
+    expect(submitted().getAll('sex-108')).toEqual(['Male']);
+    const groupings = [
+      { sex: 'Female', age: '65+ yrs', yearRange: 1, periodKind: 'annual' as const },
+      { sex: 'Male', age: 'All ages', yearRange: 1, periodKind: 'annual' as const },
+      { sex: 'Male', age: '65+ yrs', yearRange: 1, periodKind: 'annual' as const },
+    ];
+    expect(publishedAgeChoice([], groupings, submitted().get('age-108') ?? '', 'Male')).toEqual({
+      options: ['All ages', '65+ yrs'],
+      value: '65+ yrs',
+    });
+    const age = form.querySelector<HTMLSelectElement>('select[name="age-108"]');
+    if (age) {
+      age.value = 'All ages';
+      expect(submitted().getAll('age-108')).toEqual(['All ages']);
+    }
+  },
+);
 
 function benchmarkRoutes(region = true) {
   return createRoutesStub([

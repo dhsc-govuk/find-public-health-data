@@ -303,6 +303,7 @@ export function PanelOptionsPanel({
           (name) =>
             name !== names.benchmark &&
             (name !== names.sex || sexes.length > (accordion ? 1 : 0)) &&
+            (name !== names.age || (age && age.options.length > 1)) &&
             (name !== names.periodType || period) &&
             (name !== names.confidence ||
               (!columns && showConfidence && confidenceLevels.length > 0)),
