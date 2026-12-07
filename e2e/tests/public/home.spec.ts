@@ -29,18 +29,32 @@ test('moves focus to the new page heading when following a link', async ({ page 
 test('puts the ways to find data side by side on desktop and one under the other on mobile', async ({
   page,
 }) => {
-  const cards = page.getByRole('main').getByRole('listitem');
+  // Only the cards, which have headings, not the bullet points further down the page. Role
+  // locators skip hidden elements, so if the cards were hidden this would match nothing and the
+  // guards below would fail, rather than the bullet points standing in for the cards.
+  const cards = page
+    .getByRole('main')
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { level: 3 }) });
+  // Measures both cards in one call, so their positions come from the same layout. When the
+  // viewport narrows, GOV.UK Frontend collapses the service navigation behind a Menu button,
+  // which moves the cards up. Two separate boundingBox() calls can land either side of that.
+  const measureCards = () =>
+    cards.evaluateAll((items) =>
+      items.map((item) => {
+        const { x, y, width, height } = item.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
 
   await page.setViewportSize({ width: 1280, height: 900 });
-  const desktopTopic = await cards.nth(0).boundingBox();
-  const desktopAll = await cards.nth(1).boundingBox();
+  const [desktopTopic, desktopAll] = await measureCards();
   if (!desktopTopic || !desktopAll) throw new Error('both cards must be visible on desktop');
   expect(desktopAll.x).toBeGreaterThan(desktopTopic.x + desktopTopic.width);
   expect(desktopAll.y).toBeCloseTo(desktopTopic.y, 0);
 
   await page.setViewportSize({ width: 375, height: 800 });
-  const mobileTopic = await cards.nth(0).boundingBox();
-  const mobileAll = await cards.nth(1).boundingBox();
+  const [mobileTopic, mobileAll] = await measureCards();
   if (!mobileTopic || !mobileAll) throw new Error('both cards must be visible on mobile');
   expect(mobileAll.x).toBeCloseTo(mobileTopic.x, 0);
   expect(mobileAll.y).toBeGreaterThanOrEqual(mobileTopic.y + mobileTopic.height);
