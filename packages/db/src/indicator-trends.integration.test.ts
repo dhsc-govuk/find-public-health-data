@@ -6,7 +6,7 @@ import {
   seriesPeriodTypes,
   seriesTrend,
 } from '@fphd/utils/observation-series';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { replaceObservationSeries } from '../../internal-read-models/src/observation-series.ts';
 import publishedTrends from '../../utils/src/fixtures/fingertips-recent-trends.json' with {
@@ -31,6 +31,7 @@ import {
   indicatorVersionTopic,
   observation,
   observationDimension,
+  observationSeries,
   observationSeriesBatch,
   publishedViews,
   SYSTEM_USER_IDS,
@@ -398,6 +399,65 @@ it("works out the trend of the same series choice for another area, ignoring Eng
       [plainSuppressed.id, null],
     ]),
   );
+});
+
+it("reads another area's trend from its headline series in the read model, and the observations when that is out of date", async () => {
+  const fixture = await publishedIndicator('Cached area trend fixture');
+  await addSeries(fixture, englandId, [1, 2, 3, 4, 5]);
+  await addSeries(fixture, westSussexId, [1, 2, 3, 4, 5]);
+  const suppressed = await publishedIndicator('Cached suppressed area trend fixture');
+  await addSeries(suppressed, englandId, [1, 2, 3, 4, 5]);
+  await addSeries(suppressed, westSussexId, [null, null, null, null, null]);
+  const breakdown = await publishedIndicator('Cached breakdown area trend fixture');
+  await addSeries(breakdown, westSussexId, [null, null, null, null, null]);
+  await addSeries(breakdown, westSussexId, [1, 2, 3, 4, 5], dimensions);
+  const fixtures = [fixture, suppressed, breakdown];
+  for (const { id, batchId } of fixtures)
+    await replaceObservationSeries(database.db, id, batchId, null);
+  const ids = fixtures.map(({ id }) => id);
+  const directions = () => indicatorTrendDirections(publicDb, publishedViews, ids, WEST_SUSSEX);
+
+  // The suppressed indicator has no value in the area. The breakdown has one outside its
+  // suppressed headline series, so it counts, with no trend.
+  expect(await directions()).toEqual(
+    new Map([
+      [fixture.id, 'up'],
+      [breakdown.id, null],
+    ]),
+  );
+
+  // The stored headline summary now disagrees with the observations, so the answer shows which
+  // one was read.
+  await database.db
+    .update(observationSeries)
+    .set({
+      trend: seriesTrend(
+        [5, 4, 3, 2, 1].map((value, index) => ({
+          fromDate: `${2015 + index}-01-01`,
+          toDate: `${2015 + index}-12-31`,
+          value,
+          count: value * 100,
+          denominator: 10000,
+          lowerCi95: value - 0.5,
+          upperCi95: value + 0.5,
+        })),
+      ),
+    })
+    .where(
+      and(
+        eq(observationSeries.indicatorId, fixture.id),
+        eq(observationSeries.areaId, westSussexId),
+        eq(observationSeries.sex, ''),
+        eq(observationSeries.periodType, 'all'),
+      ),
+    );
+  expect((await directions()).get(fixture.id)).toBe('down');
+
+  await database.db
+    .update(observationSeriesBatch)
+    .set({ version: OBSERVATION_SERIES_VERSION - 1 })
+    .where(eq(observationSeriesBatch.indicatorId, fixture.id));
+  expect((await directions()).get(fixture.id)).toBe('up');
 });
 
 describe('getTopicTrendSummary', () => {
