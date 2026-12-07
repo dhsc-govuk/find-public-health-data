@@ -40,7 +40,8 @@ The test suites name these indicators, so a change to the list is a change to th
   20 MB in all.
 - **Reference lists**: the CI methods, comparator methods, data sources, numerator and denominator
   sources, dimension types and values, area types and note types are the baseline's complete lists.
-  The importer reads them to map onto core data and stores none of their rows.
+  The importer stores the data sources and reads the others only to map onto core data, storing none
+  of their rows.
 - **Relationships**: `indicator-relationships.json` is the baseline's topics, subtopics and tags,
   cut to the 14 indicators.
 
@@ -90,9 +91,10 @@ Steps only the seed has:
 
 - **The environment check.** `db seed-dummy-data` refuses to run outside dev-class environments,
   because it empties tables. `db migrate-live-data` runs anywhere, prd included.
-- **The cut.** `create-seed` keeps 14 indicators, England and the current areas of five display
-  groups, and the years above, and drops area relationships whose areas it dropped. A full baseline
-  is far too large for a repository and a test database.
+- **The cut.** `create-seed` keeps 14 indicators, their observations for England and the current
+  areas of five display groups in the years above, the areas those observations name, and the area
+  relationships between kept areas. A full baseline is far too large for a repository and a test
+  database.
 - **Emptying before loading.** The seed empties the dummy tables and the ledger first, so it can be
   loaded again on a database it has already filled. So the seed applies in full every time, where
   the live command finds a package with the same id and digest already recorded and applies nothing.

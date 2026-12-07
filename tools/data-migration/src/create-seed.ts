@@ -27,8 +27,9 @@ const SEED_MIGRATION_ID = 'seed';
 
 const RELATIONSHIPS_FILE = 'indicator-relationships.json';
 
-// Reference lists stay whole: the importer reads them as complete lists and stores none of their
-// rows. The seed cuts areas down like observations, so they are not copied whole.
+// Reference lists stay whole: the importer reads them as complete lists, and stores none of their
+// rows except the data sources'. The seed cuts areas down like observations, so they are not copied
+// whole.
 const WHOLE_TABLES = new Set(
   [...DATA_MIGRATION_REFERENCE_TABLES, 'data_source'].filter(
     (table) => table !== 'area' && table !== 'area_relationship',

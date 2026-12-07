@@ -457,9 +457,10 @@ Run `pnpm vitest run --project @fphd/data-migration` and
 ## Create the development seed
 
 The committed seed in `packages/db-operations/data/seed/` is a baseline package cut from a prepared
-baseline. `create-seed` keeps the indicators and first years listed in `seed-selection.ts`, England
-and the current areas of five display groups, and the rows that belong to them. It keeps each row's
-text exactly as the baseline has it, so the seed holds the same rows the live migration loads.
+baseline. `create-seed` keeps the indicators and first years listed in `seed-selection.ts`, their
+observations for England and the current areas of five display groups, the areas those observations
+name, and the rows that belong to them. It keeps each row's text exactly as the baseline has it, so
+the seed holds the same rows the live migration loads.
 
 ```sh
 mkdir /secure/baseline && tar -xf /secure/baseline-2026-12-04.tar -C /secure/baseline
