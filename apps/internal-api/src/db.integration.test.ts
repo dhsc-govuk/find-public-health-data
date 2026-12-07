@@ -23,7 +23,7 @@ describe('internal API database connection', () => {
 
   it('reads the seeded schema as the internal_api role', async () => {
     const indicators = await db.select({ id: schema.indicator.id }).from(schema.indicator);
-    expect(indicators).toHaveLength(13);
+    expect(indicators).toHaveLength(14);
   });
 
   it('cannot write reference data such as value types', async () => {
@@ -34,6 +34,6 @@ describe('internal API database connection', () => {
 
   it('can read operational upload data, unlike the public role', async () => {
     const batches = await db.select({ id: schema.uploadBatch.id }).from(schema.uploadBatch);
-    expect(batches).toHaveLength(13);
+    expect(batches).toHaveLength(14);
   });
 });

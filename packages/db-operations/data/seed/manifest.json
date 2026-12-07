@@ -6,8 +6,8 @@
     "system": "fingertips",
     "environment": "live",
     "database": "PHOLIO_LIVE_B_291026",
-    "snapshot_at": "2026-11-28T11:50:41.452Z",
-    "cutoff_at": "2026-11-28T11:50:41.452Z",
+    "snapshot_at": "2026-12-04T12:45:56.924Z",
+    "cutoff_at": "2026-12-04T12:45:56.924Z",
     "observation_corrections": [],
     "profile_metadata": [
       {
@@ -22,6 +22,13 @@
         "profile_id": null,
         "name": "Diabetes: QOF prevalence",
         "frequency": null,
+        "structured_frequency": null
+      },
+      {
+        "indicator_id": 30309,
+        "profile_id": null,
+        "name": "Population vaccination coverage: MMR for one dose (2 years old)",
+        "frequency": "Annual",
         "structured_frequency": null
       },
       {
@@ -110,9 +117,9 @@
   "predecessor": null,
   "relationships": {
     "file": "indicator-relationships.json",
-    "rows": 13,
-    "bytes": 6392,
-    "sha256": "054e6e8a303dd13e49e4189f3f98e853e5707232d9226ccee669d4476a056bbc"
+    "rows": 14,
+    "bytes": 6873,
+    "sha256": "605db3b9349ad616db837f008e4c59899bd058b759d7016ed09a987b87d4ae8d"
   },
   "tables": {
     "ci_method": {
@@ -171,27 +178,27 @@
     },
     "indicator": {
       "file": "indicator.csv.gz",
-      "rows": 13,
-      "bytes": 400,
-      "sha256": "5651165d2c74fda12a0b99a80bd9de6b4e6bdb60c4c16e7371faff21f0030812"
+      "rows": 14,
+      "bytes": 419,
+      "sha256": "41d649cc89131467e43b38ff25105277de1f56c8c190dc00ba110cd99a10a269"
     },
     "indicator_version": {
       "file": "indicator_version.csv.gz",
-      "rows": 13,
-      "bytes": 21257,
-      "sha256": "7802f75e6acace5b8f4db5882daad54a274f493ad94cdf94623b04eb4e60089e"
+      "rows": 14,
+      "bytes": 23836,
+      "sha256": "cef6cafa5c1503f0b0cb7a5d80f972712e532ba8aafa678769f9c0f6319c0bdf"
     },
     "upload_batch": {
       "file": "upload_batch.csv.gz",
-      "rows": 13,
-      "bytes": 426,
-      "sha256": "eab6b752af1a253a92ea2fd9a51c854a114e6c8e19a66d20dac50a532293b636"
+      "rows": 14,
+      "bytes": 442,
+      "sha256": "7e54f202a024ac8f892128b3a200dd73a21e2609f57c90194825837b9bbce718"
     },
     "indicator_grouping": {
       "file": "indicator_grouping.csv.gz",
-      "rows": 31,
-      "bytes": 570,
-      "sha256": "34229cb818ada37f6716abaf18d8f0d4f13e1557c788cc5aecc16be6c77f2fc9"
+      "rows": 32,
+      "bytes": 586,
+      "sha256": "731933e89c8217028c2acaa986b10bebb879bbb5830ab788fee9a182e208c632"
     },
     "note_type": {
       "file": "note_type.csv.gz",
@@ -201,21 +208,21 @@
     },
     "observation": {
       "file": "observation.csv.gz",
-      "rows": 516779,
-      "bytes": 17545695,
-      "sha256": "966e014f5639c8e9efd663424c2486ece1db2f51db57695174e76091e9a1899b"
+      "rows": 519593,
+      "bytes": 17678960,
+      "sha256": "354ba1e1b67c1c3070f1aa52193587eac054ea12ed3017a7004a64c456b919f7"
     },
     "observation_dimension": {
       "file": "observation_dimension.csv.gz",
-      "rows": 796150,
-      "bytes": 2594214,
-      "sha256": "b9defa28290f758d75235e6f652da273067400bcbef46275722a0efa499a2117"
+      "rows": 799064,
+      "bytes": 2601191,
+      "sha256": "ff0ec6c61e1bad493e24d5570c3b2cebecaca1a44920c2fe51823e4d3691d971"
     },
     "observation_note": {
       "file": "observation_note.csv.gz",
-      "rows": 80880,
-      "bytes": 237698,
-      "sha256": "2ca7aeba0a9c14355c2b978c5fecafd3c0707c17ba47ce4d9474044b77aa2e18"
+      "rows": 81485,
+      "bytes": 239745,
+      "sha256": "f8c0df81bdee9c433274bd59df7b9301996334ff012ea34bc6cd66ee102579b7"
     }
   }
 }

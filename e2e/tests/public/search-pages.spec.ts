@@ -2,14 +2,14 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { expectNoAccessibilityViolations } from '../support/accessibility.ts';
 
-// The e2e stack shows 10 search results a page, so the 13 seeded indicators fill two pages.
+// The e2e stack shows 10 search results a page, so the 14 seeded indicators fill two pages.
 const results = (page: Page) => page.locator('.fphd-search-results').getByRole('link');
 const pages = (page: Page) => page.getByRole('navigation', { name: 'Search results pages' });
 // GOV.UK's visually hidden text is padded with a space either side, which lands before the comma.
 const pageHeading = (page: Page, current: number) =>
   page.getByRole('heading', {
     level: 2,
-    name: new RegExp(`^13 indicators ?, page ${current} of 2$`),
+    name: new RegExp(`^14 indicators ?, page ${current} of 2$`),
   });
 
 for (const javaScriptEnabled of [true, false]) {
@@ -33,7 +33,7 @@ for (const javaScriptEnabled of [true, false]) {
         'aria-current',
         'page',
       );
-      await expect(results(page)).toHaveCount(3);
+      await expect(results(page)).toHaveCount(4);
       const secondPage = await results(page).allTextContents();
       expect(secondPage.filter((name) => firstPage.includes(name))).toEqual([]);
 
@@ -48,7 +48,7 @@ for (const javaScriptEnabled of [true, false]) {
 test('changing a filter or the keywords returns to the first page', async ({ page }, testInfo) => {
   await page.goto('/search?page=2');
   await expect(page.getByRole('tab', { name: /^Indicators/ })).toBeVisible();
-  await expect(results(page)).toHaveCount(3);
+  await expect(results(page)).toHaveCount(4);
   await expectNoAccessibilityViolations(page, testInfo);
 
   const topics = page

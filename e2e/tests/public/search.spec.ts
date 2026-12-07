@@ -294,15 +294,15 @@ test('keeps focus on a filter control while it updates the results', async ({ pa
   const clear = page.getByRole('link', { name: 'Clear all filters' });
   await clear.click();
   await expect(page).toHaveURL('/search');
-  await expect(page.getByRole('heading', { name: /^13 indicators ?, page 1 of 2$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^14 indicators ?, page 1 of 2$/ })).toBeVisible();
   await expect(clear).toBeFocused();
 });
 
 test('keeps the results live region while searches update its count', async ({ page }) => {
   await ready(page);
-  const heading = page.getByRole('heading', { name: /^13 indicators ?, page 1 of 2$/ });
+  const heading = page.getByRole('heading', { name: /^14 indicators ?, page 1 of 2$/ });
   const count = heading.locator('[aria-live]');
-  await expect(count).toHaveText('13 indicators');
+  await expect(count).toHaveText('14 indicators');
   await expect(count).toHaveAttribute('aria-live', 'polite');
   await expect(count).toHaveAttribute('aria-atomic', 'true');
   const liveRegion = await count.elementHandle();
@@ -347,7 +347,7 @@ for (const [description, topic] of [
   test(`ignores a topic filter that ${description}`, async ({ page }, testInfo) => {
     await ready(page, `/search?t=${topic}`);
     await expect(
-      page.getByRole('heading', { name: /^13 indicators ?, page 1 of 2$/ }),
+      page.getByRole('heading', { name: /^14 indicators ?, page 1 of 2$/ }),
     ).toBeVisible();
     await expect(page.locator(`main input[value="${topic}"]`)).toHaveCount(0);
     await expect(

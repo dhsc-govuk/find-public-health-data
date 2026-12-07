@@ -16,6 +16,7 @@ export interface SeedIndicator {
 export const SEED_INDICATORS: readonly SeedIndicator[] = [
   { shortId: 108, fromYear: 2015 },
   { shortId: 241 },
+  { shortId: 30309 },
   { shortId: 40501, fromYear: 2015 },
   { shortId: 92026, fromYear: 2015 },
   { shortId: 92031 },

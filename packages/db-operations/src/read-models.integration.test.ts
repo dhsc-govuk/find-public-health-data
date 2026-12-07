@@ -16,6 +16,9 @@ const ACTOR = SYSTEM_USER_IDS.pholioMigration;
 
 const MISSING_UUID = '00000000-0000-0000-0000-000000000000';
 
+// The only seeded indicator with a Fingertips target: MMR vaccination coverage, one dose, aged 2.
+const MMR_ONE_DOSE_AGED_2 = 30309;
+
 let testDb: TestDb;
 let sql: postgres.Sql;
 
@@ -31,7 +34,7 @@ afterAll(async () => {
 describe('bridge/registry schema', () => {
   it('holds the seeded indicators', async () => {
     const rows = await sql`SELECT count(*)::int AS count FROM indicator`;
-    expect(rows[0]?.count).toBe(13);
+    expect(rows[0]?.count).toBe(14);
   });
 
   it('puts every seeded indicator in the Fingertips team', async () => {
@@ -56,7 +59,7 @@ describe('bridge/registry schema', () => {
       SELECT status, is_locked AS "isLocked", count(*)::int AS count
       FROM indicator_version GROUP BY status, is_locked
     `;
-    expect(rows).toEqual([{ status: 'published', isLocked: true, count: 13 }]);
+    expect(rows).toEqual([{ status: 'published', isLocked: true, count: 14 }]);
   });
 
   it('holds observations for every seeded indicator', async () => {
@@ -65,6 +68,29 @@ describe('bridge/registry schema', () => {
       WHERE NOT EXISTS (SELECT 1 FROM observation o WHERE o.indicator_id = i.id)
     `;
     expect(orphaned).toHaveLength(0);
+  });
+
+  it('gives the seeded indicator with a Fingertips target that target as its policy goal', async () => {
+    const goals = await sql`
+      SELECT i.short_id AS "shortId", v.has_goal_benchmark AS "hasGoalBenchmark", g.position,
+        g.lower_comparison AS "lowerComparison", g.lower_value AS "lowerValue",
+        g.upper_comparison AS "upperComparison", g.upper_value AS "upperValue", g.polarity
+      FROM indicator_version_goal g
+      JOIN indicator_version v ON v.id = g.indicator_version_id
+      JOIN indicator i ON i.id = v.indicator_id
+    `;
+    expect(goals).toEqual([
+      {
+        shortId: MMR_ONE_DOSE_AGED_2,
+        hasGoalBenchmark: true,
+        position: 0,
+        lowerComparison: 'less-than',
+        lowerValue: 90,
+        upperComparison: 'more-than-or-equal',
+        upperValue: 95,
+        polarity: 'higher-is-better',
+      },
+    ]);
   });
 
   it('generates time-ordered uuidv7 ids by default', async () => {

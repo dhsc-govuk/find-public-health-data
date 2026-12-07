@@ -1,6 +1,6 @@
 # Seed data
 
-The development and test seed is a cut of the live data migration's baseline: 13 approved
+The development and test seed is a cut of the live data migration's baseline: 14 approved
 indicators, the areas they have data for, and some or all of their years. `pnpm db:seed-dummy-data`
 loads it with the same importer that `db migrate-live-data` uses on tst and prd, so its rows are the
 live data's own rows, in the same shape.
@@ -15,6 +15,7 @@ gzipped CSV per table. The manifest records each file's rows, bytes and SHA-256,
 | ----- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | 108   | Under 75 mortality rate from all causes             | Directly standardised rate; sex, age and IMD 2019 and 2025 deciles; 3-year periods beside years |
 | 241   | Diabetes: QOF prevalence                            | GP practice data; financial years, with 2007/08 and 2008/09 rows before its published start     |
+| 30309 | MMR vaccination coverage, one dose (2 years old)    | A policy goal from its Fingertips target: below 90, 90 to 95, and 95 or more                    |
 | 40501 | Under 75 mortality rate from cancer                 | Same shapes as 108, so the two pair for comparisons                                             |
 | 92026 | Reception prevalence of obesity                     | Proportion over 5-year academic periods; an "Other" update frequency                            |
 | 92031 | Inequality in healthy life expectancy at birth      | No England value; one period; compared by quintiles; a data source over 100 characters          |
@@ -35,13 +36,13 @@ The test suites name these indicators, so a change to the list is a change to th
 - **Years**: 108, 40501, 92026, 92033, 92443, 93622 and 94194 keep their periods from 2015, and
   resident population (92708) from 2021. The others keep every year, including any before their
   published start date.
-- **Rows**: 516,779 observations, 796,150 observation dimensions and 80,880 observation notes, about
+- **Rows**: 519,593 observations, 799,064 observation dimensions and 81,485 observation notes, about
   20 MB in all.
 - **Reference lists**: the CI methods, comparator methods, data sources, numerator and denominator
   sources, dimension types and values, area types and note types are the baseline's complete lists.
   The importer reads them to map onto core data and stores none of their rows.
 - **Relationships**: `indicator-relationships.json` is the baseline's topics, subtopics and tags,
-  cut to the 13 indicators.
+  cut to the 14 indicators.
 
 Every indicator loads as one locked published version in the Fingertips team, written by the Pholio
 migration user. An observation with no sex or age dimension is the Persons or all-ages value: the
@@ -64,7 +65,7 @@ The indicators and their first years are `SEED_INDICATORS` in
 `tools/data-migration/src/seed-selection.ts`.
 
 ```sh
-mkdir /secure/baseline && tar -xf /secure/baseline-2026-11-28.tar -C /secure/baseline
+mkdir /secure/baseline && tar -xf /secure/baseline-2026-12-04.tar -C /secure/baseline
 pnpm --filter @fphd/data-migration data-migration create-seed \
   --directory /secure/baseline \
   --out-dir /secure/seed
@@ -75,7 +76,7 @@ The baseline is private: never commit it or copy it anywhere else. Only the cut 
 repository. The cut keeps each row's text exactly as the baseline has it, so the same baseline gives
 the same files. A newer baseline gives new rows and may change values the tests assert.
 
-The committed seed comes from baseline `baseline-2026-11-28`, exported from `PHOLIO_LIVE_B_291026`.
+The committed seed comes from baseline `baseline-2026-12-04`, exported from `PHOLIO_LIVE_B_291026`.
 The manifest keeps the baseline's source times and provenance, with the lists that name indicators
 cut to the seed's.
 
@@ -89,7 +90,7 @@ Steps only the seed has:
 
 - **The environment check.** `db seed-dummy-data` refuses to run outside dev-class environments,
   because it empties tables. `db migrate-live-data` runs anywhere, prd included.
-- **The cut.** `create-seed` keeps 13 indicators, England and the current areas of five display
+- **The cut.** `create-seed` keeps 14 indicators, England and the current areas of five display
   groups, and the years above, and drops area relationships whose areas it dropped. A full baseline
   is far too large for a repository and a test database.
 - **Emptying before loading.** The seed empties the dummy tables and the ledger first, so it can be
@@ -108,7 +109,7 @@ Steps the seed skips:
   and SHA-256 against the manifest before importing. `db seed-dummy-data` does not, because
   `../../src/seed-package.test.ts` makes the same check on the committed files in every CI run.
 
-The seed generates no data. Every edge case the tests need is in the real rows of the 13 indicators.
+The seed generates no data. Every edge case the tests need is in the real rows of the 14 indicators.
 
 ## The `export` scripts
 

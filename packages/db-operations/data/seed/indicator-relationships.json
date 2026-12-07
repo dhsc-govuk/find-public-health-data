@@ -2,6 +2,7 @@
   "indicators": [
     108,
     241,
+    30309,
     40501,
     92026,
     92031,
@@ -25,6 +26,10 @@
     {
       "topicId": "019f93b8-2b47-75d0-b03a-edb8e3fdd4b8",
       "fingertipsId": 241
+    },
+    {
+      "topicId": "01a15bd5-b819-7198-9a23-2c2c9834e0f9",
+      "fingertipsId": 30309
     },
     {
       "topicId": "019f93b8-2b47-75d0-b03a-edb3edd0ffbc",
@@ -98,6 +103,11 @@
       "topicId": "019f93b8-2b47-75d0-b03a-edb8e3fdd4b8",
       "subtopicId": "01a15bd8-dac0-7004-9175-39fe82a6643b",
       "fingertipsId": 241
+    },
+    {
+      "topicId": "01a15bd5-b819-7198-9a23-2c2c9834e0f9",
+      "subtopicId": "01a15bd8-dac0-7004-9175-3a17fec28074",
+      "fingertipsId": 30309
     },
     {
       "topicId": "019f93b8-2b47-75d0-b03a-edb3edd0ffbc",
@@ -179,6 +189,14 @@
     {
       "fingertipsId": 241,
       "classificationId": "01a0edef-f609-758f-8890-c2d9a81ec617"
+    },
+    {
+      "fingertipsId": 30309,
+      "classificationId": "01a15bd8-dac5-72b7-b12c-f6384d6c3e17"
+    },
+    {
+      "fingertipsId": 30309,
+      "classificationId": "01a0edef-f609-758f-8891-079e7e9029dc"
     },
     {
       "fingertipsId": 40501,

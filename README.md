@@ -455,7 +455,7 @@ The dev scripts start the database but deliberately do not migrate it: applying 
 something that should happen as a side effect of running the apps. So a first run — or any run after
 `docker compose down -v` — needs the command above before the pages have data.
 
-The seed is a cut of the live data migration's baseline, 13 indicators and the areas they have data
+The seed is a cut of the live data migration's baseline, 14 indicators and the areas they have data
 for, committed as a baseline package of gzipped CSVs. See
 `packages/db-operations/data/seed/README.md` for what is in it and how to recreate it.
 

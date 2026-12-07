@@ -462,7 +462,7 @@ and the current areas of five display groups, and the rows that belong to them. 
 text exactly as the baseline has it, so the seed holds the same rows the live migration loads.
 
 ```sh
-mkdir /secure/baseline && tar -xf /secure/baseline-2026-11-28.tar -C /secure/baseline
+mkdir /secure/baseline && tar -xf /secure/baseline-2026-12-04.tar -C /secure/baseline
 pnpm --filter @fphd/data-migration data-migration create-seed \
   --directory /secure/baseline \
   --out-dir /secure/seed

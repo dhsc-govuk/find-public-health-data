@@ -35,8 +35,8 @@ describe('published workbook topic links', () => {
     >`SELECT count(*)::int AS count FROM indicator_version_topic`;
 
     expect(summary.unknownTopics).toEqual([]);
-    expect(summary.links).toBe(16);
-    expect(summary.subtopicLinks).toBe(17);
+    expect(summary.links).toBe(17);
+    expect(summary.subtopicLinks).toBe(18);
     expect(row?.count).toBe(summary.links);
   });
 });
