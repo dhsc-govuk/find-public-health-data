@@ -78,9 +78,7 @@ Periods, dates and observations:
   `trendRefusedForValueType` names the value types with no trend: counts, scores and gaps in
   percentage points.
 
-The seed export's `packages/db-operations/data/seed/export/slug.py` mirrors `./slug` and must change
-with it. `packages/db-operations/data/seed/export/tidy-reference-names.py` and the
-tidy-reference-names migration mirror `./tidy-name` likewise.
+The tidy-reference-names migration mirrors `./tidy-name` and must change with it.
 
 ## Prerequisites
 

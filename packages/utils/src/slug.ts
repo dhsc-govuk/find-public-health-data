@@ -18,7 +18,8 @@ export function isReservedSlug(value: string): boolean {
   return RESERVED_SLUGS.includes(value);
 }
 
-// Unicode White_Space, dashes and slashes; not `\s`, which the Python seed export reads differently.
+// Unicode White_Space, dashes and slashes. Not `\s`, which leaves out U+0085 and takes in U+FEFF,
+// so would change slugs already given.
 const WORD_SEPARATORS =
   /[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u2010-\u2015/\\]+/g;
 

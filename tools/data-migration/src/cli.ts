@@ -8,11 +8,9 @@ import {
   parseApprovedIndicators,
   parseIndicatorIds,
 } from './indicator-checks.ts';
-import { exportLegacySeed } from './legacy-seed.ts';
 import { exportCoreReferenceData } from './pholio/export-core-reference-data.ts';
 import { exportPholio } from './pholio/export-pholio.ts';
 import { prepareBaseline } from './prepare-baseline.ts';
-import { importPrototypeSeed } from './prototype-seed.ts';
 import { taxonomyRelationships } from './taxonomy.ts';
 
 function argumentsFor(argv: readonly string[]): { command: string; values: Map<string, string> } {
@@ -106,23 +104,6 @@ async function main(argv: readonly string[]): Promise<void> {
       await writeFile(required(values, 'output'), `${JSON.stringify(file, null, 2)}\n`);
       return;
     }
-    case 'export-legacy-seed':
-      await exportLegacySeed(
-        requiredEnvironment('MSSQL_CONNECTION_STRING'),
-        required(values, 'out-dir'),
-      );
-      return;
-    case 'import-prototype-seed':
-      await importPrototypeSeed({
-        databaseUrl: requiredEnvironment('SOURCE_DATABASE_URL'),
-        dataCsv: required(values, 'data-csv'),
-        metadataJson: required(values, 'metadata-json'),
-        areaTypesJson: required(values, 'area-types-json'),
-        areaDirectory: required(values, 'area-dir'),
-        seedDirectory: required(values, 'seed-dir'),
-        outDirectory: required(values, 'out-dir'),
-      });
-      return;
     case 'export-dev-snapshot':
       await exportDevSnapshot({
         connectionString: requiredEnvironment('PHOLIO_CONNECTION_STRING'),
@@ -131,7 +112,7 @@ async function main(argv: readonly string[]): Promise<void> {
       return;
     default:
       throw new Error(
-        'Usage: data-migration <export-pholio|export-core-reference-data|prepare-baseline|create-incremental|archive|create-seed|generate-taxonomy-relationships|export-legacy-seed|import-prototype-seed|export-dev-snapshot> --option value',
+        'Usage: data-migration <export-pholio|export-core-reference-data|prepare-baseline|create-incremental|archive|create-seed|generate-taxonomy-relationships|export-dev-snapshot> --option value',
       );
   }
 }

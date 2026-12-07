@@ -112,8 +112,3 @@ Steps the seed skips:
   `../../src/seed-package.test.ts` makes the same check on the committed files in every CI run.
 
 The seed generates no data. Every edge case the tests need is in the real rows of the 14 indicators.
-
-## The `export` scripts
-
-The Python scripts in `export/` made the previous seed from a Pholio clone and the public Fingertips
-API. Nothing runs them for this seed.

@@ -451,8 +451,6 @@ Run `pnpm vitest run --project @fphd/data-migration` and
 - `create-seed.ts` cuts the development seed from a prepared baseline (see below), with the
   indicators and years in `seed-selection.ts`.
 - `taxonomy.ts` translates explicit workbook placements and tags without profile or name heuristics.
-  `legacy-seed.ts` and `prototype-seed.ts` retain the historical maintenance workflows. Neither
-  production package construction nor the seed calls them.
 
 ## Create the development seed
 
