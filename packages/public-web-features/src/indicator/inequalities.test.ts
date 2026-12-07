@@ -10,6 +10,33 @@ import { inequalityTableModel } from './inequalities.ts';
 import { observation, selected, sex } from './view.testing.ts';
 
 describe('inequality table model', () => {
+  it('selects a cumulative-only period from a dates-only ip link', () => {
+    const indicator = sparseDeciles();
+    const england = indicator.areaData[0];
+    if (!england) throw new Error('Missing test England series');
+    england.observations = england.observations.filter(({ value }) => value !== 92);
+    const cumulative = england.observations.find(({ periodType }) => periodType);
+    if (!cumulative) throw new Error('Missing test cumulative period');
+    england.observations.push({
+      ...cumulative,
+      toDate: '2023-06-30',
+      value: 22,
+    });
+
+    const model = inequalityTableModel(
+      indicator,
+      new URLSearchParams({ 'ip-108': '2022-04-01/2023-03-31' }),
+    );
+
+    expect(model.period).toBe('2022-04-01/2023-03-31');
+    expect(model.periods.map(({ value }) => value)).toEqual([
+      '2022-04-01/2023-03-31',
+      '2022-04-01/2023-06-30',
+    ]);
+    expect(model.rows.map(({ value }) => value)).toEqual([11]);
+    expect(model.rows.map(observationPeriodType)).toEqual(['cumulative-quarter-2022-04-01']);
+  });
+
   it.each([false, true])(
     'separates sparse deciles with identical dates and different period types (reversed: %s)',
     (reversed) => {

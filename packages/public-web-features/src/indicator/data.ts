@@ -722,10 +722,20 @@ export function inequalityCategoryOptions(
   });
 }
 
-// A cumulative period can share its dates with an annual one, so only its key names the type.
-// Other keys stay as dates alone, which keeps existing ip- links working.
-function inequalityPeriodKey({ fromDate, toDate, periodType }: IndicatorObservation): string {
-  return periodType ? `${fromDate}/${toDate}/${periodType}` : `${fromDate}/${toDate}`;
+// Dates-only keys preserve ip- links unless different period types share dates in this view.
+// In that case, the explicit type distinguishes the cumulative key from the annual key.
+function inequalityPeriodKey(
+  { fromDate, toDate, periodType }: IndicatorObservation,
+  observations: IndicatorObservation[],
+): string {
+  const dates = `${fromDate}/${toDate}`;
+  return periodType &&
+    observations.some(
+      (other) =>
+        other.fromDate === fromDate && other.toDate === toDate && other.periodType !== periodType,
+    )
+    ? `${dates}/${periodType}`
+    : dates;
 }
 
 /** The periods an indicator reports for one inequality category, most recent last. */
@@ -735,11 +745,15 @@ export function inequalityPeriods(
   yearType?: PublicYearType | null,
 ): { value: string; label: string }[] {
   const reference = trendSeries(observations)[0];
+  const categoryObservations = filterSeries(observations, {}).filter((observation) =>
+    isPureCategory(observation, category, reference),
+  );
   const periods = new Map<string, string>();
-  for (const observation of filterSeries(observations, {})) {
-    if (isPureCategory(observation, category, reference)) {
-      periods.set(inequalityPeriodKey(observation), periodLabel(observation, yearType));
-    }
+  for (const observation of categoryObservations) {
+    periods.set(
+      inequalityPeriodKey(observation, categoryObservations),
+      periodLabel(observation, yearType),
+    );
   }
   return [...periods.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
@@ -753,12 +767,11 @@ export function inequalityBreakdown(
   period: string,
 ): IndicatorObservation[] {
   const reference = trendSeries(observations)[0];
-  return filterSeries(observations, {})
-    .filter(
-      (observation) =>
-        inequalityPeriodKey(observation) === period &&
-        isPureCategory(observation, category, reference),
-    )
+  const categoryObservations = filterSeries(observations, {}).filter((observation) =>
+    isPureCategory(observation, category, reference),
+  );
+  return categoryObservations
+    .filter((observation) => inequalityPeriodKey(observation, categoryObservations) === period)
     .sort(
       (a, b) =>
         a.dimensions.reduce((sum, d) => sum + d.sortOrder, 0) -
