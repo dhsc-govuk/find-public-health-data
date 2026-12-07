@@ -16,10 +16,9 @@ import {
   FUTURE_PUBLISHING_DATE,
   isProviderSourceOffered,
   PUBLISHING_DATE_FIELDS,
-  PUBLISHING_NOTICE_DAYS,
-  PUBLISHING_NOTICE_WEEKS,
   type PublishingDateField,
   publishingDateSection,
+  publishingNoticeWeeks,
   REAL_PUBLISHING_TIME,
   SELECT_VALUE_TYPE,
   SOURCE_NO_LONGER_OFFERED,
@@ -178,12 +177,16 @@ export function valueTypeAndUnitsServerSection(
 
 /**
  * The form's schema, then the instant the answers name, which must exist in UK time. The date
- * must be at least the notice period after today's in the UK, whatever the time. A fast-tracked
- * indicator skips the notice, but its date and time must still be in the future.
+ * must be at least the notice period after today's in the UK, whatever the time: 8 weeks for a
+ * new indicator and 4 for an update. A fast-tracked draft skips the notice, but its date and time
+ * must still be in the future.
  */
 export function publishingDateServerSection(
   now: () => Date,
+  isUpdate: boolean,
 ): IndicatorSection<PublishingDateField, PublishingDateWithInstant> {
+  const noticeWeeks = publishingNoticeWeeks(isUpdate);
+
   return {
     ...publishingDateSection,
     schema: publishingDateSection.schema.transform((answers, ctx) => {
@@ -194,11 +197,11 @@ export function publishingDateServerSection(
       };
       const fastTracked = answers.fastTracked === 'yes';
 
-      if (!fastTracked && ukDaysUntil(now(), date) < PUBLISHING_NOTICE_DAYS) {
+      if (!fastTracked && ukDaysUntil(now(), date) < noticeWeeks * 7) {
         addIssues(
           ctx,
           PUBLISHING_DATE_FIELDS,
-          `Publishing date and time must be at least ${PUBLISHING_NOTICE_WEEKS} weeks in the future`,
+          `Publishing date and time must be at least ${noticeWeeks} weeks in the future`,
         );
         return z.NEVER;
       }
@@ -221,6 +224,26 @@ export function publishingDateServerSection(
 
       return { ...answers, scheduledPublishAt };
     }),
+  };
+}
+
+/**
+ * Judges the publishing date by whether the draft updates a live indicator, read from the
+ * indicator's status as the draft is saved, so an update gets the shorter notice.
+ */
+export function publishingDateDraftContext(
+  now: () => Date,
+): IndicatorSectionDraftContext<
+  { isUpdate: boolean },
+  PublishingDateField,
+  PublishingDateWithInstant,
+  Record<PublishingDateField, string>,
+  PublishingDateField,
+  Record<PublishingDateField, string | null>
+> {
+  return {
+    contextOf: ({ indicatorStatus }) => ({ isUpdate: indicatorStatus === 'live' }),
+    sectionFor: ({ isUpdate }) => publishingDateServerSection(now, isUpdate),
   };
 }
 

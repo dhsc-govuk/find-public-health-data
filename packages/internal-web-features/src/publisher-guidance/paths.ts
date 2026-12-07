@@ -58,8 +58,7 @@ export const GUIDANCE_ANCHORS = [
   'sponsors-and-stakeholders',
   'reviewer-comments',
   'review-process',
-  'new-indicators',
-  'indicator-updates',
+  'updating-indicators',
 ] as const;
 
 export type GuidanceAnchor = (typeof GUIDANCE_ANCHORS)[number];

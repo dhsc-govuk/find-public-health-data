@@ -9,7 +9,7 @@ import {
   taskRow,
 } from '../support/section-page.ts';
 import { PUBLISHER } from '../support/sign-in.ts';
-import { type DateTime, ukDateTime } from '../support/uk-date-time.ts';
+import { type DateTime, ukDateInDays } from '../support/uk-date-time.ts';
 
 const SECTION: Section = { key: 'publishing-date', taskName: 'Publishing date' };
 
@@ -21,19 +21,6 @@ const LATER: DateTime = {
   hour: '15',
   minute: '05',
 };
-
-/** The UK date `days` after today's. */
-function ukDateInDays(days: number): Pick<DateTime, 'day' | 'month' | 'year'> {
-  const today = ukDateTime(new Date());
-  const date = new Date(
-    Date.UTC(Number(today.year), Number(today.month) - 1, Number(today.day) + days),
-  );
-  return {
-    day: String(date.getUTCDate()),
-    month: String(date.getUTCMonth() + 1),
-    year: String(date.getUTCFullYear()),
-  };
-}
 
 /** The last Sunday of March or October two years ahead, when the UK clocks change. */
 function clockChangeDay(month: 3 | 10): Pick<DateTime, 'day' | 'month' | 'year'> {
@@ -147,7 +134,7 @@ test('refuses a time that does not exist', async ({ page }) => {
   await expect(part(page, 'Time', 'Hour')).toBeFocused();
 });
 
-test('refuses a publishing date less than 8 weeks from today', async ({ page }) => {
+test("refuses a new indicator's publishing date less than 8 weeks from today", async ({ page }) => {
   await openSectionPage(page, SECTION);
 
   await fill(page, { ...ukDateInDays(55), hour: '23', minute: '59' });
@@ -158,7 +145,7 @@ test('refuses a publishing date less than 8 weeks from today', async ({ page }) 
   ]);
 });
 
-test('accepts any time on the date 8 weeks from today', async ({ page }) => {
+test('accepts any time on the date 8 weeks from today for a new indicator', async ({ page }) => {
   const taskListPath = await openSectionPage(page, SECTION);
 
   await fill(page, { ...ukDateInDays(56), hour: '00', minute: '00' });
