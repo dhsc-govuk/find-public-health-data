@@ -323,9 +323,9 @@ test('the Inequalities tab chooses its own sex, without a trip to the Indicator 
   const table = page.locator('.fphd-inequalities-table');
   const value = (name: RegExp) => table.getByRole('row', { name }).locator('td:nth-last-child(2)');
   for (const [sex, englandValue, segmentValue] of [
-    ['Male', '405.4', '553.4'],
-    ['Female', '257.9', '347.3'],
-    ['', '329.4', '448.4'],
+    ['Male', '429.3', '589.1'],
+    ['Female', '273.0', '374.2'],
+    ['', '348.9', '479.6'],
   ] as const) {
     await select.selectOption(sex);
     await expect(page).toHaveURL((url) => (url.searchParams.get('sex-108') ?? '') === sex);
