@@ -22,7 +22,7 @@ export function createSignInRecorder({
   directory: Directory;
   fetch?: typeof fetch;
 }): (tokens: SignedInTokens) => Promise<SignInOutcome> {
-  return async ({ accessToken, claims }) => {
+  return async ({ accessToken, claims, requestHeaders }) => {
     const webRoles = strings(claims.roles);
     const oid = typeof claims.oid === 'string' ? claims.oid : undefined;
     const name = typeof claims.name === 'string' && claims.name !== '' ? claims.name : undefined;
@@ -38,7 +38,11 @@ export function createSignInRecorder({
     const teams = await directory.teamsAmong(strings(claims.groups));
     const response = await fetchApi(`${apiUrl}/api/internal/sign-ins`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      headers: {
+        ...requestHeaders,
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({ name, teams }),
     });
 

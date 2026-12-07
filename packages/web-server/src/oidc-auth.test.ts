@@ -2,6 +2,8 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { fakeUsers } from '@fphd/auth';
+import { requestAwareLogger, requestLogging } from '@fphd/express';
+import { createCapturingLogger } from '@fphd/logger/testing';
 import { createMockOidcProvider } from '@fphd/mock-oidc';
 import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,13 +55,19 @@ afterAll(async () => {
   await new Promise((resolve) => issuerServer.close(resolve));
 });
 
-/** internal-web's sign-in routes in front of a page that says who is signed in. */
+/** internal-web's sign-in routes in front of a page that says who is signed in, logged as the web
+ * host logs them. */
 async function startApp(options: Partial<OidcAuthOptions> = {}) {
   let now = Date.now();
   const onTokens = vi.fn(async (_tokens: SignedInTokens): Promise<SignInOutcome> => ({ user }));
-  const onError = vi.fn();
+  const { logger, lines } = createCapturingLogger('internal-web');
   const app = express();
   app.set('trust proxy', 1);
+  app.use(requestLogging(logger));
+  app.use((request, response, next) => {
+    response.locals.logger = requestAwareLogger(logger, request);
+    next();
+  });
   app.use(
     await createOidcAuth({
       issuer,
@@ -72,7 +80,6 @@ async function startApp(options: Partial<OidcAuthOptions> = {}) {
       maxSeconds: 12 * 3600,
       isPagePath: () => true,
       onTokens,
-      onError,
       refusedPath: '/access-denied',
       failedPath: '/sign-in-failed',
       clock: () => now,
@@ -80,6 +87,7 @@ async function startApp(options: Partial<OidcAuthOptions> = {}) {
     }),
   );
   app.get('/whoami', (_request, response) => {
+    response.locals.logger.info('Who am I');
     response.json({ user: webSessionOf(response) ?? null, token: accessTokenOf(response) ?? null });
   });
 
@@ -90,7 +98,13 @@ async function startApp(options: Partial<OidcAuthOptions> = {}) {
   return {
     url,
     onTokens,
-    onError,
+    lines,
+    /** The lines written so far with the given message. */
+    logged: async (msg: string) => {
+      // A request line is written on the response's 'finish' event, after fetch has resolved.
+      await new Promise((resolve) => setImmediate(resolve));
+      return lines.filter((line) => line.msg === msg);
+    },
     advance: (milliseconds: number) => {
       now += milliseconds;
     },
@@ -145,6 +159,9 @@ async function whoami(app: { url: string }, cookie: string) {
     cookie: cookieOf(response),
   };
 }
+
+// Who the log says the fake user is: their app user id and roles, never their name.
+const loggedUser = { id: user.sub, roles: [...user.roles] };
 
 describe('createOidcAuth', () => {
   let app: Awaited<ReturnType<typeof startApp>>;
@@ -231,7 +248,13 @@ describe('createOidcAuth', () => {
     app.onTokens.mockRejectedValueOnce(new Error('The API answered 500'));
 
     expect((await whoami(app, cookie)).body.user).toEqual(user);
-    expect(app.onError).toHaveBeenCalledWith(expect.any(Error), 'renewal');
+    expect(await app.logged('Session renewal failed')).toEqual([
+      expect.objectContaining({
+        level: 40,
+        err: expect.objectContaining({ message: 'The API answered 500' }),
+        user: loggedUser,
+      }),
+    ]);
     expect((await whoami(app, cookie)).body.user).toEqual(user);
     expect(app.onTokens).toHaveBeenCalledTimes(3);
   });
@@ -279,6 +302,120 @@ describe('createOidcAuth', () => {
 
     expect(response.status).toBe(403);
     expect((await whoami(app, cookie)).body.user).toEqual(user);
+  });
+
+  it('logs the sign-in by user id and roles, and names them on every later line', async () => {
+    const { response, cookie } = await signIn(app);
+    await whoami(app, cookie);
+
+    const requestId = response.headers.get('x-fphd-request-id');
+    expect(await app.logged('Signed in')).toEqual([
+      expect.objectContaining({ level: 30, req: { id: requestId }, user: loggedUser }),
+    ]);
+    expect(await app.logged('Who am I')).toEqual([expect.objectContaining({ user: loggedUser })]);
+    const whoamiLine = app.lines.find(
+      (line) => (line.req as { url?: string } | undefined)?.url === '/whoami',
+    );
+    expect(whoamiLine).toMatchObject({ res: { statusCode: 200 }, user: loggedUser });
+    expect(JSON.stringify(app.lines)).not.toContain(user.name);
+  });
+
+  it("passes the callback request's id to the app, so the API logs the sign-in under it", async () => {
+    const { response } = await signIn(app);
+
+    expect(app.onTokens.mock.calls[0]?.[0].requestHeaders).toEqual({
+      'x-fphd-request-id': response.headers.get('x-fphd-request-id'),
+    });
+  });
+
+  it("passes the renewing request's id to the app, so the API logs the renewal under it", async () => {
+    const { cookie } = await signIn(app);
+    app.advance(56 * 60 * 1000);
+
+    const response = await fetch(`${app.url}/whoami`, { headers: { cookie } });
+
+    expect(app.onTokens.mock.calls[1]?.[0].requestHeaders).toEqual({
+      'x-fphd-request-id': response.headers.get('x-fphd-request-id'),
+    });
+  });
+
+  it('logs an error when the app fails to say who the person is at sign-in', async () => {
+    app.onTokens.mockRejectedValueOnce(new Error('The API answered 500'));
+
+    const { response } = await signIn(app);
+
+    expect(response.status).toBe(500);
+    expect(await app.logged('Sign-in failed')).toEqual([
+      expect.objectContaining({
+        level: 50,
+        req: { id: response.headers.get('x-fphd-request-id') },
+        err: expect.objectContaining({ message: 'The API answered 500' }),
+      }),
+    ]);
+  });
+
+  it('logs a refused sign-in, with no user', async () => {
+    app.onTokens.mockResolvedValueOnce({ refused: true });
+    await signIn(app);
+
+    const [line] = await app.logged('Sign-in refused');
+    expect(line).toMatchObject({ level: 30 });
+    expect(line).not.toHaveProperty('user');
+  });
+
+  it('warns of a callback whose state differs, without the authorisation code it carried', async () => {
+    const { authorizeUrl, cookie } = await startSignIn(app);
+    const callback = new URL(await chooseUser(authorizeUrl));
+    const code = callback.searchParams.get('code') ?? '';
+    callback.searchParams.set('state', 'not-the-state');
+
+    await fetch(callback, { headers: { cookie }, redirect: 'manual' });
+
+    expect(code).not.toBe('');
+    expect(await app.logged('Sign-in failed')).toEqual([
+      expect.objectContaining({ level: 40, err: expect.any(Object) }),
+    ]);
+    expect(JSON.stringify(app.lines)).not.toContain(code);
+  });
+
+  it('warns of a sign-in that failed, such as one cancelled at the issuer', async () => {
+    const { authorizeUrl, cookie } = await startSignIn(app);
+    const callback = new URL(`${app.url}/auth/callback`);
+    callback.searchParams.set('error', 'access_denied');
+    callback.searchParams.set('state', authorizeUrl.searchParams.get('state') ?? '');
+
+    await fetch(callback, { headers: { cookie }, redirect: 'manual' });
+
+    expect(await app.logged('Sign-in failed')).toEqual([
+      expect.objectContaining({ level: 40, err: expect.any(Object) }),
+    ]);
+  });
+
+  it('logs a session that renewal ended', async () => {
+    const { cookie } = await signIn(app);
+    app.advance(56 * 60 * 1000);
+    app.onTokens.mockResolvedValueOnce({ refused: true });
+
+    await whoami(app, cookie);
+
+    expect(await app.logged('Session ended at renewal')).toEqual([
+      expect.objectContaining({ level: 30, user: loggedUser }),
+    ]);
+    expect(await app.logged('Session renewal failed')).toEqual([]);
+  });
+
+  it('logs the sign-out by user id', async () => {
+    const { cookie } = await signIn(app);
+
+    await fetch(`${app.url}/auth/sign-out`, {
+      method: 'POST',
+      headers: { cookie, origin: app.url },
+      redirect: 'manual',
+    });
+
+    expect(await app.logged('Signed out')).toEqual([
+      expect.objectContaining({ level: 30, user: loggedUser }),
+    ]);
   });
 
   it('takes the callback address from the forwarded host behind a trusted proxy', async () => {

@@ -1,12 +1,17 @@
 import { request } from '@fphd/express/testing';
-import express, { type Express } from 'express';
+import type { Logger } from '@fphd/logger';
+import { createCapturingLogger } from '@fphd/logger/testing';
+import type { Express } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
 import { editVersion } from './edit-version.ts';
 import {
   createFakeInternalRepositories,
+  createRouterTestApp,
   type FakeInternalRepositoryOverrides,
+  handlerLogLines,
   TEST_USER_ID,
+  testActor,
   testAuthenticator,
   testAuthorization,
 } from './testing.ts';
@@ -32,16 +37,14 @@ const topicVersion = editVersion({
   description: validSubmission.description,
 });
 
-// The router alone, on a bare Express app: these tests cover its status mapping, not what
-// `createApiApp` wraps around it.
-function createTestApp(overrides: FakeInternalRepositoryOverrides['topics'] = {}): Express {
+// The router on the API app, which gives each request its logger and request id.
+function createTestApp(
+  overrides: FakeInternalRepositoryOverrides['topics'] = {},
+  logger?: Logger,
+): Express {
   const repositories = createFakeInternalRepositories({ topics: overrides });
-  const app = express();
 
-  app.use(express.json());
-  app.use(internalTopicsRouter(repositories.topics, testAuthenticator));
-
-  return app;
+  return createRouterTestApp(internalTopicsRouter(repositories.topics, testAuthenticator), logger);
 }
 
 function adminAuthorization(roles: readonly string[] = ['data-publisher', 'core-admin']) {
@@ -120,6 +123,24 @@ describe('POST /api/internal/topics', () => {
     });
   });
 
+  it('logs the creation under the request id, by the topic id alone', async () => {
+    const { logger, lines } = createCapturingLogger('internal-api');
+    const app = createTestApp({ create: async () => ({ ok: true, topic }) }, logger);
+
+    const response = await post(app, validSubmission);
+
+    expect(await handlerLogLines(lines)).toEqual([
+      expect.objectContaining({
+        level: 30,
+        msg: 'Topic created',
+        req: expect.objectContaining({ id: response.headers['x-fphd-request-id'] }),
+        topicId: topic.id,
+        user: expect.objectContaining({ id: TEST_USER_ID }),
+      }),
+    ]);
+    expect(JSON.stringify(lines)).not.toContain('All about topic A');
+  });
+
   it('trims the submitted values before creating', async () => {
     let written: unknown;
     const app = createTestApp({
@@ -157,9 +178,9 @@ describe('POST /api/internal/topics', () => {
       },
     });
 
-    await post(app, validSubmission);
+    const response = await post(app, validSubmission);
 
-    expect(writer).toEqual({ userId: TEST_USER_ID, requestId: null });
+    expect(writer).toEqual(testActor(response));
   });
 
   it('rejects an invalid submission with a field message', async () => {
@@ -269,6 +290,25 @@ describe('PUT /api/internal/topics/:id', () => {
     });
   });
 
+  it('logs the update under the request id, with whether it changed anything', async () => {
+    const { logger, lines } = createCapturingLogger('internal-api');
+    const app = createTestApp({ update: async () => ({ ok: true, topic, changed: true }) }, logger);
+
+    const response = await put(app, validSubmission);
+
+    expect(await handlerLogLines(lines)).toEqual([
+      expect.objectContaining({
+        level: 30,
+        msg: 'Topic updated',
+        req: expect.objectContaining({ id: response.headers['x-fphd-request-id'] }),
+        topicId: topic.id,
+        changed: true,
+        user: expect.objectContaining({ id: TEST_USER_ID }),
+      }),
+    ]);
+    expect(JSON.stringify(lines)).not.toContain('All about topic A');
+  });
+
   it('saves only the topic the form was shown, taking its version from the fields it edits', async () => {
     const update = vi.fn().mockResolvedValue({ ok: true, topic, changed: true });
 
@@ -338,9 +378,9 @@ describe('PUT /api/internal/topics/:id', () => {
       },
     });
 
-    await put(app, validSubmission);
+    const response = await put(app, validSubmission);
 
-    expect(writer).toEqual({ userId: TEST_USER_ID, requestId: null });
+    expect(writer).toEqual(testActor(response));
   });
 
   it('rejects an invalid submission with a field message', async () => {
@@ -405,11 +445,38 @@ describe('DELETE /api/internal/topics/:id', () => {
       },
     });
 
-    await request(app)
-      .delete(`/api/internal/topics/${topic.id}`)
-      .set('Authorization', await adminAuthorization());
+    const response = await del(app);
 
-    expect(writer).toEqual({ userId: TEST_USER_ID, requestId: null });
+    expect(writer).toEqual(testActor(response));
+  });
+
+  it('logs the deletion under the request id', async () => {
+    const { logger, lines } = createCapturingLogger('internal-api');
+    const app = createTestApp({ delete: async () => ({ ok: true }) }, logger);
+
+    const response = await del(app);
+
+    expect(await handlerLogLines(lines)).toEqual([
+      expect.objectContaining({
+        level: 30,
+        msg: 'Topic deleted',
+        req: expect.objectContaining({ id: response.headers['x-fphd-request-id'] }),
+        topicId: topic.id,
+        user: expect.objectContaining({ id: TEST_USER_ID }),
+      }),
+    ]);
+  });
+
+  it('logs nothing beyond the request line when the topic is still in use', async () => {
+    const { logger, lines } = createCapturingLogger('internal-api');
+    const app = createTestApp({ delete: async () => ({ ok: false, reason: 'in_use' }) }, logger);
+
+    await del(app);
+
+    expect(await handlerLogLines(lines)).toEqual([]);
+    expect(lines).toEqual([
+      expect.objectContaining({ res: { statusCode: 409 }, refusal: { error: 'in_use' } }),
+    ]);
   });
 
   it('deletes the topic and answers with an empty 204', async () => {

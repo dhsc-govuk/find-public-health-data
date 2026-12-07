@@ -5,6 +5,7 @@ import {
   requireVerifiedIdentity,
 } from '@fphd/api-server';
 import type { schema } from '@fphd/db';
+import { identifyRequest } from '@fphd/express';
 import { Router } from 'express';
 
 import { signInSchema } from './contract.ts';
@@ -74,7 +75,9 @@ export function signInsRouter(
       );
 
       const teamIds = context?.teamIds ?? [];
-      request.log.info({ userId, teams: teamIds.length }, 'sign-in recorded');
+      // The guard knows only the Entra identity, so this names the user once FPHD knows them.
+      identifyRequest(request, response, { id: userId, roles: identity.roles });
+      request.log.info({ teams: teamIds.length }, 'sign-in recorded');
 
       response.status(200).json({
         userId,

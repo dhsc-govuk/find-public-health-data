@@ -341,7 +341,11 @@ describe('PUT on a section', () => {
       }),
     ]);
     expect(JSON.stringify(lines)).not.toContain('A definition');
-    expect(JSON.stringify(lines)).not.toContain(TEST_USER_ID);
+    // Every line, the request line included, says who made the request by id.
+    expect(lines).toContainEqual(expect.objectContaining({ res: expect.anything() }));
+    expect(lines.map((line) => line.user)).toEqual(
+      lines.map(() => expect.objectContaining({ id: TEST_USER_ID })),
+    );
   });
 
   it('logs nothing when the save is refused', async () => {

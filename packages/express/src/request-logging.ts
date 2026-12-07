@@ -1,4 +1,4 @@
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { type Logger, serializeError } from '@fphd/logger';
 import type { RequestHandler } from 'express';
@@ -24,6 +24,74 @@ interface ErrorObject {
   err: unknown;
   res: unknown;
   responseTime: number;
+}
+
+/**
+ * Where a response keeps the fields that handlers add to its request's line, which pino-http
+ * writes when the response finishes. A web app's server build bundles its own copy of this
+ * package, separate from the copy its host mounts `requestLogging` from. A registered symbol is
+ * the same key in both copies, where a module's own WeakMap would not be.
+ */
+const REQUEST_LINE_FIELDS = Symbol.for('fphd.requestLineFields');
+
+interface WithRequestLineFields {
+  [REQUEST_LINE_FIELDS]?: Readonly<Record<string, unknown>>;
+}
+
+function requestLineFieldsOf(response: ServerResponse): Readonly<Record<string, unknown>> {
+  return (response as WithRequestLineFields)[REQUEST_LINE_FIELDS] ?? {};
+}
+
+/** Adds fields to the request's own line, as well as any already added. */
+export function addToRequestLine(
+  response: ServerResponse,
+  fields: Readonly<Record<string, unknown>>,
+): void {
+  (response as WithRequestLineFields)[REQUEST_LINE_FIELDS] = {
+    ...requestLineFieldsOf(response),
+    ...fields,
+  };
+}
+
+function withRequestLineFields<Line extends object>(response: ServerResponse, line: Line) {
+  return { ...requestLineFieldsOf(response), ...line };
+}
+
+/** Who made a request, as the log records them: the app user id and roles, never a name or email
+ * address. */
+export interface LoggedUser {
+  id: string;
+  roles: readonly string[];
+}
+
+/** The `user` field that the request line and every later line carry once a request is
+ * authenticated. */
+export function loggedUserFields(user: LoggedUser): { user: LoggedUser } {
+  return { user: { id: user.id, roles: [...user.roles] } };
+}
+
+/** Each identified request's logger as it was before, so a second identification replaces the
+ * user rather than writing the key twice. */
+const unidentifiedLoggers = new WeakMap<IncomingMessage, Logger>();
+
+/**
+ * Records who made the request: on its own line, and on every line that its handlers write
+ * through `request.log` from here on.
+ */
+export function identifyRequest(
+  request: IncomingMessage,
+  response: ServerResponse,
+  user: LoggedUser,
+): void {
+  const fields = loggedUserFields(user);
+  addToRequestLine(response, fields);
+  // pino-http gives each request its own logger. Its line is written with that logger as it was,
+  // so the user reaches the line through addToRequestLine above.
+  if (request.log === undefined) return;
+
+  const unidentified = unidentifiedLoggers.get(request) ?? request.log;
+  unidentifiedLoggers.set(request, unidentified);
+  request.log = unidentified.child(fields);
 }
 
 function optional<K extends string>(key: K, value: string | undefined): { [P in K]?: string } {
@@ -67,9 +135,12 @@ export function requestLogging(
     },
     autoLogging: { ignore: (request) => probePaths.has(pathOf(request.url)) },
     customLogLevel: (_request, response) => (response.statusCode >= 500 ? 'error' : 'info'),
+    // Both the success and the error line carry the fields that handlers gave addToRequestLine.
+    customSuccessObject: (_request, response, line: object) =>
+      withRequestLineFields(response, line),
     // A 5xx with no error attached gets one invented by pino-http, whose stack points at itself.
     customErrorObject: (_request, response, _error, { err, ...rest }: ErrorObject) =>
-      response.err === undefined ? rest : { err, ...rest },
+      withRequestLineFields(response, response.err === undefined ? rest : { err, ...rest }),
     // No headers (one is the session cookie) and no client address (personal data, and the edge
     // access log already has it). Only the Front Door reference below is kept.
     serializers: {

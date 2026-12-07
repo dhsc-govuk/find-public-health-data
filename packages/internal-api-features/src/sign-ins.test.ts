@@ -1,4 +1,6 @@
 import { request } from '@fphd/express/testing';
+import type { Logger } from '@fphd/logger';
+import { createCapturingLogger } from '@fphd/logger/testing';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { InternalUserRepository } from './repositories.ts';
@@ -17,7 +19,7 @@ const TEAM_GROUP = '01a22cb0-0000-7000-8000-0000000000a1';
 const OTHER_TEAM_GROUP = '01a22cb0-0000-7000-8000-0000000000a2';
 const TEAM_ID = '01a22cb0-0000-7000-8000-0000000000f1';
 
-function createTestApp(users: Partial<InternalUserRepository> = {}) {
+function createTestApp(users: Partial<InternalUserRepository> = {}, logger?: Logger) {
   const repository: InternalUserRepository = {
     recordSignIn: vi.fn(async () => TEST_USER_ID),
     findContext: vi.fn(async () => ({ userId: TEST_USER_ID, teamIds: [TEAM_ID] })),
@@ -29,6 +31,7 @@ function createTestApp(users: Partial<InternalUserRepository> = {}) {
       issuer: ISSUER,
       teamParentGroups: { [PUBLISHERS]: 'publishing' },
     }),
+    logger,
   );
   return { app, repository };
 }
@@ -39,6 +42,28 @@ const report = {
 };
 
 describe(`POST ${SIGN_INS_PATH}`, () => {
+  it("logs the sign-in by FPHD's user id and roles, never the name it was told", async () => {
+    const { logger, lines } = createCapturingLogger('internal-api');
+    const { app } = createTestApp({}, logger);
+
+    await request(app)
+      .post(SIGN_INS_PATH)
+      .set(
+        'Authorization',
+        await testAuthorization(['data-publisher'], [PUBLISHERS, TEAM_GROUP], { directory: true }),
+      )
+      .send(report);
+    // The request line is written on the response's 'finish' event, after supertest has resolved.
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const user = { id: TEST_USER_ID, roles: expect.arrayContaining(['Access']) };
+    expect(lines).toEqual([
+      expect.objectContaining({ msg: 'sign-in recorded', teams: 1, user }),
+      expect.objectContaining({ res: { statusCode: 200 }, user }),
+    ]);
+    expect(JSON.stringify(lines)).not.toContain('Sam Taylor');
+  });
+
   it('records the person and their team, and answers who they are to FPHD', async () => {
     const { app, repository } = createTestApp();
 
