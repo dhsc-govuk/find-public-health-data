@@ -12,20 +12,21 @@ import { deprivation, observation, selected, sex } from './view.testing.ts';
 afterEach(cleanup);
 
 it.each([
-  ['1-year', '2022/23', 'Decile 2', '92.0%'],
-  ['cumulative-quarter-2022-04-01', '2022/23 Q1 - 2022/23 Q4', 'Decile 1', '11.0%'],
+  ['2022-04-01/2023-03-31', '2022/23', 'Decile 2', '92.0%'],
+  [
+    '2022-04-01/2023-03-31/cumulative-quarter-2022-04-01',
+    '2022/23 Q1 - 2022/23 Q4',
+    'Decile 1',
+    '11.0%',
+  ],
 ])(
-  'labels the sparse %s decile consistently in the selector, chart and table',
-  (type, label, decile, value) => {
+  'labels the sparse decile for %s consistently in the selector, chart and table',
+  (period, label, decile, value) => {
     const primary = sparseDeciles();
     const Routes = createRoutesStub([
       { path: '/', Component: () => <InequalitiesTab primary={primary} /> },
     ]);
-    render(
-      <Routes
-        initialEntries={[`/?${new URLSearchParams({ 'ip-108': `2022-04-01/2023-03-31/${type}` })}`]}
-      />,
-    );
+    render(<Routes initialEntries={[`/?${new URLSearchParams({ 'ip-108': period })}`]} />);
     const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Time period' });
     expect([...select.options].map(({ text }) => text)).toEqual([
       '2022/23 Q1 - 2022/23 Q4',

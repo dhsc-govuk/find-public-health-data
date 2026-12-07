@@ -78,7 +78,6 @@ export function sparseDeciles(): SelectedIndicator {
           {
             ...observation(92, [{ ...deprivation, value: 'Decile 2', sortOrder: 2 }]),
             ...period,
-            periodType: '1-year',
           },
         ],
       },

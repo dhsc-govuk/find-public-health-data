@@ -722,8 +722,10 @@ export function inequalityCategoryOptions(
   });
 }
 
-function inequalityPeriodKey(observation: IndicatorObservation): string {
-  return `${observation.fromDate}/${observation.toDate}/${observationPeriodType(observation)}`;
+// A cumulative period can share its dates with an annual one, so only its key names the type.
+// Other keys stay as dates alone, which keeps existing ip- links working.
+function inequalityPeriodKey({ fromDate, toDate, periodType }: IndicatorObservation): string {
+  return periodType ? `${fromDate}/${toDate}/${periodType}` : `${fromDate}/${toDate}`;
 }
 
 /** The periods an indicator reports for one inequality category, most recent last. */
