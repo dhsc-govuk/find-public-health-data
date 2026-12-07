@@ -18,6 +18,7 @@ import {
   importCoreData as importCoreDataFromFiles,
   READ_MODEL_TABLES,
   type ReadModelRebuildEvent,
+  type ResetOptions,
   readAppliedMigrations,
   readLocalMigrations,
   readOwnSessions,
@@ -383,10 +384,14 @@ export async function rebuildReadModels({ sql, logger }: CommandContext): Promis
 
 /**
  * The gate is the only guard: a deployed job has no interactive confirmation, so refusing
- * outside dev-class environments is what stands between this and a production database.
+ * outside dev-class environments is what stands between this and a production database. Only
+ * `db reset --allow-production` passes `allowProduction`.
  */
-export async function reset({ sql, config }: CommandContext): Promise<void> {
-  assertResetAllowed(config.appEnv);
+export async function reset(
+  { sql, config }: CommandContext,
+  options: ResetOptions = {},
+): Promise<void> {
+  assertResetAllowed(config.appEnv, options);
   await resetDatabase(sql);
 }
 
