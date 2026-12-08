@@ -45,7 +45,7 @@ import {
 } from './indicator-topic-repository.ts';
 import { indicatorTrendDirections } from './indicator-trends.ts';
 import { escapeLike } from './like-pattern.ts';
-import { observationRangeSql, observationSegmentSql } from './observation-range-sql.ts';
+import { observationRangeSql, segmentsByKeySql } from './observation-range-sql.ts';
 import { cumulativePeriodsFor } from './observation-series-sql.ts';
 import type { ViewSet } from './schema/index.ts';
 
@@ -664,7 +664,7 @@ export async function getObservationRangeByCategory(
   indicatorId: string,
   dimensionValueId: string,
 ): Promise<ObservationRangePeriod[]> {
-  const { areaCategory, dimensionType, dimensionValue, observation, observationDimension } = views;
+  const { areaCategory, observation } = views;
   const cumulativePeriods = cumulativePeriodsFor(
     db,
     observation,
@@ -676,7 +676,7 @@ export async function getObservationRangeByCategory(
         fromDate: observation.fromDate,
         toDate: observation.toDate,
         value: observation.value,
-        segment: observationSegmentSql(dimensionValue.name, dimensionType.name).as('segment'),
+        dimensionKey: observation.dimensionKey,
       })
       .from(observation)
       .leftJoin(
@@ -693,9 +693,6 @@ export async function getObservationRangeByCategory(
           eq(areaCategory.dimensionValueId, dimensionValueId),
         ),
       )
-      .leftJoin(observationDimension, eq(observationDimension.observationId, observation.id))
-      .leftJoin(dimensionValue, eq(dimensionValue.id, observationDimension.dimensionValueId))
-      .leftJoin(dimensionType, eq(dimensionType.id, observationDimension.dimensionTypeId))
       .where(
         and(
           eq(observation.indicatorId, indicatorId),
@@ -705,20 +702,24 @@ export async function getObservationRangeByCategory(
             eq(observation.periodType, cumulativePeriods.periodType),
           ),
         ),
-      )
-      .groupBy(observation.id, observation.fromDate, observation.toDate, observation.value),
+      ),
   );
+  const segments = segmentsByKeySql(
+    db.selectDistinct({ dimensionKey: points.dimensionKey }).from(points),
+    views,
+  );
+  const segment = sql<string>`${segments} ->> ${points.dimensionKey}`.as('segment');
   return db
     .with(cumulativePeriods, points)
     .select({
       fromDate: points.fromDate,
       toDate: points.toDate,
-      segment: points.segment,
+      segment,
       ...observationRangeSql(points.value),
     })
     .from(points)
-    .groupBy(points.fromDate, points.toDate, points.segment)
-    .orderBy(asc(points.fromDate), asc(points.toDate), asc(points.segment));
+    .groupBy(points.fromDate, points.toDate, segment)
+    .orderBy(asc(points.fromDate), asc(points.toDate), asc(segment));
 }
 
 export async function getObservationRangeByTier(
@@ -728,14 +729,7 @@ export async function getObservationRangeByTier(
   tier: 'upper' | 'lower',
   parentCode?: string,
 ): Promise<ObservationRangePeriod[]> {
-  const {
-    area,
-    areaRelationship,
-    dimensionType,
-    dimensionValue,
-    observation,
-    observationDimension,
-  } = views;
+  const { area, areaRelationship, observation } = views;
   const parent = db.select().from(area).as('parent');
   const councils = db
     .select({ id: area.id })
@@ -773,7 +767,7 @@ export async function getObservationRangeByTier(
         fromDate: observation.fromDate,
         toDate: observation.toDate,
         value: observation.value,
-        segment: observationSegmentSql(dimensionValue.name, dimensionType.name).as('segment'),
+        dimensionKey: observation.dimensionKey,
       })
       .from(observation)
       .leftJoin(
@@ -783,33 +777,36 @@ export async function getObservationRangeByTier(
           eq(cumulativePeriods.dimensionKey, observation.dimensionKey),
         ),
       )
-      .leftJoin(observationDimension, eq(observationDimension.observationId, observation.id))
-      .leftJoin(dimensionValue, eq(dimensionValue.id, observationDimension.dimensionValueId))
-      .leftJoin(dimensionType, eq(dimensionType.id, observationDimension.dimensionTypeId))
       .where(
         and(
           eq(observation.indicatorId, indicatorId),
-          inArray(observation.areaId, councils),
+          // An array of ids, so Postgres reads the indicator and area index once per council
+          // and never scans all of a large indicator's observations to find the councils' rows.
+          sql`${observation.areaId} = any(array(${councils}))`,
           or(
             isNull(cumulativePeriods.periodType),
             eq(observation.periodType, cumulativePeriods.periodType),
           ),
           isNotNull(observation.value),
         ),
-      )
-      .groupBy(observation.id, observation.fromDate, observation.toDate, observation.value),
+      ),
   );
+  const segments = segmentsByKeySql(
+    db.selectDistinct({ dimensionKey: points.dimensionKey }).from(points),
+    views,
+  );
+  const segment = sql<string>`${segments} ->> ${points.dimensionKey}`.as('segment');
   return db
     .with(cumulativePeriods, points)
     .select({
       fromDate: points.fromDate,
       toDate: points.toDate,
-      segment: points.segment,
+      segment,
       ...observationRangeSql(points.value),
     })
     .from(points)
-    .groupBy(points.fromDate, points.toDate, points.segment)
-    .orderBy(asc(points.fromDate), asc(points.toDate), asc(points.segment));
+    .groupBy(points.fromDate, points.toDate, segment)
+    .orderBy(asc(points.fromDate), asc(points.toDate), asc(segment));
 }
 
 export async function searchIndicators(
