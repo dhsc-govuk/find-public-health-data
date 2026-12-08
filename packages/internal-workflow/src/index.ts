@@ -12,7 +12,11 @@ export {
   takeIndicatorStepIn,
 } from './indicator-step-repository.ts';
 export { type IndicatorDraftVersion, isPublished } from './indicator-version-repository.ts';
-export { allowedSteps, type IndicatorWorkflowContext } from './indicator-workflow.ts';
+export {
+  allowedSteps,
+  type IndicatorWorkflowContext,
+  recordedUpdateDecisions,
+} from './indicator-workflow.ts';
 export {
   slugOfRename,
   slugOnPublication,
