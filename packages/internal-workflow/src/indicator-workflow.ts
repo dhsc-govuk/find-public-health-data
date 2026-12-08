@@ -41,6 +41,15 @@ interface StepEntry {
   };
   leadsTo: IndicatorWorkflowState;
   /**
+   * A short plain-English summary of the rules in `from`. The workflow diagram shows it on the
+   * step's arrows, so it must read true for both a new indicator and an update.
+   */
+  guard: string;
+  /** Whether the step starts a new submission, which has no update decision yet. */
+  startsSubmission?: true;
+  /** The core team's decisions on an update, one of which the step records on its submission. */
+  recordsUpdateDecisions?: readonly UpdateDecision[];
+  /**
    * The indicator statuses for which the step's new submission takes over the latest submission's
    * reviewers. If any are carried onto it, the new submission goes straight to 'in_review' instead
    * of 'submitted'.
@@ -78,6 +87,8 @@ const STEPS: Readonly<Record<IndicatorStep, StepEntry>> = {
       submissionStatuses: [null, 'withdrawn'],
     },
     leadsTo: { versionStatus: 'draft', submissionStatus: 'submitted', isLocked: true },
+    guard: 'Unlocked draft with no submission, or a withdrawn one',
+    startsSubmission: true,
   },
   // The publisher can withdraw a submission until reviewers are assigned to it. A resubmission that
   // carries its reviewers over starts in 'in_review', so it cannot be withdrawn.
@@ -89,23 +100,30 @@ const STEPS: Readonly<Record<IndicatorStep, StepEntry>> = {
       submissionStatuses: ['submitted'],
     },
     leadsTo: { versionStatus: 'draft', submissionStatus: 'withdrawn', isLocked: false },
+    guard: 'Submitted, before reviewers are assigned',
   },
   // Sending an update to IMRG leaves its submission waiting for reviewers, as a new indicator's
   // submission waits.
   send_update_to_imrg: {
     from: UPDATE_DECISION_FROM,
     leadsTo: { versionStatus: 'draft', submissionStatus: 'submitted', isLocked: true },
+    guard: 'Update submitted, not yet decided',
+    recordsUpdateDecisions: ['imrg_review'],
   },
   // Asking for revisions ends the submission and unlocks the draft, as a reviewer's feedback does.
   request_update_revisions: {
     from: UPDATE_DECISION_FROM,
     leadsTo: { versionStatus: 'draft', submissionStatus: 'changes_requested', isLocked: false },
+    guard: 'Update submitted, not yet decided',
+    recordsUpdateDecisions: ['request_revisions'],
   },
   // Approving an update for publishing without IMRG review ends the submission as approved, and
   // keeps the draft locked, ready to schedule.
   approve_update: {
     from: UPDATE_DECISION_FROM,
     leadsTo: { versionStatus: 'draft', submissionStatus: 'approved', isLocked: true },
+    guard: 'Update submitted, not yet decided',
+    recordsUpdateDecisions: ['publish_with_history', 'publish_without_history'],
   },
   // Assigns the first reviewers to a submission, or changes them: a new indicator's, or an
   // update's once the core team has sent it to IMRG.
@@ -118,6 +136,7 @@ const STEPS: Readonly<Record<IndicatorStep, StepEntry>> = {
       updateDecisions: ['imrg_review'],
     },
     leadsTo: { versionStatus: 'draft', submissionStatus: 'in_review', isLocked: true },
+    guard: 'Submitted or in review (an update once sent to IMRG)',
   },
   // A reviewer's response ends the review round. Giving feedback and requesting changes both
   // unlock the draft so the publisher can edit it. Approving keeps it locked, ready to schedule.
@@ -126,14 +145,17 @@ const STEPS: Readonly<Record<IndicatorStep, StepEntry>> = {
   give_feedback: {
     from: RESPONSE_FROM,
     leadsTo: { versionStatus: 'draft', submissionStatus: 'changes_requested', isLocked: false },
+    guard: 'In review (an update once sent to IMRG)',
   },
   request_changes: {
     from: { ...RESPONSE_FROM, indicatorStatuses: ['new'] },
     leadsTo: { versionStatus: 'draft', submissionStatus: 'changes_requested', isLocked: false },
+    guard: 'New indicator in review only',
   },
   approve: {
     from: RESPONSE_FROM,
     leadsTo: { versionStatus: 'draft', submissionStatus: 'approved', isLocked: true },
+    guard: 'In review (an update once sent to IMRG)',
   },
   // A new indicator's resubmission goes back to its reviewers. An update's starts a submission
   // with no reviewers and no decision, which waits for the core team to decide on it again.
@@ -146,6 +168,8 @@ const STEPS: Readonly<Record<IndicatorStep, StepEntry>> = {
     },
     leadsTo: { versionStatus: 'draft', submissionStatus: 'submitted', isLocked: true },
     carriesReviewersFor: ['new'],
+    guard: 'Unlocked draft with changes requested',
+    startsSubmission: true,
   },
   // An admin confirms the publication date of an approved new indicator or update, and the
   // version becomes scheduled.
@@ -157,6 +181,7 @@ const STEPS: Readonly<Record<IndicatorStep, StepEntry>> = {
       submissionStatuses: ['approved'],
     },
     leadsTo: { versionStatus: 'scheduled', submissionStatus: 'approved', isLocked: true },
+    guard: 'Approved and locked draft',
   },
   // Changes the publication date of a scheduled version, which stays scheduled with the new date.
   // The step stays open until the version is published.
@@ -168,6 +193,7 @@ const STEPS: Readonly<Record<IndicatorStep, StepEntry>> = {
       submissionStatuses: ['approved'],
     },
     leadsTo: { versionStatus: 'scheduled', submissionStatus: 'approved', isLocked: true },
+    guard: 'Scheduled, until published',
   },
   // Publishes a scheduled version at its publication time: a new indicator's first version, or an
   // update to a live indicator, which replaces the version published before it. The version stays
@@ -180,6 +206,7 @@ const STEPS: Readonly<Record<IndicatorStep, StepEntry>> = {
       submissionStatuses: ['approved'],
     },
     leadsTo: { versionStatus: 'published', submissionStatus: 'approved', isLocked: true },
+    guard: 'Scheduled, at its publication time',
   },
 };
 
@@ -234,4 +261,23 @@ export function carriesReviewers(step: IndicatorStep, indicatorStatus: Indicator
 /** The steps open in this context, without checking which user may take them. */
 export function allowedSteps(context: IndicatorWorkflowContext): IndicatorStep[] {
   return INDICATOR_STEPS.filter((step) => isOpen(STEPS[step], context));
+}
+
+/** The plain-English summary of the rules that open `step`, as the workflow diagram shows it. */
+export function stepGuard(step: IndicatorStep): string {
+  return STEPS[step].guard;
+}
+
+/**
+ * The core team's decisions that the latest submission may have once `step` is taken. A step that
+ * starts a new submission leaves no decision. A step that records a decision leaves one of those it
+ * records. Every other step leaves the decision as it was.
+ */
+export function updateDecisionsAfter(
+  context: IndicatorWorkflowContext,
+  step: IndicatorStep,
+): readonly (UpdateDecision | null)[] {
+  const { startsSubmission, recordsUpdateDecisions } = STEPS[step];
+  if (startsSubmission) return [null];
+  return recordsUpdateDecisions ?? [context.latestUpdateDecision];
 }
