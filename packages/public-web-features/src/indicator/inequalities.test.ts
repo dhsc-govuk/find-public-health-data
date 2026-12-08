@@ -1,14 +1,69 @@
 import {
   ENGLAND_AREA_CODE,
   headlineSeries,
+  observationPeriodType,
   SEX_DIMENSION_NAME,
 } from '@fphd/utils/observation-series';
 import { describe, expect, it } from 'vitest';
-import { sexedInequalities } from './inequalities.testing.ts';
+import { sexedInequalities, sparseDeciles } from './inequalities.testing.ts';
 import { inequalityTableModel } from './inequalities.ts';
 import { observation, selected, sex } from './view.testing.ts';
 
 describe('inequality table model', () => {
+  it('selects a cumulative-only period from a dates-only ip link', () => {
+    const indicator = sparseDeciles();
+    const england = indicator.areaData[0];
+    if (!england) throw new Error('Missing test England series');
+    england.observations = england.observations.filter(({ value }) => value !== 92);
+    const cumulative = england.observations.find(({ periodType }) => periodType);
+    if (!cumulative) throw new Error('Missing test cumulative period');
+    england.observations.push({
+      ...cumulative,
+      toDate: '2023-06-30',
+      value: 22,
+    });
+
+    const model = inequalityTableModel(
+      indicator,
+      new URLSearchParams({ 'ip-108': '2022-04-01/2023-03-31' }),
+    );
+
+    expect(model.period).toBe('2022-04-01/2023-03-31');
+    expect(model.periods.map(({ value }) => value)).toEqual([
+      '2022-04-01/2023-03-31',
+      '2022-04-01/2023-06-30',
+    ]);
+    expect(model.rows.map(({ value }) => value)).toEqual([11]);
+    expect(model.rows.map(observationPeriodType)).toEqual(['cumulative-quarter-2022-04-01']);
+  });
+
+  it.each([false, true])(
+    'separates sparse deciles with identical dates and different period types (reversed: %s)',
+    (reversed) => {
+      const indicator = sparseDeciles();
+      if (reversed) indicator.areaData[0]?.observations.reverse();
+      const model = inequalityTableModel(indicator, new URLSearchParams());
+      expect(model.periods).toEqual([
+        { value: '2022-04-01/2023-03-31', label: '2022/23' },
+        {
+          value: '2022-04-01/2023-03-31/cumulative-quarter-2022-04-01',
+          label: '2022/23 Q1 - 2022/23 Q4',
+        },
+      ]);
+      for (const [index, type, value] of [
+        [0, '1-year', 92],
+        [1, 'cumulative-quarter-2022-04-01', 11],
+      ] as const) {
+        const selected = inequalityTableModel(
+          indicator,
+          new URLSearchParams({ 'ip-108': model.periods[index]?.value ?? '' }),
+        );
+        expect(selected.rows.map(observationPeriodType)).toEqual([type]);
+        expect(selected.rows.map(({ value }) => value)).toEqual([value]);
+      }
+    },
+  );
+
   it.each([true, false])(
     'offers the sexes the breakdowns are published for, whatever the headline (%s)',
     (headlineSexes) => {

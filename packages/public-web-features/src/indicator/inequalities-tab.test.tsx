@@ -4,12 +4,52 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryRouter, createRoutesStub, RouterProvider } from 'react-router';
 import { afterEach, expect, it } from 'vitest';
 import { benchmarkJudgement } from './data.ts';
-import { sexedInequalities } from './inequalities.testing.ts';
+import { sexedInequalities, sparseDeciles } from './inequalities.testing.ts';
 import { inequalityTableModel } from './inequalities.ts';
 import { InequalitiesTab } from './inequalities-tab.tsx';
 import { deprivation, observation, selected, sex } from './view.testing.ts';
 
 afterEach(cleanup);
+
+it.each([
+  ['2022-04-01/2023-03-31', '2022/23', 'Decile 2', '92.0%'],
+  [
+    '2022-04-01/2023-03-31/cumulative-quarter-2022-04-01',
+    '2022/23 Q1 - 2022/23 Q4',
+    'Decile 1',
+    '11.0%',
+  ],
+])(
+  'labels the sparse decile for %s consistently in the selector, chart and table',
+  (period, label, decile, value) => {
+    const primary = sparseDeciles();
+    const Routes = createRoutesStub([
+      { path: '/', Component: () => <InequalitiesTab primary={primary} /> },
+    ]);
+    render(<Routes initialEntries={[`/?${new URLSearchParams({ 'ip-108': period })}`]} />);
+    const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Time period' });
+    expect([...select.options].map(({ text }) => text)).toEqual([
+      '2022/23 Q1 - 2022/23 Q4',
+      '2022/23',
+    ]);
+    expect(select.selectedOptions[0]?.text).toBe(label);
+    expect(
+      screen.getByRole('region', {
+        name: `Inequalities: Indicator 108, England, Deprivation decile, ${label}`,
+      }),
+    ).toBeTruthy();
+    const table = screen.getByRole('table');
+    expect(table.querySelector('caption')?.textContent).toBe(
+      `Table of inequalities: Indicator 108, Deprivation decile, England, ${label}`,
+    );
+    const rows = [...table.querySelectorAll('tbody tr')].filter(
+      (row) => row.querySelector('th')?.textContent !== 'England',
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.querySelector('th')?.textContent).toBe(decile);
+    expect(rows[0]?.textContent).toContain(value);
+  },
+);
 
 it('renders the inequalities values on the server without the interactive canvas', () => {
   const primary = selected();
