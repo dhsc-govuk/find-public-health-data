@@ -29,9 +29,9 @@ describe('workflowGraph when one diagram state would stand for contexts that beh
     expect(() => workflowGraph('live')).not.toThrow();
   });
 
-  // The withdrawn and changes-requested states are reached both with no decision and with
-  // `imrg_review`, which they don't read. A submission step that kept the decision would lead
-  // from each to two different submitted states.
+  // The withdrawn state is reached with no decision and with `imrg_review`, and the
+  // changes-requested state with `request_revisions` and `imrg_review`. Neither reads the decision.
+  // A submission step that kept it would lead from each to two different submitted states.
   it.each([
     [
       'submit',
