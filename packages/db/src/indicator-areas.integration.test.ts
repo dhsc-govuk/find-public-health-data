@@ -13,6 +13,9 @@ import { resolvePublishedIndicatorId } from './indicator-repository.ts';
 import { area, areaNeighbour, areaType, observation, publishedViews } from './schema/index.ts';
 import { createTestDb, type TestDb } from './testing.ts';
 
+/** Thrown to roll a transaction back once the test has read what it wrote. */
+class RolledBack extends Error {}
+
 let database: TestDb;
 let db: Database;
 beforeAll(async () => {
@@ -97,48 +100,54 @@ it('does not advertise placeholder series whose values are all null', async () =
 
 it('lists an area whose only value sits outside its headline series', async () => {
   // As when a total is suppressed and a breakdown is not: the area's headline series are empty,
-  // so the series read model alone would leave it out.
-  const [kept] = (await db.execute(sql`
-    SELECT o.id, o.indicator_id AS "indicatorId", o.area_id AS "areaId", a.code
-    FROM published.observation o
-    JOIN area a ON a.id = o.area_id
-    JOIN area_type t ON t.id = a.area_type_id
-    WHERE o.value IS NOT NULL AND a.is_current AND t.display_group IS NOT NULL
-      AND NOT EXISTS (
-        SELECT 1 FROM published.observation_series s
-        WHERE s.indicator_id = o.indicator_id AND s.area_id = o.area_id
-          AND s.dimension_key = o.dimension_key
-      )
-    ORDER BY o.id
-    LIMIT 1
-  `)) as unknown as { id: string; indicatorId: string; areaId: string; code: string }[];
-  if (!kept) throw new Error('No seeded breakdown outside a headline series');
-  await db
-    .update(observation)
-    .set({ value: null })
-    .where(
-      and(
-        eq(observation.indicatorId, kept.indicatorId),
-        eq(observation.areaId, kept.areaId),
-        ne(observation.id, kept.id),
-      ),
-    );
-  await refreshIndicatorReadModels(db, kept.indicatorId);
-  const series = await db
-    .select({ ranking: publishedViews.observationSeries.rankingObservationId })
-    .from(publishedViews.observationSeries)
-    .where(
-      and(
-        eq(publishedViews.observationSeries.indicatorId, kept.indicatorId),
-        eq(publishedViews.observationSeries.areaId, kept.areaId),
-      ),
-    );
-  expect(series.length).toBeGreaterThan(0);
-  expect(series.every(({ ranking }) => ranking === null)).toBe(true);
-  const groups = await listIndicatorAreas(db, publishedViews, kept.indicatorId, {
-    query: kept.code,
-  });
-  expect(groups.flatMap(({ areas }) => areas.map(({ code }) => code))).toEqual([kept.code]);
+  // so the series read model alone would leave it out. The indicator is any seeded one, so the
+  // changes roll back rather than reach the tests after this one.
+  await expect(
+    db.transaction(async (tx) => {
+      const [kept] = (await tx.execute(sql`
+        SELECT o.id, o.indicator_id AS "indicatorId", o.area_id AS "areaId", a.code
+        FROM published.observation o
+        JOIN area a ON a.id = o.area_id
+        JOIN area_type t ON t.id = a.area_type_id
+        WHERE o.value IS NOT NULL AND a.is_current AND t.display_group IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM published.observation_series s
+            WHERE s.indicator_id = o.indicator_id AND s.area_id = o.area_id
+              AND s.dimension_key = o.dimension_key
+          )
+        ORDER BY o.id
+        LIMIT 1
+      `)) as unknown as { id: string; indicatorId: string; areaId: string; code: string }[];
+      if (!kept) throw new Error('No seeded breakdown outside a headline series');
+      await tx
+        .update(observation)
+        .set({ value: null })
+        .where(
+          and(
+            eq(observation.indicatorId, kept.indicatorId),
+            eq(observation.areaId, kept.areaId),
+            ne(observation.id, kept.id),
+          ),
+        );
+      await refreshIndicatorReadModels(tx, kept.indicatorId);
+      const series = await tx
+        .select({ ranking: publishedViews.observationSeries.rankingObservationId })
+        .from(publishedViews.observationSeries)
+        .where(
+          and(
+            eq(publishedViews.observationSeries.indicatorId, kept.indicatorId),
+            eq(publishedViews.observationSeries.areaId, kept.areaId),
+          ),
+        );
+      expect(series.length).toBeGreaterThan(0);
+      expect(series.every(({ ranking }) => ranking === null)).toBe(true);
+      const groups = await listIndicatorAreas(tx, publishedViews, kept.indicatorId, {
+        query: kept.code,
+      });
+      expect(groups.flatMap(({ areas }) => areas.map(({ code }) => code))).toEqual([kept.code]);
+      throw new RolledBack();
+    }),
+  ).rejects.toBeInstanceOf(RolledBack);
 });
 
 it('bounds ungrouped area types independently in all-data exports', async () => {
