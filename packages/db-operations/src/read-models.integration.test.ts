@@ -167,18 +167,38 @@ describe('bridge/registry schema', () => {
     });
     await expect(failed).rejects.toMatchObject({ code: '23P01' });
   });
+});
+
+describe('a whole read-model rebuild', () => {
+  // A whole rebuild over the full seed takes close to a minute on CI, against a 60 s timeout, so
+  // these tests use a copy that keeps three indicators published. Those three hold observations in
+  // four of the seed's five display groups, and one has observations with more than one dimension,
+  // which the parity check's segments need. published.observation leaves out the copy's drafts, so
+  // the migration query sees the same three indicators as the rebuild.
+  let lightDb: TestDb | undefined;
+  let lightSql: postgres.Sql;
+
+  beforeAll(async () => {
+    lightDb = await createLightTestDb(3);
+    lightSql = lightDb.sql;
+  });
+
+  afterAll(async () => {
+    // Unset if the copy failed, so the setup error reports on its own.
+    await lightDb?.drop();
+  });
 
   it('rebuilds populated read models', async () => {
-    await rebuildReadModels(sql);
+    await rebuildReadModels(lightSql);
     for (const table of READ_MODEL_TABLES) {
-      const rows = await sql.unsafe(`SELECT count(*)::int AS count FROM "${table}"`);
+      const rows = await lightSql.unsafe(`SELECT count(*)::int AS count FROM "${table}"`);
       expect(Number(rows[0]?.count), table).toBeGreaterThan(0);
     }
   });
 
   it('produces the same observation ranges as the migration query without start cutoffs', async () => {
-    await sql`UPDATE indicator_version SET published_from = NULL`;
-    await rebuildReadModels(sql);
+    await lightSql`UPDATE indicator_version SET published_from = NULL`;
+    await rebuildReadModels(lightSql);
     const journal = JSON.parse(
       readFileSync(new URL('../drizzle/meta/_journal.json', import.meta.url), 'utf8'),
     ) as { entries: { tag: string }[] };
@@ -193,7 +213,7 @@ describe('bridge/registry schema', () => {
       .find((statement) => /INSERT INTO ["']?observation_range["']?\s/i.test(statement));
     if (!insert) throw new Error('No observation-range migration insert found');
 
-    await sql.begin(async (tx) => {
+    await lightSql.begin(async (tx) => {
       await tx`CREATE TEMP TABLE migration_observation_range (LIKE observation_range INCLUDING ALL) ON COMMIT DROP`;
       await tx.unsafe(
         insert.replace(
@@ -201,6 +221,13 @@ describe('bridge/registry schema', () => {
           'INSERT INTO migration_observation_range',
         ),
       );
+      const [migrated] = await tx`SELECT count(*)::int AS count FROM migration_observation_range`;
+      expect(migrated?.count).toBeGreaterThan(0);
+      // A segment of two or more dimension values, so the check covers how they are joined.
+      const [joined] = await tx`
+        SELECT count(*)::int AS count FROM migration_observation_range WHERE segment LIKE '%|%'
+      `;
+      expect(joined?.count).toBeGreaterThan(0);
       const differences = await tx`
         (SELECT * FROM observation_range EXCEPT ALL SELECT * FROM migration_observation_range)
         UNION ALL
@@ -212,9 +239,8 @@ describe('bridge/registry schema', () => {
 });
 
 describe('the read-model rebuild', () => {
-  // Its own database, since the draft's rows would reach the migration query's parity check. Each
-  // test here runs a whole rebuild, so the copy keeps only two indicators published, the most the
-  // tests need.
+  // Its own database, since these tests add a draft and stop a rebuild part way. Each test here runs
+  // a whole rebuild, so the copy keeps only two indicators published, the most the tests need.
   let draftDb: TestDb;
   let draftSql: postgres.Sql;
 
