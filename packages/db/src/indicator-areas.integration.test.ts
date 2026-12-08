@@ -1,5 +1,6 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { refreshIndicatorReadModels } from '../../internal-read-models/src/read-models.ts';
 import {
   listAreaNeighbours,
   listAreaParents,
@@ -41,6 +42,7 @@ it('omits catalogue areas that have no published observations for this indicator
   await db
     .delete(observation)
     .where(and(eq(observation.indicatorId, id), eq(observation.areaId, record.id)));
+  await refreshIndicatorReadModels(db, id);
   expect(await listAreasByGroup(db, publishedViews, 'Local authorities')).toContainEqual(target);
   const available = await listIndicatorAreas(db, publishedViews, id, {
     displayGroup: 'Local authorities',
@@ -76,6 +78,7 @@ it('does not advertise placeholder series whose values are all null', async () =
     .update(observation)
     .set({ value: null })
     .where(and(eq(observation.indicatorId, id), eq(observation.areaId, record.id)));
+  await refreshIndicatorReadModels(db, id);
   expect(await listIndicatorAreas(db, publishedViews, id, { query: target.code })).toEqual([]);
   expect(
     await listIndicatorAreas(db, publishedViews, id, {
@@ -90,6 +93,52 @@ it('does not advertise placeholder series whose values are all null', async () =
       .where(and(eq(observation.indicatorId, id), eq(observation.areaId, record.id)))
       .limit(1),
   ).toHaveLength(1);
+});
+
+it('lists an area whose only value sits outside its headline series', async () => {
+  // As when a total is suppressed and a breakdown is not: the area's headline series are empty,
+  // so the series read model alone would leave it out.
+  const [kept] = (await db.execute(sql`
+    SELECT o.id, o.indicator_id AS "indicatorId", o.area_id AS "areaId", a.code
+    FROM published.observation o
+    JOIN area a ON a.id = o.area_id
+    JOIN area_type t ON t.id = a.area_type_id
+    WHERE o.value IS NOT NULL AND a.is_current AND t.display_group IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM published.observation_series s
+        WHERE s.indicator_id = o.indicator_id AND s.area_id = o.area_id
+          AND s.dimension_key = o.dimension_key
+      )
+    ORDER BY o.id
+    LIMIT 1
+  `)) as unknown as { id: string; indicatorId: string; areaId: string; code: string }[];
+  if (!kept) throw new Error('No seeded breakdown outside a headline series');
+  await db
+    .update(observation)
+    .set({ value: null })
+    .where(
+      and(
+        eq(observation.indicatorId, kept.indicatorId),
+        eq(observation.areaId, kept.areaId),
+        ne(observation.id, kept.id),
+      ),
+    );
+  await refreshIndicatorReadModels(db, kept.indicatorId);
+  const series = await db
+    .select({ ranking: publishedViews.observationSeries.rankingObservationId })
+    .from(publishedViews.observationSeries)
+    .where(
+      and(
+        eq(publishedViews.observationSeries.indicatorId, kept.indicatorId),
+        eq(publishedViews.observationSeries.areaId, kept.areaId),
+      ),
+    );
+  expect(series.length).toBeGreaterThan(0);
+  expect(series.every(({ ranking }) => ranking === null)).toBe(true);
+  const groups = await listIndicatorAreas(db, publishedViews, kept.indicatorId, {
+    query: kept.code,
+  });
+  expect(groups.flatMap(({ areas }) => areas.map(({ code }) => code))).toEqual([kept.code]);
 });
 
 it('bounds ungrouped area types independently in all-data exports', async () => {
