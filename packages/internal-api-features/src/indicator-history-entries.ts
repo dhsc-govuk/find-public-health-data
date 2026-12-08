@@ -10,6 +10,7 @@ import type {
   IndicatorHistoryRow,
 } from './indicator-history-repository.ts';
 import { changesTask } from './indicator-task-audit-fields.ts';
+import { storedUpdateChanges } from './indicator-update-changes.ts';
 
 type HistoryRecords = Pick<
   IndicatorHistoryRow,
@@ -155,7 +156,12 @@ function submittedEntry({
   const at = iso(submittedAt);
   return updateChanges === null
     ? { kind: 'submitted', at, by: submittedBy }
-    : { kind: 'update_submitted', at, by: submittedBy, changes: updateChanges };
+    : {
+        kind: 'update_submitted',
+        at,
+        by: submittedBy,
+        changes: storedUpdateChanges(updateChanges),
+      };
 }
 
 /**

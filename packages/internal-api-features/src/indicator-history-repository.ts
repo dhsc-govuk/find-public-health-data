@@ -5,7 +5,6 @@ import type { ReviewResponseKind } from '@fphd/utils/review-response-kind';
 import type { UpdateDecision } from '@fphd/utils/update-decision';
 import { eq, sql } from 'drizzle-orm';
 
-import type { UpdateChange } from './indicator-history-contract.ts';
 import { draftJoin, draftVersion } from './indicator-repository-sql.ts';
 
 const { indicator } = schema;
@@ -40,8 +39,11 @@ export interface HistorySubmissionRecord {
   endedAt: string | null;
   endedBy: string | null;
   revisionResponse: string | null;
-  /** What an update changed, kept when it was submitted; null for a new indicator's submission. */
-  updateChanges: UpdateChange[] | null;
+  /**
+   * What an update changed, kept when it was submitted, or null for a new indicator's submission.
+   * The changes are the stored JSON, unchecked. `storedUpdateChanges` parses them.
+   */
+  updateChanges: unknown[] | null;
   /** The core team's decision on an update, who made it and when; all null until it is made. */
   updateDecision: UpdateDecision | null;
   updateDecidedBy: string | null;

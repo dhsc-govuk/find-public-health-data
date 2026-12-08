@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { completeTaskListDraft, ons } from './indicator-task-list.testing.ts';
 import type { IndicatorTaskAnswers } from './indicator-task-list.ts';
-import { referencedIds, updateChanges } from './indicator-update-changes.ts';
+import { KNOWN_UPDATE_CHANGES, STALE_UPDATE_CHANGES } from './indicator-update-changes.testing.ts';
+import { referencedIds, storedUpdateChanges, updateChanges } from './indicator-update-changes.ts';
 
 const published: IndicatorTaskAnswers = { ...completeTaskListDraft, updateSummary: null };
 const names = new Map([
@@ -257,6 +258,40 @@ describe('updateChanges', () => {
       { kind: 'value', field: 'updateSummary', value: 'Revised.' },
       { kind: 'value', field: 'updateSummaryForReviewers', value: 'Checked with the data owner.' },
     ]);
+  });
+});
+
+describe('storedUpdateChanges', () => {
+  it('keeps the changes whose tasks and fields the update journey still asks', () => {
+    expect(storedUpdateChanges(KNOWN_UPDATE_CHANGES)).toEqual(KNOWN_UPDATE_CHANGES);
+  });
+
+  it('leaves out a change to a removed task, to a renamed field, or not a change at all', () => {
+    expect(storedUpdateChanges([...STALE_UPDATE_CHANGES, ...KNOWN_UPDATE_CHANGES])).toEqual(
+      KNOWN_UPDATE_CHANGES,
+    );
+  });
+
+  it("keeps a task's known fields when another of its fields was renamed", () => {
+    const publishedFrom = { kind: 'value', field: 'publishedFrom', value: '2020-01-01' };
+
+    expect(
+      storedUpdateChanges([
+        {
+          task: 'period-type',
+          parts: [{ kind: 'value', field: 'periodType', value: 'Calendar year' }, publishedFrom],
+        },
+      ]),
+    ).toEqual([{ task: 'period-type', parts: [publishedFrom] }]);
+  });
+
+  it('keeps the data values a data table replaced, and the name', () => {
+    const changes = [
+      { task: 'name', parts: [{ kind: 'text', field: 'name', before: 'Old', after: 'New' }] },
+      { task: 'data-table', parts: [{ kind: 'data_values_replaced', count: 120 }] },
+    ];
+
+    expect(storedUpdateChanges(changes)).toEqual(changes);
   });
 });
 
