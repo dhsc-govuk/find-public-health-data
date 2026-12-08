@@ -1,25 +1,21 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
-import { z } from '@fphd/config';
-
 import {
   assertOneCurrentArea,
   currentAreaIds,
   encodeQuotedCsv,
-  type FetchJson,
   type GeographyFileEntry,
+  type PholioQuery,
   writeGeographyFile,
 } from './geography-files.ts';
 import { DERIVED_ID_TIMESTAMP_MS, uuid7 } from './uuid7.ts';
 
-/** Upper tier local authorities. */
-const AREA_TYPE = 502;
 /** The 2024 NHS England peer groups (https://github.com/NHSDigital/ASC_LA_Peer_Groups). */
 const NEIGHBOUR_TYPE = 15;
 const NEIGHBOURS_PER_AREA = 15;
 const SCHEME = 'NHS England peer groups (2024)';
-const SOURCE = `Fingertips API, neighbour type ${NEIGHBOUR_TYPE}: NHS England peer groups (2024), upper tier local authorities (area type ${AREA_TYPE})`;
+const SOURCE = `L_AreaCodeNeighbourMapping, neighbour type ${NEIGHBOUR_TYPE}: NHS England peer groups (2024), upper tier local authorities`;
 
 /**
  * The UUID tag of the neighbour ids: the highest 12-bit tag, because `prepare-baseline` numbers its
@@ -29,14 +25,11 @@ const SOURCE = `Fingertips API, neighbour type ${NEIGHBOUR_TYPE}: NHS England pe
  */
 export const AREA_NEIGHBOUR_TAG = 4095;
 
-const areasSchema = z.array(z.object({ Code: z.string() }));
-// Only the peer group's neighbours are read, so other neighbour types may take any shape.
-const neighbourGroupsSchema = z.object({
-  NeighbourAreaDet: z.array(z.looseObject({ NeighbourTypeId: z.number() })),
-});
-const peerGroupSchema = z.object({
-  NeighbourAreas: z.array(z.object({ AreaCode: z.string(), Position: z.number() })),
-});
+interface NeighbourMapping {
+  AreaCode: string;
+  NeighbourAreaCode: string;
+  Position: number;
+}
 
 export interface AreaNeighbour {
   code: string;
@@ -55,53 +48,44 @@ export function areaNeighbourId(code: string, position: number): string {
 }
 
 /**
- * Each upper tier council's ranked peer group, in code and then position order. Fingertips serves
- * the rankings Pholio holds in L_AreaCodeNeighbourMapping, and only the ranking, so that is all a
- * row carries. A council without exactly one peer group of 15 distinct ranked neighbours stops
- * the export rather than writing part of it.
+ * Each council's ranked peer group from `L_AreaCodeNeighbourMapping`, in code and then position
+ * order. Pholio holds a peer group only for the councils the NHS England model ranks, so City of
+ * London and the Isles of Scilly have none. A peer group that isn't 15 distinct neighbours ranked
+ * 1 to 15 stops the export rather than writing part of it.
  */
-export async function neighbourRows(fetchJson: FetchJson): Promise<AreaNeighbour[]> {
-  const areas = areasSchema.parse(await fetchJson(`areas/by_area_type?area_type_id=${AREA_TYPE}`));
-  const codes = areas.map(({ Code }) => Code).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  const repeated = [...new Set(codes.filter((code, index) => codes[index - 1] === code))];
-  if (repeated.length > 0) {
-    throw new Error(`Fingertips lists these councils more than once: ${repeated.join(', ')}`);
+export async function neighbourRows(query: PholioQuery): Promise<AreaNeighbour[]> {
+  const mappings = await query<NeighbourMapping>(
+    `SELECT AreaCode, NeighbourAreaCode, Position FROM dbo.L_AreaCodeNeighbourMapping WHERE NeighbourTypeId = ${NEIGHBOUR_TYPE}`,
+  );
+  const groups = new Map<string, NeighbourMapping[]>();
+  for (const mapping of mappings) {
+    groups.set(mapping.AreaCode, [...(groups.get(mapping.AreaCode) ?? []), mapping]);
   }
   const rows: AreaNeighbour[] = [];
-  for (const code of codes) {
-    const detail = neighbourGroupsSchema.parse(
-      await fetchJson(`areas/nearest_neighbours?area_type_id=${AREA_TYPE}&area_code=${code}`),
-    );
-    const groups = detail.NeighbourAreaDet.filter(
-      (group) => group.NeighbourTypeId === NEIGHBOUR_TYPE,
-    );
-    const [group] = groups;
-    if (groups.length !== 1 || !group) {
-      throw new Error(`Expected one neighbour-type-${NEIGHBOUR_TYPE} group for ${code}`);
-    }
-    const neighbours = [...peerGroupSchema.parse(group).NeighbourAreas].sort(
-      (a, b) => a.Position - b.Position,
-    );
+  for (const code of [...groups.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const neighbours = [...(groups.get(code) ?? [])].sort((a, b) => a.Position - b.Position);
     const ranked = neighbours.every(({ Position }, index) => Position === index + 1);
     if (
       neighbours.length !== NEIGHBOURS_PER_AREA ||
       !ranked ||
-      new Set(neighbours.map(({ AreaCode }) => AreaCode)).size !== NEIGHBOURS_PER_AREA
+      new Set(neighbours.map(({ NeighbourAreaCode }) => NeighbourAreaCode)).size !==
+        NEIGHBOURS_PER_AREA
     ) {
       throw new Error(`Expected ${NEIGHBOURS_PER_AREA} ranked neighbours for ${code}`);
     }
-    if (neighbours.some(({ AreaCode }) => AreaCode === code)) {
+    if (neighbours.some(({ NeighbourAreaCode }) => NeighbourAreaCode === code)) {
       throw new Error(`Council cannot be its own neighbour: ${code}`);
     }
     rows.push(
-      ...neighbours.map(({ AreaCode, Position }) => ({
+      ...neighbours.map(({ NeighbourAreaCode, Position }) => ({
         code,
-        neighbourCode: AreaCode,
+        neighbourCode: NeighbourAreaCode,
         position: Position,
       })),
     );
   }
-  if (rows.length === 0) throw new Error('No upper tier local authorities returned');
+  if (rows.length === 0)
+    throw new Error(`No neighbour type ${NEIGHBOUR_TYPE} peer groups in Pholio`);
   return rows;
 }
 
@@ -127,18 +111,25 @@ export function areaNeighbourCsv(
 }
 
 /**
- * Rebuilds `area_neighbour.csv.gz` from the Fingertips API and records it in the geography
- * manifest. Rows reference the current area of each code in `area.csv.gz`, so run it again after
- * that file changes.
+ * Rebuilds `area_neighbour.csv.gz` from Pholio and records it in the geography manifest. Rows
+ * reference the current area of each code in `area.csv.gz`, so run it again after that file
+ * changes.
  */
 export async function exportAreaNeighbours(
   dataDirectory: string,
-  fetchJson: FetchJson,
+  query: PholioQuery,
+  source: string,
 ): Promise<GeographyFileEntry & { written: boolean; areas: number }> {
   const geography = join(dataDirectory, 'geography');
   const areaIds = await currentAreaIds(geography);
-  const rows = await neighbourRows(fetchJson);
+  const rows = await neighbourRows(query);
   const csv = areaNeighbourCsv(rows, areaIds);
-  const entry = await writeGeographyFile(geography, 'area_neighbour', SOURCE, csv, rows.length);
+  const entry = await writeGeographyFile(
+    geography,
+    'area_neighbour',
+    `${source}, ${SOURCE}`,
+    csv,
+    rows.length,
+  );
   return { ...entry, areas: new Set(rows.map(({ code }) => code)).size };
 }

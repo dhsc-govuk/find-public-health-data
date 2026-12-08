@@ -205,8 +205,9 @@ catalog.
 ## Refresh peer groups and deprivation categories
 
 `export-area-neighbours` and `export-area-categories` rebuild `area_neighbour.csv.gz` and
-`area_category.csv.gz` in `packages/db-operations/data/geography/` from the public Fingertips API,
-and update the geography manifest. They read no Pholio data. See the
+`area_category.csv.gz` in `packages/db-operations/data/geography/` from Pholio's
+`L_AreaCodeNeighbourMapping` and `L_CategorisedAreas`, and update the geography manifest. Like
+`export-core-reference-data`, they read a restored backup and name it in the manifest. See the
 [db-operations README](../../packages/db-operations/README.md#upload-reference-data) for when to run
 them.
 
@@ -457,7 +458,7 @@ Run `pnpm vitest run --project @fphd/data-migration` and
 - `export-dev-snapshot.ts` produces a `verifyPublishedSnapshot`-compatible archive from Pholio for
   developer imports (see below).
 - `area-neighbours.ts` and `area-categories.ts` build the geography peer groups and deprivation
-  categories from the Fingertips API.
+  categories from Pholio.
 - `taxonomy.ts` translates explicit workbook placements and tags without profile or name heuristics.
   `legacy-seed.ts` and `prototype-seed.ts` retain the historical maintenance workflows; production
   package construction does not call them. After either writes seed CSVs, run

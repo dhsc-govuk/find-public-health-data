@@ -161,19 +161,24 @@ code and dimension value id. The import resolves each code to exactly one curren
 existing area ids and replaces obsolete memberships. These catalogs are imported separately from
 seed and live-data packages.
 
-Both files are built from the public Fingertips API by commands in the migration tool. Run them from
-the repository root after `area.csv.gz` changes, or to pick up new peer groups or deciles:
+Both files are built from a restored Pholio backup by commands in the migration tool, from
+`L_AreaCodeNeighbourMapping` (neighbour type 15) and `L_CategorisedAreas` (category types 170, 160,
+173 and 163, within England). Run them from the repository root after `area.csv.gz` changes, or to
+pick up new peer groups or deciles from a newer backup:
 
 ```sh
-pnpm --filter @fphd/data-migration data-migration export-area-neighbours
-pnpm --filter @fphd/data-migration data-migration export-area-categories
+export PHOLIO_CONNECTION_STRING='Server=…;Database=pholio_live_b;…'
+pnpm --filter @fphd/data-migration data-migration export-area-neighbours \
+  --expected-database pholio_live_b --backup-sha256 <backup sha256>
+pnpm --filter @fphd/data-migration data-migration export-area-categories \
+  --expected-database pholio_live_b --backup-sha256 <backup sha256>
 ```
 
 Each writes its file into `data/geography/` and updates that file's row count, size and digest in
 the manifest. Neighbour ids are derived from the council's code, the scheme and the position, so an
-unchanged ranking keeps its ids. The categories command caches the API's responses in this
-worktree's `node_modules/.cache/area-categories`; clear it first to fetch new ones. A refresh that
-finds the same rows leaves the file and the manifest as they are.
+unchanged ranking keeps its ids. Pholio holds peer groups only for the councils the NHS England
+model ranks, so City of London and the Isles of Scilly have none. The manifest names the database
+and backup digest each file came from. A refresh that finds the same rows leaves the file as it is.
 
 Areas match on code and area type. Relationships match on their parent and child areas. Existing ids
 are retained when those keys match. Multiple matching area or relationship versions stop the import

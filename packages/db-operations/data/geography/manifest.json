@@ -19,14 +19,14 @@
     },
     "area_neighbour": {
       "file": "area_neighbour.csv.gz",
-      "source": "Fingertips API, neighbour type 15: NHS England peer groups (2024), upper tier local authorities (area type 502)",
+      "source": "Pholio pholio_live_b, backup sha256 8b07d5c6e7fe382377dc2978f71045f69a1ccab1f117e34d58e896cc92d9ff8f, L_AreaCodeNeighbourMapping, neighbour type 15: NHS England peer groups (2024), upper tier local authorities",
       "rows": 2265,
       "bytes": 40279,
       "sha256": "af79d621c0afbcc7749bf05bbbbb0daa366bc2c2b0e5a2c28ac4ae0d20c9c5db"
     },
     "area_category": {
       "file": "area_category.csv.gz",
-      "source": "Fingertips API, profile 19, area categories 170, 160, 173, 163: IMD2025 and IMD2019 deciles, upper and lower tier local authorities (April 2023 geography)",
+      "source": "Pholio pholio_live_b, backup sha256 8b07d5c6e7fe382377dc2978f71045f69a1ccab1f117e34d58e896cc92d9ff8f, L_CategorisedAreas, category types 170, 160, 173, 163: IMD2025 and IMD2019 deciles, upper and lower tier local authorities (April 2023 geography)",
       "rows": 898,
       "bytes": 3015,
       "sha256": "31ca3cac2acb76d382606c6dfa5cd465c7af2cc1eafa21dc316c9fc582e9f5d5"

@@ -13,7 +13,7 @@ import {
   neighbourRows,
 } from './area-neighbours.ts';
 import { readGzipCsv } from './csv.ts';
-import { DEFAULT_DATA_DIRECTORY, type FetchJson } from './geography-files.ts';
+import { DEFAULT_DATA_DIRECTORY, type PholioQuery } from './geography-files.ts';
 import { TABLE_TAGS } from './tables.ts';
 
 const GEOGRAPHY = join(DEFAULT_DATA_DIRECTORY, 'geography');
@@ -23,24 +23,26 @@ afterEach(async () => {
   await Promise.all(directories.splice(0).map((d) => rm(d, { recursive: true, force: true })));
 });
 
-/** Answers each path from the map, failing on a path the test didn't expect. */
-function respond(responses: Record<string, unknown>): FetchJson {
-  return async (path) => {
-    if (!(path in responses)) throw new Error(`Unexpected request: ${path}`);
-    return responses[path];
-  };
+interface NeighbourMapping {
+  AreaCode: string;
+  NeighbourAreaCode: string;
+  Position: number;
 }
 
-function council(code: string, groups: unknown[]): Record<string, unknown> {
-  return {
-    'areas/by_area_type?area_type_id=502': [{ Code: code }],
-    [`areas/nearest_neighbours?area_type_id=502&area_code=${code}`]: { NeighbourAreaDet: groups },
+/** Answers every query with the rows given and keeps the SQL it was asked. */
+function pholio(rows: readonly NeighbourMapping[]): PholioQuery & { queries: string[] } {
+  const queries: string[] = [];
+  const query = async <T extends object>(sql: string) => {
+    queries.push(sql);
+    return rows as unknown as T[];
   };
+  return Object.assign(query, { queries });
 }
 
-function ranked(count: number, start = 2): { AreaCode: string; Position: number }[] {
+function ranked(code: string, count: number, start = 2): NeighbourMapping[] {
   return Array.from({ length: count }, (_, index) => ({
-    AreaCode: `E060000${String(index + start).padStart(2, '0')}`,
+    AreaCode: code,
+    NeighbourAreaCode: `E060000${String(index + start).padStart(2, '0')}`,
     Position: index + 1,
   }));
 }
@@ -85,83 +87,57 @@ describe('areaNeighbourId', () => {
 });
 
 describe('neighbourRows', () => {
-  it('stops with the council code when its peer group is missing', async () => {
-    await expect(neighbourRows(respond(council('E06000001', [])))).rejects.toThrow(
-      'neighbour-type-15 group for E06000001',
+  it('reads neighbour type 15 and returns each peer group in code and position order', async () => {
+    const first = ranked('E06000001', 15, 20);
+    const second = ranked('E06000002', 15, 40);
+    const query = pholio([...second, ...first].reverse());
+
+    expect(await neighbourRows(query)).toEqual(
+      [...first, ...second].map(({ AreaCode, NeighbourAreaCode, Position }) => ({
+        code: AreaCode,
+        neighbourCode: NeighbourAreaCode,
+        position: Position,
+      })),
     );
+    expect(query.queries).toEqual([expect.stringContaining('WHERE NeighbourTypeId = 15')]);
   });
 
   it('stops on an incomplete ranking instead of writing part of the export', async () => {
-    const group = { NeighbourTypeId: 15, NeighbourAreas: ranked(1) };
-
-    await expect(neighbourRows(respond(council('E06000001', [group])))).rejects.toThrow(
+    await expect(neighbourRows(pholio(ranked('E06000001', 1)))).rejects.toThrow(
       '15 ranked neighbours for E06000001',
     );
   });
 
   it('stops on a gap in the ranking', async () => {
-    const neighbours = ranked(15).map((neighbour) =>
+    const neighbours = ranked('E06000001', 15).map((neighbour) =>
       neighbour.Position === 15 ? { ...neighbour, Position: 16 } : neighbour,
     );
-    const group = { NeighbourTypeId: 15, NeighbourAreas: neighbours };
 
-    await expect(neighbourRows(respond(council('E06000001', [group])))).rejects.toThrow(
+    await expect(neighbourRows(pholio(neighbours))).rejects.toThrow(
       '15 ranked neighbours for E06000001',
     );
   });
 
-  it('keeps only neighbour type 15, in position order', async () => {
-    const neighbours = ranked(15);
-    const groups = [
-      { NeighbourTypeId: 99, NeighbourAreas: [] },
-      { NeighbourTypeId: 15, NeighbourAreas: [...neighbours].reverse() },
-    ];
+  it('stops on a neighbour listed twice', async () => {
+    const neighbours = ranked('E06000001', 15).map((neighbour) =>
+      neighbour.Position === 15 ? { ...neighbour, NeighbourAreaCode: 'E06000002' } : neighbour,
+    );
 
-    expect(await neighbourRows(respond(council('E06000001', groups)))).toEqual(
-      neighbours.map(({ AreaCode, Position }) => ({
-        code: 'E06000001',
-        neighbourCode: AreaCode,
-        position: Position,
-      })),
+    await expect(neighbourRows(pholio(neighbours))).rejects.toThrow(
+      '15 ranked neighbours for E06000001',
     );
   });
 
-  it('ignores another neighbour type whatever its neighbours look like', async () => {
-    const neighbours = ranked(15);
-    const groups = [
-      { NeighbourTypeId: 1, NeighbourAreas: null },
-      { NeighbourTypeId: 15, NeighbourAreas: neighbours },
-    ];
-
-    expect(await neighbourRows(respond(council('E06000001', groups)))).toHaveLength(15);
-  });
-
   it('stops when a council is its own neighbour', async () => {
-    const group = { NeighbourTypeId: 15, NeighbourAreas: ranked(15, 1) };
-
-    await expect(neighbourRows(respond(council('E06000001', [group])))).rejects.toThrow(
+    await expect(neighbourRows(pholio(ranked('E06000001', 15, 1)))).rejects.toThrow(
       /own neighbour.*E06000001/,
     );
   });
 
-  it('stops when Fingertips lists a council more than once', async () => {
-    const responses = {
-      'areas/by_area_type?area_type_id=502': [
-        { Code: 'E06000001' },
-        { Code: 'E06000002' },
-        { Code: 'E06000001' },
-      ],
-    };
-
-    await expect(neighbourRows(respond(responses))).rejects.toThrow(
-      'Fingertips lists these councils more than once: E06000001',
+  it('stops when Pholio holds no peer groups', async () => {
+    await expect(neighbourRows(pholio([]))).rejects.toThrow(
+      'No neighbour type 15 peer groups in Pholio',
     );
-  });
-
-  it('stops when Fingertips returns no councils', async () => {
-    await expect(
-      neighbourRows(respond({ 'areas/by_area_type?area_type_id=502': [] })),
-    ).rejects.toThrow('No upper tier local authorities returned');
   });
 });
 
@@ -185,31 +161,27 @@ describe('areaNeighbourCsv', () => {
 });
 
 describe('exportAreaNeighbours', () => {
-  /** The Fingertips answers that hold the committed rankings, councils and neighbours shuffled. */
-  async function committedResponses(): Promise<Record<string, unknown>> {
+  /** The Pholio rows that hold the committed rankings, in reverse file order. */
+  async function committedMappings(): Promise<NeighbourMapping[]> {
     const codes = new Map(
       (await readRows(join(GEOGRAPHY, 'area.csv.gz')))
         .filter(({ is_current }) => is_current === 't')
         .map(({ id, code }) => [id, code]),
     );
-    const groups = new Map<string, { AreaCode: string; Position: number }[]>();
-    for (const row of await readRows(join(GEOGRAPHY, 'area_neighbour.csv.gz'))) {
-      const code = codes.get(row.area_id ?? '') ?? '';
-      groups.set(code, [
-        { AreaCode: codes.get(row.neighbour_area_id ?? '') ?? '', Position: Number(row.position) },
-        ...(groups.get(code) ?? []),
-      ]);
-    }
-    return Object.fromEntries([
-      [
-        'areas/by_area_type?area_type_id=502',
-        [...groups.keys()].reverse().map((code) => ({ Code: code })),
-      ],
-      ...[...groups].map(([code, neighbours]) => [
-        `areas/nearest_neighbours?area_type_id=502&area_code=${code}`,
-        { NeighbourAreaDet: [{ NeighbourTypeId: 15, NeighbourAreas: neighbours }] },
-      ]),
-    ]);
+    return (await readRows(join(GEOGRAPHY, 'area_neighbour.csv.gz')))
+      .map((row) => ({
+        AreaCode: codes.get(row.area_id ?? '') ?? '',
+        NeighbourAreaCode: codes.get(row.neighbour_area_id ?? '') ?? '',
+        Position: Number(row.position),
+      }))
+      .reverse();
+  }
+
+  /** The backup part of the committed manifest's source, which the command is given. */
+  async function committedSource(): Promise<string> {
+    const manifest = JSON.parse(await readFile(join(GEOGRAPHY, 'manifest.json'), 'utf8'));
+    const source: string = manifest.files.area_neighbour.source;
+    return source.slice(0, source.indexOf(', L_AreaCodeNeighbourMapping'));
   }
 
   /** A data directory holding copies of the named committed geography files. */
@@ -230,7 +202,11 @@ describe('exportAreaNeighbours', () => {
       'manifest.json',
     ]);
 
-    const entry = await exportAreaNeighbours(dataDirectory, respond(await committedResponses()));
+    const entry = await exportAreaNeighbours(
+      dataDirectory,
+      pholio(await committedMappings()),
+      await committedSource(),
+    );
 
     for (const file of ['area_neighbour.csv.gz', 'manifest.json']) {
       expect(await readFile(join(dataDirectory, 'geography', file))).toEqual(
@@ -243,9 +219,10 @@ describe('exportAreaNeighbours', () => {
   it('writes the committed rows from the same rankings and records them in the manifest', async () => {
     const dataDirectory = await geographyCopy(['area.csv.gz', 'manifest.json']);
     const geography = join(dataDirectory, 'geography');
-    const fetchJson = respond(await committedResponses());
+    const query = pholio(await committedMappings());
+    const source = await committedSource();
 
-    const entry = await exportAreaNeighbours(dataDirectory, fetchJson);
+    const entry = await exportAreaNeighbours(dataDirectory, query, source);
     const written = await readFile(join(geography, 'area_neighbour.csv.gz'));
     const committed = await readFile(join(GEOGRAPHY, 'area_neighbour.csv.gz'));
     const before = JSON.parse(await readFile(join(GEOGRAPHY, 'manifest.json'), 'utf8'));
@@ -268,7 +245,9 @@ describe('exportAreaNeighbours', () => {
       area_neighbour: undefined,
     });
 
-    expect(await exportAreaNeighbours(dataDirectory, fetchJson)).toMatchObject({ written: false });
+    expect(await exportAreaNeighbours(dataDirectory, query, source)).toMatchObject({
+      written: false,
+    });
     expect(await readFile(join(geography, 'area_neighbour.csv.gz'))).toEqual(written);
     expect(await readFile(join(geography, 'manifest.json'))).toEqual(manifest);
   });

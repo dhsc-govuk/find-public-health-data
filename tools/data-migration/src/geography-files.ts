@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -7,29 +6,40 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { sha256 } from '@fphd/db-operations';
 
 import { readGzipCsv } from './csv.ts';
+import { connectToPholio, queryPholio } from './pholio/source.ts';
 
 /** The core data directory of `@fphd/db-operations`, which holds the geography catalog. */
 export const DEFAULT_DATA_DIRECTORY = fileURLToPath(
   new URL('../../../packages/db-operations/data/', import.meta.url),
 );
 
-/** The worktree's cache of Fingertips API responses, which a refresh reads before the network. */
-export const DEFAULT_CACHE_DIRECTORY = fileURLToPath(
-  new URL('../../../node_modules/.cache/', import.meta.url),
-);
+/** Runs one Pholio query and returns its rows. */
+export type PholioQuery = <T extends object>(query: string) => Promise<T[]>;
 
-const FINGERTIPS_API = 'https://fingertips.phe.org.uk/api';
-
-/** Reads one Fingertips API path, such as `areas/by_area_type?area_type_id=502`, as JSON. */
-export type FetchJson = (path: string) => Promise<unknown>;
-
-export const fetchFingertipsJson: FetchJson = async (path) => {
-  const response = await fetch(`${FINGERTIPS_API}/${path}`, {
-    signal: AbortSignal.timeout(60_000),
-  });
-  if (!response.ok) throw new Error(`Fingertips API answered ${response.status} for ${path}`);
-  return response.json();
-};
+/**
+ * Connects to the restored Pholio backup, checks it is the database named, and runs the read.
+ * The digest names the backup in each file's manifest source, as `export-core-reference-data`
+ * records it.
+ */
+export async function readPholio<T>(
+  options: { connectionString: string; expectedDatabase: string; backupSha256: string },
+  read: (query: PholioQuery, source: string) => Promise<T>,
+): Promise<T> {
+  if (!/^[a-f0-9]{64}$/.test(options.backupSha256))
+    throw new Error('Expected a lowercase SHA-256 digest for --backup-sha256');
+  const pool = await connectToPholio(options.connectionString);
+  try {
+    const [identity] = await queryPholio<{ name: string }>(pool, 'SELECT DB_NAME() AS name');
+    if (identity?.name !== options.expectedDatabase)
+      throw new Error(`Connected to ${identity?.name}; expected ${options.expectedDatabase}`);
+    return await read(
+      (query) => queryPholio(pool, query),
+      `Pholio ${options.expectedDatabase}, backup sha256 ${options.backupSha256}`,
+    );
+  } finally {
+    await pool.close();
+  }
+}
 
 /**
  * Writes the file through a temporary file beside it and renames it into place, so an interrupted
@@ -38,25 +48,6 @@ export const fetchFingertipsJson: FetchJson = async (path) => {
 async function replaceFile(path: string, data: string | Uint8Array): Promise<void> {
   await writeFile(`${path}.tmp`, data);
   await rename(`${path}.tmp`, path);
-}
-
-/**
- * Answers each path from a JSON file in the cache directory, named by the path's SHA-256, and
- * fetches and stores only the paths it has no file for.
- */
-export function cachedFetchJson(directory: string, fetchJson: FetchJson): FetchJson {
-  return async (path) => {
-    const file = join(directory, `${createHash('sha256').update(path).digest('hex')}.json`);
-    try {
-      return JSON.parse(await readFile(file, 'utf8'));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    }
-    const data = await fetchJson(path);
-    await mkdir(directory, { recursive: true });
-    await replaceFile(file, JSON.stringify(data));
-    return data;
-  };
 }
 
 /** Every value quoted and each row ended by a newline, as the committed geography files are. */

@@ -1,10 +1,9 @@
-import { createHash } from 'node:crypto';
-import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { sha256 } from '@fphd/db-operations';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   areaCategoryCsv,
@@ -14,7 +13,7 @@ import {
   exportAreaCategories,
 } from './area-categories.ts';
 import { readGzipCsv } from './csv.ts';
-import { cachedFetchJson, DEFAULT_DATA_DIRECTORY, type FetchJson } from './geography-files.ts';
+import { DEFAULT_DATA_DIRECTORY, type PholioQuery } from './geography-files.ts';
 
 const GEOGRAPHY = join(DEFAULT_DATA_DIRECTORY, 'geography');
 const directories: string[] = [];
@@ -35,32 +34,53 @@ async function catalogs(): Promise<{ types: DimensionTypes; values: DimensionVal
   return { types: await read('dimension-types.json'), values: await read('dimension-values.json') };
 }
 
-/** Answers the four category requests in order, as Fingertips is asked for them. */
-function answers(...responses: unknown[]): FetchJson {
-  const remaining = [...responses];
-  return async () => remaining.shift();
+interface CategorisedArea {
+  AreaCode: string;
+  ChildAreaTypeID: number;
+  CategoryTypeID: number;
+  CategoryID: number;
 }
 
-const CATEGORY_PATHS = {
-  'County & UA deprivation deciles in England (IMD2025, 4/23 geography)':
-    'area_categories?profile_id=19&child_area_type_id=502&category_type_id=170',
-  'County & UA deprivation deciles in England (IMD2019, 4/23 geography)':
-    'area_categories?profile_id=19&child_area_type_id=502&category_type_id=160',
-  'District & UA deprivation deciles in England (IMD2025, 4/23 geography)':
-    'area_categories?profile_id=19&child_area_type_id=501&category_type_id=173',
-  'District & UA deprivation deciles in England (IMD2019, 4/23 geography)':
-    'area_categories?profile_id=19&child_area_type_id=501&category_type_id=163',
+/** Answers every query with the rows given and keeps the SQL it was asked. */
+function pholio(rows: readonly CategorisedArea[]): PholioQuery & { queries: string[] } {
+  const queries: string[] = [];
+  const query = async <T extends object>(sql: string) => {
+    queries.push(sql);
+    return rows as unknown as T[];
+  };
+  return Object.assign(query, { queries });
+}
+
+function categorised(
+  AreaCode: string,
+  ChildAreaTypeID: number,
+  CategoryTypeID: number,
+  CategoryID: number,
+): CategorisedArea {
+  return { AreaCode, ChildAreaTypeID, CategoryTypeID, CategoryID };
+}
+
+const ALL_FOUR = [
+  categorised('E10000032', 502, 170, 9),
+  categorised('E06000052', 502, 160, 5),
+  categorised('E06000052', 501, 173, 6),
+  categorised('E06000052', 501, 163, 5),
+];
+
+const CATEGORY_TYPES = {
+  'County & UA deprivation deciles in England (IMD2025, 4/23 geography)': [502, 170],
+  'County & UA deprivation deciles in England (IMD2019, 4/23 geography)': [502, 160],
+  'District & UA deprivation deciles in England (IMD2025, 4/23 geography)': [501, 173],
+  'District & UA deprivation deciles in England (IMD2019, 4/23 geography)': [501, 163],
 } as const;
 
 describe('categoryRows', () => {
   it('resolves each scheme and tier by dimension type and decile code', async () => {
     const { types, values } = await catalogs();
 
-    const rows = await categoryRows(
-      answers({ E10000032: 9 }, { E06000052: 5 }, { E06000052: 6 }, { E06000052: 5 }),
-      types,
-      values,
-    );
+    const query = pholio(ALL_FOUR);
+
+    const rows = await categoryRows(query, types, values);
 
     const typeNames = new Map(types.map(({ id, name }) => [id, name]));
     const resolved = rows.map(({ areaCode, dimensionValueId }) => {
@@ -85,24 +105,32 @@ describe('categoryRows', () => {
       'E06000052',
       'E10000032',
     ]);
+    expect(query.queries).toEqual([expect.stringContaining('WHERE ParentAreaTypeID = 15 AND')]);
   });
 
-  it.each([{}, [], null])(
-    'stops instead of writing part of the export when Fingertips returns %j',
-    async (response) => {
-      const { types, values } = await catalogs();
-
-      await expect(categoryRows(answers(response), types, values)).rejects.toThrow(
-        'No area categories',
-      );
-    },
-  );
-
-  it.each([0, 11, '9', 9.5, true, null])('rejects the decile %j', async (decile) => {
+  it('stops instead of writing part of the export when a category has no areas', async () => {
     const { types, values } = await catalogs();
 
-    await expect(categoryRows(answers({ E10000032: decile }), types, values)).rejects.toThrow(
-      'Invalid decile for E10000032',
+    await expect(categoryRows(pholio(ALL_FOUR.slice(1)), types, values)).rejects.toThrow(
+      'No area categories in Pholio for County & UA deprivation deciles in England (IMD2025',
+    );
+  });
+
+  it('stops when an area is categorised twice in one category type', async () => {
+    const { types, values } = await catalogs();
+    const rows = [...ALL_FOUR, categorised('E10000032', 502, 170, 8)];
+
+    await expect(categoryRows(pholio(rows), types, values)).rejects.toThrow(
+      'Areas categorised more than once for County & UA deprivation deciles in England (IMD2025, 4/23 geography): E10000032',
+    );
+  });
+
+  it.each([0, 11, 9.5])('rejects the decile %j', async (decile) => {
+    const { types, values } = await catalogs();
+    const rows = [categorised('E10000032', 502, 170, decile), ...ALL_FOUR.slice(1)];
+
+    await expect(categoryRows(pholio(rows), types, values)).rejects.toThrow(
+      `Invalid decile for E10000032: ${decile}`,
     );
   });
 
@@ -111,7 +139,7 @@ describe('categoryRows', () => {
 
     await expect(
       categoryRows(
-        answers({ E10000032: 9 }),
+        pholio(ALL_FOUR),
         types.filter(({ name }) => !name.startsWith('County & UA')),
         values,
       ),
@@ -127,42 +155,13 @@ describe('areaCategoryCsv', () => {
   });
 });
 
-describe('cachedFetchJson', () => {
-  it('answers a cached path without fetching it', async () => {
-    const directory = await temporaryDirectory();
-    const fetchJson = vi.fn<FetchJson>();
-    const cached = cachedFetchJson(directory, fetchJson);
-    const path = 'area_categories?profile_id=19';
-    await writeFile(
-      join(directory, `${createHash('sha256').update(path).digest('hex')}.json`),
-      '{"E10000032": 9}',
-    );
-
-    expect(await cached(path)).toEqual({ E10000032: 9 });
-    expect(fetchJson).not.toHaveBeenCalled();
-  });
-
-  it('fetches an uncached path once and answers it from the cache after', async () => {
-    const directory = await temporaryDirectory();
-    const fetchJson = vi.fn<FetchJson>(async () => ({ E10000032: 9 }));
-    const cached = cachedFetchJson(join(directory, 'new'), fetchJson);
-
-    expect(await cached('area_categories?profile_id=19')).toEqual({ E10000032: 9 });
-    expect(await cached('area_categories?profile_id=19')).toEqual({ E10000032: 9 });
-    expect(fetchJson).toHaveBeenCalledTimes(1);
-    expect(await readdir(join(directory, 'new'))).toEqual([
-      `${createHash('sha256').update('area_categories?profile_id=19').digest('hex')}.json`,
-    ]);
-  });
-});
-
 describe('exportAreaCategories', () => {
-  /** The Fingertips answers that hold the committed memberships, keyed by request path. */
-  async function committedResponses(): Promise<Record<string, Record<string, number>>> {
+  /** The Pholio rows that hold the committed memberships, in reverse file order. */
+  async function committedRows(): Promise<CategorisedArea[]> {
     const { types, values } = await catalogs();
     const typeNames = new Map(types.map(({ id, name }) => [id, name]));
     const valuesById = new Map(values.map((value) => [value.id, value]));
-    const responses: Record<string, Record<string, number>> = {};
+    const rows: CategorisedArea[] = [];
     let header: string[] | undefined;
     for await (const row of readGzipCsv(join(GEOGRAPHY, 'area_category.csv.gz'))) {
       if (header === undefined) {
@@ -171,11 +170,18 @@ describe('exportAreaCategories', () => {
       }
       const [areaCode = '', dimensionValueId = ''] = row;
       const value = valuesById.get(dimensionValueId);
-      const name = typeNames.get(value?.dimensionTypeId ?? '') as keyof typeof CATEGORY_PATHS;
-      const path = CATEGORY_PATHS[name];
-      responses[path] = { [areaCode]: Number(value?.code), ...responses[path] };
+      const name = typeNames.get(value?.dimensionTypeId ?? '') as keyof typeof CATEGORY_TYPES;
+      const [areaType, categoryType] = CATEGORY_TYPES[name];
+      rows.unshift(categorised(areaCode, areaType, categoryType, Number(value?.code)));
     }
-    return responses;
+    return rows;
+  }
+
+  /** The backup part of the committed manifest's source, which the command is given. */
+  async function committedSource(): Promise<string> {
+    const manifest = JSON.parse(await readFile(join(GEOGRAPHY, 'manifest.json'), 'utf8'));
+    const source: string = manifest.files.area_category.source;
+    return source.slice(0, source.indexOf(', L_CategorisedAreas'));
   }
 
   /** A data directory holding the dimension catalogs and copies of the named geography files. */
@@ -191,15 +197,6 @@ describe('exportAreaCategories', () => {
     return dataDirectory;
   }
 
-  async function committedFetch(): Promise<FetchJson> {
-    const responses = await committedResponses();
-    expect(Object.keys(responses)).toHaveLength(4);
-    return async (path) => {
-      if (!(path in responses)) throw new Error(`Unexpected request: ${path}`);
-      return responses[path];
-    };
-  }
-
   it('leaves the committed file and manifest byte-identical when the rows are unchanged', async () => {
     const dataDirectory = await geographyCopy([
       'area.csv.gz',
@@ -207,7 +204,11 @@ describe('exportAreaCategories', () => {
       'manifest.json',
     ]);
 
-    const entry = await exportAreaCategories(dataDirectory, await committedFetch());
+    const entry = await exportAreaCategories(
+      dataDirectory,
+      pholio(await committedRows()),
+      await committedSource(),
+    );
 
     for (const file of ['area_category.csv.gz', 'manifest.json']) {
       expect(await readFile(join(dataDirectory, 'geography', file))).toEqual(
@@ -220,9 +221,10 @@ describe('exportAreaCategories', () => {
   it('writes the committed rows from the same memberships and records them in the manifest', async () => {
     const dataDirectory = await geographyCopy(['area.csv.gz', 'manifest.json']);
     const geography = join(dataDirectory, 'geography');
-    const fetchJson = await committedFetch();
+    const query = pholio(await committedRows());
+    const source = await committedSource();
 
-    const entry = await exportAreaCategories(dataDirectory, fetchJson);
+    const entry = await exportAreaCategories(dataDirectory, query, source);
     const written = await readFile(join(geography, 'area_category.csv.gz'));
     const committed = await readFile(join(GEOGRAPHY, 'area_category.csv.gz'));
     const before = JSON.parse(await readFile(join(GEOGRAPHY, 'manifest.json'), 'utf8'));
@@ -241,7 +243,9 @@ describe('exportAreaCategories', () => {
       area_category: undefined,
     });
 
-    expect(await exportAreaCategories(dataDirectory, fetchJson)).toMatchObject({ written: false });
+    expect(await exportAreaCategories(dataDirectory, query, source)).toMatchObject({
+      written: false,
+    });
     expect(await readFile(join(geography, 'area_category.csv.gz'))).toEqual(written);
     expect(await readFile(join(geography, 'manifest.json'))).toEqual(manifest);
   });

@@ -7,20 +7,27 @@ import {
   assertOneCurrentArea,
   currentAreaIds,
   encodeQuotedCsv,
-  type FetchJson,
   type GeographyFileEntry,
+  type PholioQuery,
   writeGeographyFile,
 } from './geography-files.ts';
 
-/** Fingertips profile 19 holds the local authority deprivation categories on April 2023 geography. */
-const PROFILE = 19;
+/** Pholio categorises each council within England, area type 15. */
+const ENGLAND = 15;
 const CATEGORIES = [
   { areaType: 502, categoryType: 170, tier: 'County & UA', scheme: 'IMD2025' },
   { areaType: 502, categoryType: 160, tier: 'County & UA', scheme: 'IMD2019' },
   { areaType: 501, categoryType: 173, tier: 'District & UA', scheme: 'IMD2025' },
   { areaType: 501, categoryType: 163, tier: 'District & UA', scheme: 'IMD2019' },
 ] as const;
-const SOURCE = `Fingertips API, profile ${PROFILE}, area categories ${CATEGORIES.map(({ categoryType }) => categoryType).join(', ')}: IMD2025 and IMD2019 deciles, upper and lower tier local authorities (April 2023 geography)`;
+const SOURCE = `L_CategorisedAreas, category types ${CATEGORIES.map(({ categoryType }) => categoryType).join(', ')}: IMD2025 and IMD2019 deciles, upper and lower tier local authorities (April 2023 geography)`;
+
+interface CategorisedArea {
+  AreaCode: string;
+  ChildAreaTypeID: number;
+  CategoryTypeID: number;
+  CategoryID: number;
+}
 
 const dimensionTypesSchema = z.array(z.object({ id: z.string(), name: z.string() }));
 const dimensionValuesSchema = z.array(
@@ -63,37 +70,39 @@ function decileValues(
 }
 
 /**
- * Each local authority's IMD2025 and IMD2019 decile for both council tiers, resolved through the
- * committed dimension catalogs so the file and uploaded observations use the same ids, in area
- * code and then dimension value order. An empty or invalid answer stops the export rather than
- * writing part of it.
+ * Each local authority's IMD2025 and IMD2019 decile for both council tiers from
+ * `L_CategorisedAreas`, resolved through the committed dimension catalogs so the file and uploaded
+ * observations use the same ids, in area code and then dimension value order. A category with no
+ * areas, an area categorised twice or a category id that isn't a decile stops the export rather
+ * than writing part of it.
  */
 export async function categoryRows(
-  fetchJson: FetchJson,
+  query: PholioQuery,
   types: DimensionTypes,
   values: DimensionValues,
 ): Promise<AreaCategory[]> {
+  const categorised = await query<CategorisedArea>(
+    `SELECT AreaCode, ChildAreaTypeID, CategoryTypeID, CategoryID FROM dbo.L_CategorisedAreas WHERE ParentAreaTypeID = ${ENGLAND} AND CategoryTypeID IN (${CATEGORIES.map(({ categoryType }) => categoryType).join(', ')})`,
+  );
   const rows: AreaCategory[] = [];
   for (const { areaType, categoryType, tier, scheme } of CATEGORIES) {
     const name = `${tier} deprivation deciles in England (${scheme}, 4/23 geography)`;
     const deciles = decileValues(name, types, values);
-    const membership = await fetchJson(
-      `area_categories?profile_id=${PROFILE}&child_area_type_id=${areaType}&category_type_id=${categoryType}`,
+    const membership = categorised.filter(
+      (row) => row.ChildAreaTypeID === areaType && row.CategoryTypeID === categoryType,
     );
-    if (
-      typeof membership !== 'object' ||
-      membership === null ||
-      Array.isArray(membership) ||
-      Object.keys(membership).length === 0
-    ) {
-      throw new Error(`No area categories returned for ${name}`);
+    if (membership.length === 0) throw new Error(`No area categories in Pholio for ${name}`);
+    const codes = membership.map(({ AreaCode }) => AreaCode).sort(compareText);
+    const repeated = [...new Set(codes.filter((code, index) => codes[index - 1] === code))];
+    if (repeated.length > 0) {
+      throw new Error(`Areas categorised more than once for ${name}: ${repeated.join(', ')}`);
     }
-    for (const [areaCode, decile] of Object.entries(membership)) {
-      const dimensionValueId = typeof decile === 'number' ? deciles.get(decile) : undefined;
+    for (const { AreaCode, CategoryID } of membership) {
+      const dimensionValueId = deciles.get(CategoryID);
       if (dimensionValueId === undefined) {
-        throw new Error(`Invalid decile for ${areaCode}: ${JSON.stringify(decile)}`);
+        throw new Error(`Invalid decile for ${AreaCode}: ${CategoryID}`);
       }
-      rows.push({ areaCode, dimensionValueId });
+      rows.push({ areaCode: AreaCode, dimensionValueId });
     }
   }
   return rows.sort(
@@ -117,20 +126,18 @@ export function areaCategoryCsv(
   ]);
 }
 
-/**
- * Rebuilds `area_category.csv.gz` from the Fingertips API and records it in the geography
- * manifest.
- */
+/** Rebuilds `area_category.csv.gz` from Pholio and records it in the geography manifest. */
 export async function exportAreaCategories(
   dataDirectory: string,
-  fetchJson: FetchJson,
+  query: PholioQuery,
+  source: string,
 ): Promise<GeographyFileEntry & { written: boolean }> {
   const readJson = async (file: string) =>
     JSON.parse(await readFile(join(dataDirectory, file), 'utf8'));
   const types = dimensionTypesSchema.parse(await readJson('dimension-types.json'));
   const values = dimensionValuesSchema.parse(await readJson('dimension-values.json'));
   const geography = join(dataDirectory, 'geography');
-  const rows = await categoryRows(fetchJson, types, values);
+  const rows = await categoryRows(query, types, values);
   const csv = areaCategoryCsv(rows, await currentAreaIds(geography));
-  return writeGeographyFile(geography, 'area_category', SOURCE, csv, rows.length);
+  return writeGeographyFile(geography, 'area_category', `${source}, ${SOURCE}`, csv, rows.length);
 }
