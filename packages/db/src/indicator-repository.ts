@@ -32,7 +32,6 @@ import {
   isNotNull,
   isNull,
   lt,
-  max,
   min,
   or,
   type SQL,
@@ -832,6 +831,7 @@ export async function searchIndicators(
     indicatorTopic,
     observation,
     observationSeries,
+    observationSeriesBatch,
     subtopic,
     topic,
     valueType,
@@ -1083,20 +1083,11 @@ export async function searchIndicators(
     .select({ total: countDistinct(indicator.id) })
     .from(indicator)
     .where(where);
-  const latestPeriods = db
-    .select({
-      indicatorId: observation.indicatorId,
-      date: max(observation.toDate).as('latest_period'),
-    })
-    .from(observation)
-    .where(
-      inArray(
-        observation.indicatorId,
-        db.select({ id: indicator.id }).from(indicator).where(where),
-      ),
-    )
-    .groupBy(observation.indicatorId)
-    .as('latest_periods');
+  // Worked out at publication and kept on the batch row.
+  const latestPeriod = db
+    .select({ date: observationSeriesBatch.latestPeriod })
+    .from(observationSeriesBatch)
+    .where(eq(observationSeriesBatch.indicatorId, indicator.id));
   const order =
     filters.sort === 'name-desc'
       ? [desc(indicator.name), asc(indicator.shortId)]
@@ -1116,7 +1107,7 @@ export async function searchIndicators(
               ]
             : filters.sort === 'period-desc'
               ? [
-                  sql`${latestPeriods.date} desc nulls last`,
+                  sql`(${latestPeriod}) desc nulls last`,
                   asc(indicator.name),
                   asc(indicator.shortId),
                 ]
@@ -1177,13 +1168,7 @@ export async function searchIndicators(
         latestPeriod: sql<Period | null>`(${latestEnglandPeriod})`,
       })
       .from(indicator);
-    const selected = (
-      filters.sort === 'period-desc'
-        ? query.leftJoin(latestPeriods, eq(latestPeriods.indicatorId, indicator.id))
-        : query
-    )
-      .where(where)
-      .orderBy(...order);
+    const selected = query.where(where).orderBy(...order);
     return trendSort ? selected : selected.limit(filters.limit).offset((page - 1) * filters.limit);
   };
   const countResult = filters.page === undefined ? undefined : await countQuery;
