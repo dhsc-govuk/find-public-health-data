@@ -76,7 +76,8 @@ function expandData(cache: WeakMap<CompactData, ExpandedData>, value: CompactDat
 /**
  * Every series in the page's data that the Indicator tab keeps, once it has loaded, for the Compare
  * areas tab's age warning. That tab has only each area's shown series, and loads without waiting
- * for this data. Keeping the same series means both tabs warn for the same indicators.
+ * for this data. Both tabs then judge the age they show against the same series, although the
+ * series each tab shows can still differ.
  */
 function useSeriesSegments(
   cache: WeakMap<CompactData, ExpandedData>,
