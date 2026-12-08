@@ -24,7 +24,7 @@ const LIGHT_INDICATOR_COUNT = 5;
 let testDb: TestDb;
 let db: Database;
 /** For the rebuild and refresh tests, so a whole rebuild stays quick; see `createLightTestDb`. */
-let lightTestDb: TestDb;
+let lightTestDb: TestDb | undefined;
 let lightDb: Database;
 
 beforeAll(async () => {
@@ -43,7 +43,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await lightTestDb.drop();
+  // Unset if the copy failed, so the setup error reports on its own.
+  await lightTestDb?.drop();
 });
 
 /** The indicator's read-model rows, each as JSON text, in a stable order. */
