@@ -143,6 +143,10 @@ async function insertSeries(
           ''
         )`.as('sex'),
         length: count().as('length'),
+        periodLength:
+          sql<number>`max(${periodLengthSql(points.periodType, points.fromDate, points.toDate)})`.as(
+            'period_length',
+          ),
         latestPeriod: sql<string>`max(${points.toDate})`.as('latest_period'),
         firstPoint: sql<string>`min(${points.fromDate}::text || ':' || ${points.toDate}::text)`.as(
           'first_point',
@@ -186,12 +190,19 @@ async function insertSeries(
         WHEN ${areas.periodCount} > 1 THEN ${segments.periodType} ELSE 'all'
       END`,
       sexOrder: sexValues.sortOrder,
-      periodOrder: periodLengthSql(segments.periodType),
+      periodOrder: sql<number>`max(${segments.periodLength})`,
     })
     .from(segments)
     .innerJoin(areas, eq(areas.areaId, segments.areaId))
     .innerJoin(sexValues, eq(sexValues.id, segments.sex))
-    .where(not(sql`${areas.aggregate}`));
+    .where(not(sql`${areas.aggregate}`))
+    .groupBy(
+      areas.areaId,
+      areas.periodCount,
+      sexValues.name,
+      sexValues.sortOrder,
+      segments.periodType,
+    );
   const choices = tx.$with('choices').as(
     tx
       .select({
@@ -255,7 +266,7 @@ async function insertSeries(
     length: segments.length,
     latestPeriod: segments.latestPeriod,
     firstPoint: segments.firstPoint,
-    periodLength: periodLengthSql(segments.periodType).as('period_length'),
+    periodLength: segments.periodLength,
     otherDimensions: keyRanks.otherDimensions,
     dimensions: keyRanks.dimensions,
     ageOpen: keyRanks.ageOpen,
@@ -431,9 +442,11 @@ async function englandTrend(
         ...dimensionKeyRank(observation.dimensionKey, headlineDimensions),
         latestPeriod: sql`max(${observation.toDate})`,
         length: count(),
-        periodLength: periodLengthSql(
+        periodLength: sql`max(${periodLengthSql(
           observationPeriodSql(observation.fromDate, observation.toDate, observation.periodType),
-        ),
+          observation.fromDate,
+          observation.toDate,
+        )})`,
         firstPoint: sql`min(${observation.fromDate}::text || ':' || ${observation.toDate}::text)`,
       }),
       dimensionKeyOrder(observation.dimensionKey, headlineDimensions),

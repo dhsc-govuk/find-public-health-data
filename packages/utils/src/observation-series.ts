@@ -91,11 +91,20 @@ export function observationPeriodType(observation: ObservationPeriod): Observati
 }
 
 export function periodTypeLength(periodType: ObservationPeriodType): number {
-  if (periodType.startsWith('cumulative-quarter-')) return 3 * 30.4375;
+  if (periodType.startsWith('cumulative-quarter-'))
+    throw new Error('Cumulative period length requires observation dates');
   return (
     Number.parseInt(periodType, 10) *
     (periodType.endsWith('-year') ? 365.25 : periodType.endsWith('-month') ? 30.4375 : 1)
   );
+}
+
+export function observationPeriodLength(observation: ObservationPeriod): number {
+  const type = observationPeriodType(observation);
+  // Calendar types keep leap years equivalent; a cumulative identity has no fixed coverage.
+  return type.startsWith('cumulative-quarter-')
+    ? (Date.parse(observation.toDate) - Date.parse(observation.fromDate)) / 86_400_000 + 1
+    : periodTypeLength(type);
 }
 
 function displayObservations<
@@ -119,12 +128,18 @@ function displayObservations<
 export function seriesPeriodTypes(
   observations: (ObservationPeriod & { dimensions?: SeriesObservation['dimensions'] })[],
 ): ObservationPeriodType[] {
-  const types = [...new Set(displayObservations(observations).map(observationPeriodType))];
-  return types.sort((a, b) => periodTypeLength(a) - periodTypeLength(b) || a.localeCompare(b));
+  const lengths = new Map<ObservationPeriodType, number>();
+  for (const point of displayObservations(observations)) {
+    const type = observationPeriodType(point);
+    lengths.set(type, Math.max(lengths.get(type) ?? 0, observationPeriodLength(point)));
+  }
+  return [...lengths.keys()].sort(
+    (a, b) => (lengths.get(a) ?? 0) - (lengths.get(b) ?? 0) || a.localeCompare(b),
+  );
 }
 
 export function isRollingPeriod(observation: ObservationPeriod): boolean {
-  return periodTypeLength(observationPeriodType(observation)) > 365.25;
+  return periodYears(observation) !== 1 && observationPeriodLength(observation) > 365.25;
 }
 
 /** A series in period order, oldest first, summarised for its recent trend. */
@@ -164,7 +179,7 @@ export function ageRank({ dimensions }: SeriesObservation): [number, number] {
 /**
  * The series a page shows for a set of observations: the segment with the fewest dimensions other
  * than age, then the newest period, suppressed or not, then the fewest dimensions, then the widest
- * age (see `ageRank`), then the most points, then the longest period type, then the earliest first
+ * age (see `ageRank`), then the most points, then the longest coverage, then the earliest first
  * point, then the dimension key (type name, then the input order of values with that type). Each
  * segment shares a dimension key and a calendar-based period type. `headlineOrder` in `@fphd/db`
  * is the same rule in SQL, with the dimension key supplied by its callers.
@@ -192,10 +207,11 @@ export function headlineSeries<T extends SeriesObservation>(observations: T[]): 
       dimensions: point.dimensions.length,
       age: ageRank(point),
       first: `${point.fromDate}:${point.toDate}`,
-      periodLength: periodTypeLength(observationPeriodType(point)),
+      periodLength: 0,
       dimensionKey: observationSegmentKey(point),
     };
     segment.points.push(point);
+    segment.periodLength = Math.max(segment.periodLength, observationPeriodLength(point));
     if (point.toDate > segment.latest) segment.latest = point.toDate;
     const first = `${point.fromDate}:${point.toDate}`;
     if (first < segment.first) segment.first = first;

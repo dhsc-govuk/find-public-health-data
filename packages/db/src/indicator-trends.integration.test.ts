@@ -781,11 +781,11 @@ it('classifies and orders the same calendar fixture rows identically in SQL and 
       fromDate: observation.fromDate,
       toDate: observation.toDate,
       type,
-      length: periodLengthSql(type),
+      length: periodLengthSql(type, observation.fromDate, observation.toDate),
     })
     .from(observation)
     .where(eq(observation.indicatorId, fixture.id))
-    .orderBy(periodLengthSql(type));
+    .orderBy(periodLengthSql(type, observation.fromDate, observation.toDate));
   expect(rows).toHaveLength(periods.length);
   for (const row of rows) {
     const expected = periods.find(
