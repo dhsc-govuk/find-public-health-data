@@ -21,8 +21,8 @@
       "file": "area_neighbour.csv.gz",
       "source": "Fingertips API, neighbour type 15: NHS England peer groups (2024), upper tier local authorities (area type 502)",
       "rows": 2265,
-      "bytes": 41931,
-      "sha256": "4881b253d9df62feaefa8598065452f96213bff1b3892f7c1b20b81b3df2641e"
+      "bytes": 40279,
+      "sha256": "af79d621c0afbcc7749bf05bbbbb0daa366bc2c2b0e5a2c28ac4ae0d20c9c5db"
     },
     "area_category": {
       "file": "area_category.csv.gz",

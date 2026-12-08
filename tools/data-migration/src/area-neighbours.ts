@@ -22,10 +22,12 @@ const SCHEME = 'NHS England peer groups (2024)';
 const SOURCE = `Fingertips API, neighbour type ${NEIGHBOUR_TYPE}: NHS England peer groups (2024), upper tier local authorities (area type ${AREA_TYPE})`;
 
 /**
- * The UUID tag of the neighbour ids. It follows the 21 tags `prepare-baseline` gives the tables it
- * rekeys, so a neighbour id never collides with another table's.
+ * The UUID tag of the neighbour ids: the highest 12-bit tag, because `prepare-baseline` numbers its
+ * tables upwards from 1 and a new table would otherwise take this tag, as `indicator_grouping`
+ * took 22. The core import matches neighbours on area, scheme and position, so an existing
+ * database keeps its neighbour ids whatever this tag is.
  */
-export const AREA_NEIGHBOUR_TAG = 22;
+export const AREA_NEIGHBOUR_TAG = 4095;
 
 const areasSchema = z.array(z.object({ Code: z.string() }));
 // Only the peer group's neighbours are read, so other neighbour types may take any shape.
