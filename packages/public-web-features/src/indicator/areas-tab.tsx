@@ -31,7 +31,7 @@ export function CompareAreasTab({
   englandOnly,
   segments,
 }: ComparisonTabProps & {
-  /** Every series the indicator has in the page's areas, as `seriesSegments` lists them. */
+  /** Every series the Indicator tab keeps for the page's areas, as `seriesSegments` lists them. */
   segments: Pick<IndicatorObservation, 'dimensions'>[];
 }) {
   const { detail } = primary;
