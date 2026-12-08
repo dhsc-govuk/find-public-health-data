@@ -223,6 +223,11 @@ describe('a whole read-model rebuild', () => {
       );
       const [migrated] = await tx`SELECT count(*)::int AS count FROM migration_observation_range`;
       expect(migrated?.count).toBeGreaterThan(0);
+      // A segment of two or more dimension values, so the check covers how they are joined.
+      const [joined] = await tx`
+        SELECT count(*)::int AS count FROM migration_observation_range WHERE segment LIKE '%|%'
+      `;
+      expect(joined?.count).toBeGreaterThan(0);
       const differences = await tx`
         (SELECT * FROM observation_range EXCEPT ALL SELECT * FROM migration_observation_range)
         UNION ALL
