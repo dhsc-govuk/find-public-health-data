@@ -907,6 +907,31 @@ it('warns on Compare areas for an indicator with data only for England', () => {
   ).toBeTruthy();
 });
 
+it('gives no age warning on either tab when the age shown is the only one Fingertips publishes', () => {
+  const primary = selected(241, 'Diabetes prevalence', 7.9);
+  const older = ageObservation('65+ yrs', 'P65Y');
+  page(
+    [
+      {
+        detail: {
+          ...primary.detail,
+          publishedGroupings: [{ sex: null, age: '65+ yrs', yearRange: 1, periodKind: 'annual' }],
+        },
+        areaData: [
+          {
+            areaCode: 'E92000001',
+            areaName: 'England',
+            observations: [older, ageObservation('45-64 yrs', 'P45Y', 'P65Y')],
+          },
+        ],
+      },
+    ],
+    '/indicator/indicator-241',
+    [{ areaCode: 'E06000039', areaName: 'Slough', observations: [older] }],
+  );
+  expect(screen.queryByText(/These figures are for the age group/)).toBeNull();
+});
+
 it("never pairs a new indicator's comparison with the previous indicator's ages", async () => {
   const url = '/indicator/indicator-241';
   const primary = selected(241, 'Diabetes prevalence', 7.9);

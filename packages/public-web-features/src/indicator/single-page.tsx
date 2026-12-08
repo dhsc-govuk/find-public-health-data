@@ -1,4 +1,5 @@
 import { InsetText, Tabs } from '@fphd/ui';
+import { publishedSeries } from '@fphd/utils/observation-series';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { DataSection, useDataReady } from '../data-section.tsx';
@@ -73,8 +74,10 @@ function expandData(cache: WeakMap<CompactData, ExpandedData>, value: CompactDat
 }
 
 /**
- * Every series in the page's data, once it has loaded, for the Compare areas tab's age warning.
- * That tab has only each area's shown series, and loads without waiting for this data.
+ * Every series in the page's data that the Indicator tab keeps, once it has loaded, for the Compare
+ * areas tab's age warning. That tab has only each area's shown series, and loads without waiting
+ * for this data. Both tabs then judge the age they show against the same series, although the
+ * series each tab shows can still differ.
  */
 function useSeriesSegments(
   cache: WeakMap<CompactData, ExpandedData>,
@@ -98,10 +101,16 @@ function useSeriesSegments(
   }, [data]);
   const current =
     data instanceof Promise ? (loaded?.source === data ? loaded.value : undefined) : data;
-  return useMemo(
-    () => (current ? seriesSegments(expandData(cache, current).selected[0]?.areaData ?? []) : []),
-    [cache, current],
-  );
+  return useMemo(() => {
+    const primary = current && expandData(cache, current).selected[0];
+    if (!primary) return [];
+    return seriesSegments(
+      primary.areaData.map((area) => ({
+        ...area,
+        observations: publishedSeries(area.observations, primary.detail.publishedGroupings),
+      })),
+    );
+  }, [cache, current]);
 }
 
 function primaryIndicator(selected: SelectedIndicator[]) {
