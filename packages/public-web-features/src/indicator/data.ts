@@ -9,6 +9,7 @@ import {
   ENGLAND_AREA_CODE,
   filterSeries,
   headlineSeries,
+  isCumulativePeriodType,
   isRollingPeriod,
   isTrendPeriod,
   observationPeriodType,
@@ -406,7 +407,7 @@ export type PeriodType = SeriesPeriodType;
 
 export function periodTypeLabel(periodType: PeriodType): string {
   if (periodType === 'all') return 'All';
-  if (periodType.startsWith('cumulative-quarter-')) return 'Cumulative quarters';
+  if (isCumulativePeriodType(periodType)) return 'Cumulative quarters';
   const length = Number.parseInt(periodType, 10);
   const unit = periodType.endsWith('-day')
     ? 'day'

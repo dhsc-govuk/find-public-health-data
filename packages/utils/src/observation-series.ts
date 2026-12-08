@@ -19,6 +19,12 @@ export type ObservationPeriodType =
   | CumulativePeriodType;
 export type SeriesPeriodType = 'all' | ObservationPeriodType;
 
+export function isCumulativePeriodType(
+  periodType: ObservationPeriodType,
+): periodType is CumulativePeriodType {
+  return periodType.startsWith('cumulative-quarter-');
+}
+
 export function isObservationPeriodType(value: unknown): value is ObservationPeriodType {
   return (
     typeof value === 'string' &&
@@ -90,7 +96,9 @@ export function observationPeriodType(observation: ObservationPeriod): Observati
   return months % 12 === 0 ? `${months / 12}-year` : `${months}-month`;
 }
 
-export function periodTypeLength(periodType: ObservationPeriodType): number {
+export function periodTypeLength(
+  periodType: Exclude<ObservationPeriodType, CumulativePeriodType>,
+): number {
   if (periodType.startsWith('cumulative-quarter-'))
     throw new Error('Cumulative period length requires observation dates');
   return (
@@ -102,7 +110,7 @@ export function periodTypeLength(periodType: ObservationPeriodType): number {
 export function observationPeriodLength(observation: ObservationPeriod): number {
   const type = observationPeriodType(observation);
   // Calendar types keep leap years equivalent; a cumulative identity has no fixed coverage.
-  return type.startsWith('cumulative-quarter-')
+  return isCumulativePeriodType(type)
     ? (Date.parse(observation.toDate) - Date.parse(observation.fromDate)) / 86_400_000 + 1
     : periodTypeLength(type);
 }

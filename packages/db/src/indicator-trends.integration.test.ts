@@ -1,8 +1,8 @@
 import {
   headlineSeries,
   OBSERVATION_SERIES_VERSION,
+  observationPeriodLength,
   observationPeriodType,
-  periodTypeLength,
   seriesPeriodTypes,
   seriesTrend,
 } from '@fphd/utils/observation-series';
@@ -793,7 +793,7 @@ it('classifies and orders the same calendar fixture rows identically in SQL and 
     );
     expect(row.type).toBe(expected?.[2]);
     expect(row.type).toBe(observationPeriodType(row));
-    expect(Number(row.length)).toBe(periodTypeLength(row.type));
+    expect(Number(row.length)).toBe(observationPeriodLength({ ...row, periodType: row.type }));
   }
   expect([...new Set(rows.map(({ type }) => type))]).toEqual(seriesPeriodTypes(rows));
 });
