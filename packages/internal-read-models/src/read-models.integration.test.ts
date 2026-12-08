@@ -625,24 +625,27 @@ describe('observation_series', () => {
   it('stores the latest period of every published observation on the batch row, with or without a value', async () => {
     const [indicatorId] = await seededIndicatorIds(db);
     if (indicatorId === undefined) throw new Error('The seed holds no indicator with read models');
-    await db.execute(sql`
-      INSERT INTO observation
-        (indicator_id, area_id, from_date, to_date, value, upload_batch_id, dimension_key)
-      SELECT ${indicatorId}, o.area_id, '2099-01-01', '2099-12-31', NULL, o.upload_batch_id, ''
-      FROM observation o
-      JOIN current_published_version cpv ON cpv.indicator_id = o.indicator_id
-      JOIN indicator_version v ON v.id = cpv.id AND v.upload_batch_id = o.upload_batch_id
-      WHERE o.indicator_id = ${indicatorId}
-      ORDER BY o.id LIMIT 1
-    `);
-
-    await db.transaction((tx) => refreshIndicatorReadModels(tx, indicatorId));
-
-    const [batch] = (await db.execute(sql`
-      SELECT latest_period::text FROM published.observation_series_batch
-      WHERE indicator_id = ${indicatorId}
-    `)) as unknown as { latest_period: string | null }[];
-    expect(batch?.latest_period).toBe('2099-12-31');
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.execute(sql`
+          INSERT INTO observation
+            (indicator_id, area_id, from_date, to_date, value, upload_batch_id, dimension_key)
+          SELECT ${indicatorId}, o.area_id, '2099-01-01', '2099-12-31', NULL, o.upload_batch_id, ''
+          FROM observation o
+          JOIN current_published_version cpv ON cpv.indicator_id = o.indicator_id
+          JOIN indicator_version v ON v.id = cpv.id AND v.upload_batch_id = o.upload_batch_id
+          WHERE o.indicator_id = ${indicatorId}
+          ORDER BY o.id LIMIT 1
+        `);
+        await refreshIndicatorReadModels(tx, indicatorId);
+        const [batch] = (await tx.execute(sql`
+          SELECT latest_period::text FROM published.observation_series_batch
+          WHERE indicator_id = ${indicatorId}
+        `)) as unknown as { latest_period: string | null }[];
+        expect(batch?.latest_period).toBe('2099-12-31');
+        throw new RolledBack();
+      }),
+    ).rejects.toBeInstanceOf(RolledBack);
   });
 
   it('stores the widest age as the headline, even when a band in it has more points', async () => {
