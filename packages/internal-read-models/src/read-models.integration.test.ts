@@ -10,12 +10,22 @@ import {
   refreshIndicatorReadModels,
   type Transaction,
 } from './read-models.ts';
+import { createLightTestDb, indicatorsInEveryReadModel } from './testing.ts';
 
 /** Thrown to roll a transaction back once the test has read what it wrote. */
 class RolledBack extends Error {}
 
+/**
+ * How many indicators stay published in the light copy. Five keeps the indicators the refresh
+ * tests pick by position (the first three and the last two) distinct from one another.
+ */
+const LIGHT_INDICATOR_COUNT = 5;
+
 let testDb: TestDb;
 let db: Database;
+/** For the rebuild and refresh tests, so a whole rebuild stays quick; see `createLightTestDb`. */
+let lightTestDb: TestDb | undefined;
+let lightDb: Database;
 
 beforeAll(async () => {
   testDb = await createTestDb({ template: 'seeded' });
@@ -24,6 +34,17 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await testDb.drop();
+});
+
+// A hook of its own, so each copy waits for the copy lock within its own timeout.
+beforeAll(async () => {
+  lightTestDb = await createLightTestDb(LIGHT_INDICATOR_COUNT);
+  lightDb = lightTestDb.db;
+});
+
+afterAll(async () => {
+  // Unset if the copy failed, so the setup error reports on its own.
+  await lightTestDb?.drop();
 });
 
 /** The indicator's read-model rows, each as JSON text, in a stable order. */
@@ -46,10 +67,10 @@ async function readModelRowsOf(executor: Database | Transaction, indicatorId: st
 }
 
 /** What a whole rebuild would leave for the indicator, read inside it and rolled back. */
-async function rowsAfterWholeRebuild(indicatorId: string) {
+async function rowsAfterWholeRebuild(database: Database, indicatorId: string) {
   let rows: string[] = [];
   await expect(
-    db.transaction(async (tx) => {
+    database.transaction(async (tx) => {
       await rebuildReadModelTables(tx);
       rows = await readModelRowsOf(tx, indicatorId);
       throw new RolledBack();
@@ -58,14 +79,11 @@ async function rowsAfterWholeRebuild(indicatorId: string) {
   return rows;
 }
 
-/** Seeded indicators with rows in every read model, so a change to any shows. */
-async function seededIndicatorIds(): Promise<string[]> {
-  const rows = (await db.execute(sql`
-    SELECT indicator_id AS id FROM observation_range
-    INTERSECT SELECT indicator_id FROM available_data
-    INTERSECT SELECT indicator_id FROM observation_series
-    ORDER BY id
-  `)) as unknown as { id: string }[];
+/** The database's indicators that `indicatorsInEveryReadModel` names, by id. */
+async function seededIndicatorIds(database: Database): Promise<string[]> {
+  const rows = (await database.execute(
+    sql`${indicatorsInEveryReadModel} ORDER BY id`,
+  )) as unknown as { id: string }[];
   return rows.map(({ id }) => id);
 }
 
@@ -73,8 +91,8 @@ async function seededIndicatorIds(): Promise<string[]> {
  * Adds a published observation for the indicator in a year no seeded row reaches, in an area its
  * read models group by, so a rebuild or refresh adds rows for it.
  */
-async function publishNewObservation(indicatorId: string): Promise<void> {
-  const inserted = (await db.execute(sql`
+async function publishNewObservation(database: Database, indicatorId: string): Promise<void> {
+  const inserted = (await database.execute(sql`
     INSERT INTO observation
       (indicator_id, area_id, from_date, to_date, value, upload_batch_id, dimension_key)
     SELECT ${indicatorId}, a.id, '2099-01-01', '2099-12-31', 1, v.upload_batch_id, ''
@@ -93,8 +111,8 @@ async function publishNewObservation(indicatorId: string): Promise<void> {
 }
 
 /** Sessions in this test's database waiting on a table lock. */
-async function tableLockWaiters(): Promise<number> {
-  const [row] = (await db.execute(sql`
+async function tableLockWaiters(database: Database): Promise<number> {
+  const [row] = (await database.execute(sql`
     SELECT count(*)::int AS waiting FROM pg_stat_activity
     WHERE wait_event_type = 'Lock' AND wait_event = 'relation'
       AND datname = current_database()
@@ -106,7 +124,7 @@ describe('rebuildReadModelTables progress', () => {
   it('reports each indicator as it starts, each table it writes and when it is done', async () => {
     const events: ReadModelRebuildEvent[] = [];
     await expect(
-      db.transaction(async (tx) => {
+      lightDb.transaction(async (tx) => {
         await rebuildReadModelTables(tx, (event) => events.push(event));
         throw new RolledBack();
       }),
@@ -134,79 +152,79 @@ describe('rebuildReadModelTables progress', () => {
 
 describe('refreshIndicatorReadModels', () => {
   it("leaves the indicator's rows as a whole rebuild would", async () => {
-    const [indicatorId] = await seededIndicatorIds();
+    const [indicatorId] = await seededIndicatorIds(lightDb);
     if (indicatorId === undefined) throw new Error('The seed holds no indicator with read models');
-    await publishNewObservation(indicatorId);
-    const before = await readModelRowsOf(db, indicatorId);
-    const expected = await rowsAfterWholeRebuild(indicatorId);
+    await publishNewObservation(lightDb, indicatorId);
+    const before = await readModelRowsOf(lightDb, indicatorId);
+    const expected = await rowsAfterWholeRebuild(lightDb, indicatorId);
 
-    await db.transaction((tx) => refreshIndicatorReadModels(tx, indicatorId));
+    await lightDb.transaction((tx) => refreshIndicatorReadModels(tx, indicatorId));
 
-    const after = await readModelRowsOf(db, indicatorId);
+    const after = await readModelRowsOf(lightDb, indicatorId);
     expect(after).toEqual(expected);
     expect(after).not.toEqual(before);
   });
 
   it("leaves another indicator's rows alone, even ones a rebuild would change", async () => {
-    const [, indicatorId, otherId] = await seededIndicatorIds();
+    const [, indicatorId, otherId] = await seededIndicatorIds(lightDb);
     if (indicatorId === undefined || otherId === undefined) {
       throw new Error('The seed holds too few indicators with read models');
     }
-    await publishNewObservation(otherId);
-    const otherBefore = await readModelRowsOf(db, otherId);
-    expect(await rowsAfterWholeRebuild(otherId)).not.toEqual(otherBefore);
+    await publishNewObservation(lightDb, otherId);
+    const otherBefore = await readModelRowsOf(lightDb, otherId);
+    expect(await rowsAfterWholeRebuild(lightDb, otherId)).not.toEqual(otherBefore);
 
-    await db.transaction((tx) => refreshIndicatorReadModels(tx, indicatorId));
+    await lightDb.transaction((tx) => refreshIndicatorReadModels(tx, indicatorId));
 
-    expect(await readModelRowsOf(db, otherId)).toEqual(otherBefore);
+    expect(await readModelRowsOf(lightDb, otherId)).toEqual(otherBefore);
   });
 
   it('leaves an indicator with nothing published with no rows', async () => {
-    const [created] = (await db.execute(
+    const [created] = (await lightDb.execute(
       sql`INSERT INTO indicator (team_id) VALUES (${schema.IMPORTED_INDICATOR_TEAM_ID}) RETURNING id`,
     )) as unknown as { id: string }[];
     if (created === undefined) throw new Error('inserted no indicator');
     const indicatorId = created.id;
-    await db.execute(sql`
+    await lightDb.execute(sql`
       INSERT INTO available_data (indicator_id, area_type_id, area_type_name, area_count)
       VALUES (${indicatorId}, uuidv7(), 'Stale', 1)
     `);
-    await db.execute(sql`
+    await lightDb.execute(sql`
       INSERT INTO observation_range
         (indicator_id, display_group, from_date, to_date, segment, min, max)
       VALUES (${indicatorId}, 'Stale', '2099-01-01', '2099-12-31', '', 1, 1)
     `);
-    await db.execute(sql`
+    await lightDb.execute(sql`
       INSERT INTO observation_series_batch (upload_batch_id, indicator_id, trend)
       VALUES (uuidv7(), ${indicatorId}, '{"annual":true,"run":0,"runHasCountEqualToDenominator":false,"points":[]}')
     `);
 
-    await db.transaction((tx) => refreshIndicatorReadModels(tx, indicatorId));
+    await lightDb.transaction((tx) => refreshIndicatorReadModels(tx, indicatorId));
 
-    expect(await readModelRowsOf(db, indicatorId)).toEqual([]);
+    expect(await readModelRowsOf(lightDb, indicatorId)).toEqual([]);
   });
 
   it('rolls back every model if a refresh fails between phases', async () => {
-    const indicatorId = (await seededIndicatorIds()).at(-2);
+    const indicatorId = (await seededIndicatorIds(lightDb)).at(-2);
     if (!indicatorId) throw new Error('Expected a seeded indicator');
-    const before = await readModelRowsOf(db, indicatorId);
-    await publishNewObservation(indicatorId);
+    const before = await readModelRowsOf(lightDb, indicatorId);
+    await publishNewObservation(lightDb, indicatorId);
 
     await expect(
-      db.transaction((tx) =>
+      lightDb.transaction((tx) =>
         refreshIndicatorReadModels(tx, indicatorId, ({ table }) => {
           if (table === 'observation_range') throw new RolledBack();
         }),
       ),
     ).rejects.toBeInstanceOf(RolledBack);
 
-    expect(await readModelRowsOf(db, indicatorId)).toEqual(before);
+    expect(await readModelRowsOf(lightDb, indicatorId)).toEqual(before);
   });
 
   it('serializes the same indicator while another indicator can commit', async () => {
-    const [indicatorId, otherId] = await seededIndicatorIds();
+    const [indicatorId, otherId] = await seededIndicatorIds(lightDb);
     if (!indicatorId || !otherId) throw new Error('Expected two seeded indicators');
-    const expected = await rowsAfterWholeRebuild(indicatorId);
+    const expected = await rowsAfterWholeRebuild(lightDb, indicatorId);
     let rebuilt: () => void = () => {};
     let release: () => void = () => {};
     const rebuilding = new Promise<void>((resolve) => {
@@ -215,18 +233,18 @@ describe('refreshIndicatorReadModels', () => {
     const released = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const first = db.transaction(async (tx) => {
+    const first = lightDb.transaction(async (tx) => {
       await refreshIndicatorReadModels(tx, indicatorId);
       rebuilt();
       await released;
     });
     await rebuilding;
-    const second = db.transaction((tx) => refreshIndicatorReadModels(tx, indicatorId));
+    const second = lightDb.transaction((tx) => refreshIndicatorReadModels(tx, indicatorId));
     try {
       await expect
         .poll(
           async () => {
-            const [row] = await db.execute<{ waiting: number }>(sql`
+            const [row] = await lightDb.execute<{ waiting: number }>(sql`
             SELECT count(*)::int AS waiting FROM pg_stat_activity
             WHERE datname = current_database() AND wait_event_type = 'Lock'
               AND query LIKE 'select "id" from "indicator"%'
@@ -237,19 +255,19 @@ describe('refreshIndicatorReadModels', () => {
         )
         .toBe(1);
       await expect(
-        db.transaction((tx) => refreshIndicatorReadModels(tx, otherId)),
+        lightDb.transaction((tx) => refreshIndicatorReadModels(tx, otherId)),
       ).resolves.toBeUndefined();
     } finally {
       release();
       await Promise.all([first, second]);
     }
-    expect(await readModelRowsOf(db, indicatorId)).toEqual(expected);
+    expect(await readModelRowsOf(lightDb, indicatorId)).toEqual(expected);
   });
 
   it('waits for a whole rebuild in progress, then commits', async () => {
-    const indicatorId = (await seededIndicatorIds()).at(-1);
+    const indicatorId = (await seededIndicatorIds(lightDb)).at(-1);
     if (indicatorId === undefined) throw new Error('The seed holds no indicator with read models');
-    await publishNewObservation(indicatorId);
+    await publishNewObservation(lightDb, indicatorId);
 
     // The rows a whole rebuild leaves are read inside the rebuild the refresh waits for, so the
     // test runs one whole rebuild, the slowest step here, instead of two.
@@ -262,23 +280,23 @@ describe('refreshIndicatorReadModels', () => {
     const released = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const rebuild = db.transaction(async (tx) => {
+    const rebuild = lightDb.transaction(async (tx) => {
       await rebuildReadModelTables(tx);
       expected = await readModelRowsOf(tx, indicatorId);
       rebuilt();
       await released;
     });
     await rebuilding;
-    const refresh = db.transaction((tx) => refreshIndicatorReadModels(tx, indicatorId));
+    const refresh = lightDb.transaction((tx) => refreshIndicatorReadModels(tx, indicatorId));
     try {
-      await expect.poll(tableLockWaiters, { timeout: 10_000 }).toBe(1);
+      await expect.poll(() => tableLockWaiters(lightDb), { timeout: 10_000 }).toBe(1);
     } finally {
       release();
     }
 
     await expect(rebuild).resolves.toBeUndefined();
     await expect(refresh).resolves.toBeUndefined();
-    expect(await readModelRowsOf(db, indicatorId)).toEqual(expected);
+    expect(await readModelRowsOf(lightDb, indicatorId)).toEqual(expected);
   });
 });
 
@@ -307,7 +325,7 @@ describe('observation_range distributions', () => {
   });
 
   it('places each cutoff at the last value before the next fifth', async () => {
-    const [indicatorId] = await seededIndicatorIds();
+    const [indicatorId] = await seededIndicatorIds(db);
     if (indicatorId === undefined) throw new Error('The seed holds no indicator with read models');
     await db
       .transaction(async (tx) => {
@@ -605,7 +623,7 @@ it.each([false, true])(
 );
 describe('observation_series', () => {
   it('stores the widest age as the headline, even when a band in it has more points', async () => {
-    const [indicatorId] = await seededIndicatorIds();
+    const [indicatorId] = await seededIndicatorIds(db);
     if (indicatorId === undefined) throw new Error('The seed holds no indicator with read models');
     const [area] = (await db.execute(sql`
       SELECT a.id FROM published.area a
@@ -645,7 +663,7 @@ describe('observation_series', () => {
   });
 
   it('keeps the widest age when its newest period is suppressed', async () => {
-    const [, , , indicatorId] = await seededIndicatorIds();
+    const [, , , indicatorId] = await seededIndicatorIds(db);
     if (indicatorId === undefined) throw new Error('The seed holds too few indicators');
     const [area] = (await db.execute(sql`
       SELECT a.id FROM published.area a
@@ -685,7 +703,7 @@ describe('observation_series', () => {
   });
 
   it('stores the series with the newest period, even over one with fewer dimensions', async () => {
-    const [, indicatorId] = await seededIndicatorIds();
+    const [, indicatorId] = await seededIndicatorIds(db);
     if (indicatorId === undefined) throw new Error('The seed holds too few indicators');
     const [area] = (await db.execute(sql`
       SELECT a.id FROM published.area a
@@ -723,7 +741,7 @@ describe('observation_series', () => {
   });
 
   it('keeps the total over a newer breakdown by a dimension other than age', async () => {
-    const [, , indicatorId] = await seededIndicatorIds();
+    const [, , indicatorId] = await seededIndicatorIds(db);
     if (indicatorId === undefined) throw new Error('The seed holds too few indicators');
     const [area] = (await db.execute(sql`
       SELECT a.id FROM published.area a

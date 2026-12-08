@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { schema } from '@fphd/db';
 import { createTestDb, type TestDb } from '@fphd/db/testing';
 import { READ_MODEL_TABLES } from '@fphd/internal-read-models';
+import { createLightTestDb } from '@fphd/internal-read-models/testing';
 import { eq, sql as fragment, getTableColumns, inArray } from 'drizzle-orm';
 import type postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -211,12 +212,14 @@ describe('bridge/registry schema', () => {
 });
 
 describe('the read-model rebuild', () => {
-  // Its own database, since the draft's rows would reach the migration query's parity check.
+  // Its own database, since the draft's rows would reach the migration query's parity check. Each
+  // test here runs a whole rebuild, so the copy keeps only two indicators published, the most the
+  // tests need.
   let draftDb: TestDb;
   let draftSql: postgres.Sql;
 
   beforeAll(async () => {
-    draftDb = await createTestDb({ template: 'seeded' });
+    draftDb = await createLightTestDb(2);
     draftSql = draftDb.sql;
   });
 
@@ -290,12 +293,13 @@ describe('the read-model rebuild', () => {
 
   it('keeps completed indicators committed when the job stops', async () => {
     const db = draftDb.db;
+    const { currentPublishedVersion } = schema;
     const [first, second] = await db
-      .select({ id: schema.indicator.id })
-      .from(schema.indicator)
-      .orderBy(schema.indicator.id)
+      .select({ id: currentPublishedVersion.indicatorId })
+      .from(currentPublishedVersion)
+      .orderBy(currentPublishedVersion.indicatorId)
       .limit(2);
-    if (!first || !second) throw new Error('Expected two seeded indicators');
+    if (!first || !second) throw new Error('Expected two published indicators');
     const rowsOf = async (id: string) => {
       const rows = await Promise.all(
         [
@@ -316,9 +320,11 @@ describe('the read-model rebuild', () => {
     const secondStale = await rowsOf(second.id);
     const stopped = new Error('Job stopped');
 
+    // The rebuild visits every indicator in id order, including the ones the light copy made
+    // drafts, so the job stops once the first published indicator is done, before the second.
     await expect(
       rebuildReadModels(draftSql, (progress) => {
-        expect(progress.indicatorId).toBe(first.id);
+        if (progress.indicatorId !== first.id) return;
         expect(progress.timings.map(({ table }) => table)).toEqual([
           'available_data',
           'observation_range',

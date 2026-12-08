@@ -27,9 +27,10 @@ observations. One shared condition includes only rows on or after that start dat
 batch when it is null. Availability, ranges, elected series and England trends all use it. Queries
 constrain the batch directly to keep per-indicator rebuilds efficient.
 
-| Entry | Purpose                                                                                                                                                           |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.`   | `READ_MODEL_TABLES`; `refreshIndicatorReadModels`, one indicator's refresh, and `rebuildReadModelTables`, the whole rebuild, each inside the caller's transaction |
+| Entry       | Purpose                                                                                                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.`         | `READ_MODEL_TABLES`; `refreshIndicatorReadModels`, one indicator's refresh, and `rebuildReadModelTables`, the whole rebuild, each inside the caller's transaction                                                              |
+| `./testing` | `createLightTestDb`, a copy of the seeded template with only the indicators with the fewest observations left published, so a test that runs a whole rebuild stays quick. Test-only: its built file is left out of the package |
 
 Period types use whole calendar months with month-end clamping: `1-month`, `3-month`, and other
 published lengths. Multiples of 12 months use years, such as `1-year`, `3-year`, and `5-year`. Other
