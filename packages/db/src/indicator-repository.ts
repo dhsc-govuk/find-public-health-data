@@ -26,10 +26,12 @@ import {
   desc,
   eq,
   exists,
+  gte,
   ilike,
   inArray,
   isNotNull,
   isNull,
+  lt,
   max,
   min,
   or,
@@ -737,6 +739,10 @@ export async function getObservationRangeByTier(
     .where(
       and(
         eq(area.isCurrent, true),
+        // The code range lets Postgres read only these councils from the index on area codes,
+        // where the pattern alone means reading every area.
+        gte(area.code, 'E06'),
+        lt(area.code, tier === 'upper' ? 'E11' : 'E10'),
         sql`${area.code} ~ ${tier === 'upper' ? '^E(06|08|09|10)[0-9]{6}$' : '^E(06|07|08|09)[0-9]{6}$'}`,
         parentCode === undefined
           ? undefined
