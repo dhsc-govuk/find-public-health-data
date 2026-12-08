@@ -269,6 +269,14 @@ export function stepGuard(step: IndicatorStep): string {
 }
 
 /**
+ * The core team's decisions on a submitted update that taking `step` records, according to the
+ * step table. Empty for a step that records none.
+ */
+export function recordedUpdateDecisions(step: IndicatorStep): readonly UpdateDecision[] {
+  return STEPS[step].recordsUpdateDecisions ?? [];
+}
+
+/**
  * The core team's decisions that the latest submission may have once `step` is taken. A step that
  * starts a new submission leaves no decision. A step that records a decision leaves one of those it
  * records. Every other step leaves the decision as it was.
@@ -277,7 +285,7 @@ export function updateDecisionsAfter(
   context: IndicatorWorkflowContext,
   step: IndicatorStep,
 ): readonly (UpdateDecision | null)[] {
-  const { startsSubmission, recordsUpdateDecisions } = STEPS[step];
-  if (startsSubmission) return [null];
-  return recordsUpdateDecisions ?? [context.latestUpdateDecision];
+  if (STEPS[step].startsSubmission) return [null];
+  const recorded = recordedUpdateDecisions(step);
+  return recorded.length > 0 ? recorded : [context.latestUpdateDecision];
 }
