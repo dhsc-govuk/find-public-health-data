@@ -1,5 +1,5 @@
-import { filterSeries, headlineSeries } from '@fphd/utils/observation-series';
-import { eq, inArray, isNotNull } from 'drizzle-orm';
+import { filterSeries, headlineSeries, observationSeriesKey } from '@fphd/utils/observation-series';
+import { and, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
   refreshIndicatorReadModels,
@@ -13,7 +13,7 @@ import {
   getObservationRangeByTier,
 } from './indicator-repository.ts';
 import { getIndicatorSeriesData } from './indicator-series-repository.ts';
-import { indicatorTrendDirections } from './indicator-trends.ts';
+import { indicatorTrendDirections, indicatorTrendSummaries } from './indicator-trends.ts';
 import {
   area,
   areaCategory,
@@ -349,5 +349,67 @@ it('keeps category, tier and cached ranges for every population without includin
         .toMatchObject({ min: 4, max: 4 });
       expect.soft(range.every(({ max }) => max !== 99)).toBe(true);
     }
+  });
+});
+
+it('uses cumulative coverage to elect the same cached and fallback headline as JavaScript', async () => {
+  await withSegments(async (tx, id) => {
+    await tx
+      .delete(observation)
+      .where(
+        and(
+          eq(observation.indicatorId, id),
+          isNull(observation.periodType),
+          lt(observation.fromDate, '2027-04-01'),
+        ),
+      );
+    await tx
+      .update(observation)
+      .set({ toDate: '2029-03-31' })
+      .where(
+        and(
+          eq(observation.indicatorId, id),
+          eq(observation.periodType, 'cumulative-quarter-2022-04-01'),
+          eq(observation.toDate, '2023-03-31'),
+        ),
+      );
+    await tx
+      .update(observation)
+      .set({
+        fromDate: '2022-04-01',
+        toDate: '2023-03-31',
+        periodType: 'cumulative-quarter-2022-04-01',
+      })
+      .where(
+        and(
+          eq(observation.indicatorId, id),
+          eq(observation.periodType, 'cumulative-quarter-2021-04-01'),
+        ),
+      );
+    const full = await getIndicatorObservationData(tx, publishedViews, [id], ['E92000001']);
+    const points = full.get(id)?.areaData[0]?.observations ?? [];
+    const headline = headlineSeries(points);
+    expect(headline).toHaveLength(2);
+    expect(headline[0]?.periodType).toBe('cumulative-quarter-2022-04-01');
+
+    await refreshIndicatorReadModels(tx, id);
+    const [stored] = await tx
+      .select({ variants: observationSeries.variants })
+      .from(observationSeries)
+      .where(eq(observationSeries.indicatorId, id))
+      .limit(1);
+    expect(stored?.variants).toHaveLength(2);
+    const cached = await getIndicatorSeriesData(tx, publishedViews, [id], ['E92000001'], 'recent');
+    expect(
+      cached?.get(id)?.tableSeries?.find(({ sex, periodType }) => !sex && periodType === 'all')
+        ?.segments.E92000001,
+    ).toBe(headline[0] && observationSeriesKey(headline[0]));
+    for (const code of ['E92000001', 'E06000052']) {
+      const trends = await indicatorTrendSummaries(tx, publishedViews, [id], code);
+      expect(trends.get(id)?.annual).toBe(false);
+    }
+    await tx.delete(observationSeriesBatch).where(eq(observationSeriesBatch.indicatorId, id));
+    const fallback = await indicatorTrendSummaries(tx, publishedViews, [id]);
+    expect(fallback.get(id)?.annual).toBe(false);
   });
 });

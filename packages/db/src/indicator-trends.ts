@@ -227,7 +227,7 @@ async function areaTrendInputs(
           ...dimensionKeyRank(sql`segment`, views),
           latestPeriod: sql`max(to_date)`,
           length: sql`count(*)`,
-          periodLength: periodLengthSql(sql`period_type`),
+          periodLength: sql`max(${periodLengthSql(sql`period_type`, sql`from_date`, sql`to_date`)})`,
           firstPoint: sql`min(from_date::text || ':' || to_date::text)`,
         }),
         sql`, `,

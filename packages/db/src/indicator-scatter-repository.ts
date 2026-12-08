@@ -250,6 +250,10 @@ async function getCachedScatterVariants(
         dimensionKey: points.dimensionKey,
         periodType: points.periodType,
         length: count().as('segment_length'),
+        periodLength:
+          sql<number>`max(${periodLengthSql(points.periodType, points.fromDate, points.toDate)})`.as(
+            'period_length',
+          ),
         latestPeriod: max(points.toDate).as('segment_latest_period'),
         firstPoint: min(sql<string>`${points.fromDate}::text || ':' || ${points.toDate}::text`).as(
           'first_point',
@@ -300,7 +304,7 @@ async function getCachedScatterVariants(
           ...dimensionKeyRank(segments.dimensionKey, views),
           latestPeriod: segments.latestPeriod,
           length: segments.length,
-          periodLength: periodLengthSql(segments.periodType),
+          periodLength: segments.periodLength,
           firstPoint: segments.firstPoint,
         }),
         dimensionKeyOrder(segments.dimensionKey, views),

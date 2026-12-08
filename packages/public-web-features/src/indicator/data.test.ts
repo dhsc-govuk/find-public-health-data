@@ -977,6 +977,24 @@ it('offers the current cumulative series without annual or duration-based altern
   });
 });
 
+it.each(['2022-06-30', '2023-03-31', '2027-03-31'])(
+  'refuses a cumulative recent trend ending %s even with a precomputed direction',
+  (toDate) => {
+    const cumulative = obs({
+      fromDate: '2022-04-01',
+      toDate,
+      periodType: 'cumulative-quarter-2022-04-01',
+    });
+    expect(
+      recentTrend(
+        [cumulative],
+        { polarity: null, valueType: 'Proportion', valueMeasure: null },
+        'up',
+      ),
+    ).toMatchObject({ direction: null, reason: 'cumulative periods' });
+  },
+);
+
 it('keeps the published cumulative period when a selected area only has retained annual data', () => {
   const england = obs({
     fromDate: '2022-04-01',
@@ -1011,7 +1029,7 @@ it('offers annual populations alongside cumulative populations in a mixed indica
   ];
   expect(periodTypeChoice(areas, '1-year')).toMatchObject({
     offered: true,
-    options: [cumulative.periodType, '1-year'],
+    options: ['1-year', cumulative.periodType],
     periodType: '1-year',
   });
   expect(periodTypeChoice(areas, cumulative.periodType).periodType).toBe(cumulative.periodType);

@@ -382,3 +382,14 @@ it.each([1, 3, 5, 7])(
     );
   },
 );
+
+it('describes five-year cumulative coverage as multi-year in Compare areas', () => {
+  const cumulative = {
+    ...point('2022-04-01', '2027-03-31', 10),
+    periodType: 'cumulative-quarter-2022-04-01' as const,
+  };
+  const indicator = series([cumulative], [{ ...cumulative, value: 20 }]);
+  expect(areaComparisonRows(indicator, indicator.areaData.slice(1), 'descending').multiYear).toBe(
+    true,
+  );
+});
