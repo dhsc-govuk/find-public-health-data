@@ -38,7 +38,9 @@ export function periodLengthSql(periodType: SQLWrapper, fromDate: SQLWrapper, to
 }
 
 // A baseline replaces annual twins only for the same population; other populations can publish
-// annual data or a different cumulative cycle in the same batch.
+// annual data or a different cumulative cycle in the same batch. The period type filter must match
+// the partial index idx_observation_cumulative_indicator_dimension_key word for word, or Postgres
+// reads every observation in scope instead.
 export function cumulativePeriodsFor(
   db: DatabaseReader,
   observation: typeof observationTable | ViewSet['observation'],
