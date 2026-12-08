@@ -10,6 +10,8 @@ import {
   carriesReviewers,
   type IndicatorWorkflowContext,
   nextState,
+  stepGuard,
+  updateDecisionsAfter,
 } from './indicator-workflow.ts';
 
 /**
@@ -404,4 +406,37 @@ describe('allowedSteps', () => {
     expect(contexts.length).toBeGreaterThan(0);
     expect(contexts.flatMap((context) => allowedSteps(context))).toEqual([]);
   });
+});
+
+describe('updateDecisionsAfter', () => {
+  it.each(['submit', 'resubmit'] as const)(
+    '%s starts a submission with no decision, whatever the last one had',
+    (step) => {
+      for (const latestUpdateDecision of UPDATE_DECISIONS) {
+        expect(updateDecisionsAfter({ ...updateSentBack, latestUpdateDecision }, step)).toEqual([
+          null,
+        ]);
+      }
+    },
+  );
+
+  it.each([
+    ['send_update_to_imrg', ['imrg_review']],
+    ['request_update_revisions', ['request_revisions']],
+    ['approve_update', ['publish_with_history', 'publish_without_history']],
+  ] as const)('%s records %j on the submission', (step, decisions) => {
+    expect(updateDecisionsAfter(submittedUpdate, step)).toEqual(decisions);
+  });
+
+  it.each(
+    INDICATOR_STEPS.filter(
+      (step) => !['submit', 'resubmit', ...UPDATE_DECISION_STEPS].includes(step),
+    ),
+  )('%s leaves the decision as it was', (step) => {
+    expect(updateDecisionsAfter(updateInReview, step)).toEqual(['imrg_review']);
+  });
+});
+
+it.each(INDICATOR_STEPS)('describes the rules that open %s', (step) => {
+  expect(stepGuard(step)).not.toBe('');
 });

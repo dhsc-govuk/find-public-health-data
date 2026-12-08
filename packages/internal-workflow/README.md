@@ -17,6 +17,14 @@ the reviewers to carry (`reviewersToCarry`), and refuses to run without them.
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.`   | `allowedSteps`; `takeIndicatorStep` and `takeIndicatorStepIn`, the step engine, with their option types; `publishDueVersions` and `publishNextDueVersion`; `isPublished`, `Transaction`, `hasSqlState` and `violatesConstraint` |
 
+## Workflow diagram
+
+[indicator-workflow.md](indicator-workflow.md) draws every state a draft version can reach and the
+steps between them, one diagram for a new indicator and one for an update. Each arrow carries the
+step's `guard`, a short summary of its rules from the step table in `src/indicator-workflow.ts`.
+After changing the table, run `pnpm --filter @fphd/internal-workflow workflow-diagram` to rewrite
+the file. A unit test fails when the committed file differs from the table.
+
 ## Tests
 
 The state machine's unit tests are here: `vitest run --project @fphd/internal-workflow`, or the root
