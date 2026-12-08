@@ -459,31 +459,38 @@ export async function replaceObservationSeries(
     return;
   }
 
-  // Resolving these populations once keeps series-election row estimates accurate, including
+  // Resolving each area's populations once keeps series-election row estimates accurate, including
   // batches with no cumulative data.
   const periods = await tx
-    .select({ dimensionKey: observation.dimensionKey, periodType: max(observation.periodType) })
+    .select({
+      areaId: observation.areaId,
+      dimensionKey: observation.dimensionKey,
+      periodType: max(observation.periodType),
+    })
     .from(observation)
     .where(
       and(
-        eq(observation.indicatorId, indicatorId),
-        eq(observation.uploadBatchId, uploadBatchId),
+        visibleObservations(indicatorId, uploadBatchId, publishedFrom),
         eq(observation.isCurrentSeries, true),
         sql`${observation.periodType} like 'cumulative-quarter-%'`,
       ),
     )
-    .groupBy(observation.dimensionKey);
-  const selected = periods.flatMap(({ dimensionKey, periodType }) =>
-    periodType ? [{ dimensionKey, periodType }] : [],
+    .groupBy(observation.areaId, observation.dimensionKey);
+  const selected = periods.flatMap(({ areaId, dimensionKey, periodType }) =>
+    periodType ? [{ areaId, dimensionKey, periodType }] : [],
   );
   const periodFilter = selected.length
     ? or(
         notInArray(
-          observation.dimensionKey,
-          selected.map(({ dimensionKey }) => dimensionKey),
+          sql`(${observation.areaId}, ${observation.dimensionKey})`,
+          selected.map(({ areaId, dimensionKey }) => sql`(${areaId}, ${dimensionKey})`),
         ),
-        ...selected.map(({ dimensionKey, periodType }) =>
-          and(eq(observation.dimensionKey, dimensionKey), eq(observation.periodType, periodType)),
+        ...selected.map(({ areaId, dimensionKey, periodType }) =>
+          and(
+            eq(observation.areaId, areaId),
+            eq(observation.dimensionKey, dimensionKey),
+            eq(observation.periodType, periodType),
+          ),
         ),
       )
     : undefined;

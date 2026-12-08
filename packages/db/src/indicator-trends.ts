@@ -198,11 +198,12 @@ async function areaTrendInputs(
     value_measure: string | null;
   }>(sql`
     with cumulative_periods as (
-      select ${observation.indicatorId} as indicator_id, ${observation.dimensionKey} as segment,
+      select ${observation.indicatorId} as indicator_id, ${observation.areaId} as area_id,
+        ${observation.dimensionKey} as segment,
         max(${observation.periodType}) as period_type
       from ${observation}
       where ${inArray(observation.indicatorId, ids)} and ${observation.periodType} like 'cumulative-quarter-%'
-      group by ${observation.indicatorId}, ${observation.dimensionKey}
+      group by ${observation.indicatorId}, ${observation.areaId}, ${observation.dimensionKey}
     ), points as materialized (
       select ${observation.indicatorId} as indicator_id, ${observation.fromDate} as from_date,
         ${observation.toDate} as to_date, ${observation.value} as value,
@@ -213,6 +214,7 @@ async function areaTrendInputs(
       from ${observation}
       join ${area} on ${area.id} = ${observation.areaId} and ${area.code} = ${areaCode}
       left join cumulative_periods c on c.indicator_id = ${observation.indicatorId}
+        and c.area_id = ${observation.areaId}
         and c.segment = ${observation.dimensionKey}
       where ${inArray(observation.indicatorId, ids)}
         and (c.period_type is null or ${observation.periodType} = c.period_type)

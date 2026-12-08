@@ -202,6 +202,89 @@ it('leaves a 94184-style proportion with values and CIs but no counts or denomin
   );
 });
 
+it.each(['missing', 'current', 'obsolete'] as const)(
+  "keeps England's annual trend when another area has cumulative history with a %s cache",
+  async (cache) => {
+    const fixture = await publishedIndicator(`Area cumulative baseline ${cache}`);
+    await addSeries(fixture, englandId, [1, 2, 3, 4, 5], dimensions);
+    await addSeries(fixture, westSussexId, [1, 2, 3, 4, 5], dimensions);
+    await database.db.insert(observation).values({
+      indicatorId: fixture.id,
+      uploadBatchId: fixture.batchId,
+      areaId: westSussexId,
+      dimensionKey: dimensionKey(dimensions.map(({ id }) => id)),
+      fromDate: '2022-04-01',
+      toDate: '2027-03-31',
+      periodType: 'cumulative-quarter-2022-04-01',
+      value: 99,
+    });
+    const canonical = (
+      await getIndicatorObservationData(
+        publicDb,
+        publishedViews,
+        [fixture.id],
+        ['E92000001'],
+        'table',
+      )
+    ).get(fixture.id);
+    expect(canonical?.tableSeries?.[0]?.trends?.E92000001).toBe('up');
+
+    if (cache !== 'missing') {
+      await replaceObservationSeries(database.db, fixture.id, fixture.batchId, null);
+      if (cache === 'obsolete')
+        await database.db
+          .update(observationSeriesBatch)
+          .set({ version: OBSERVATION_SERIES_VERSION - 1 })
+          .where(eq(observationSeriesBatch.indicatorId, fixture.id));
+      const stored = await database.db
+        .select()
+        .from(observationSeries)
+        .where(eq(observationSeries.indicatorId, fixture.id));
+      expect.soft(stored.filter(({ areaId }) => areaId === englandId)).toHaveLength(2);
+      expect.soft(stored.filter(({ areaId }) => areaId === westSussexId)).toHaveLength(2);
+      expect
+        .soft(
+          stored
+            .filter(({ areaId }) => areaId === westSussexId)
+            .every(
+              ({ recentObservationIds, trend }) =>
+                recentObservationIds.length === 1 && trend?.annual === false,
+            ),
+        )
+        .toBe(true);
+      const [batch] = await database.db
+        .select()
+        .from(observationSeriesBatch)
+        .where(eq(observationSeriesBatch.indicatorId, fixture.id));
+      expect.soft(batch?.trend).toMatchObject({ annual: true, run: 5 });
+    }
+    expect
+      .soft(await indicatorTrendDirections(publicDb, publishedViews, [fixture.id]))
+      .toEqual(new Map([[fixture.id, 'up']]));
+    expect
+      .soft((await indicatorTrendSummaries(publicDb, publishedViews, [fixture.id])).get(fixture.id))
+      .toMatchObject({ annual: true, run: 5 });
+    expect
+      .soft(await indicatorTrendDirections(publicDb, publishedViews, [fixture.id], WEST_SUSSEX))
+      .toEqual(new Map([[fixture.id, null]]));
+    if (cache === 'current') {
+      const cached = (
+        await getIndicatorSeriesData(
+          publicDb,
+          publishedViews,
+          [fixture.id],
+          ['E92000001'],
+          'recent',
+        )
+      )?.get(fixture.id);
+      expect
+        .soft(cached?.areaData[0]?.observations.map(({ value }) => value))
+        .toEqual([1, 2, 3, 4, 5]);
+      expect.soft(cached?.tableSeries?.[0]?.trends?.E92000001).toBe('up');
+    }
+  },
+);
+
 it.each(publishedTrends.samples)(
   '$key preserves the published marker through SQL, fallback and cached reads',
   async (sample) => {

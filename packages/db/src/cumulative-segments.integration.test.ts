@@ -23,6 +23,7 @@ import {
   indicatorVersion,
   observation,
   observationDimension,
+  observationSeries,
   observationSeriesBatch,
   publishedViews,
   valueType,
@@ -38,6 +39,123 @@ afterAll(async () => {
 });
 
 class RolledBack extends Error {}
+
+it('keeps visible annual history when the current cumulative baseline precedes publishedFrom', async () => {
+  await expect(
+    database.db.transaction(async (tx) => {
+      const [model] = await tx
+        .select({
+          id: currentPublishedVersion.indicatorId,
+          versionId: indicatorVersion.id,
+          batchId: indicatorVersion.uploadBatchId,
+        })
+        .from(currentPublishedVersion)
+        .innerJoin(indicatorVersion, eq(indicatorVersion.id, currentPublishedVersion.id))
+        .where(isNotNull(indicatorVersion.uploadBatchId))
+        .limit(1);
+      const areas = await tx
+        .select()
+        .from(area)
+        .where(inArray(area.code, ['E92000001', 'E06000052']));
+      if (!model?.batchId || areas.length !== 2) throw new Error('Missing seeded fixture');
+      const uploadBatchId = model.batchId;
+      await tx
+        .update(indicatorVersion)
+        .set({ publishedFrom: '2023-04-01' })
+        .where(eq(indicatorVersion.id, model.versionId));
+      await tx.delete(observation).where(eq(observation.indicatorId, model.id));
+      const annual = Array.from({ length: 5 }, (_, index) => ({
+        fromDate: `${2023 + index}-04-01`,
+        toDate: `${2024 + index}-03-31`,
+        value: index + 1,
+        count: (index + 1) * 100,
+        denominator: 10000,
+        lowerCi95: index + 0.5,
+        upperCi95: index + 1.5,
+      }));
+      await tx.insert(observation).values(
+        areas.flatMap((a) =>
+          [
+            ...annual,
+            {
+              fromDate: '2022-04-01',
+              toDate: '2027-03-31',
+              periodType: 'cumulative-quarter-2022-04-01' as const,
+              value: 99,
+            },
+          ].map((point) => ({
+            ...point,
+            indicatorId: model.id,
+            uploadBatchId,
+            areaId: a.id,
+            dimensionKey: '',
+            isCurrentSeries: true,
+          })),
+        ),
+      );
+      await refreshIndicatorReadModels(tx, model.id);
+
+      const codes = areas.map(({ code }) => code);
+      const full = await getIndicatorObservationData(
+        tx,
+        publishedViews,
+        [model.id],
+        codes,
+        'table',
+      );
+      const cached = await getIndicatorSeriesData(tx, publishedViews, [model.id], codes, 'recent');
+      const expected = annual.map(({ value }) => value);
+      for (const code of codes) {
+        expect
+          .soft(
+            full
+              .get(model.id)
+              ?.areaData.find((a) => a.areaCode === code)
+              ?.observations.map(({ value }) => value),
+          )
+          .toEqual(expected);
+        expect
+          .soft(
+            cached
+              ?.get(model.id)
+              ?.areaData.find((a) => a.areaCode === code)
+              ?.observations.map(({ value }) => value),
+          )
+          .toEqual(expected);
+      }
+      const series = await tx
+        .select()
+        .from(observationSeries)
+        .where(eq(observationSeries.indicatorId, model.id));
+      expect.soft(series).toHaveLength(2);
+      expect
+        .soft(
+          series.every(
+            ({ recentObservationIds, trend }) =>
+              recentObservationIds.length === 5 && trend?.annual && trend.run === 5,
+          ),
+        )
+        .toBe(true);
+      const [batch] = await tx
+        .select()
+        .from(observationSeriesBatch)
+        .where(eq(observationSeriesBatch.indicatorId, model.id));
+      expect.soft(batch?.trend).toMatchObject({ annual: true, run: 5 });
+      const ranges = await getObservationRange(tx, publishedViews, model.id, 'Local authorities');
+      expect
+        .soft(ranges.map(({ fromDate, toDate, min, max }) => ({ fromDate, toDate, min, max })))
+        .toEqual(
+          annual.map(({ fromDate, toDate, value }) => ({
+            fromDate,
+            toDate,
+            min: value,
+            max: value,
+          })),
+        );
+      throw new RolledBack();
+    }),
+  ).rejects.toBeInstanceOf(RolledBack);
+});
 
 async function withSegments(
   check: (tx: Transaction, id: string, categoryId: string) => Promise<void>,

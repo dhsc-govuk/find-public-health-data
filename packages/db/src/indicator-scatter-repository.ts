@@ -16,6 +16,7 @@ import {
   eq,
   inArray,
   isNotNull,
+  isNull,
   max,
   min,
   notInArray,
@@ -155,6 +156,12 @@ async function getCachedScatterVariants(
         fromDate: observation.fromDate,
         toDate: observation.toDate,
         sourcePeriodType: observation.periodType,
+        // Scatter aligns populations across areas; the shared cache keeps each area's baseline.
+        cumulativePeriodType: sql<ObservationPeriodType | null>`max(${observation.periodType})
+          filter (where ${observation.periodType} like 'cumulative-quarter-%')
+          over (partition by ${observation.indicatorId}, ${observation.dimensionKey})`.as(
+          'cumulative_period_type',
+        ),
         value: observation.value,
         dimensionKey: observation.dimensionKey,
       })
@@ -210,10 +217,16 @@ async function getCachedScatterVariants(
       .crossJoin(variants)
       .leftJoin(dimensions, eq(dimensions.dimensionKey, candidates.dimensionKey))
       .where(
-        or(
-          eq(variants.sex, ''),
-          notInArray(candidates.indicatorId, sexedIndicatorIds),
-          eq(dimensions.sex, variants.sex),
+        and(
+          or(
+            eq(variants.sex, ''),
+            notInArray(candidates.indicatorId, sexedIndicatorIds),
+            eq(dimensions.sex, variants.sex),
+          ),
+          or(
+            isNull(candidates.cumulativePeriodType),
+            eq(candidates.sourcePeriodType, candidates.cumulativePeriodType),
+          ),
         ),
       ),
   );
