@@ -30,9 +30,9 @@ gzipped CSV per table. The manifest records each file's rows, bytes and SHA-256,
 
 The test suites name these indicators, so a change to the list is a change to the tests too.
 
-- **Areas**: England and the current areas of the seed's indicators in five display groups: 9
-  statistical regions, 317 local authorities, 6,168 GP practices, 42 integrated care boards and 7
-  NHS regions. That is 6,544 areas and the 14,870 relationships between them.
+- **Areas**: the areas the kept observations name, with the 14,870 relationships between them. That
+  is 6,544 areas: England, 9 statistical regions, 317 local authorities, 6,168 GP practices, 42
+  integrated care boards and 7 NHS regions.
 - **Years**: 108, 40501, 92026, 92033, 92443, 93622 and 94194 keep their periods from 2015, and
   resident population (92708) from 2021. The others keep every year, including any before their
   published start date.
