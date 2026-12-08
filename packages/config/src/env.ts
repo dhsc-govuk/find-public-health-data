@@ -34,7 +34,7 @@ export function isDeployedEnv(appEnv: AppEnv): boolean {
 }
 
 // 'dev' is deployed but is populated by running the seed against it. 'preview' holds imported data
-// that only a reset may erase, and 'production' data that only `db reset --allow-production` may
+// that only a reset may erase, and 'production' data that only `db reset-production` may
 // erase. 'test' is listed for the integration harness and e2e, which run under it: e2e completes
 // its drafts with the sample answers.
 export const DEV_CLASS_APP_ENVS: readonly AppEnv[] = ['local', 'test', 'dev'];
