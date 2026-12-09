@@ -70,6 +70,14 @@ describe('an update', () => {
     ]);
   });
 
+  it('keeps the first context a state is reached with', () => {
+    // A withdrawn update is reached first with no decision, then with `imrg_review` once the core
+    // team has sent it to IMRG; no step from it reads the decision.
+    const withdrawn = update.nodes.find(({ id }) => id === 'draft_unlocked_withdrawn');
+
+    expect(withdrawn?.context.latestUpdateDecision).toBeNull();
+  });
+
   it('resubmits with no reviewers carried, for the core team to decide on again', () => {
     const resubmits = update.arrows.filter(({ step }) => step === 'resubmit');
 
