@@ -70,6 +70,7 @@ describe('loadConfig', () => {
       host: '127.0.0.1',
       port: 8081,
       revision: 'f3c1a0d5e2b4c6d8e0f1a2b3c4d5e6f7a8b9c0d1',
+      revisionHeader: undefined,
       log: { level: 'warn', pretty: false, requestDetails: false },
       shutdown: { drainDelayMs: 5_000, gracePeriodMs: 25_000 },
       identity: {

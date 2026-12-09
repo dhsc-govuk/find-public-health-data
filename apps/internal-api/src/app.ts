@@ -17,6 +17,8 @@ export interface AppDependencies {
   session: RequestAuthenticator;
   signIns: SignInsOptions;
   storage: BlobStorage;
+  /** The commit to send in every response's `X-Revision` header; none is sent without it. */
+  revisionHeader?: string | undefined;
 }
 
 export function createApp({
@@ -26,11 +28,13 @@ export function createApp({
   session,
   signIns,
   storage,
+  revisionHeader,
 }: AppDependencies) {
   const app = createApiApp({
     logger,
     serviceName: 'internal-api',
     bodyLimits: INTERNAL_API_BODY_LIMITS,
+    revisionHeader,
   });
 
   app.use(publicApiRoutes(repositories));

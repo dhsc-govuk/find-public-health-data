@@ -400,6 +400,35 @@ export function topicPageTests() {
     ).toBeVisible();
   });
 
+  test('opens area summaries on the type of the area chosen on the overview', async ({
+    page,
+  }, testInfo) => {
+    await openTopicPage(page, '/topics/diabetes');
+    const overview = page.getByRole('tabpanel', { name: 'Overview', exact: true });
+    await overview
+      .getByRole('searchbox', { name: 'Search for a geography', exact: true })
+      .fill('West Sussex');
+    await overview.getByRole('radio', { name: 'West Sussex', exact: true }).check();
+    // Switching tabs while the Overview still loads its figures for the area keeps the area.
+    await expect(page).toHaveURL(/ga=E10000032/);
+    await page.getByRole('tab', { name: 'Area summaries', exact: true }).click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.searchParams.get('tab-topic') === 'areas' && url.searchParams.get('ga') === 'E10000032',
+    );
+    const panel = page.getByRole('tabpanel', { name: 'Area summaries', exact: true });
+    await expect(
+      panel.getByRole('radio', { name: 'Upper-tier local authorities', exact: true }),
+    ).toBeChecked();
+    await expect(panel.getByRole('checkbox', { name: 'West Sussex', exact: true })).toBeChecked();
+    await expect(
+      panel
+        .getByRole('table', { name: 'Diabetes indicators by upper-tier local authority' })
+        .getByRole('columnheader', { name: 'West Sussex', exact: true }),
+    ).toBeVisible();
+    await expectNoAccessibilityViolations(page, testInfo);
+  });
+
   test('keeps areas in the order they were picked and shows the first on the overview', async ({
     page,
   }) => {
@@ -510,6 +539,36 @@ export function topicPageTests() {
       await expect(page.locator('#topic-overview .fphd-trend-tag').nth(5)).toHaveText(
         '1 cannot have a trend calculated',
       );
+    });
+
+    test('opens area summaries on the type of the area chosen on the overview', async ({
+      page,
+    }) => {
+      await page.goto('/topics/diabetes');
+      const overview = page.locator('#topic-overview');
+      await overview
+        .getByRole('searchbox', { name: 'Search for a geography', exact: true })
+        .fill('West Sussex');
+      await overview.getByRole('button', { name: 'Find geographies', exact: true }).click();
+      await page
+        .locator('#topic-overview')
+        .getByRole('radio', { name: 'West Sussex', exact: true })
+        .check();
+      await page
+        .locator('#topic-overview')
+        .getByRole('button', { name: 'Apply geographies', exact: true })
+        .click();
+      await expect(page).toHaveURL(/ga=E10000032/);
+      const areas = page.locator('#topic-area-summaries');
+      await expect(
+        areas.getByRole('radio', { name: 'Upper-tier local authorities', exact: true }),
+      ).toBeChecked();
+      await expect(areas.getByRole('checkbox', { name: 'West Sussex', exact: true })).toBeChecked();
+      await expect(
+        areas
+          .getByRole('table', { name: 'Diabetes indicators by upper-tier local authority' })
+          .getByRole('columnheader', { name: 'West Sussex', exact: true }),
+      ).toBeVisible();
     });
   });
 

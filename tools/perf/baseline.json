@@ -186,10 +186,10 @@
     "bytes": 140882
   },
   "public-web /topics/diabetes?ga=E10000032": {
-    "statements": 56,
-    "buffers": 1695,
-    "rows": 1232,
-    "bytes": 150896
+    "statements": 46,
+    "buffers": 1285,
+    "rows": 1151,
+    "bytes": 176970
   },
   "public-web /topics/mortality-and-life-expectancy/table.csv?tab-topic=areas": {
     "statements": 23,

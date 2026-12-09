@@ -191,6 +191,7 @@ function IndicatorPageLayout({
       {summary}
       <Tabs
         contentReady={contentReady}
+        followNavigation
         history="push"
         defaultParam={compareFirst ? 'compare' : undefined}
         paramKey="tab-indicator"

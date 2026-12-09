@@ -879,32 +879,98 @@ describe('the geography type Area summaries opens on', () => {
     expect(countedTypes(api)).toEqual(counted);
   });
 
+  const westSussex = { code: 'E10000032', name: 'West Sussex', displayGroup: 'Local authorities' };
+
   it.each([
     {
       name: 'stays on statistical regions without counting when the link chooses one of them',
-      area: { code: 'E12000007', name: 'London', displayGroup: 'Statistical regions' },
+      areas: [{ code: 'E12000007', name: 'London', displayGroup: 'Statistical regions' }],
       opens: 'Statistical regions',
       chosen: ['E12000007'],
       total: 0,
       counted: [],
     },
     {
-      name: 'still falls back when the only area in the link is one the default type drops',
-      area: { code: 'E10000032', name: 'West Sussex', displayGroup: 'Local authorities' },
+      name: 'opens on the type of an area chosen on another tab, without counting',
+      areas: [westSussex],
+      opens: 'Local authorities',
+      chosen: ['E10000032'],
+      total: 0,
+      counted: [],
+    },
+    {
+      name: 'opens on the type of the first area chosen, as the Overview shows it',
+      areas: [
+        westSussex,
+        { code: 'E12000008', name: 'South East', displayGroup: 'Statistical regions' },
+      ],
+      opens: 'Local authorities',
+      chosen: ['E10000032'],
+      total: 0,
+      counted: [],
+    },
+    {
+      name: 'falls back from a lower-tier local authority, which Area summaries does not list',
+      areas: [{ code: 'E07000226', name: 'Crawley', displayGroup: 'Local authorities' }],
       opens: 'NHS regions',
       chosen: [],
       total: 1,
       counted: OTHER_TYPES,
     },
-  ])('$name', async ({ area, opens, chosen, total, counted }) => {
-    const api = apiWithDataFor(['NHS regions'], true, [area]);
+    {
+      name: 'falls back from an area of a type Area summaries does not offer',
+      areas: [
+        {
+          code: 'E02000001',
+          name: 'City of London 001',
+          displayGroup: 'Middle-layer super output areas',
+        },
+      ],
+      opens: 'NHS regions',
+      chosen: [],
+      total: 1,
+      counted: OTHER_TYPES,
+    },
+  ])('$name', async ({ areas, opens, chosen, total, counted }) => {
+    const api = apiWithDataFor(['NHS regions'], true, areas);
+    const ga = areas.map(({ code }) => `&ga=${code}`).join('');
     const { content } = await loadTopic(
-      loaderArgs(api, { slug: 'topic-a' }, `?tab-topic=areas&ga=${area.code}`),
+      loaderArgs(api, { slug: 'topic-a' }, `?tab-topic=areas${ga}`),
     );
     expect(content?.search.geoLevels).toEqual([opens]);
     expect(content?.search.gaCodes).toEqual(chosen);
     expect(content?.search.searchResult.total).toBe(total);
     expect(countedTypes(api)).toEqual(counted);
+  });
+
+  it('keeps the type the link names over the type of the area chosen', async () => {
+    const api = apiWithDataFor(['NHS regions'], true, [westSussex]);
+    const { content } = await loadTopic(
+      loaderArgs(api, { slug: 'topic-a' }, '?tab-topic=areas&geo=NHS+regions&ga=E10000032'),
+    );
+    expect(content?.search.geoLevels).toEqual(['NHS regions']);
+    expect(content?.search.gaCodes).toEqual([]);
+  });
+
+  it('treats an empty type in the link as no type', async () => {
+    const api = apiWithDataFor(['NHS regions'], true, [westSussex]);
+    const { content } = await loadTopic(
+      loaderArgs(api, { slug: 'topic-a' }, '?tab-topic=areas&geo=&ga=E10000032'),
+    );
+    expect(content?.search.geoLevels).toEqual(['Local authorities']);
+    expect(content?.search.gaCodes).toEqual(['E10000032']);
+  });
+
+  it('looks the chosen area up once for every section of the page', async () => {
+    const api = apiWithDataFor(['NHS regions'], true, [westSussex]);
+    const page = await loadTopicPage(
+      loaderArgs(api, { slug: 'topic-a' }, '?tab-topic=areas&ga=E10000032'),
+    );
+    const [, , areas] = await Promise.all([page.overview, page.content, page.areas]);
+    expect(areas?.search.geoLevels).toEqual(['Local authorities']);
+    expect(paths(api).filter((path) => path.startsWith('/api/areas/lookup'))).toEqual([
+      '/api/areas/lookup?areaCode=E10000032',
+    ]);
   });
 
   it.each(['', '&q=nothing'])(

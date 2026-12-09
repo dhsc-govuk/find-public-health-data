@@ -14,7 +14,11 @@ const logger = createLogger({
 });
 
 const server = startServer({
-  app: createApp({ logger, repositories: createRepositories(db) }),
+  app: createApp({
+    logger,
+    repositories: createRepositories(db),
+    revisionHeader: config.revisionHeader,
+  }),
   host: config.host,
   port: config.port,
   shutdown: config.shutdown,

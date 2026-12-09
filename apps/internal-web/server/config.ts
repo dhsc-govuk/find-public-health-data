@@ -12,6 +12,7 @@ export const {
   port,
   redis,
   revision,
+  revisionHeader,
   searchPageSize,
   apiUrl,
   apiUploadTimeoutMs,
