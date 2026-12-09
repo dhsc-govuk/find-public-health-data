@@ -187,7 +187,7 @@ describe('PublisherGuidancePage', () => {
       })
       .getAttribute('src');
 
-    expect(src).toMatch(new RegExp(`/${file}$`));
+    expect(src?.endsWith(`/${file}`)).toBe(true);
     expect(
       screen
         .getByRole('link', { name: `Open the ${linked} diagram at full size` })
