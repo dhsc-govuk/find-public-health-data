@@ -47,17 +47,29 @@ function readsUpdateDecision(context: IndicatorWorkflowContext): boolean {
   return steps.size > 1;
 }
 
+/**
+ * The core team's triage of an update's latest submission, as the diagram shows it: whether they
+ * sent it to IMRG, or 'pending' before they decide.
+ */
+function triageOf(decision: IndicatorWorkflowContext['latestUpdateDecision']): string {
+  if (decision === null) return 'pending';
+  return decision === 'imrg_review' ? 'imrg_yes' : 'imrg_no';
+}
+
 function nodeOf(context: IndicatorWorkflowContext): WorkflowNode {
   const { versionStatus, isLocked, latestSubmissionStatus, latestUpdateDecision } = context;
   const lock = isLocked ? 'locked' : 'unlocked';
   const submission = latestSubmissionStatus ?? 'none';
   const parts = [versionStatus, lock, submission];
-  const lines = [`${versionStatus}, ${lock}`, `submission: ${submission}`];
+  const lines = [
+    `status: ${versionStatus}`,
+    `editable: ${!isLocked}`,
+    `stage: ${latestSubmissionStatus ?? 'draft'}`,
+  ];
 
   if (readsUpdateDecision(context)) {
-    const decision = latestUpdateDecision ?? 'none';
-    parts.push(decision);
-    lines.push(`decision: ${decision}`);
+    parts.push(latestUpdateDecision ?? 'none');
+    lines.push(`triage: ${triageOf(latestUpdateDecision)}`);
   }
 
   return { id: parts.join('_'), lines };
@@ -153,6 +165,15 @@ export function workflowGraph(indicatorStatus: IndicatorStatus): WorkflowGraph {
   return { nodes: [...nodes.values()], arrows: [...arrows.values()] };
 }
 
+/**
+ * An arrow's label as the diagram shows it: capitalised, with spaces between the step's words and
+ * IMRG in capitals.
+ */
+function actionName(label: string): string {
+  const words = label.replaceAll('_', ' ').replace(/\bimrg\b/, 'IMRG');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** A Mermaid state diagram of the graph. A state with no steps out of it ends the diagram. */
 function mermaid({ nodes, arrows }: WorkflowGraph): string {
   const [first] = nodes;
@@ -165,7 +186,8 @@ function mermaid({ nodes, arrows }: WorkflowGraph): string {
     ...nodes.map(({ id, lines }) => `  state "${lines.join('<br/>')}" as ${id}`),
     `  [*] --> ${first.id}`,
     ...arrows.map(
-      ({ from, to, step, label }) => `  ${from} --> ${to} : ${label}<br/>${stepGuard(step)}`,
+      ({ from, to, step, label }) =>
+        `  ${from} --> ${to} : ${actionName(label)}<br/>${stepGuard(step)}`,
     ),
     ...ends.map(({ id }) => `  ${id} --> [*]`),
     '```',
@@ -185,6 +207,14 @@ Every state an indicator's draft version can reach, and the steps between them, 
 summarises the table's rules for it. The diagrams leave out who may take a step and the
 preconditions each step checks for itself, which live outside the table.
 
+Each state shows:
+
+- \`status\`: the draft version's status: \`draft\`, \`scheduled\` or \`published\`.
+- \`editable\`: whether the publisher can edit the draft. Submitting it locks it for review.
+- \`stage\`: the status of its latest submission, or \`draft\` before its first one.
+- \`triage\`: for an update, whether the core team sent the latest submission to IMRG (\`imrg_yes\` or
+  \`imrg_no\`), or \`pending\` before they decide. It appears only where some step checks it.
+
 Run \`pnpm --filter @fphd/internal-workflow workflow-diagram\` to write this file from the table. A
 unit test fails when the file differs from what the command would write.
 
@@ -196,8 +226,8 @@ ${mermaid(workflowGraph('new'))}
 
 ## Update to a live indicator
 
-An update to a live indicator, from its first submission to its publication. The core team's
-decision on the latest submission appears in a state only where some step checks it.
+An update to a live indicator, from its first submission to its publication. The core team triages
+each submission before IMRG reviewers can be assigned.
 
 ${mermaid(workflowGraph('live'))}
 `;
