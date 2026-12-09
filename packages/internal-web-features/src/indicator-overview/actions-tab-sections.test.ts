@@ -45,7 +45,7 @@ const changeReviewers = {
 
 const confirmDate = {
   href: `/dashboard/indicators/${ID}/publication-date`,
-  label: 'Confirm publication date',
+  label: 'Review publication date',
 };
 const decideUpdate = {
   href: `/dashboard/indicators/${ID}/update-decision`,

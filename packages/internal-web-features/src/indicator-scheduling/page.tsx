@@ -24,7 +24,7 @@ export function PublicationDatePage({
       form={form}
       fields={publishingDateTimeFields.options}
       submitLabel="Submit"
-      title="Confirm publication date"
+      title="Review publication date"
     >
       <input name={SHOWN_FIELD} type="hidden" value={shownScheduledPublishAt} />
       <PublishingDateFields

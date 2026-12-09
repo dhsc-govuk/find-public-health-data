@@ -28,7 +28,7 @@ export async function confirmPublicationAt(page: Page, id: string, at: number) {
     page.getByRole('group', { name: group }).getByLabel(label, { exact: true });
 
   await page.goto(`/dashboard/indicators/${id}`);
-  await page.getByRole('button', { name: 'Confirm publication date' }).click();
+  await page.getByRole('button', { name: 'Review publication date' }).click();
   await field('Date', 'Day').fill(day);
   await field('Date', 'Month').fill(month);
   await field('Date', 'Year').fill(year);

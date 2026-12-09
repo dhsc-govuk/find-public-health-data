@@ -196,7 +196,7 @@ test.describe('as an admin, scheduling publication', () => {
 
     await scheduledRow(page, name).getByRole('link', { name }).click();
     await expect(page).toHaveURL(`/dashboard/indicators/${id}`);
-    await page.getByRole('button', { name: 'Confirm publication date' }).click();
+    await page.getByRole('button', { name: 'Review publication date' }).click();
     await page
       .getByRole('group', { name: 'Date' })
       .getByLabel('Year')

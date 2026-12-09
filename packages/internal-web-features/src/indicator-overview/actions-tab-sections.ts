@@ -114,7 +114,7 @@ function actionsButton(
     return { href: updateDecisionPath(indicator.id), label: 'Confirm update decision' };
   }
   if (indicator.actions.includes('schedule')) {
-    return { href: indicatorPublicationDatePath(indicator.id), label: 'Confirm publication date' };
+    return { href: indicatorPublicationDatePath(indicator.id), label: 'Review publication date' };
   }
   return null;
 }

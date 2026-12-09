@@ -31,10 +31,10 @@ export function UpdateDecisionPage({ submissionNumber, ...form }: UpdateDecision
         labelHeading="h1"
         name="updateDecision"
         options={[
-          { value: 'imrg_review', label: 'IMRG review' },
-          { value: 'request_revisions', label: 'Request revisions' },
           { value: 'publish_with_history', label: 'Publish with visibility in history' },
           { value: 'publish_without_history', label: 'Publish without visibility in history' },
+          { value: 'imrg_review', label: 'IMRG review' },
+          { value: 'request_revisions', label: 'Request revisions' },
         ]}
       />
     </IndicatorSectionForm>

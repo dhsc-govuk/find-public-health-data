@@ -540,10 +540,10 @@ test.describe('the core team', () => {
     ).toBeVisible();
     await expect(page.getByRole('radio')).toHaveCount(4);
     for (const label of [
-      'IMRG review',
-      'Request revisions',
       'Publish with visibility in history',
       'Publish without visibility in history',
+      'IMRG review',
+      'Request revisions',
     ]) {
       await expect(page.getByLabel(label, { exact: true })).toBeVisible();
     }
@@ -620,14 +620,14 @@ test.describe('the core team', () => {
     await expectNoAccessibilityViolations(page, testInfo);
   });
 
-  test('"Publish with visibility in history" goes to "Confirm publication date", and the overview shows "Update pending scheduling", then "Update publishing scheduled"', async ({
+  test('"Publish with visibility in history" goes to "Review publication date", and the overview shows "Update pending scheduling", then "Update publishing scheduled"', async ({
     page,
   }, testInfo) => {
     await decide(page, indicator.id, 'Publish with visibility in history');
 
     await expect(page).toHaveURL(`${overviewPath()}/publication-date`);
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Confirm publication date' }),
+      page.getByRole('heading', { level: 1, name: 'Review publication date' }),
     ).toBeVisible();
 
     await page.goto(overviewPath());
@@ -637,7 +637,7 @@ test.describe('the core team', () => {
     ]);
 
     // The publisher asked for a date two years ahead, so the worker never publishes it in a run.
-    await page.getByRole('button', { name: 'Confirm publication date' }).click();
+    await page.getByRole('button', { name: 'Review publication date' }).click();
     await page.getByRole('button', { name: 'Submit' }).click();
 
     await expect(page).toHaveURL(overviewPath());
