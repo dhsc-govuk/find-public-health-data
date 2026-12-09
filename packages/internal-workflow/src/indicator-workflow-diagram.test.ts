@@ -46,7 +46,9 @@ it.each([
 describe('a new indicator', () => {
   it('never draws the core team decision steps', () => {
     expect(stepsOf(newIndicator)).not.toContain('send_update_to_imrg');
-    expect(newIndicator.nodes.every(({ lines }) => lines.length === 2)).toBe(true);
+    expect(newIndicator.nodes.flatMap(({ lines }) => lines)).not.toContainEqual(
+      expect.stringMatching(/^triage:/),
+    );
   });
 
   it('resubmits to its reviewers when they are carried over, or for new reviewers otherwise', () => {
