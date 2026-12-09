@@ -16,6 +16,7 @@ import {
   topicSummaryListSchema,
 } from '@fphd/public-api-features/contract';
 import { searchSort } from '@fphd/utils/indicator-sort';
+import type { ApiClient } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
 import { pagePath } from '@fphd/web-server/page-url';
 import { searchPageSizeContext } from '@fphd/web-server/search-page-size-context';
@@ -138,6 +139,23 @@ function withOfferedValues(
   );
 }
 
+/**
+ * The areas a link chooses that the API places in a display group, in the order they were picked,
+ * which is their order in the URL. A topic page's sections share one read per path, so they all
+ * look the areas up here.
+ */
+export async function lookUpChosenAreas(api: ApiClient, params: URLSearchParams) {
+  const codes = pickAreaCodes(params.getAll('ga'), MAX_SELECTED_AREAS);
+  if (codes.length === 0) return [];
+  const areas = await api.get(
+    `/api/areas/lookup?${codes.map((code) => `areaCode=${encodeURIComponent(code)}`).join('&')}`,
+    areaLookupListSchema,
+  );
+  return areas
+    .filter((a): a is AreaLookup & { displayGroup: string } => Boolean(a.displayGroup))
+    .toSorted((a, b) => codes.indexOf(a.code) - codes.indexOf(b.code));
+}
+
 export async function loadSearch(
   { context, request }: LoaderFunctionArgs,
   {
@@ -179,20 +197,14 @@ export async function loadSearch(
   const addParams = DIMENSIONS.map((d) => d.param);
   const hasAddControl = addParams.some((p) => params.has(`${p}-add`));
 
-  const rawGa = pickAreaCodes(params.getAll('ga'), MAX_SELECTED_AREAS);
   // A topic page offers only the filter values its own indicators carry.
   const facetsPath = topicSlug
     ? `/api/indicators/facets?t=${encodeURIComponent(topicSlug)}`
     : '/api/indicators/facets';
 
-  const [catalogueGroups, lookedUp] = await Promise.all([
+  const [catalogueGroups, chosenAreas] = await Promise.all([
     api.get('/api/areas/display-groups', displayGroupListSchema),
-    rawGa.length > 0
-      ? api.get(
-          `/api/areas/lookup?${rawGa.map((code) => `areaCode=${encodeURIComponent(code)}`).join('&')}`,
-          areaLookupListSchema,
-        )
-      : Promise.resolve<AreaLookup[]>([]),
+    lookUpChosenAreas(api, params),
   ]);
   const publicOnly = publicGeographies || Boolean(topicSlug && !geographyGroup);
   const displayGroups = publicOnly ? publicGeographyLevels(catalogueGroups) : catalogueGroups;
@@ -206,13 +218,7 @@ export async function loadSearch(
     if (displayGroups.includes(geographyGroup)) params.set('geo', geographyGroup);
   }
 
-  // Areas keep the order they were picked in, which is their order in the URL.
-  const resolved = lookedUp
-    .filter(
-      (a): a is AreaLookup & { displayGroup: string } =>
-        Boolean(a.displayGroup) && (!geographyGroup || a.displayGroup === geographyGroup),
-    )
-    .toSorted((a, b) => rawGa.indexOf(a.code) - rawGa.indexOf(b.code));
+  const resolved = chosenAreas.filter((a) => !geographyGroup || a.displayGroup === geographyGroup);
   const gaCodes = resolved.map((a) => a.code);
   const gaAreaNames: Record<string, string> = Object.fromEntries(
     resolved.map((a) => [a.code, a.name]),
