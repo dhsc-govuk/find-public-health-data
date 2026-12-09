@@ -314,7 +314,7 @@ export async function loadTopic(
       : Promise.resolve([]);
   const summaryGroup = TOPIC_AREA_GROUPS.includes(requestedGroup)
     ? requestedGroup
-    : tab === 'areas' && !url.searchParams.has('geo')
+    : tab === 'areas' && !requestedGroup
       ? await chosenAreaGroup(context.get(apiContext), url.searchParams)
       : DEFAULT_TOPIC_AREA_GROUP;
   const searchFor = (geographyGroup?: string) =>

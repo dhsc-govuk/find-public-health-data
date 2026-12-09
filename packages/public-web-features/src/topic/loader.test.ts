@@ -952,6 +952,15 @@ describe('the geography type Area summaries opens on', () => {
     expect(content?.search.gaCodes).toEqual([]);
   });
 
+  it('treats an empty type in the link as no type', async () => {
+    const api = apiWithDataFor(['NHS regions'], true, [westSussex]);
+    const { content } = await loadTopic(
+      loaderArgs(api, { slug: 'topic-a' }, '?tab-topic=areas&geo=&ga=E10000032'),
+    );
+    expect(content?.search.geoLevels).toEqual(['Local authorities']);
+    expect(content?.search.gaCodes).toEqual(['E10000032']);
+  });
+
   it('looks the chosen area up once for every section of the page', async () => {
     const api = apiWithDataFor(['NHS regions'], true, [westSussex]);
     const page = await loadTopicPage(
