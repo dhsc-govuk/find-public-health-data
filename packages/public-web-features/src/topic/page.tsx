@@ -39,6 +39,7 @@ export function TopicPage(data: TopicData) {
       <Tabs
         contentReady={contentReady}
         sectionHeadings
+        followNavigation
         history="push"
         paramKey="tab-topic"
         title={`${topic.title} contents`}

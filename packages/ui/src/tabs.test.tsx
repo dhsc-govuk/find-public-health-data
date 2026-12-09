@@ -243,3 +243,40 @@ it('positions a shared mobile section after its streamed content has rendered', 
   rerender(view(true));
   expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'start' });
 });
+
+it('keeps the query of a navigation still in progress when a tab is chosen', async () => {
+  const gate = Promise.withResolvers<void>();
+  const router = createMemoryRouter([
+    {
+      path: '/',
+      loader: async ({ request }) => {
+        if (new URL(request.url).searchParams.has('area')) await gate.promise;
+        return null;
+      },
+      element: (
+        <Tabs
+          followNavigation
+          history="push"
+          paramKey="panel"
+          items={[
+            { id: 'first', param: 'first', label: 'First', content: 'First panel' },
+            { id: 'second', param: 'second', label: 'Second', content: 'Second panel' },
+          ]}
+        />
+      ),
+    },
+  ]);
+  render(<RouterProvider router={router} />);
+  const second = await screen.findByRole('tab', { name: 'Second' });
+  await act(async () => {
+    void router.navigate('/?area=E10000032');
+  });
+  expect(router.state.navigation.location?.search).toBe('?area=E10000032');
+  await act(async () => {
+    fireEvent.click(second);
+  });
+  await act(async () => {
+    gate.resolve();
+  });
+  expect(router.state.location.search).toBe('?area=E10000032&panel=second');
+});

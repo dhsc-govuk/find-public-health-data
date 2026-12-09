@@ -13,6 +13,11 @@ interface TabsProps {
   paramKey: string;
   title?: string;
   waitForNavigation?: boolean;
+  /**
+   * Build the next tab's address on a navigation still in progress, so a tab chosen while the
+   * page loads keeps the query that navigation sets. It needs a data router.
+   */
+  followNavigation?: boolean;
   history?: 'push' | 'replace';
   defaultParam?: string | undefined;
   sectionHeadings?: boolean;
@@ -23,7 +28,11 @@ interface TabsProps {
 
 // Query parameters preserve the server-rendered view in shared links; NotGovUK tabs only track hashes.
 export function Tabs(props: TabsProps) {
-  return props.waitForNavigation ? <NavigationTabs {...props} /> : <TabPanels {...props} />;
+  return props.waitForNavigation || props.followNavigation ? (
+    <NavigationTabs {...props} />
+  ) : (
+    <TabPanels {...props} />
+  );
 }
 
 function NavigationTabs(props: TabsProps) {
@@ -36,6 +45,7 @@ function TabPanels({
   paramKey,
   title = 'Contents',
   waitForNavigation = false,
+  followNavigation = false,
   history = 'replace',
   defaultParam,
   sectionHeadings = false,
@@ -107,8 +117,15 @@ function TabPanels({
     }
   }, [mounted, tabMode, committedIndex, contentReady]);
 
+  // React keeps showing a streamed page as it was until its new sections load. This render's
+  // location can then be older than a navigation already under way, so tab addresses start from
+  // that navigation's query.
+  const pendingSearch =
+    followNavigation && navigation?.location?.pathname === location.pathname
+      ? navigation.location.search
+      : undefined;
   const searchFor = (index: number, includeDefault = false) => {
-    const params = new URLSearchParams(location.search);
+    const params = new URLSearchParams(pendingSearch ?? location.search);
     const item = items[index];
     if ((!includeDefault && index === defaultIndex) || !item) params.delete(paramKey);
     else params.set(paramKey, item.param ?? item.id);

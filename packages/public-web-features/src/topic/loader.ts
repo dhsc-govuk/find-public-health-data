@@ -16,7 +16,7 @@ import { type LoaderFunctionArgs, RouterContextProvider, redirect } from 'react-
 import { areasInGeographyGroup } from '../geography/groups.ts';
 import { loadInBatches } from '../indicator/batches.ts';
 import { loadIndicatorTableData } from '../indicator/loader.ts';
-import { loadSearch } from '../search/loader.ts';
+import { loadSearch, lookUpChosenAreas } from '../search/loader.ts';
 import { DIMENSIONS } from '../search/url.ts';
 import { compactTopicAreaTable, compactTopicDataTable } from './compact-table.ts';
 import {
@@ -137,6 +137,28 @@ export async function loadTopicPage(args: LoaderFunctionArgs) {
     content: completed?.[1].status === 'fulfilled' ? completed[1].value : content,
     areas: completed?.[2].status === 'fulfilled' ? completed[2].value : areas,
   };
+}
+
+/** The areas of a type that Area summaries lists. Its local authorities are the upper tier. */
+function areaSummaryAreas<T extends { code: string }>(areas: T[], group: string) {
+  return areasInGeographyGroup(
+    areas,
+    group === 'Local authorities' ? 'Upper-tier local authorities' : group,
+  );
+}
+
+/**
+ * The geography type Area summaries opens on when the link names none. It is the type of the area
+ * the Overview shows, which is the first area chosen. Area summaries keeps the default type when no
+ * area is chosen or when it doesn't list the area, such as a lower-tier local authority.
+ */
+async function chosenAreaGroup(api: ApiClient, params: URLSearchParams) {
+  const [area] = await lookUpChosenAreas(api, params);
+  return area &&
+    TOPIC_AREA_GROUPS.includes(area.displayGroup) &&
+    areaSummaryAreas([area], area.displayGroup).length > 0
+    ? area.displayGroup
+    : DEFAULT_TOPIC_AREA_GROUP;
 }
 
 /** How many of the topic's indicators have data for a geography type, with no other filter. */
@@ -281,9 +303,6 @@ export async function loadTopic(
   }
   if (tab !== 'data' && tab !== 'areas') return { topic, content: null, overview: null };
   const requestedGroup = url.searchParams.get('geo') ?? '';
-  const summaryGroup = TOPIC_AREA_GROUPS.includes(requestedGroup)
-    ? requestedGroup
-    : DEFAULT_TOPIC_AREA_GROUP;
   const areaGroups =
     tab === 'areas'
       ? context
@@ -293,6 +312,11 @@ export async function loadTopic(
             areaDisplayGroupListSchema,
           )
       : Promise.resolve([]);
+  const summaryGroup = TOPIC_AREA_GROUPS.includes(requestedGroup)
+    ? requestedGroup
+    : tab === 'areas' && !requestedGroup
+      ? await chosenAreaGroup(context.get(apiContext), url.searchParams)
+      : DEFAULT_TOPIC_AREA_GROUP;
   const searchFor = (geographyGroup?: string) =>
     loadSearch(args, {
       topicSlug: topic.slug,
@@ -304,8 +328,8 @@ export async function loadTopic(
     searchFor(tab === 'areas' ? summaryGroup : undefined),
     areaGroups,
   ]);
-  // Area summaries opens on the default geography only if the topic has indicators for it. Chosen
-  // areas of the default type keep it open, because another type's search would drop them.
+  // Area summaries opens on the default type only if the topic has indicators for it. A chosen area
+  // of the type keeps it open, because another type's search would drop the area.
   const openingGroup =
     tab === 'areas' &&
     summaryGroup !== requestedGroup &&
@@ -390,12 +414,7 @@ export async function loadTopic(
                 ...search.geographyOptions,
                 previews: groups.map(({ displayGroup, areas }) => ({
                   name: displayGroup,
-                  areas: areasInGeographyGroup(
-                    areas,
-                    displayGroup === 'Local authorities'
-                      ? 'Upper-tier local authorities'
-                      : displayGroup,
-                  ),
+                  areas: areaSummaryAreas(areas, displayGroup),
                 })),
               },
             }
