@@ -121,7 +121,7 @@ export function workflowGraph(indicatorStatus: IndicatorStatus): WorkflowGraph {
 
   for (let context = queue.shift(); context !== undefined; context = queue.shift()) {
     const from = nodeOf(context);
-    nodes.set(from.id, from);
+    if (!nodes.has(from.id)) nodes.set(from.id, from);
 
     for (const step of allowedSteps(context)) {
       for (const outcome of stepOutcomes(context, step)) {
