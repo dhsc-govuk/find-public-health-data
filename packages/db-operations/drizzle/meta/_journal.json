@@ -820,6 +820,13 @@
       "when": 1796739097040,
       "tag": "0116_observation-cumulative-index",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1796754227662,
+      "tag": "0117_series-batch-latest-period",
+      "breakpoints": true
     }
   ]
 }

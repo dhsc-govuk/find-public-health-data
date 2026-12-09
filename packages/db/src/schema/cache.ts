@@ -26,6 +26,9 @@ export const observationSeriesBatch = pgTable('observation_series_batch', {
   version: integer().notNull().default(0),
   // England's headline series; null when England has no data.
   trend: jsonb().$type<TrendSummary>(),
+  // The latest period end of the batch's published observations, for the "Most recent data first"
+  // sort. Null when the batch has none.
+  latestPeriod: date(),
   uploadBatchId: uuid().primaryKey(),
   indicatorId: uuid().notNull(),
 });
