@@ -161,6 +161,19 @@ export function alignedTrendSeries(
   return matching.length > 0 ? matching : trendSeries(observations);
 }
 
+/**
+ * Whether two observations cover the same period. The period type counts as well as the dates:
+ * a cumulative total to March spans the same dates as the financial year it ends, but it is not
+ * that year's value, so the two must never be compared.
+ */
+export function samePeriod(a: IndicatorObservation, b: IndicatorObservation): boolean {
+  return (
+    a.fromDate === b.fromDate &&
+    a.toDate === b.toDate &&
+    observationPeriodType(a) === observationPeriodType(b)
+  );
+}
+
 /** Each distinct series in the areas' data, by its dimensions alone. */
 export function seriesSegments(
   areaData: IndicatorAreaData[],

@@ -10,6 +10,7 @@ import {
   inequalityBreakdown,
   inequalityCategories,
   inequalityPeriods,
+  samePeriod,
   sameSegment,
 } from './data.ts';
 import type { IndicatorObservation, SelectedIndicator } from './loader.ts';
@@ -94,10 +95,7 @@ export function inequalityTableModel(indicator: SelectedIndicator, params: URLSe
   );
   const benchmark = reference
     ? alignedTrendSeries(england, reference).find(
-        (row) =>
-          sameSegment(row, reference) &&
-          row.fromDate === reference.fromDate &&
-          row.toDate === reference.toDate,
+        (row) => sameSegment(row, reference) && samePeriod(row, reference),
       )
     : undefined;
   return {
