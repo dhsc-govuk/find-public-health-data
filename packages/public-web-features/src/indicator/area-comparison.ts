@@ -7,6 +7,7 @@ import {
   benchmarkJudgement,
   comparisonRows,
   filterObservations,
+  samePeriod,
 } from './data.ts';
 import type { IndicatorPageDetail, SelectedIndicator } from './loader.ts';
 
@@ -234,9 +235,7 @@ export function areaComparisonRows(
             row,
           ),
           reference,
-        ).find(
-          (point) => point.fromDate === reference.fromDate && point.toDate === reference.toDate,
-        )
+        ).find((point) => samePeriod(point, reference))
       : undefined;
   const england =
     benchmarkCell && reference

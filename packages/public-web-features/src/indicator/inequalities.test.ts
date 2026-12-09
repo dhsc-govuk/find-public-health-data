@@ -143,6 +143,20 @@ describe('inequality table model', () => {
     england.observations = england.observations.filter(({ value }) => value !== 20);
     expect(inequalityTableModel(indicator, new URLSearchParams()).benchmark).toBeUndefined();
   });
+  it('does not compare a cumulative breakdown with England’s annual value for the same dates', () => {
+    const indicator = selected();
+    const [england, cornwall] = indicator.areaData;
+    if (!england || !cornwall) throw new Error('Missing test series');
+    england.observations = england.observations.filter(({ value }) => value === 20);
+    cornwall.observations = cornwall.observations.map((row) => ({
+      ...row,
+      periodType: 'cumulative-quarter-2024-01-01' as const,
+    }));
+    const model = inequalityTableModel(indicator, new URLSearchParams());
+    expect(model.rows.map(({ value }) => value)).toEqual([32]);
+    expect(model.benchmark).toBeUndefined();
+    expect(model.rows.map(({ comparison }) => comparison)).toEqual(['none']);
+  });
 
   it.each([
     ['Female', [22, 24], 20, ['Deprivation decile', 'Disability', 'Ethnic groups'], 2023],

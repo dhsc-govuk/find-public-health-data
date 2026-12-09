@@ -53,6 +53,7 @@ import {
   taggingSection,
   type UpdateChange,
   type UpdateChangePart,
+  updateChangeSchema,
   updateFrequencySection,
   valueTypeAndUnitsSection,
   varianceAndQualitySection,
@@ -396,14 +397,14 @@ function sectionParts(
     );
 }
 
+/** The update summary's answers: one for the public history and one for the reviewers. */
+const SUMMARY_FIELDS = ['updateSummary', 'updateSummaryForReviewers'] as const;
+
 /** What the update gives as its summary, for the public history and for the reviewers. */
-function summaryParts({
-  updateSummary,
-  updateSummaryForReviewers,
-}: IndicatorTaskAnswers): UpdateChangePart[] {
-  return Object.entries({ updateSummary, updateSummaryForReviewers })
-    .filter(([, value]) => (value ?? '').trim() !== '')
-    .map(([field, value]) => ({ kind: 'value', field, value }));
+function summaryParts(submitted: IndicatorTaskAnswers): UpdateChangePart[] {
+  return SUMMARY_FIELDS.map((field) => ({ field, value: submitted[field] }))
+    .filter(({ value }) => (value ?? '').trim() !== '')
+    .map(({ field, value }) => ({ kind: 'value', field, value }));
 }
 
 /** What the submitted update changes in one task. */
@@ -471,4 +472,41 @@ export function referencedIds(version: IndicatorTaskAnswers): string[] {
     ...version.classifications.map(({ id }) => id),
   ];
   return ids.filter((id) => id !== null);
+}
+
+/** The fields an update can change in a task, which name the parts of its changes. */
+function changeableFields(task: IndicatorTaskKey): readonly string[] {
+  switch (task) {
+    case 'name':
+      return ['name'];
+    case 'update-summary':
+      return SUMMARY_FIELDS;
+    case 'data-table':
+    case 'publishing-date':
+      return [];
+    default:
+      return Object.keys(CHANGED_SECTIONS[task].fields);
+  }
+}
+
+function isChangeable(task: IndicatorTaskKey, part: UpdateChangePart): boolean {
+  return part.kind === 'data_values_replaced'
+    ? task === 'data-table'
+    : changeableFields(task).includes(part.field);
+}
+
+/**
+ * The changes a submission stored, leaving out any whose task or field the update journey no
+ * longer asks. A submission stores its changes under the task and field names of the day it was
+ * submitted. A task removed or a field renamed later keeps its old name in the stored changes,
+ * which the History contract would reject. A change left with no parts is left out too.
+ */
+export function storedUpdateChanges(stored: readonly unknown[]): UpdateChange[] {
+  return stored.flatMap((each) => {
+    const parsed = updateChangeSchema.safeParse(each);
+    if (!parsed.success) return [];
+    const { task, parts } = parsed.data;
+    const changeable = parts.filter((part) => isChangeable(task, part));
+    return changeable.length === 0 ? [] : [{ task, parts: changeable }];
+  });
 }

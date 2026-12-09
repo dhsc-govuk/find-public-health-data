@@ -7,6 +7,7 @@ import type {
   HistorySubmissionRecord,
   HistoryVersionRecord,
 } from './indicator-history-repository.ts';
+import { KNOWN_UPDATE_CHANGES, STALE_UPDATE_CHANGES } from './indicator-update-changes.testing.ts';
 
 const VERSION = '01a00000-0000-7000-8000-0000000000v1';
 
@@ -196,6 +197,22 @@ describe('historyEntries', () => {
       { kind: 'update_submitted', at: '2026-06-11T09:00:00.000Z', by: 'Sam Taylor', changes },
       { kind: 'update_started', at: '2026-06-10T09:00:00.000Z', by: 'Charlie Owen' },
     ]);
+  });
+
+  it('lists only the changes to tasks and fields the update journey still asks', () => {
+    const entries = historyEntries({
+      ...noRecords,
+      submissions: [
+        submission({ updateChanges: [...STALE_UPDATE_CHANGES, ...KNOWN_UPDATE_CHANGES] }),
+      ],
+    });
+
+    expect(entries[0]).toEqual({
+      kind: 'update_submitted',
+      at: '2026-06-02T09:00:00.000Z',
+      by: 'Sam Taylor',
+      changes: KNOWN_UPDATE_CHANGES,
+    });
   });
 
   it("marks an update's assignment, response and resubmission, after the first publication", () => {
