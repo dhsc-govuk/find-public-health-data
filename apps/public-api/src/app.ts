@@ -6,11 +6,18 @@ import { publicApiRoutes } from '@fphd/public-api-features';
 export interface AppDependencies {
   logger: Logger;
   repositories: Repositories;
+  /** The commit to send in every response's `X-Revision` header; none is sent without it. */
+  revisionHeader?: string | undefined;
 }
 
-export function createApp({ logger, repositories }: AppDependencies) {
+export function createApp({ logger, repositories, revisionHeader }: AppDependencies) {
   // Nothing in front may keep a copy: a newly published indicator must show on the next request.
-  const app = createApiApp({ logger, serviceName: 'public-api', cacheControl: 'no-store' });
+  const app = createApiApp({
+    logger,
+    serviceName: 'public-api',
+    cacheControl: 'no-store',
+    revisionHeader,
+  });
 
   app.use(publicApiRoutes(repositories));
 

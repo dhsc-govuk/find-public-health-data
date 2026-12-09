@@ -20,6 +20,7 @@ await startReactRouterServer({
   port: config.port,
   shutdown: config.shutdown,
   rootDirectory: import.meta.dirname,
+  revisionHeader: config.revisionHeader,
   serviceName: 'internal-web',
   ...serverLogging(logger, { port: config.port, revision: config.revision }),
 });

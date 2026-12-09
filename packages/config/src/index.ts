@@ -23,5 +23,6 @@ export {
   portSchema,
   resolveLog,
   resolveShutdown,
+  revisionHeaderFor,
   serverEnvFields,
 } from './env.ts';

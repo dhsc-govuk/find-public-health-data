@@ -649,7 +649,9 @@ delivered to a process running as PID 1 — the kernel discards a default-action
 unless that process installed a handler. Every server stops gracefully on that signal, well inside a
 thirty-second grace period. `HOST` and `PORT` come from the environment, defaulting to `0.0.0.0` and
 the app's own port. `REVISION` comes from the build arg of that name, which CI sets to the commit,
-and a server logs it with `Listening`.
+and a server logs it with `Listening`. On dev and tst (`APP_ENV` `dev` and `preview`) every response
+also carries it in an `X-Revision` header, so a request shows which build answered. Production sends
+no header: the repository is public, and the commit would show exactly which code is live.
 
 This is separate from `docker/app.Dockerfile`, which is the development image used by
 [mixed local/Docker development](#mixed-localdocker-development) and keeps the whole workspace and

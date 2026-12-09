@@ -29,7 +29,10 @@ const logging = serverLogging(logger, {
 });
 
 const server = startServer({
-  app: createApp({ lastSweepCompletedAt: sweeps.lastCompletedAt }),
+  app: createApp({
+    lastSweepCompletedAt: sweeps.lastCompletedAt,
+    revisionHeader: config.revisionHeader,
+  }),
   host: config.host,
   port: config.port,
   shutdown: config.shutdown,
