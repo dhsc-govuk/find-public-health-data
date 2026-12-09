@@ -1,0 +1,1 @@
+CREATE INDEX "idx_observation_cumulative_indicator_dimension_key" ON "observation" USING btree ("indicator_id","dimension_key") WHERE "observation"."period_type" LIKE 'cumulative-quarter-%';

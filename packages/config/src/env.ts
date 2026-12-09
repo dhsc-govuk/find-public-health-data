@@ -34,7 +34,7 @@ export function isDeployedEnv(appEnv: AppEnv): boolean {
 }
 
 // 'dev' is deployed but is populated by running the seed against it. 'preview' holds imported data
-// that only a reset may erase, and 'production' data that only `db reset --allow-production` may
+// that only a reset may erase, and 'production' data that only `db reset-production` may
 // erase. 'test' is listed for the integration harness and e2e, which run under it: e2e completes
 // its drafts with the sample answers.
 export const DEV_CLASS_APP_ENVS: readonly AppEnv[] = ['local', 'test', 'dev'];
@@ -63,6 +63,18 @@ const environmentNames: Record<AppEnv, EnvironmentName | undefined> = {
 /** The environment the banner names, or undefined where the pages show no banner. */
 export function environmentNameFor(appEnv: AppEnv): EnvironmentName | undefined {
   return environmentNames[appEnv];
+}
+
+// Only dev and the deployed test environment say which commit they run. The live service does not:
+// the repository is public, so the commit would tell anyone exactly which code is live. Listed
+// rather than excluded, so an environment added later sends nothing until it is added here.
+const REVISION_HEADER_APP_ENVS: readonly AppEnv[] = ['dev', 'preview'];
+
+/**
+ * The commit to send in every response's `X-Revision` header, or undefined where no header is sent.
+ */
+export function revisionHeaderFor(appEnv: AppEnv, revision: string): string | undefined {
+  return REVISION_HEADER_APP_ENVS.includes(appEnv) ? revision : undefined;
 }
 
 /**
@@ -497,6 +509,7 @@ function webServerConfig(parsed: z.output<z.ZodObject<ReturnType<typeof webServe
     host: parsed.HOST,
     port: parsed.PORT,
     revision: parsed.REVISION,
+    revisionHeader: revisionHeaderFor(parsed.APP_ENV, parsed.REVISION),
     apiUrl: parsed.API_URL,
     apiUploadTimeoutMs: parsed.API_UPLOAD_TIMEOUT_MS,
     trustedProxyHops: parsed.TRUSTED_PROXY_HOPS,

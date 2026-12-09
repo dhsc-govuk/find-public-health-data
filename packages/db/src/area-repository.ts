@@ -34,7 +34,7 @@ export async function listIndicatorAreas(
   indicatorId: string,
   { displayGroup, query, limit, scope, parentType }: IndicatorAreaFilters = {},
 ): Promise<{ displayGroup: string; areas: AreaWithParent[] }[]> {
-  const { area, areaRelationship, areaType, availableData, observation } = views;
+  const { area, areaRelationship, areaType, availableData, observation, observationSeries } = views;
   const escaped = query === undefined ? undefined : escapeLike(query);
   const ranked = db
     .select({
@@ -66,25 +66,47 @@ export async function listIndicatorAreas(
     })
     .from(area)
     .innerJoin(areaType, eq(area.areaTypeId, areaType.id))
-    .innerJoin(
-      availableData,
-      and(eq(availableData.areaTypeId, areaType.id), eq(availableData.indicatorId, indicatorId)),
-    )
     .where(
       and(
+        // The indicator's area types, read once. Joined instead, Postgres checks them once per
+        // area, and each check matches the indicator against every published one.
+        sql`${areaType.id} = any(array(${db
+          .select({ areaTypeId: availableData.areaTypeId })
+          .from(availableData)
+          .where(eq(availableData.indicatorId, indicatorId))}))`,
         scope === 'all-data' ? undefined : eq(area.isCurrent, true),
         scope === 'all-data' ? undefined : isNotNull(areaType.displayGroup),
         displayGroup ? eq(areaType.displayGroup, displayGroup) : undefined,
         escaped ? or(ilike(area.name, `%${escaped}%`), ilike(area.code, escaped)) : undefined,
+        // The series read model has a row for every area with published observations. A series
+        // with a ranking observation has a value. The value can also sit in a series that is not
+        // the headline, such as a breakdown when the total is suppressed, so only an area whose
+        // series have no value reads its observations.
         exists(
           db
             .select({ one: sql`1` })
-            .from(observation)
+            .from(observationSeries)
             .where(
               and(
-                eq(observation.indicatorId, indicatorId),
-                eq(observation.areaId, area.id),
-                scope === 'all-data' ? undefined : isNotNull(observation.value),
+                eq(observationSeries.indicatorId, indicatorId),
+                eq(observationSeries.areaId, area.id),
+                scope === 'all-data'
+                  ? undefined
+                  : or(
+                      isNotNull(observationSeries.rankingObservationId),
+                      exists(
+                        db
+                          .select({ one: sql`1` })
+                          .from(observation)
+                          .where(
+                            and(
+                              eq(observation.indicatorId, indicatorId),
+                              eq(observation.areaId, area.id),
+                              isNotNull(observation.value),
+                            ),
+                          ),
+                      ),
+                    ),
               ),
             ),
         ),

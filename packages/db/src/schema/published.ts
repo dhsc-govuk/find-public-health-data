@@ -253,6 +253,7 @@ export function createVersionedViews(schema: PgSchema<string>) {
       .view('observation_series_batch', {
         version: integer('version').notNull(),
         trend: jsonb('trend').$type<TrendSummary>(),
+        latestPeriod: date('latest_period'),
         indicatorId: uuid('indicator_id').notNull(),
       })
       .existing(),

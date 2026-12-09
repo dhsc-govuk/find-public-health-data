@@ -9,6 +9,7 @@ export const {
   host,
   port,
   revision,
+  revisionHeader,
   searchPageSize,
   apiUrl,
   trustedProxyHops,

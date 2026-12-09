@@ -45,6 +45,7 @@ export function createApiApp({
   serviceName,
   bodyLimits = [],
   cacheControl,
+  revisionHeader,
 }: {
   logger: Logger;
   serviceName: string;
@@ -52,8 +53,10 @@ export function createApiApp({
   bodyLimits?: readonly BodyLimit[];
   /** The `Cache-Control` header on every response but the probes; none is sent without it. */
   cacheControl?: string;
+  /** The commit to send in every response's `X-Revision` header; none is sent without it. */
+  revisionHeader?: string | undefined;
 }): Express {
-  const app = createBaseApp({ serviceName });
+  const app = createBaseApp({ serviceName, revisionHeader });
 
   if (cacheControl !== undefined) {
     app.use((_request, response, next) => {

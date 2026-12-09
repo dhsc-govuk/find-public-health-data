@@ -1,6 +1,6 @@
 # @fphd/utils
 
-Small, side-effect-free helpers shared across the apps and packages that are not configuration.
+The indicator vocabularies and small, side-effect-free helpers shared across the apps and packages.
 Configuration and the shared zod instance stay in `@fphd/config`.
 
 Built package with a `browser` export condition, so the same modules serve Node and the web bundles.
@@ -41,6 +41,8 @@ of those values. Most also export a `*_LABELS` record of the words the pages sho
   from the answers. `valuesUnit` is the values phrase without its number, which the public reads
   beside a value.
 - `./disclosure-control`: whether disclosure control was applied.
+- `./indicator-page`: the questions the public indicator page needs answered that a draft may not
+  have answered yet, and whether a preview can show a draft's data.
 - `./indicator-sort`: the sort orders of the indicator search, and `indicatorSort`, which reads one
   from a query value. `SEARCH_SORTS` and `searchSort` are the orders the search page offers.
 - `./indicator-status`: whether the public can see an indicator.
@@ -51,6 +53,9 @@ of those values. Most also export a `*_LABELS` record of the words the pages sho
 - `./indicator-task-key`: the tasks on an indicator's draft, and `isFlaggable` and
   `FLAGGABLE_TASK_KEYS`, the tasks a reviewer may flag.
 - `./polarity`: which way an indicator's values are better, and which way a goal is met.
+- `./policy-goal`: the comparisons, such as "Less than", by which a policy goal's values bound its
+  bands. `goalVerdict` says whether a value meets the goal, and `goalBandsText` describes the bands
+  in a few words.
 - `./review-response-kind`: what a reviewer's response to a submission says, `IMRG_DECISION_KINDS`,
   the responses that record a meeting's decision, and `REVIEW_RESPONSE_STEPS`, the workflow step
   each response takes.
@@ -60,6 +65,7 @@ of those values. Most also export a `*_LABELS` record of the words the pages sho
 - `./standard-methods`: the standard description of each value type's calculation method, found by
   the value type's id, and of each confidence interval method, as the publisher guidance, the How
   the indicator was calculated and Confidence intervals pages and the public page give them.
+- `./update-decision`: what the core team can decide about a submitted update to a live indicator.
 - `./update-frequency`: how often an indicator's data is updated.
 - `./value-type-and-unit`: the value type ids the code behaves on, the value types whose count is
   the numerator, and how a value type is standardised.
@@ -73,6 +79,9 @@ Periods, dates and observations:
   reads.
 - `./uk-time`: conversions between an instant and a date and time on the UK's clocks, GMT or BST as
   the date has it.
+- `./age-range`: the ends of an observation's age band. It has the units they are written in and the
+  pattern of an end as an ISO 8601 duration, such as `P5Y`. `durationDays` and `isoDurationDays`
+  give an end's length in days. `./ages` covers the ages a publisher gives for an indicator.
 - `./observation-series`: `headlineSeries`, an area's headline series in date order, and
   `tableAreaSeries`, which keeps each area's complete headline history for the trend table.
 - `./recent-trend`: Fingertips' recent trend. `summariseTrend` gathers what a series offers the

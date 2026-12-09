@@ -455,6 +455,28 @@ async function englandTrend(
   return trend?.summary ?? null;
 }
 
+/**
+ * The latest period end of every published observation in the batch, whatever its value or series,
+ * as the "Most recent data first" sort orders by. Null when the batch has no published observations.
+ */
+async function latestPeriod(
+  tx: Executor,
+  indicatorId: string,
+  uploadBatchId: string,
+  publishedFrom: string | null,
+): Promise<string | null> {
+  const [row] = await tx
+    .select({ latest: max(observation.toDate) })
+    .from(observation)
+    .where(
+      and(
+        visibleObservations(indicatorId, uploadBatchId, publishedFrom),
+        eq(observation.isCurrentSeries, true),
+      ),
+    );
+  return row?.latest ?? null;
+}
+
 export async function replaceObservationSeries(
   tx: Executor,
   indicatorId: string,
@@ -516,6 +538,7 @@ export async function replaceObservationSeries(
     uploadBatchId,
     indicatorId,
     trend: await englandTrend(tx, indicatorId, uploadBatchId, publishedFrom, periodFilter),
+    latestPeriod: await latestPeriod(tx, indicatorId, uploadBatchId, publishedFrom),
     version: OBSERVATION_SERIES_VERSION,
   });
   onTiming?.({ table: 'observation_series_batch', milliseconds: performance.now() - started });

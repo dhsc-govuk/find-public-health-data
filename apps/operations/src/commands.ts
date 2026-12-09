@@ -38,6 +38,10 @@ export interface Command {
  * Keyed by the whole command line rather than nested by group, so the registry is also the
  * list of what can be run — `db` is the first group of several this image is expected to
  * grow, and a flat map keeps adding one to a single place.
+ *
+ * No word of a command name or argument may start with a dash. The db-ops workflow sets the
+ * operations job's arguments with `az containerapp job update --args`, and the Azure CLI reads a
+ * word starting with `--` as one of its own options and refuses to run.
  */
 export const commands: Record<string, Command> = {
   'db bootstrap': {
@@ -102,7 +106,7 @@ export const commands: Record<string, Command> = {
       'Reset the database to its freshly created state so `db migrate` rebuilds from empty',
     run: (context) => reset(context),
   },
-  'db reset --allow-production': {
+  'db reset-production': {
     description: 'Reset the database as `db reset` does, in production too',
     run: (context) => reset(context, { allowProduction: true }),
   },

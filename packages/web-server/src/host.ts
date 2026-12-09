@@ -23,6 +23,8 @@ interface HostOptions {
   development: boolean;
   /** Origins besides this site's that its forms may lead to, as `securityHeaders` describes. */
   formActions?: readonly string[] | undefined;
+  /** The commit to send in every response's `X-Revision` header; none is sent without it. */
+  revisionHeader?: string | undefined;
   serviceName: string;
 }
 
@@ -30,9 +32,10 @@ function createHost({
   basicAuth: credentials,
   development,
   formActions,
+  revisionHeader,
   serviceName,
 }: HostOptions) {
-  const app = createBaseApp({ serviceName });
+  const app = createBaseApp({ serviceName, revisionHeader });
 
   // After the base, so its JSON probe responses answer without a CSP.
   app.use(securityHeaders({ development, formActions }));
@@ -59,6 +62,7 @@ interface ProductionHostOptions {
   formActions?: readonly string[] | undefined;
   logger: Logger;
   requestHandler: RequestHandler;
+  revisionHeader?: string | undefined;
   serviceName: string;
 }
 
@@ -68,9 +72,16 @@ export function createProductionHost({
   formActions,
   logger,
   requestHandler,
+  revisionHeader,
   serviceName,
 }: ProductionHostOptions): Express {
-  const app = createHost({ basicAuth, development: false, formActions, serviceName });
+  const app = createHost({
+    basicAuth,
+    development: false,
+    formActions,
+    revisionHeader,
+    serviceName,
+  });
 
   app.use(
     '/assets',
@@ -117,6 +128,8 @@ interface ReactRouterServerOptions extends Omit<StartServerOptions, 'app'> {
   formActions?: readonly string[] | undefined;
   logger: Logger;
   rootDirectory: string;
+  /** The commit to send in every response's `X-Revision` header; none is sent without it. */
+  revisionHeader?: string | undefined;
   /** Names this app in its health responses. */
   serviceName: string;
 }
@@ -128,6 +141,7 @@ export async function startReactRouterServer({
   logger,
   onShutdown,
   rootDirectory,
+  revisionHeader,
   serviceName,
   ...options
 }: ReactRouterServerOptions) {
@@ -151,7 +165,7 @@ export async function startReactRouterServer({
     // watcher's own ignore list still excludes node_modules.
     vite.watcher.add(join(rootDirectory, '..', '..', 'packages'));
 
-    app = createHost({ basicAuth, development: true, formActions, serviceName });
+    app = createHost({ basicAuth, development: true, formActions, revisionHeader, serviceName });
     app.use(vite.middlewares);
     // After Vite's handlers, as production sits after the static ones: page requests only.
     app.use(requestLogging(logger));
@@ -180,6 +194,7 @@ export async function startReactRouterServer({
       formActions,
       logger,
       requestHandler,
+      revisionHeader,
       serviceName,
     });
   }
