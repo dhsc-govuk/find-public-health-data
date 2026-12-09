@@ -9,6 +9,11 @@
       "development": "./src/index.ts",
       "types": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./diagram": {
+      "development": "./src/indicator-workflow-diagram.ts",
+      "types": "./src/indicator-workflow-diagram.ts",
+      "default": "./dist/indicator-workflow-diagram.js"
     }
   },
   "files": [
@@ -18,8 +23,7 @@
   ],
   "scripts": {
     "build": "tsc --project tsconfig.build.json",
-    "typecheck": "tsc --noEmit",
-    "workflow-diagram": "tsx --conditions=development src/write-indicator-workflow-diagram.ts"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@fphd/db": "workspace:*",
@@ -30,7 +34,6 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

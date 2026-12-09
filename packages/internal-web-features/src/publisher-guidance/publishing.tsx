@@ -1,9 +1,47 @@
-import { WarningText } from '@fphd/ui';
+import { A, WarningText } from '@fphd/ui';
+import type { IndicatorStatus } from '@fphd/utils/indicator-status';
 import {
   hasUpdateFrequencyReason,
   UPDATE_FREQUENCIES,
   UPDATE_FREQUENCY_LABELS,
 } from '@fphd/utils/update-frequency';
+
+import newIndicatorDiagram from '../../indicator-workflow-new.svg?url';
+import updateDiagram from '../../indicator-workflow-update.svg?url';
+
+/** The URL the web app's build serves each workflow diagram at. */
+const WORKFLOW_DIAGRAM_URLS = {
+  new: newIndicatorDiagram,
+  live: updateDiagram,
+} as const satisfies Readonly<Record<IndicatorStatus, string>>;
+
+/** What each diagram follows, as its description and link name it. */
+const WORKFLOW_DIAGRAM_SUBJECTS = {
+  new: { described: 'a new indicator', linked: 'new indicator' },
+  live: { described: 'an update', linked: 'update' },
+} as const satisfies Readonly<Record<IndicatorStatus, { described: string; linked: string }>>;
+
+/**
+ * The workflow diagram drawn from the step table. It is shrunk to fit the column, so a link opens it
+ * at full size.
+ */
+function WorkflowDiagram({ indicatorStatus }: { indicatorStatus: IndicatorStatus }) {
+  const path = WORKFLOW_DIAGRAM_URLS[indicatorStatus];
+  const { described, linked } = WORKFLOW_DIAGRAM_SUBJECTS[indicatorStatus];
+
+  return (
+    <figure className="fphd-workflow-diagram">
+      <img
+        alt={`Diagram of each status ${described} moves through and who moves it on.`}
+        className="fphd-workflow-diagram__image"
+        src={path}
+      />
+      <figcaption className="govuk-body-s">
+        <A href={path}>Open the {linked} diagram at full size</A>
+      </figcaption>
+    </figure>
+  );
+}
 
 export function UpdateFrequency() {
   return (
@@ -51,6 +89,7 @@ export function PublishingDate() {
 export function NewIndicatorsReview() {
   return (
     <>
+      <WorkflowDiagram indicatorStatus="new" />
       <p className="govuk-body">
         When you submit a new indicator for review, it will be assigned to 2 reviewers. They will
         check through the indicator and its metadata and can then either:
@@ -100,6 +139,7 @@ export function NewIndicatorsReview() {
 export function UpdatesReview() {
   return (
     <>
+      <WorkflowDiagram indicatorStatus="live" />
       <WarningText>
         In private beta, update uploads currently replace the indicator’s whole data table. To add
         new data or revise some values, you need to upload the complete correct file.
