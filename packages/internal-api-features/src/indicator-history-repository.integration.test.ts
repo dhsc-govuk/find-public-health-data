@@ -3,6 +3,7 @@ import { type Database, schema } from '@fphd/db';
 import { and, eq } from 'drizzle-orm';
 import { describe, expect } from 'vitest';
 
+import { indicatorHistorySchema } from './contract.ts';
 import { confirmDataTable } from './data-table-check-repository.ts';
 import { updateIndicatorDraft } from './indicator-draft-repository.ts';
 import { historyEntries } from './indicator-history-entries.ts';
@@ -16,6 +17,7 @@ import {
   repositoryTest,
 } from './indicator-repository.testing.ts';
 import { schedulePublication } from './indicator-scheduling-repository.ts';
+import { KNOWN_UPDATE_CHANGES, STALE_UPDATE_CHANGES } from './indicator-update-changes.testing.ts';
 import {
   AS_ADMIN,
   AS_REVIEWER,
@@ -313,6 +315,22 @@ describe('findIndicatorHistory', () => {
       expect((await history(db, indicatorId)).submissions).toEqual([
         expect.objectContaining({ updateChanges: changes }),
       ]);
+    },
+  );
+
+  repositoryTest(
+    'serves the stored changes it can still show, leaving out those to removed tasks and fields',
+    async ({ db }) => {
+      const { indicatorId, versionId } = await submittedUpdate(db, 'Stale update changes');
+      await db
+        .update(indicatorVersionSubmission)
+        .set({ updateChanges: [...STALE_UPDATE_CHANGES, ...KNOWN_UPDATE_CHANGES] })
+        .where(eq(indicatorVersionSubmission.indicatorVersionId, versionId));
+
+      const entries = historyEntries(await history(db, indicatorId));
+
+      expect(entries[0]).toMatchObject({ kind: 'update_submitted', changes: KNOWN_UPDATE_CHANGES });
+      expect(indicatorHistorySchema.safeParse({ entries }).success).toBe(true);
     },
   );
 
