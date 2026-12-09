@@ -20,6 +20,29 @@ describe('createBaseApp', () => {
     expect(ready.body).toEqual({ status: 'ok', service: 'public-api' });
   });
 
+  it('names the build that answered on every response when given a revision', async () => {
+    const app = createBaseApp({ serviceName: 'public-api', revisionHeader: 'abc123' });
+    app.get('/page', (_request, response) => {
+      response.send('ok');
+    });
+
+    const page = await request(app).get('/page');
+    const missing = await request(app).get('/nowhere');
+    const live = await request(app).get('/livez');
+
+    expect(page.headers['x-revision']).toBe('abc123');
+    expect(missing.headers['x-revision']).toBe('abc123');
+    expect(live.headers['x-revision']).toBe('abc123');
+  });
+
+  it('sends no revision header without a revision', async () => {
+    const app = createBaseApp({ serviceName: 'public-api' });
+
+    const live = await request(app).get('/livez');
+
+    expect(live.headers).not.toHaveProperty('x-revision');
+  });
+
   it('fails readiness while draining but stays alive, so the stop is not cut short', async () => {
     const app = createBaseApp({ serviceName: 'public-api' });
     app.locals.draining = true;

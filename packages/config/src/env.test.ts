@@ -13,6 +13,7 @@ import {
   portSchema,
   resolveLog,
   resolveShutdown,
+  revisionHeaderFor,
   serverEnvFields,
 } from './env.ts';
 
@@ -90,6 +91,21 @@ describe('environmentNameFor', () => {
     expect(environmentNameFor('production')).toBeUndefined();
     expect(environmentNameFor('local')).toBeUndefined();
     expect(environmentNameFor('test')).toBeUndefined();
+  });
+});
+
+describe('revisionHeaderFor', () => {
+  const sha = 'f3c1a0d5e2b4c6d8e0f1a2b3c4d5e6f7a8b9c0d1';
+
+  it('sends the commit from the deployed dev and test environments', () => {
+    expect(revisionHeaderFor('dev', sha)).toBe(sha);
+    expect(revisionHeaderFor('preview', sha)).toBe(sha);
+  });
+
+  it('sends nothing from the live service, a developer machine or a test run', () => {
+    expect(revisionHeaderFor('production', sha)).toBeUndefined();
+    expect(revisionHeaderFor('local', sha)).toBeUndefined();
+    expect(revisionHeaderFor('test', sha)).toBeUndefined();
   });
 });
 
@@ -316,6 +332,7 @@ describe('loadWebServerConfig', () => {
       host: '127.0.0.1',
       port: 8080,
       revision: 'f3c1a0d5e2b4c6d8e0f1a2b3c4d5e6f7a8b9c0d1',
+      revisionHeader: 'f3c1a0d5e2b4c6d8e0f1a2b3c4d5e6f7a8b9c0d1',
       apiUrl: 'http://api.internal:9000',
       apiUploadTimeoutMs: 45_000,
       trustedProxyHops: 1,
