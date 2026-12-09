@@ -7,29 +7,31 @@ import {
   carriesReviewers,
   type IndicatorWorkflowContext,
   nextState,
-  stepGuard,
   updateDecisionsAfter,
 } from './indicator-workflow.ts';
-
-/** The committed Markdown file that holds the workflow diagrams. */
-export const DIAGRAM_FILE = new URL('../indicator-workflow.md', import.meta.url);
 
 /**
  * A state in the diagram. It stands for every reachable context with the same version status,
  * lock and latest submission status. The update decision is part of the state only where the
  * workflow reads it, so contexts that differ only in a decision no step checks are drawn as one.
+ * `context` is the first context reached that the state stands for.
  */
-interface WorkflowNode {
+export interface WorkflowNode {
   id: string;
-  lines: readonly string[];
+  context: IndicatorWorkflowContext;
 }
 
-/** A step from one state to another. `label` names the step, and any variant of it. */
-interface WorkflowArrow {
+/**
+ * A step from one state to another. `label` names the step, and any variant of it.
+ * `reviewersCarried` says, for a step that carries reviewers onto its new submission, whether any
+ * were carried; it is absent for every other step.
+ */
+export interface WorkflowArrow {
   from: string;
   to: string;
   step: IndicatorStep;
   label: string;
+  reviewersCarried?: boolean;
 }
 
 export interface WorkflowGraph {
@@ -47,32 +49,12 @@ function readsUpdateDecision(context: IndicatorWorkflowContext): boolean {
   return steps.size > 1;
 }
 
-/**
- * The core team's triage of an update's latest submission, as the diagram shows it: whether they
- * sent it to IMRG, or 'pending' before they decide.
- */
-function triageOf(decision: IndicatorWorkflowContext['latestUpdateDecision']): string {
-  if (decision === null) return 'pending';
-  return decision === 'imrg_review' ? 'imrg_yes' : 'imrg_no';
-}
-
 function nodeOf(context: IndicatorWorkflowContext): WorkflowNode {
   const { versionStatus, isLocked, latestSubmissionStatus, latestUpdateDecision } = context;
-  const lock = isLocked ? 'locked' : 'unlocked';
-  const submission = latestSubmissionStatus ?? 'none';
-  const parts = [versionStatus, lock, submission];
-  const lines = [
-    `status: ${versionStatus}`,
-    `editable: ${!isLocked}`,
-    `stage: ${latestSubmissionStatus ?? 'draft'}`,
-  ];
+  const parts = [versionStatus, isLocked ? 'locked' : 'unlocked', latestSubmissionStatus ?? 'none'];
+  if (readsUpdateDecision(context)) parts.push(latestUpdateDecision ?? 'none');
 
-  if (readsUpdateDecision(context)) {
-    parts.push(latestUpdateDecision ?? 'none');
-    lines.push(`triage: ${triageOf(latestUpdateDecision)}`);
-  }
-
-  return { id: parts.join('_'), lines };
+  return { id: parts.join('_'), context };
 }
 
 function contextKey(context: IndicatorWorkflowContext): string {
@@ -93,7 +75,7 @@ function contextKey(context: IndicatorWorkflowContext): string {
 function stepOutcomes(
   context: IndicatorWorkflowContext,
   step: IndicatorStep,
-): { label: string; context: IndicatorWorkflowContext }[] {
+): { label: string; reviewersCarried?: boolean; context: IndicatorWorkflowContext }[] {
   const carries = carriesReviewers(step, context.indicatorStatus);
   const carriedReviewerCounts = carries ? [0, 1] : [0];
 
@@ -107,6 +89,7 @@ function stepOutcomes(
 
     return updateDecisionsAfter(context, step).map((latestUpdateDecision) => ({
       label,
+      ...(carries ? { reviewersCarried: carriedReviewerCount > 0 } : {}),
       context: {
         indicatorStatus: context.indicatorStatus,
         versionStatus: next.state.versionStatus,
@@ -151,7 +134,14 @@ export function workflowGraph(indicatorStatus: IndicatorStatus): WorkflowGraph {
               'so the diagram has merged states that behave differently',
           );
         }
-        arrows.set(key, { from: from.id, to, step, label: outcome.label });
+        const { label, reviewersCarried } = outcome;
+        arrows.set(key, {
+          from: from.id,
+          to,
+          step,
+          label,
+          ...(reviewersCarried === undefined ? {} : { reviewersCarried }),
+        });
 
         const next = contextKey(outcome.context);
         if (!seen.has(next)) {
@@ -163,72 +153,4 @@ export function workflowGraph(indicatorStatus: IndicatorStatus): WorkflowGraph {
   }
 
   return { nodes: [...nodes.values()], arrows: [...arrows.values()] };
-}
-
-/**
- * An arrow's label as the diagram shows it: capitalised, with spaces between the step's words and
- * IMRG in capitals.
- */
-function actionName(label: string): string {
-  const words = label.replaceAll('_', ' ').replace(/\bimrg\b/, 'IMRG');
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/** A Mermaid state diagram of the graph. A state with no steps out of it ends the diagram. */
-function mermaid({ nodes, arrows }: WorkflowGraph): string {
-  const [first] = nodes;
-  if (first === undefined) throw new Error('the workflow graph has no states');
-  const ends = nodes.filter(({ id }) => !arrows.some(({ from }) => from === id));
-
-  return [
-    '```mermaid',
-    'stateDiagram-v2',
-    ...nodes.map(({ id, lines }) => `  state "${lines.join('<br/>')}" as ${id}`),
-    `  [*] --> ${first.id}`,
-    ...arrows.map(
-      ({ from, to, step, label }) =>
-        `  ${from} --> ${to} : ${actionName(label)}<br/>${stepGuard(step)}`,
-    ),
-    ...ends.map(({ id }) => `  ${id} --> [*]`),
-    '```',
-  ].join('\n');
-}
-
-/**
- * The Markdown file of the workflow diagrams, one for a new indicator and one for an update. Its
- * prose is wrapped as Biome wraps Markdown at 100 columns. Otherwise Biome rewraps the committed
- * file and the drift test then fails against this template.
- */
-export function indicatorWorkflowDiagram(): string {
-  return `# Indicator workflow
-
-Every state an indicator's draft version can reach, and the steps between them, as the step table in
-[\`src/indicator-workflow.ts\`](src/indicator-workflow.ts) allows. Each arrow names the step and
-summarises the table's rules for it. The diagrams leave out who may take a step and the
-preconditions each step checks for itself, which live outside the table.
-
-Each state shows:
-
-- \`status\`: the draft version's status: \`draft\`, \`scheduled\` or \`published\`.
-- \`editable\`: whether the publisher can edit the draft. Submitting it locks it for review.
-- \`stage\`: the status of its latest submission, or \`draft\` before its first one.
-- \`triage\`: for an update, whether the core team sent the latest submission to IMRG (\`imrg_yes\` or
-  \`imrg_no\`), or \`pending\` before they decide. It appears only where some step checks it.
-
-Run \`pnpm --filter @fphd/internal-workflow workflow-diagram\` to write this file from the table. A
-unit test fails when the file differs from what the command would write.
-
-## New indicator
-
-A new indicator's draft, from its first submission to the publication of its first version.
-
-${mermaid(workflowGraph('new'))}
-
-## Update to a live indicator
-
-An update to a live indicator, from its first submission to its publication. The core team triages
-each submission before IMRG reviewers can be assigned.
-
-${mermaid(workflowGraph('live'))}
-`;
 }

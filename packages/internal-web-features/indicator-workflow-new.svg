@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1165.9873750000002 796.3000000000002" width="1165.9873750000002" height="796.3000000000002" font-family="arial, sans-serif">
+<title>How a new indicator moves from a draft to publication, and who moves it</title>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="#0b0c0c" stroke="#0b0c0c" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="#0b0c0c" stroke="#0b0c0c" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="_start" data-to="draft_unlocked_none" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="945.4963750000002,181.00000000000009 945.4963750000002,251.85000000000002" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="draft_unlocked_none" data-to="deleted" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Publisher: Discard draft
+If it was never submitted,
+or each submission was
+withdrawn" points="982.2893750000001,305.65 982.2893750000001,342.80000000000007 1065.0713750000002,342.80000000000007 1065.0713750000002,478.00000000000006" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="draft_unlocked_none" data-to="draft_locked_submitted" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Publisher: Submit for
+approval" points="908.703375,305.65 908.703375,426.9 781.2460000000001,426.9 781.2460000000001,509.5 732.2617,509.5 732.2617,533.5" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="draft_locked_submitted" data-to="draft_unlocked_none" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Publisher: Withdraw
+submission" points="765.4011,533.5 765.4011,521.5 940.5693750000002,521.5 940.5693750000002,462.9 945.4963750000002,462.9 945.4963750000002,305.65" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="draft_locked_submitted" data-to="draft_locked_in_review" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="IMRG manager: Assign
+reviewers to indicator" points="665.9829000000001,533.5 665.9829000000001,521.5 411.056,521.5 411.056,156.10000000000002 464.22358333333335,156.10000000000002 464.22358333333335,93.80000000000001" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="draft_locked_in_review" data-to="draft_locked_in_review" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="IMRG manager: Change
+reviewers for this indicator" points="409.97925000000004,57.93333333333334 399.9792500000001,57.93333333333333 399.9792500000001,75.86666666666667 409.97925000000004,75.86666666666667" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="draft_locked_in_review" data-to="draft_unlocked_changes_requested" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Reviewer: Review response
+(Pre-IMRG meeting feedback)" points="491.34575000000007,93.80000000000001 491.34575000000007,156.10000000000002 495.05600000000004,156.10000000000002 495.05600000000004,250.70000000000002 589.07725,250.70000000000002 589.07725,251.85000000000002" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="draft_locked_in_review" data-to="draft_unlocked_changes_requested" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Reviewer: Review response
+(IMRG decision: Minor or
+major revisions needed)" points="518.4679166666667,93.80000000000001 518.4679166666667,141.8 650.138,141.8 650.138,251.85000000000002" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="draft_locked_in_review" data-to="draft_locked_approved" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Reviewer: Review response
+(IMRG decision: Approved)" points="437.1014166666667,93.80000000000001 437.1014166666667,141.80000000000015 233.91250000000002,141.80000000000015 233.91250000000002,251.85000000000002" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="draft_unlocked_changes_requested" data-to="draft_locked_submitted" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Publisher: Respond to
+revisions, then resubmit
+If none of its reviewers can
+review it again" points="650.138,339.45000000000005 650.138,509.5 699.1223,509.5 699.1223,533.5" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="draft_unlocked_changes_requested" data-to="draft_locked_in_review" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Publisher: Respond to
+revisions, then resubmit
+Goes back to the same
+reviewers" points="711.19875,251.85000000000002 711.19875,250.70000000000002 831.174375,250.70000000000002 831.174375,105.80000000000007 545.5900833333334,105.80000000000007 545.5900833333334,93.80000000000001" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="draft_locked_approved" data-to="scheduled_locked_approved" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Core team: Confirm
+publication date" points="233.91250000000002,288.75 233.91250000000002,439.90000000000015" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="scheduled_locked_approved" data-to="scheduled_locked_approved" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Core team: Change
+publication date" points="149.582,452.20000000000016 139.582,452.20000000000005 139.582,464.5000000000001 149.582,464.50000000000017" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="scheduled_locked_approved" data-to="published_locked_approved" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Automatic: Publish on the
+confirmed date" points="233.91250000000002,476.8000000000001 233.91250000000002,631.4000000000002" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="published_locked_approved" data-to="_end" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="233.91250000000002,668.3000000000002 233.9124999999999,728.3000000000002" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="deleted" data-to="_end2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1065.0713750000002,514.9000000000001 1065.0713750000002,574.9000000000001" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="draft_unlocked_none" data-to="deleted" data-label="Publisher: Discard draft
+If it was never submitted,
+or each submission was
+withdrawn">
+  <rect x="1000.0713750000003" y="349.80000000000007" width="129.916" height="73.2" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="1065.0293750000003" y="386.4000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="1065.0293750000003" dy="-17.6">Publisher: Discard draft</tspan><tspan x="1065.0293750000003" dy="14.3">If it was never submitted,</tspan><tspan x="1065.0293750000003" dy="14.3">or each submission was</tspan><tspan x="1065.0293750000003" dy="14.3">withdrawn</tspan></text>
+</g>
+<g class="edge-label" data-from="draft_unlocked_none" data-to="draft_locked_submitted" data-label="Publisher: Submit for
+approval">
+  <rect x="724.2460000000001" y="433.9" width="113.878" height="44.6" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="781.1850000000001" y="456.2" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="781.1850000000001" dy="-3.3000000000000007">Publisher: Submit for</tspan><tspan x="781.1850000000001" dy="14.3">approval</tspan></text>
+</g>
+<g class="edge-label" data-from="draft_locked_submitted" data-to="draft_unlocked_none" data-label="Publisher: Withdraw
+submission">
+  <rect x="884.5693750000002" y="469.9" width="111.50200000000002" height="44.6" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="940.3203750000001" y="492.2" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="940.3203750000001" dy="-3.3000000000000007">Publisher: Withdraw</tspan><tspan x="940.3203750000001" dy="14.3">submission</tspan></text>
+</g>
+<g class="edge-label" data-from="draft_locked_submitted" data-to="draft_locked_in_review" data-label="IMRG manager: Assign
+reviewers to indicator">
+  <rect x="349.05600000000004" y="469.9" width="123.97600000000003" height="44.6" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="411.04400000000004" y="492.2" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="411.04400000000004" dy="-3.3000000000000007">IMRG manager: Assign</tspan><tspan x="411.04400000000004" dy="14.3">reviewers to indicator</tspan></text>
+</g>
+<g class="edge-label" data-from="draft_locked_in_review" data-to="draft_locked_in_review" data-label="IMRG manager: Change
+reviewers for this indicator">
+  <rect x="258.99524999999994" y="44.60000000000001" width="142.98400000000004" height="44.6" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="330.48724999999996" y="66.9" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="330.48724999999996" dy="-3.3000000000000007">IMRG manager: Change</tspan><tspan x="330.48724999999996" dy="14.3">reviewers for this indicator</tspan></text>
+</g>
+<g class="edge-label" data-from="draft_locked_in_review" data-to="draft_unlocked_changes_requested" data-label="Reviewer: Review response
+(Pre-IMRG meeting feedback)">
+  <rect x="418.05600000000004" y="163.10000000000002" width="153.08200000000002" height="44.6" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="494.59700000000004" y="185.40000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="494.59700000000004" dy="-3.3000000000000007">Reviewer: Review response</tspan><tspan x="494.59700000000004" dy="14.3">(Pre-IMRG meeting feedback)</tspan></text>
+</g>
+<g class="edge-label" data-from="draft_locked_in_review" data-to="draft_unlocked_changes_requested" data-label="Reviewer: Review response
+(IMRG decision: Minor or
+major revisions needed)">
+  <rect x="575.138" y="148.8" width="149.51800000000003" height="58.900000000000006" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="649.897" y="178.25" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="649.897" dy="-10.450000000000001">Reviewer: Review response</tspan><tspan x="649.897" dy="14.3">(IMRG decision: Minor or</tspan><tspan x="649.897" dy="14.3">major revisions needed)</tspan></text>
+</g>
+<g class="edge-label" data-from="draft_locked_in_review" data-to="draft_locked_approved" data-label="Reviewer: Review response
+(IMRG decision: Approved)">
+  <rect x="158.91250000000002" y="148.80000000000015" width="149.51800000000003" height="44.6" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="233.67150000000004" y="171.10000000000016" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="233.67150000000004" dy="-3.3000000000000007">Reviewer: Review response</tspan><tspan x="233.67150000000004" dy="14.3">(IMRG decision: Approved)</tspan></text>
+</g>
+<g class="edge-label" data-from="draft_unlocked_changes_requested" data-to="draft_locked_submitted" data-label="Publisher: Respond to
+revisions, then resubmit
+If none of its reviewers can
+review it again">
+  <rect x="579.638" y="405.3" width="140.60800000000003" height="73.2" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="649.942" y="441.90000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="649.942" dy="-17.6">Publisher: Respond to</tspan><tspan x="649.942" dy="14.3">revisions, then resubmit</tspan><tspan x="649.942" dy="14.3">If none of its reviewers can</tspan><tspan x="649.942" dy="14.3">review it again</tspan></text>
+</g>
+<g class="edge-label" data-from="draft_unlocked_changes_requested" data-to="draft_locked_in_review" data-label="Publisher: Respond to
+revisions, then resubmit
+Goes back to the same
+reviewers">
+  <rect x="766.174375" y="112.80000000000007" width="129.322" height="73.2" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="830.8353750000001" y="149.40000000000006" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="830.8353750000001" dy="-17.6">Publisher: Respond to</tspan><tspan x="830.8353750000001" dy="14.3">revisions, then resubmit</tspan><tspan x="830.8353750000001" dy="14.3">Goes back to the same</tspan><tspan x="830.8353750000001" dy="14.3">reviewers</tspan></text>
+</g>
+<g class="edge-label" data-from="draft_locked_approved" data-to="scheduled_locked_approved" data-label="Core team: Confirm
+publication date">
+  <rect x="181.4124999999999" y="340.3000000000001" width="104.37400000000002" height="44.6" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="233.59949999999992" y="362.60000000000014" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="233.59949999999992" dy="-3.3000000000000007">Core team: Confirm</tspan><tspan x="233.59949999999992" dy="14.3">publication date</tspan></text>
+</g>
+<g class="edge-label" data-from="scheduled_locked_approved" data-to="scheduled_locked_approved" data-label="Core team: Change
+publication date">
+  <rect x="36.01999999999998" y="436.0500000000001" width="105.56200000000001" height="44.6" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="88.80099999999999" y="458.35000000000014" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="88.80099999999999" dy="-3.3000000000000007">Core team: Change</tspan><tspan x="88.80099999999999" dy="14.3">publication date</tspan></text>
+</g>
+<g class="edge-label" data-from="scheduled_locked_approved" data-to="published_locked_approved" data-label="Automatic: Publish on the
+confirmed date">
+  <rect x="167.4124999999999" y="531.8000000000002" width="132.29200000000003" height="44.6" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="233.55849999999992" y="554.1000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="233.55849999999992" dy="-3.3000000000000007">Automatic: Publish on the</tspan><tspan x="233.55849999999992" dy="14.3">confirmed date</tspan></text>
+</g>
+<g class="node" data-id="draft_unlocked_none" data-label="Incomplete
+Publisher can edit" data-shape="rounded">
+  <rect x="871.9103750000002" y="251.85000000000002" width="147.17200000000003" height="53.800000000000004" rx="6" ry="6" fill="#f3f2f1" stroke="#b1b4b6" stroke-width="0.75" />
+  <text x="945.4963750000002" y="278.75" text-anchor="middle" font-size="13" font-weight="500" fill="#0b0c0c"><tspan x="945.4963750000002" dy="-3.9000000000000012">Incomplete</tspan><tspan x="945.4963750000002" dy="16.900000000000002">Publisher can edit</tspan></text>
+</g>
+<g class="node" data-id="draft_locked_submitted" data-label="Pending review
+Waiting for reviewers" data-shape="rounded">
+  <rect x="632.8435000000001" y="533.5" width="165.697" height="53.800000000000004" rx="6" ry="6" fill="#f3f2f1" stroke="#b1b4b6" stroke-width="0.75" />
+  <text x="715.692" y="560.4" text-anchor="middle" font-size="13" font-weight="500" fill="#0b0c0c"><tspan x="715.692" dy="-3.9000000000000012">Pending review</tspan><tspan x="715.692" dy="16.900000000000002">Waiting for reviewers</tspan></text>
+</g>
+<g class="node" data-id="draft_locked_in_review" data-label="Pending review
+Reviewers assigned" data-shape="rounded">
+  <rect x="409.97925000000004" y="40" width="162.733" height="53.800000000000004" rx="6" ry="6" fill="#f3f2f1" stroke="#b1b4b6" stroke-width="0.75" />
+  <text x="491.34575000000007" y="66.9" text-anchor="middle" font-size="13" font-weight="500" fill="#0b0c0c"><tspan x="491.34575000000007" dy="-3.9000000000000012">Pending review</tspan><tspan x="491.34575000000007" dy="16.900000000000002">Reviewers assigned</tspan></text>
+</g>
+<g class="node" data-id="draft_unlocked_changes_requested" data-label="Revisions or clarifications advised
+or Minor revisions needed
+or Major revisions needed
+Publisher can edit" data-shape="rounded">
+  <rect x="528.0165000000001" y="251.85000000000002" width="244.243" height="87.60000000000001" rx="6" ry="6" fill="#f3f2f1" stroke="#b1b4b6" stroke-width="0.75" />
+  <text x="650.138" y="295.65000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="#0b0c0c"><tspan x="650.138" dy="-20.8">Revisions or clarifications advised</tspan><tspan x="650.138" dy="16.900000000000002">or Minor revisions needed</tspan><tspan x="650.138" dy="16.900000000000002">or Major revisions needed</tspan><tspan x="650.138" dy="16.900000000000002">Publisher can edit</tspan></text>
+</g>
+<g class="node" data-id="draft_locked_approved" data-label="Pending scheduling" data-shape="rounded">
+  <rect x="154.769" y="251.85000000000002" width="158.287" height="36.900000000000006" rx="6" ry="6" fill="#f3f2f1" stroke="#b1b4b6" stroke-width="0.75" />
+  <text x="233.91250000000002" y="270.3" text-anchor="middle" font-size="13" font-weight="500" fill="#0b0c0c" dy="4.55">Pending scheduling</text>
+</g>
+<g class="node" data-id="scheduled_locked_approved" data-label="Publishing scheduled" data-shape="rounded">
+  <rect x="149.582" y="439.90000000000015" width="168.661" height="36.900000000000006" rx="6" ry="6" fill="#f3f2f1" stroke="#b1b4b6" stroke-width="0.75" />
+  <text x="233.9125" y="458.35000000000014" text-anchor="middle" font-size="13" font-weight="500" fill="#0b0c0c" dy="4.55">Publishing scheduled</text>
+</g>
+<g class="node" data-id="published_locked_approved" data-label="Published" data-shape="rounded">
+  <rect x="183.2975" y="631.4000000000002" width="101.22999999999999" height="36.900000000000006" rx="6" ry="6" fill="#f3f2f1" stroke="#b1b4b6" stroke-width="0.75" />
+  <text x="233.91250000000002" y="649.8500000000003" text-anchor="middle" font-size="13" font-weight="500" fill="#0b0c0c" dy="4.55">Published</text>
+</g>
+<g class="node" data-id="deleted" data-label="Deleted" data-shape="rounded">
+  <rect x="1021.8663750000002" y="478.00000000000006" width="86.41" height="36.900000000000006" rx="6" ry="6" fill="#f3f2f1" stroke="#b1b4b6" stroke-width="0.75" />
+  <text x="1065.0713750000002" y="496.45000000000005" text-anchor="middle" font-size="13" font-weight="500" fill="#0b0c0c" dy="4.55">Deleted</text>
+</g>
+<g class="node" data-id="_start" data-label="" data-shape="state-start">
+  <circle cx="945.4963750000002" cy="167.00000000000009" r="12" fill="#0b0c0c" stroke="none" />
+</g>
+<g class="node" data-id="_end" data-label="" data-shape="state-end">
+  <circle cx="233.9124999999999" cy="742.3000000000002" r="12" fill="none" stroke="#0b0c0c" stroke-width="1.5" />
+  <circle cx="233.9124999999999" cy="742.3000000000002" r="8" fill="#0b0c0c" stroke="none" />
+</g>
+<g class="node" data-id="_end2" data-label="" data-shape="state-end">
+  <circle cx="1065.0713750000002" cy="588.9000000000001" r="12" fill="none" stroke="#0b0c0c" stroke-width="1.5" />
+  <circle cx="1065.0713750000002" cy="588.9000000000001" r="8" fill="#0b0c0c" stroke="none" />
+</g>
+</svg>

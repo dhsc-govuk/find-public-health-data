@@ -13,17 +13,16 @@ on through it. The checks on who may take a step stay in `@fphd/internal-api-fea
 fake users' roles. A step that carries reviewers onto a new submission, such as resubmit, is passed
 the reviewers to carry (`reviewersToCarry`), and refuses to run without them.
 
-| Entry | Purpose                                                                                                                                                                                                                         |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.`   | `allowedSteps`; `takeIndicatorStep` and `takeIndicatorStepIn`, the step engine, with their option types; `publishDueVersions` and `publishNextDueVersion`; `isPublished`, `Transaction`, `hasSqlState` and `violatesConstraint` |
+| Entry       | Purpose                                                                                                                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.`         | `allowedSteps`; `takeIndicatorStep` and `takeIndicatorStepIn`, the step engine, with their option types; `publishDueVersions` and `publishNextDueVersion`; `isPublished`, `Transaction`, `hasSqlState` and `violatesConstraint` |
+| `./diagram` | `workflowGraph`: every state a draft version can reach and the steps between them, from the step table. It has no database imports.                                                                                             |
 
 ## Workflow diagram
 
-[indicator-workflow.md](indicator-workflow.md) draws every state a draft version can reach and the
-steps between them, one diagram for a new indicator and one for an update. Each arrow carries the
-step's `guard`, a short summary of its rules from the step table in `src/indicator-workflow.ts`.
-After changing the table, run `pnpm --filter @fphd/internal-workflow workflow-diagram` to rewrite
-the file. A unit test fails when the committed file differs from the table.
+`workflowGraph` in `src/indicator-workflow-diagram.ts` walks the step table and returns every state
+a draft version can reach and the steps between them. `@fphd/internal-web-features` draws the
+workflow diagram for the publisher guidance from it.
 
 ## Tests
 

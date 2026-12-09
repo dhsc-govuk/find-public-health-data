@@ -2685,6 +2685,18 @@ body:not(.govuk-frontend-supported) .fphd-share-link {
   margin-left: govuk-spacing(3);
 }
 
+// The workflow diagrams on the guidance page, shrunk to the column's width.
+.fphd-workflow-diagram {
+  margin: 0 0 govuk-spacing(6);
+}
+
+.fphd-workflow-diagram__image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-bottom: govuk-spacing(2);
+}
+
 // The paragraphs and lists in a guidance table's cells drop the space below the last of them, so
 // a row ends where its content does.
 .fphd-guidance-table {

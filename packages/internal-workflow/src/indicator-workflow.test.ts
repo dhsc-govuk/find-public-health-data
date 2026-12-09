@@ -1,7 +1,7 @@
-import { schema } from '@fphd/db';
 import { INDICATOR_STATUSES } from '@fphd/utils/indicator-status';
 import { INDICATOR_STEPS } from '@fphd/utils/indicator-step';
 import { INDICATOR_SUBMISSION_STATUSES } from '@fphd/utils/indicator-submission-status';
+import { INDICATOR_VERSION_STATUSES } from '@fphd/utils/indicator-version-status';
 import { UPDATE_DECISIONS } from '@fphd/utils/update-decision';
 import { describe, expect, it } from 'vitest';
 
@@ -10,7 +10,6 @@ import {
   carriesReviewers,
   type IndicatorWorkflowContext,
   nextState,
-  stepGuard,
   updateDecisionsAfter,
 } from './indicator-workflow.ts';
 
@@ -20,7 +19,7 @@ import {
  * including none.
  */
 const ALL_CONTEXTS: IndicatorWorkflowContext[] = INDICATOR_STATUSES.flatMap((indicatorStatus) =>
-  schema.INDICATOR_VERSION_STATUSES.flatMap((versionStatus) =>
+  INDICATOR_VERSION_STATUSES.flatMap((versionStatus) =>
     [false, true].flatMap((isLocked) =>
       [null, ...INDICATOR_SUBMISSION_STATUSES].flatMap((latestSubmissionStatus) =>
         [null, ...UPDATE_DECISIONS].map((latestUpdateDecision) => ({
@@ -435,8 +434,4 @@ describe('updateDecisionsAfter', () => {
   )('%s leaves the decision as it was', (step) => {
     expect(updateDecisionsAfter(updateInReview, step)).toEqual(['imrg_review']);
   });
-});
-
-it.each(INDICATOR_STEPS)('describes the rules that open %s', (step) => {
-  expect(stepGuard(step)).not.toBe('');
 });

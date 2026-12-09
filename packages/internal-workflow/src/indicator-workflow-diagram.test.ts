@@ -1,14 +1,7 @@
-import { readFile } from 'node:fs/promises';
-
 import { INDICATOR_STEPS } from '@fphd/utils/indicator-step';
 import { describe, expect, it } from 'vitest';
 
-import {
-  DIAGRAM_FILE,
-  indicatorWorkflowDiagram,
-  type WorkflowGraph,
-  workflowGraph,
-} from './indicator-workflow-diagram.ts';
+import { type WorkflowGraph, workflowGraph } from './indicator-workflow-diagram.ts';
 
 const newIndicator = workflowGraph('new');
 const update = workflowGraph('live');
@@ -20,13 +13,6 @@ function stepsOf({ arrows }: WorkflowGraph): string[] {
 function endsOf({ nodes, arrows }: WorkflowGraph): string[] {
   return nodes.filter(({ id }) => !arrows.some(({ from }) => from === id)).map(({ id }) => id);
 }
-
-it('matches the committed diagram file', async () => {
-  expect(
-    await readFile(DIAGRAM_FILE, 'utf8'),
-    'Run `pnpm --filter @fphd/internal-workflow workflow-diagram` and commit the result',
-  ).toBe(indicatorWorkflowDiagram());
-});
 
 it.each(INDICATOR_STEPS)('draws %s on at least one diagram', (step) => {
   expect([...stepsOf(newIndicator), ...stepsOf(update)]).toContain(step);
@@ -46,17 +32,17 @@ it.each([
 describe('a new indicator', () => {
   it('never draws the core team decision steps', () => {
     expect(stepsOf(newIndicator)).not.toContain('send_update_to_imrg');
-    expect(newIndicator.nodes.flatMap(({ lines }) => lines)).not.toContainEqual(
-      expect.stringMatching(/^triage:/),
+    expect(newIndicator.nodes.map(({ context }) => context.latestUpdateDecision)).toEqual(
+      newIndicator.nodes.map(() => null),
     );
   });
 
   it('resubmits to its reviewers when they are carried over, or for new reviewers otherwise', () => {
     const resubmits = newIndicator.arrows.filter(({ step }) => step === 'resubmit');
 
-    expect(resubmits.map(({ to, label }) => [label, to])).toEqual([
-      ['resubmit with no reviewers to carry', 'draft_locked_submitted'],
-      ['resubmit with reviewers carried over', 'draft_locked_in_review'],
+    expect(resubmits.map(({ to, reviewersCarried }) => [reviewersCarried, to])).toEqual([
+      [false, 'draft_locked_submitted'],
+      [true, 'draft_locked_in_review'],
     ]);
   });
 });
