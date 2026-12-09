@@ -44,6 +44,7 @@ import {
   calculationDraftContext,
   confidenceIntervalsServerSection,
   formatAndSourcesServerSection,
+  publishingDateDraftContext,
   publishingDateServerSection,
   taggingServerSection,
   valueTypeAndUnitsServerSection,
@@ -109,8 +110,10 @@ export function indicatorSectionsRouter(
     indicatorSectionRouter(
       indicators,
       session,
-      publishingDateServerSection(now),
+      // The section is judged by the draft's context, which knows whether it is an update.
+      publishingDateServerSection(now, false),
       publishingDateColumns,
+      publishingDateDraftContext(now),
     ),
     indicatorSectionRouter(
       indicators,

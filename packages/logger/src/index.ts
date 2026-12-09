@@ -50,7 +50,9 @@ function prettyTransport(
       ? { ...prettyOptions, ignore: 'pid,hostname' }
       : {
           ...prettyOptions,
-          ignore: 'pid,hostname,req,res,responseTime',
+          // The signed-in user is left out too. Locally it is whoever is at the keyboard, and it
+          // would add several lines to every line after sign-in.
+          ignore: 'pid,hostname,req,res,responseTime,user',
           messageFormat: requestSummary,
         },
   };

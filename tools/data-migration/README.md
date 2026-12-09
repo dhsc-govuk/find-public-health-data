@@ -160,10 +160,10 @@ moves to this service. The operations image applies the packages with `db migrat
   observations remain stored with their source period identity. `observation.is_current_series`
   separates the baseline named by the published Fingertips Groupings from retained older and
   unpublished newer cycles; published and preview reads exclude those other cycles. Grouping-format
-  exceptions retain only the matching indicator, sex, age and year range, plus its single-year
-  annual observations. Display selection uses that series even if the source retains newer,
-  unpublished baselines. Existing environments need a fresh Pholio export and import after migration
-  0108; the old date-only export has lost this identity.
+  exceptions retain only the matching indicator, sex, age and year range, plus annual observations
+  whose year range is 1 or matches the grouping's year range. Display selection uses that series
+  even if the source retains newer, unpublished baselines. Existing environments need a fresh Pholio
+  export and import after migration 0108; the old date-only export has lost this identity.
 - Financial and academic monthly periods count Month 1 from April, matching Fingertips.
   November-to-November annual periods run from 16 November to 15 November. Financial year-end
   snapshots retain their 31 March point date. Academic quarters and multi-year rolling periods
@@ -201,6 +201,15 @@ Review the lookup changes and geography counts, then copy the five JSON files an
 geography files into the corresponding paths under `packages/db-operations/data/`. Review any lookup
 rename against existing database references and upload labels before deploying the refreshed
 catalog.
+
+## Refresh peer groups and deprivation categories
+
+`export-area-neighbours` and `export-area-categories` rebuild `area_neighbour.csv.gz` and
+`area_category.csv.gz` in `packages/db-operations/data/geography/` from Pholio's
+`L_AreaCodeNeighbourMapping` and `L_CategorisedAreas`, and update the geography manifest. Like
+`export-core-reference-data`, they read a restored backup and name it in the manifest. See the
+[db-operations README](../../packages/db-operations/README.md#upload-reference-data) for when to run
+them.
 
 ## Confidence interval display
 
@@ -448,6 +457,8 @@ Run `pnpm vitest run --project @fphd/data-migration` and
 - `archive.ts` verifies package files before creating the private transport archive.
 - `export-dev-snapshot.ts` produces a `verifyPublishedSnapshot`-compatible archive from Pholio for
   developer imports (see below).
+- `area-neighbours.ts` and `area-categories.ts` build the geography peer groups and deprivation
+  categories from Pholio.
 - `taxonomy.ts` translates explicit workbook placements and tags without profile or name heuristics.
   `legacy-seed.ts` and `prototype-seed.ts` retain the historical maintenance workflows; production
   package construction does not call them. After either writes seed CSVs, run

@@ -77,7 +77,7 @@ describe('PublishingDatePage', () => {
     expect(document.title).toBe(`${title} - ${serviceName} - GOV.UK`);
     expect(
       screen.getByText(
-        'This date must be at least 8 weeks from when you submit the update, to allow for possible IMRG review. Unless this update needs to be fast-tracked, but you will need to explain why. Use numbers only in the format DD MM YYYY.',
+        'This date must be at least 4 weeks from when you submit the update, to allow for possible IMRG review. Unless this update needs to be fast-tracked, but you will need to explain why. Use numbers only in the format DD MM YYYY.',
       ),
     ).toBeTruthy();
     expect(screen.getByLabelText('This update needs to be fast-tracked')).toBeTruthy();

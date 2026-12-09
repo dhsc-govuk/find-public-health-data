@@ -29,15 +29,18 @@ export function observationPeriodSql(
   return periodType ? sql<ObservationPeriodType>`coalesce(${periodType}, ${duration})` : duration;
 }
 
-export function periodLengthSql(periodType: SQLWrapper) {
-  return sql<number>`case when ${periodType} like 'cumulative-quarter-%' then 91.3125
+export function periodLengthSql(periodType: SQLWrapper, fromDate: SQLWrapper, toDate: SQLWrapper) {
+  return sql<number>`case when ${periodType} like 'cumulative-quarter-%'
+    then ${toDate} - ${fromDate} + 1
     else split_part(${periodType}, '-', 1)::numeric *
     case when ${periodType} like '%-year' then 365.25
       when ${periodType} like '%-month' then 30.4375 else 1 end end`;
 }
 
 // A baseline replaces annual twins only for the same population; other populations can publish
-// annual data or a different cumulative cycle in the same batch.
+// annual data or a different cumulative cycle in the same batch. The period type filter must match
+// the partial index idx_observation_cumulative_indicator_dimension_key word for word, or Postgres
+// reads every observation in scope instead.
 export function cumulativePeriodsFor(
   db: DatabaseReader,
   observation: typeof observationTable | ViewSet['observation'],

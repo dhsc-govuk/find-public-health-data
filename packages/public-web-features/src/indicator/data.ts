@@ -9,6 +9,7 @@ import {
   ENGLAND_AREA_CODE,
   filterSeries,
   headlineSeries,
+  isCumulativePeriodType,
   isRollingPeriod,
   isTrendPeriod,
   observationPeriodType,
@@ -158,6 +159,19 @@ export function alignedTrendSeries(
     )
     .sort((a, b) => a.fromDate.localeCompare(b.fromDate) || a.toDate.localeCompare(b.toDate));
   return matching.length > 0 ? matching : trendSeries(observations);
+}
+
+/**
+ * Whether two observations cover the same period. The period type counts as well as the dates:
+ * a cumulative total to March spans the same dates as the financial year it ends, but it is not
+ * that year's value, so the two must never be compared.
+ */
+export function samePeriod(a: IndicatorObservation, b: IndicatorObservation): boolean {
+  return (
+    a.fromDate === b.fromDate &&
+    a.toDate === b.toDate &&
+    observationPeriodType(a) === observationPeriodType(b)
+  );
 }
 
 /** Each distinct series in the areas' data, by its dimensions alone. */
@@ -406,7 +420,7 @@ export type PeriodType = SeriesPeriodType;
 
 export function periodTypeLabel(periodType: PeriodType): string {
   if (periodType === 'all') return 'All';
-  if (periodType.startsWith('cumulative-quarter-')) return 'Cumulative quarters';
+  if (isCumulativePeriodType(periodType)) return 'Cumulative quarters';
   const length = Number.parseInt(periodType, 10);
   const unit = periodType.endsWith('-day')
     ? 'day'
@@ -722,6 +736,22 @@ export function inequalityCategoryOptions(
   });
 }
 
+// Dates-only keys preserve ip- links unless different period types share dates in this view.
+// In that case, the explicit type distinguishes the cumulative key from the annual key.
+function inequalityPeriodKey(
+  { fromDate, toDate, periodType }: IndicatorObservation,
+  observations: IndicatorObservation[],
+): string {
+  const dates = `${fromDate}/${toDate}`;
+  return periodType &&
+    observations.some(
+      (other) =>
+        other.fromDate === fromDate && other.toDate === toDate && other.periodType !== periodType,
+    )
+    ? `${dates}/${periodType}`
+    : dates;
+}
+
 /** The periods an indicator reports for one inequality category, most recent last. */
 export function inequalityPeriods(
   observations: IndicatorObservation[],
@@ -729,14 +759,15 @@ export function inequalityPeriods(
   yearType?: PublicYearType | null,
 ): { value: string; label: string }[] {
   const reference = trendSeries(observations)[0];
+  const categoryObservations = filterSeries(observations, {}).filter((observation) =>
+    isPureCategory(observation, category, reference),
+  );
   const periods = new Map<string, string>();
-  for (const observation of filterSeries(observations, {})) {
-    if (isPureCategory(observation, category, reference)) {
-      periods.set(
-        `${observation.fromDate}/${observation.toDate}`,
-        periodLabel(observation, yearType),
-      );
-    }
+  for (const observation of categoryObservations) {
+    periods.set(
+      inequalityPeriodKey(observation, categoryObservations),
+      periodLabel(observation, yearType),
+    );
   }
   return [...periods.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
@@ -750,12 +781,11 @@ export function inequalityBreakdown(
   period: string,
 ): IndicatorObservation[] {
   const reference = trendSeries(observations)[0];
-  return filterSeries(observations, {})
-    .filter(
-      (observation) =>
-        `${observation.fromDate}/${observation.toDate}` === period &&
-        isPureCategory(observation, category, reference),
-    )
+  const categoryObservations = filterSeries(observations, {}).filter((observation) =>
+    isPureCategory(observation, category, reference),
+  );
+  return categoryObservations
+    .filter((observation) => inequalityPeriodKey(observation, categoryObservations) === period)
     .sort(
       (a, b) =>
         a.dimensions.reduce((sum, d) => sum + d.sortOrder, 0) -

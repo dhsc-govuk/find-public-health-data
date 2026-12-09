@@ -62,13 +62,21 @@ const TIME_PARTS = [
 ] as const;
 
 /**
- * How many weeks after today's date in the UK a publishing date must be, at least, unless the
- * indicator is fast-tracked. The notice gives IMRG time to review the indicator.
+ * How many weeks after today's date in the UK a new indicator's publishing date must be, at
+ * least, unless it is fast-tracked. The notice gives IMRG time to review the indicator.
  */
-export const PUBLISHING_NOTICE_WEEKS = 8;
+export const NEW_INDICATOR_NOTICE_WEEKS = 8;
 
-/** The notice in days, which the API counts as whole UK calendar days. */
-export const PUBLISHING_NOTICE_DAYS = PUBLISHING_NOTICE_WEEKS * 7;
+/**
+ * How many weeks after today's date in the UK an update's publishing date must be, at least,
+ * unless it is fast-tracked. An update goes to IMRG only if the core team sends it there.
+ */
+export const UPDATE_NOTICE_WEEKS = 4;
+
+/** The notice in weeks for a new indicator, or for an update of a live one. */
+export function publishingNoticeWeeks(isUpdate: boolean): number {
+  return isUpdate ? UPDATE_NOTICE_WEEKS : NEW_INDICATOR_NOTICE_WEEKS;
+}
 
 // Given when a fast-tracked date, or a date the admin confirms, has already passed.
 export const FUTURE_PUBLISHING_DATE = 'Publishing date and time must be in the future';

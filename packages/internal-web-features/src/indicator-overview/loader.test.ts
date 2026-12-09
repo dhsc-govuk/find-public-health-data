@@ -420,6 +420,24 @@ describe('loadIndicatorOverview', () => {
       expect(outcome.indicator).toEqual(draft);
     });
 
+    it('shows an update the API lists with no changes, as for one whose changes were all to removed tasks', async () => {
+      const at = '2026-01-03T00:00:00.000Z';
+      const update = { entries: [{ kind: 'update_submitted', at, by: 'Sam Taylor', changes: [] }] };
+      const api = apiGet(draft, { '/history': update });
+
+      const outcome = await load(indicator.id, api, apiRolesOf(['imrg-manager']), []);
+
+      expect(outcome.history).toEqual([
+        {
+          date: at,
+          action: 'Update submitted for review',
+          by: 'Sam Taylor',
+          rows: [],
+          changes: [],
+        },
+      ]);
+    });
+
     it('lets any other failure of the history fail the page', async () => {
       const failure = new Error('The API did not answer');
       const api = apiGet(draft, { '/history': fails(failure) });

@@ -16,6 +16,7 @@ import {
   eq,
   inArray,
   isNotNull,
+  isNull,
   max,
   min,
   notInArray,
@@ -155,6 +156,12 @@ async function getCachedScatterVariants(
         fromDate: observation.fromDate,
         toDate: observation.toDate,
         sourcePeriodType: observation.periodType,
+        // Scatter aligns populations across areas; the shared cache keeps each area's baseline.
+        cumulativePeriodType: sql<ObservationPeriodType | null>`max(${observation.periodType})
+          filter (where ${observation.periodType} like 'cumulative-quarter-%')
+          over (partition by ${observation.indicatorId}, ${observation.dimensionKey})`.as(
+          'cumulative_period_type',
+        ),
         value: observation.value,
         dimensionKey: observation.dimensionKey,
       })
@@ -210,10 +217,16 @@ async function getCachedScatterVariants(
       .crossJoin(variants)
       .leftJoin(dimensions, eq(dimensions.dimensionKey, candidates.dimensionKey))
       .where(
-        or(
-          eq(variants.sex, ''),
-          notInArray(candidates.indicatorId, sexedIndicatorIds),
-          eq(dimensions.sex, variants.sex),
+        and(
+          or(
+            eq(variants.sex, ''),
+            notInArray(candidates.indicatorId, sexedIndicatorIds),
+            eq(dimensions.sex, variants.sex),
+          ),
+          or(
+            isNull(candidates.cumulativePeriodType),
+            eq(candidates.sourcePeriodType, candidates.cumulativePeriodType),
+          ),
         ),
       ),
   );
@@ -237,6 +250,10 @@ async function getCachedScatterVariants(
         dimensionKey: points.dimensionKey,
         periodType: points.periodType,
         length: count().as('segment_length'),
+        periodLength:
+          sql<number>`max(${periodLengthSql(points.periodType, points.fromDate, points.toDate)})`.as(
+            'period_length',
+          ),
         latestPeriod: max(points.toDate).as('segment_latest_period'),
         firstPoint: min(sql<string>`${points.fromDate}::text || ':' || ${points.toDate}::text`).as(
           'first_point',
@@ -287,7 +304,7 @@ async function getCachedScatterVariants(
           ...dimensionKeyRank(segments.dimensionKey, views),
           latestPeriod: segments.latestPeriod,
           length: segments.length,
-          periodLength: periodLengthSql(segments.periodType),
+          periodLength: segments.periodLength,
           firstPoint: segments.firstPoint,
         }),
         dimensionKeyOrder(segments.dimensionKey, views),

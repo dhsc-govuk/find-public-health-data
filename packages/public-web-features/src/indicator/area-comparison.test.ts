@@ -4,6 +4,7 @@ import {
   areaComparisonBarColour,
   areaComparisonBarMaximum,
   areaComparisonGroups,
+  areaComparisonLabel,
   areaComparisonOptions,
   areaComparisonRegions,
   areaComparisonRows,
@@ -223,6 +224,20 @@ it('leaves the benchmark unavailable when England has no observation for the loc
   expect(result.england?.value).toBeNull();
   expect(result.england?.series).toEqual([]);
 });
+it('does not compare a cumulative local total with England’s annual value for the same dates', () => {
+  const cumulative = {
+    ...point('2022-04-01', '2023-03-31', 11),
+    periodType: 'cumulative-quarter-2022-04-01' as const,
+  };
+  const indicator = series([point('2022-04-01', '2023-03-31', 50)], [cumulative]);
+  const result = areaComparisonRows(indicator, indicator.areaData.slice(1), 'descending');
+  expect(result.rows.find(({ areaCode }) => areaCode === 'E06000039')?.value).toBe(11);
+  expect(result.england?.value).toBeNull();
+  expect(result.england?.series).toEqual([]);
+  const local = result.rows.find(({ areaCode }) => areaCode === 'E06000039');
+  if (!local) throw new Error('Missing local row');
+  expect(areaComparisonLabel(local, result.england, indicator.detail)).toBe('Not compared');
+});
 
 it('uses one zero-based bar scale with confidence-interval headroom and prototype colours', () => {
   const indicator = series(
@@ -382,3 +397,14 @@ it.each([1, 3, 5, 7])(
     );
   },
 );
+
+it('describes five-year cumulative coverage as multi-year in Compare areas', () => {
+  const cumulative = {
+    ...point('2022-04-01', '2027-03-31', 10),
+    periodType: 'cumulative-quarter-2022-04-01' as const,
+  };
+  const indicator = series([cumulative], [{ ...cumulative, value: 20 }]);
+  expect(areaComparisonRows(indicator, indicator.areaData.slice(1), 'descending').multiYear).toBe(
+    true,
+  );
+});

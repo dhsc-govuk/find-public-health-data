@@ -209,12 +209,12 @@ describe('publishingDateServerSection', () => {
   // 09:30 BST on 14 September 2027.
   const now = new Date('2027-09-14T08:30:00.000Z');
 
-  function submit(body: object, at: Date = now) {
-    return publishingDateServerSection(() => at).schema.safeParse(body);
+  function submit(body: object, at: Date = now, isUpdate = false) {
+    return publishingDateServerSection(() => at, isUpdate).schema.safeParse(body);
   }
 
-  function fieldErrorsOf(body: object, at: Date = now) {
-    const result = submit(body, at);
+  function fieldErrorsOf(body: object, at: Date = now, isUpdate = false) {
+    const result = submit(body, at, isUpdate);
     return result.success ? undefined : toFieldErrors(result.error, publishingDateSection.fields);
   }
 
@@ -239,7 +239,7 @@ describe('publishingDateServerSection', () => {
     };
   }
 
-  it('adds the instant the UK date and time name, 8 weeks ahead', () => {
+  it('adds the instant the UK date and time name, 8 weeks ahead for a new indicator', () => {
     const result = submit(dated('9', '11'));
 
     expect(result.success && result.data.scheduledPublishAt).toEqual(
@@ -251,17 +251,36 @@ describe('publishingDateServerSection', () => {
     ['55 days from today', dated('8', '11')],
     ['today', dated('14', '9')],
     ['in the past', dated('13', '9')],
-  ])('refuses a date %s, on the parts of the date', (_, body) => {
+  ])('refuses a new indicator dated %s, on the parts of the date', (_, body) => {
     expect(fieldErrorsOf(body)).toEqual(
       onTheDate('Publishing date and time must be at least 8 weeks in the future'),
     );
   });
 
-  it('accepts any time on the date 8 weeks from today', () => {
+  it('accepts any time on the date 8 weeks from today for a new indicator', () => {
     // Less than 56 × 24 hours after 09:30 on 14 September.
     const midnight = { ...dated('9', '11'), publishingTimeHour: '00', publishingTimeMinute: '00' };
 
     expect(submit(midnight).success).toBe(true);
+  });
+
+  it.each([
+    ['27 days from today', dated('11', '10')],
+    ['today', dated('14', '9')],
+  ])('refuses an update dated %s, asking for 4 weeks', (_, body) => {
+    expect(fieldErrorsOf(body, now, true)).toEqual(
+      onTheDate('Publishing date and time must be at least 4 weeks in the future'),
+    );
+  });
+
+  it('accepts any time on the date 4 weeks from today for an update', () => {
+    const midnight = { ...dated('12', '10'), publishingTimeHour: '00', publishingTimeMinute: '00' };
+
+    expect(submit(midnight, now, true).success).toBe(true);
+  });
+
+  it('accepts a fast-tracked update inside its notice period', () => {
+    expect(submit(fastTracked(dated('15', '9')), now, true).success).toBe(true);
   });
 
   it("counts from today's date in the UK", () => {

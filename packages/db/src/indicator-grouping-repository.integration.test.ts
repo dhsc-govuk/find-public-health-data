@@ -9,6 +9,34 @@ const testDb = await createTestDb({ template: 'seeded' });
 const publicDb = testDb.connectDb({ login: apiLogin('public_api') });
 afterAll(() => testDb.drop());
 
+it('orders null all-ages groupings before specific ages in published indicator details', async () => {
+  const [indicator] = await testDb.db
+    .select()
+    .from(schema.indicator)
+    .where(eq(schema.indicator.shortId, 108));
+  if (!indicator) throw new Error('Seed indicator missing');
+  const [grouping] = await testDb.db
+    .insert(schema.indicatorGrouping)
+    .values({
+      indicatorId: indicator.id,
+      ageId: null,
+      yearRange: 1,
+      periodKind: 'annual',
+    })
+    .returning();
+  if (!grouping) throw new Error('Grouping missing');
+  try {
+    const detail = await getIndicatorDetailById(publicDb, publishedViews, indicator.id);
+    const ages = [...new Set(detail?.publishedGroupings.map(({ age }) => age))];
+    expect(ages[0]).toBe('All ages');
+    expect(ages).toContain('<75 yrs');
+  } finally {
+    await testDb.db
+      .delete(schema.indicatorGrouping)
+      .where(eq(schema.indicatorGrouping.id, grouping.id));
+  }
+});
+
 it('reads published grouping tuples through the public view without deriving choices from observations', async () => {
   const [indicator] = await testDb.db
     .select()

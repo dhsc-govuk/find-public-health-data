@@ -3,6 +3,7 @@ import {
   parseEnv,
   resolveLog,
   resolveShutdown,
+  revisionHeaderFor,
   serverEnvFields,
   z,
 } from '@fphd/config';
@@ -57,6 +58,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     host: parsed.HOST,
     port: parsed.PORT,
     revision: parsed.REVISION,
+    revisionHeader: revisionHeaderFor(parsed.APP_ENV, parsed.REVISION),
     log: resolveLog(parsed.APP_ENV, parsed),
     shutdown: resolveShutdown(parsed.APP_ENV, parsed),
     db: {

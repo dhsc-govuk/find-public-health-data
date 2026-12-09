@@ -14,10 +14,8 @@ describe('resolveCommand', () => {
     expect(resolveCommand(['db', 'migrate'])).toBe(commands['db migrate']);
   });
 
-  it('resolves the production reset only with its flag', () => {
-    expect(resolveCommand(['db', 'reset', '--allow-production'])).toBe(
-      commands['db reset --allow-production'],
-    );
+  it('resolves the production reset only by its own name', () => {
+    expect(resolveCommand(['db', 'reset-production'])).toBe(commands['db reset-production']);
     expect(resolveCommand(['db', 'reset'])).toBe(commands['db reset']);
   });
 
@@ -85,8 +83,16 @@ describe('commands', () => {
       'db terminate-sessions',
       'db console',
       'db reset',
-      'db reset --allow-production',
+      'db reset-production',
     ]);
+  });
+
+  it('names every command without a word starting with a dash, which the Azure CLI would refuse', () => {
+    const dashed = Object.keys(commands).filter((name) =>
+      name.split(' ').some((word) => word.startsWith('-')),
+    );
+
+    expect(dashed).toEqual([]);
   });
 });
 

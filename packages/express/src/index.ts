@@ -12,6 +12,10 @@ export {
 } from './dependency-check.ts';
 export { REQUEST_ID_HEADER, requestId } from './request-id.ts';
 export {
+  addToRequestLine,
+  identifyRequest,
+  type LoggedUser,
+  loggedUserFields,
   type RequestLoggingOptions,
   requestAwareLogger,
   requestLogging,
@@ -19,10 +23,14 @@ export {
 export { universalSecurityHeaders } from './security-headers.ts';
 export { serverLogging } from './server-logging.ts';
 
+/** Names the build that answered, on the environments that send it. */
+export const REVISION_HEADER = 'X-Revision';
+
 /** Base app for every server: shared configuration and routes go here. */
 export function createBaseApp({
   serviceName,
   isLive = () => true,
+  revisionHeader,
 }: {
   serviceName: string;
   /**
@@ -31,11 +39,22 @@ export function createBaseApp({
    * report that its sweep loop has hung.
    */
   isLive?: () => boolean;
+  /**
+   * The commit to send in the `X-Revision` header of every response, the probes included, so
+   * anyone can see which build answered. No header is sent when it is undefined.
+   */
+  revisionHeader?: string | undefined;
 }): Express {
   const app = express();
 
   app.disable('x-powered-by');
   app.use(universalSecurityHeaders());
+  if (revisionHeader !== undefined) {
+    app.use((_request, response, next) => {
+      response.setHeader(REVISION_HEADER, revisionHeader);
+      next();
+    });
+  }
 
   // Stays 200 while draining: the process is alive, and failing this asks for a restart.
   app.get('/livez', (_request, response) => {

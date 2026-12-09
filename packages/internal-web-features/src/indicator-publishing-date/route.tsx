@@ -14,8 +14,8 @@ import { PublishingDatePage } from './page.tsx';
 export const loader = loadPublishingDate;
 
 // The form checks the date and time are real and a fast-tracked indicator has a reason. The API
-// checks the date is at least PUBLISHING_NOTICE_DAYS from today, unless the indicator is
-// fast-tracked, and that the time exists in UK time on it.
+// checks the date is at least 8 weeks from today for a new indicator, or 4 for an update, unless
+// it is fast-tracked, and that the time exists in UK time on it.
 export const action = (args: ActionFunctionArgs) =>
   saveIndicatorSection(args, publishingDateSection, publishingDateControlNames);
 

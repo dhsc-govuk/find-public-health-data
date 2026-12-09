@@ -59,3 +59,28 @@ export function sexedInequalities({ headlineSexes = true } = {}): SelectedIndica
     ],
   };
 }
+
+export function sparseDeciles(): SelectedIndicator {
+  const period = { fromDate: '2022-04-01', toDate: '2023-03-31' };
+  return {
+    detail: indicatorDetail(108, { yearType: { value: 'financial', label: 'Financial' } }),
+    areaData: [
+      {
+        areaCode: 'E92000001',
+        areaName: 'England',
+        observations: [
+          { ...observation(50), ...period },
+          {
+            ...observation(11, [{ ...deprivation, value: 'Decile 1' }]),
+            ...period,
+            periodType: 'cumulative-quarter-2022-04-01',
+          },
+          {
+            ...observation(92, [{ ...deprivation, value: 'Decile 2', sortOrder: 2 }]),
+            ...period,
+          },
+        ],
+      },
+    ],
+  };
+}

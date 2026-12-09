@@ -1,10 +1,13 @@
 import { normalizeReturnTo } from '@fphd/auth';
 import { readCookie } from '@fphd/auth/cookies';
 import type { SessionUser } from '@fphd/auth/permissions';
+import { identifyRequest, type LoggedUser, loggedUserFields } from '@fphd/express';
+import type { Logger } from '@fphd/logger';
 import express, { type Request, type Response, type Router } from 'express';
 import * as oidc from 'openid-client';
 
 import { clientAuthentication } from './client-auth.ts';
+import { forwardedRequestIdHeaders } from './request-id-headers.ts';
 import {
   newSessionSecrets,
   openSession,
@@ -49,6 +52,8 @@ export interface SignedInTokens {
   accessToken: string;
   /** The ID token's claims, such as `oid`, `name` and the web app's `roles`. */
   claims: Readonly<Record<string, unknown>>;
+  /** Headers for the app's call to its API, which carry the page request's id. */
+  requestHeaders: Readonly<Record<string, string>>;
 }
 
 /** The app's answer: the person to let in, or a refusal, such as for someone without `Access`. */
@@ -79,8 +84,6 @@ export interface OidcAuthOptions {
   refusedPath: string;
   /** Where someone is sent when sign-in doesn't complete, such as after cancelling at the issuer. */
   failedPath: string;
-  /** Told of a renewal or sign-in that failed, for the logs. */
-  onError?: (error: unknown, step: 'callback' | 'renewal') => void;
   /** The time, which a test can fix. */
   clock?: () => number;
 }
@@ -92,8 +95,69 @@ const RENEW_WITHIN_MS = 5 * 60 * 1000;
 const SIGN_IN_SECONDS = 10 * 60;
 
 // Express types every local as `any`, so both ends of the keys we set go through this view.
-function authLocals(response: Response): { webSession?: WebSessionUser; accessToken?: string } {
+function authLocals(response: Response): {
+  webSession?: WebSessionUser;
+  accessToken?: string;
+  logger?: Logger;
+} {
   return response.locals;
+}
+
+/** Who a signed-in person is in the log: their app user id and roles, never their name. */
+function loggedUser(user: SessionUser): LoggedUser {
+  return { id: user.sub, roles: user.roles };
+}
+
+/**
+ * The request's logger, which the host puts on the response before this router runs. Without a
+ * host, as in a test of the router alone, nothing is logged.
+ */
+function loggerOf(response: Response): Pick<Logger, 'error' | 'info' | 'warn'> {
+  return authLocals(response).logger ?? { error: () => {}, info: () => {}, warn: () => {} };
+}
+
+function ownString(error: Error, key: string): string | undefined {
+  const value: unknown = Object.hasOwn(error, key) ? Reflect.get(error, key) : undefined;
+  return typeof value === 'string' ? value : undefined;
+}
+
+/**
+ * A sign-in or renewal error, for the log, with only what says which failure it was: its name,
+ * message and stack, and the OAuth error code, library code and HTTP status where it has them.
+ * The issuer's error description and response body are left out, because Entra's can name the
+ * person signing in.
+ */
+function signInFailure(error: unknown): unknown {
+  if (!(error instanceof Error)) return error;
+
+  const status: unknown = Object.hasOwn(error, 'status') ? Reflect.get(error, 'status') : undefined;
+  const failure = Object.assign(new Error(error.message), {
+    name: error.name,
+    ...optionalField('code', ownString(error, 'code')),
+    ...optionalField('error', ownString(error, 'error')),
+    ...(typeof status === 'number' ? { status } : {}),
+  });
+  if (error.stack !== undefined) failure.stack = error.stack;
+
+  return failure;
+}
+
+function optionalField<K extends string>(key: K, value: string | undefined) {
+  return value === undefined ? {} : ({ [key]: value } as Record<K, string>);
+}
+
+/**
+ * Puts who made the request on its line and on every line its loaders and actions write. It runs
+ * once a request at most: the session middleware finds no signed-in person at the sign-in
+ * callback, because starting a sign-in replaced the session cookie.
+ */
+function identify(request: Request, response: Response, user: SessionUser): void {
+  identifyRequest(request, response, loggedUser(user));
+
+  const { logger } = authLocals(response);
+  if (logger !== undefined) {
+    authLocals(response).logger = logger.child(loggedUserFields(loggedUser(user)));
+  }
 }
 
 /** The signed-in person, as the auth middleware found them for this request. */
@@ -141,7 +205,6 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
     onTokens,
     refusedPath,
     failedPath,
-    onError = () => {},
     clock = Date.now,
   } = options;
   const issuerUrl = new URL(issuer);
@@ -205,6 +268,8 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
           : (openSession(sealed, secrets) as SessionRecord | undefined);
 
       if (record?.user === undefined || record.tokens === undefined) return next();
+      // Who the session was for before any renewal, for the lines about the renewal.
+      const sessionUser = loggedUserFields(loggedUser(record.user));
 
       if (remainingSeconds(record) <= 0) {
         await store.delete(secrets.id);
@@ -213,16 +278,27 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
       }
 
       if (record.tokens.expiresAt - clock() < RENEW_WITHIN_MS) {
-        const renewed = await renew(record).catch((error: unknown) => {
-          onError(error, 'renewal');
-          return refusedByIssuer(error) ? 'refused' : 'failed';
-        });
+        const renewed = await renew(record, forwardedRequestIdHeaders(request)).catch(
+          (error: unknown) => {
+            const refused = refusedByIssuer(error);
+            // A refusal by the issuer is expected, such as for a revoked session. Anything else is
+            // worth a warning.
+            if (!refused) {
+              loggerOf(response).warn(
+                { err: signInFailure(error), ...sessionUser },
+                'Session renewal failed',
+              );
+            }
+            return refused ? 'refused' : 'failed';
+          },
+        );
 
         // A failure that may pass, such as Graph or the API being briefly unavailable, keeps the
         // session while its access token lasts, and the next request tries again. A refusal, or
         // a failure once the token has expired, ends it.
         const tokenLasts = record.tokens.expiresAt > clock();
         if (renewed === 'refused' || (renewed === 'failed' && !tokenLasts)) {
+          loggerOf(response).info(sessionUser, 'Session ended at renewal');
           await store.delete(secrets.id);
           response.append('Set-Cookie', cookieHeader('', 0));
           return next();
@@ -237,6 +313,7 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
       await save(secrets, record, remainingSeconds(record));
       authLocals(response).webSession = record.user;
       authLocals(response).accessToken = record.tokens.accessToken;
+      identify(request, response, record.user);
       next();
     } catch (error) {
       next(error);
@@ -249,6 +326,7 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
    */
   async function renew(
     record: SessionRecord,
+    requestHeaders: Readonly<Record<string, string>>,
   ): Promise<{ tokens: SessionTokens; user: WebSessionUser } | 'refused'> {
     if (record.tokens?.refreshToken === undefined) return 'refused';
 
@@ -257,6 +335,7 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
     const outcome = await onTokens({
       accessToken: tokens.accessToken,
       claims: response.claims() ?? {},
+      requestHeaders,
     });
 
     return 'user' in outcome ? { tokens, user: outcome.user } : 'refused';
@@ -320,16 +399,23 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
           },
         );
       } catch (error) {
-        onError(error, 'callback');
+        // This catches someone who cancels at the issuer, or who comes back with a stale or forged
+        // answer.
+        loggerOf(response).warn({ err: signInFailure(error) }, 'Sign-in failed');
         response.setHeader('Set-Cookie', cookieHeader('', 0));
         response.redirect(303, failedPath);
         return;
       }
 
       const claims: Readonly<Record<string, unknown>> = tokens.claims() ?? {};
-      const outcome = await onTokens({ accessToken: tokens.access_token, claims });
+      const outcome = await onTokens({
+        accessToken: tokens.access_token,
+        claims,
+        requestHeaders: forwardedRequestIdHeaders(request),
+      });
 
       if (!('user' in outcome)) {
+        loggerOf(response).info('Sign-in refused');
         response.setHeader('Set-Cookie', cookieHeader('', 0));
         response.redirect(303, refusedPath);
         return;
@@ -345,10 +431,15 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
       };
 
       await save(signedIn, record, remainingSeconds(record));
+      identify(request, response, outcome.user);
+      loggerOf(response).info('Signed in');
 
       response.setHeader('Set-Cookie', cookieHeader(sessionCookieValue(signedIn)));
       response.redirect(303, pending.signIn.returnTo);
     } catch (error) {
+      // The API or Graph can fail while the app finds out who the person is. The web host has no
+      // error handler that logs, so this logs the failure under the request id.
+      loggerOf(response).error({ err: signInFailure(error) }, 'Sign-in failed');
       next(error);
     }
   });
@@ -369,6 +460,8 @@ export async function createOidcAuth(options: OidcAuthOptions): Promise<Router> 
           : (openSession(sealed, secrets) as SessionRecord | undefined);
 
       if (secrets !== undefined) await store.delete(secrets.id);
+      // The middleware above has already named the person, if their session was still live.
+      loggerOf(response).info('Signed out');
 
       response.setHeader('Set-Cookie', cookieHeader('', 0));
       response.redirect(

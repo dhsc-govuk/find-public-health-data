@@ -31,3 +31,16 @@ export function ukDateTime(instant: Date): DateTime {
     minute: parts.minute ?? '',
   };
 }
+
+/** The UK date `days` after today's. */
+export function ukDateInDays(days: number): Pick<DateTime, 'day' | 'month' | 'year'> {
+  const today = ukDateTime(new Date());
+  const date = new Date(
+    Date.UTC(Number(today.year), Number(today.month) - 1, Number(today.day) + days),
+  );
+  return {
+    day: String(date.getUTCDate()),
+    month: String(date.getUTCMonth() + 1),
+    year: String(date.getUTCFullYear()),
+  };
+}

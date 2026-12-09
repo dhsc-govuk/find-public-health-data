@@ -102,6 +102,11 @@ export const observation = pgTable(
     ),
     index('idx_observation_indicator_dates').on(t.indicatorId, t.fromDate, t.toDate),
     index('idx_observation_indicator_area_from').on(t.indicatorId, t.areaId, t.fromDate),
+    // Only cumulative quarter observations, which few indicators have. Finding an indicator's
+    // cumulative series then reads these rows alone, not all of its observations.
+    index('idx_observation_cumulative_indicator_dimension_key')
+      .on(t.indicatorId, t.dimensionKey)
+      .where(sql`${t.periodType} LIKE 'cumulative-quarter-%'`),
   ],
 );
 

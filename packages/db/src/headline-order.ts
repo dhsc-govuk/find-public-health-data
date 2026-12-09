@@ -29,7 +29,7 @@ interface HeadlineSegment extends KeyRank {
   latestPeriod: SQLWrapper;
   /** The number of points. */
   length: SQLWrapper;
-  /** The approximate period length in days, shared by every point in the segment. */
+  /** The longest observation coverage in days, with calendar types normalised for leap years. */
   periodLength: SQLWrapper;
   /** The earliest point, as `from_date:to_date` text. */
   firstPoint: SQLWrapper;
@@ -61,7 +61,7 @@ export function dimensionKeyRank(
 /**
  * Orders segments for the headline, as `headlineSeries` in `@fphd/utils/observation-series`
  * does. The rule is the fewest dimensions other than age, then the newest period, then the fewest
- * dimensions, then the widest age, then the most points, then the longest period type, then the
+ * dimensions, then the widest age, then the most points, then the longest coverage, then the
  * earliest first point. Callers add the dimension key as their final tie-breaker.
  */
 export function headlineOrder(segment: HeadlineSegment): SQL[] {

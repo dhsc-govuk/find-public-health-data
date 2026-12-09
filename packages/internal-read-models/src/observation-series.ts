@@ -143,6 +143,10 @@ async function insertSeries(
           ''
         )`.as('sex'),
         length: count().as('length'),
+        periodLength:
+          sql<number>`max(${periodLengthSql(points.periodType, points.fromDate, points.toDate)})`.as(
+            'period_length',
+          ),
         latestPeriod: sql<string>`max(${points.toDate})`.as('latest_period'),
         firstPoint: sql<string>`min(${points.fromDate}::text || ':' || ${points.toDate}::text)`.as(
           'first_point',
@@ -186,12 +190,19 @@ async function insertSeries(
         WHEN ${areas.periodCount} > 1 THEN ${segments.periodType} ELSE 'all'
       END`,
       sexOrder: sexValues.sortOrder,
-      periodOrder: periodLengthSql(segments.periodType),
+      periodOrder: sql<number>`max(${segments.periodLength})`,
     })
     .from(segments)
     .innerJoin(areas, eq(areas.areaId, segments.areaId))
     .innerJoin(sexValues, eq(sexValues.id, segments.sex))
-    .where(not(sql`${areas.aggregate}`));
+    .where(not(sql`${areas.aggregate}`))
+    .groupBy(
+      areas.areaId,
+      areas.periodCount,
+      sexValues.name,
+      sexValues.sortOrder,
+      segments.periodType,
+    );
   const choices = tx.$with('choices').as(
     tx
       .select({
@@ -255,7 +266,7 @@ async function insertSeries(
     length: segments.length,
     latestPeriod: segments.latestPeriod,
     firstPoint: segments.firstPoint,
-    periodLength: periodLengthSql(segments.periodType).as('period_length'),
+    periodLength: segments.periodLength,
     otherDimensions: keyRanks.otherDimensions,
     dimensions: keyRanks.dimensions,
     ageOpen: keyRanks.ageOpen,
@@ -431,15 +442,39 @@ async function englandTrend(
         ...dimensionKeyRank(observation.dimensionKey, headlineDimensions),
         latestPeriod: sql`max(${observation.toDate})`,
         length: count(),
-        periodLength: periodLengthSql(
+        periodLength: sql`max(${periodLengthSql(
           observationPeriodSql(observation.fromDate, observation.toDate, observation.periodType),
-        ),
+          observation.fromDate,
+          observation.toDate,
+        )})`,
         firstPoint: sql`min(${observation.fromDate}::text || ':' || ${observation.toDate}::text)`,
       }),
       dimensionKeyOrder(observation.dimensionKey, headlineDimensions),
     )
     .limit(1);
   return trend?.summary ?? null;
+}
+
+/**
+ * The latest period end of every published observation in the batch, whatever its value or series,
+ * as the "Most recent data first" sort orders by. Null when the batch has no published observations.
+ */
+async function latestPeriod(
+  tx: Executor,
+  indicatorId: string,
+  uploadBatchId: string,
+  publishedFrom: string | null,
+): Promise<string | null> {
+  const [row] = await tx
+    .select({ latest: max(observation.toDate) })
+    .from(observation)
+    .where(
+      and(
+        visibleObservations(indicatorId, uploadBatchId, publishedFrom),
+        eq(observation.isCurrentSeries, true),
+      ),
+    );
+  return row?.latest ?? null;
 }
 
 export async function replaceObservationSeries(
@@ -459,31 +494,38 @@ export async function replaceObservationSeries(
     return;
   }
 
-  // Resolving these populations once keeps series-election row estimates accurate, including
+  // Resolving each area's populations once keeps series-election row estimates accurate, including
   // batches with no cumulative data.
   const periods = await tx
-    .select({ dimensionKey: observation.dimensionKey, periodType: max(observation.periodType) })
+    .select({
+      areaId: observation.areaId,
+      dimensionKey: observation.dimensionKey,
+      periodType: max(observation.periodType),
+    })
     .from(observation)
     .where(
       and(
-        eq(observation.indicatorId, indicatorId),
-        eq(observation.uploadBatchId, uploadBatchId),
+        visibleObservations(indicatorId, uploadBatchId, publishedFrom),
         eq(observation.isCurrentSeries, true),
         sql`${observation.periodType} like 'cumulative-quarter-%'`,
       ),
     )
-    .groupBy(observation.dimensionKey);
-  const selected = periods.flatMap(({ dimensionKey, periodType }) =>
-    periodType ? [{ dimensionKey, periodType }] : [],
+    .groupBy(observation.areaId, observation.dimensionKey);
+  const selected = periods.flatMap(({ areaId, dimensionKey, periodType }) =>
+    periodType ? [{ areaId, dimensionKey, periodType }] : [],
   );
   const periodFilter = selected.length
     ? or(
         notInArray(
-          observation.dimensionKey,
-          selected.map(({ dimensionKey }) => dimensionKey),
+          sql`(${observation.areaId}, ${observation.dimensionKey})`,
+          selected.map(({ areaId, dimensionKey }) => sql`(${areaId}, ${dimensionKey})`),
         ),
-        ...selected.map(({ dimensionKey, periodType }) =>
-          and(eq(observation.dimensionKey, dimensionKey), eq(observation.periodType, periodType)),
+        ...selected.map(({ areaId, dimensionKey, periodType }) =>
+          and(
+            eq(observation.areaId, areaId),
+            eq(observation.dimensionKey, dimensionKey),
+            eq(observation.periodType, periodType),
+          ),
         ),
       )
     : undefined;
@@ -496,6 +538,7 @@ export async function replaceObservationSeries(
     uploadBatchId,
     indicatorId,
     trend: await englandTrend(tx, indicatorId, uploadBatchId, publishedFrom, periodFilter),
+    latestPeriod: await latestPeriod(tx, indicatorId, uploadBatchId, publishedFrom),
     version: OBSERVATION_SERIES_VERSION,
   });
   onTiming?.({ table: 'observation_series_batch', milliseconds: performance.now() - started });

@@ -6,6 +6,7 @@ import {
   headlineSeries,
   isObservationPeriodType,
   isRollingPeriod,
+  observationPeriodLength,
   observationPeriodType,
   pairedAreaValues,
   periodMonths,
@@ -311,6 +312,49 @@ it('elects the same headline regardless of input order', () => {
   const tied = history('A', 7, [1, 2]);
   expect(headlineSeries([...winner, ...tied])).toEqual(tied);
   expect(headlineSeries([...tied, ...winner])).toEqual(tied);
+});
+
+it('uses cumulative coverage for multi-year periods and period choices', () => {
+  const cumulative = {
+    fromDate: '2022-04-01',
+    toDate: '2027-03-31',
+    periodType: 'cumulative-quarter-2022-04-01' as const,
+    dimensions: [{ type: 'Sex', value: 'Female' }],
+  };
+  const annual = {
+    fromDate: '2026-04-01',
+    toDate: '2027-03-31',
+    dimensions: [{ type: 'Sex', value: 'Male' }],
+  };
+  expect(isRollingPeriod(cumulative)).toBe(true);
+  expect(observationPeriodLength(cumulative)).toBe(1826);
+  expect(seriesPeriodTypes([cumulative, annual])).toEqual(['1-year', cumulative.periodType]);
+  expect(isRollingPeriod({ ...cumulative, toDate: '2023-03-31' })).toBe(false);
+  expect(
+    isRollingPeriod({
+      ...cumulative,
+      fromDate: '2023-04-01',
+      toDate: '2024-03-31',
+      periodType: 'cumulative-quarter-2023-04-01',
+    }),
+  ).toBe(false);
+});
+
+it('elects a longer cumulative history over tied annual data regardless of input order', () => {
+  const cumulative = ['2023-03-31', '2027-03-31'].map((toDate) => ({
+    fromDate: '2022-04-01',
+    toDate,
+    periodType: 'cumulative-quarter-2022-04-01' as const,
+    dimensions: [{ type: 'Sex', value: 'Female' }],
+  }));
+  const annual = [2022, 2026].map((year) => ({
+    fromDate: `${year}-04-01`,
+    toDate: `${year + 1}-03-31`,
+    dimensions: [{ type: 'Sex', value: 'Male' }],
+  }));
+  const observations = [...annual, ...cumulative];
+  expect(headlineSeries(observations)).toEqual(cumulative);
+  expect(headlineSeries([...observations].reverse())).toEqual(cumulative);
 });
 
 it('offers only the periods each sex publishes and caches only offered variants', () => {

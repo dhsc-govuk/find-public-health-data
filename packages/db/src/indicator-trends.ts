@@ -5,7 +5,7 @@ import {
   type TrendSummary,
   trendDirection,
 } from '@fphd/utils/recent-trend';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { DatabaseReader } from './client.ts';
 import { dimensionKeyOrder, dimensionKeyRank, headlineOrder } from './headline-order.ts';
 import {
@@ -21,11 +21,25 @@ interface TrendInput extends TrendSettings {
 }
 
 /**
+ * What the read models settle for one area: the trend inputs they hold, and every indicator they
+ * answer for, including those with no value in the area. Any other indicator is worked out from
+ * its observations.
+ */
+interface CachedTrendInputs {
+  inputs: Map<string, TrendInput>;
+  answered: Set<string>;
+}
+
+const NOTHING_CACHED: CachedTrendInputs = { inputs: new Map(), answered: new Set() };
+
+/**
  * The trend summary of each indicator's headline series in one area, with its value type. The
  * series is chosen once per indicator, in the order `headlineOrder` gives, not per sex and period
  * type as the stored series are. Indicators without a single value for the area, such as those
- * whose values are all suppressed, are left out of the result. England reads the summaries cached
- * at publication and works out only the ones missing.
+ * whose values are all suppressed, are left out of the result. The summaries come from the read
+ * models built at publication. Working a summary out from the observations reads every area's
+ * rows for the indicator, which is too slow for a topic page, so only the indicators the read
+ * models don't cover are worked out that way.
  */
 async function trendInputs(
   db: DatabaseReader,
@@ -33,10 +47,29 @@ async function trendInputs(
   ids: string[],
   areaCode: string,
 ): Promise<Map<string, TrendInput>> {
-  const { indicator, observationSeriesBatch: batches, valueType } = views;
   if (ids.length === 0) return new Map();
-  if (areaCode !== ENGLAND_AREA_CODE) return areaTrendInputs(db, views, ids, areaCode);
-  const cached = await db
+  const cached =
+    areaCode === ENGLAND_AREA_CODE
+      ? await cachedEnglandTrendInputs(db, views, ids)
+      : await cachedAreaTrendInputs(db, views, ids, areaCode);
+  const missing = ids.filter((id) => !cached.answered.has(id));
+  const workedOut = missing.length
+    ? await areaTrendInputs(db, views, missing, areaCode)
+    : new Map<string, TrendInput>();
+  return new Map([...cached.inputs, ...workedOut]);
+}
+
+/**
+ * England's summaries, cached on each indicator's batch row. An indicator whose England summary is
+ * null is left unanswered, so it is worked out from its observations.
+ */
+async function cachedEnglandTrendInputs(
+  db: DatabaseReader,
+  views: ViewSet,
+  ids: string[],
+): Promise<CachedTrendInputs> {
+  const { indicator, observationSeriesBatch: batches, valueType } = views;
+  const rows = await db
     .select({
       id: batches.indicatorId,
       summary: batches.trend,
@@ -47,16 +80,82 @@ async function trendInputs(
     .innerJoin(indicator, eq(indicator.id, batches.indicatorId))
     .leftJoin(valueType, eq(valueType.id, indicator.valueTypeId))
     .where(and(inArray(batches.indicatorId, ids), eq(batches.version, OBSERVATION_SERIES_VERSION)));
-  const result = new Map<string, TrendInput>(
-    cached.flatMap(({ id, summary, valueType, valueMeasure }) =>
+  const inputs = new Map<string, TrendInput>(
+    rows.flatMap(({ id, summary, valueType, valueMeasure }) =>
       summary === null ? [] : [[id, { summary, valueType, valueMeasure }] as const],
     ),
   );
-  const missing = ids.filter((id) => !result.has(id));
-  if (missing.length)
-    for (const entry of await areaTrendInputs(db, views, missing, ENGLAND_AREA_CODE))
-      result.set(...entry);
-  return result;
+  return { inputs, answered: new Set(inputs.keys()) };
+}
+
+/**
+ * Another area's summaries, from its headline row in `observation_series`: the row for all sexes
+ * and period types together, which the read model elects in the same `headlineOrder` as
+ * `areaTrendInputs`. Only an indicator whose batch row is at the current version is answered, so a
+ * read model awaiting its rebuild falls back to the observations. Whether the area has a value
+ * at all is read from the observations, because the value can sit in a series that is not the
+ * headline, such as a breakdown when the total is suppressed.
+ */
+async function cachedAreaTrendInputs(
+  db: DatabaseReader,
+  views: ViewSet,
+  ids: string[],
+  areaCode: string,
+): Promise<CachedTrendInputs> {
+  const {
+    area,
+    indicator,
+    observation,
+    observationSeries: series,
+    observationSeriesBatch: batches,
+    valueType,
+  } = views;
+  const areas = await db.select({ id: area.id }).from(area).where(eq(area.code, areaCode));
+  // The read model is keyed by area row, so a code with several rows is worked out instead.
+  const [only] = areas;
+  if (areas.length !== 1 || !only) return NOTHING_CACHED;
+  const rows = await db
+    .select({
+      id: batches.indicatorId,
+      summary: series.trend,
+      valueType: valueType.name,
+      valueMeasure: indicator.valueMeasure,
+      hasValue: sql<boolean>`${exists(
+        db
+          .select({ one: sql`1` })
+          .from(observation)
+          .where(
+            and(
+              eq(observation.indicatorId, batches.indicatorId),
+              eq(observation.areaId, only.id),
+              isNotNull(observation.value),
+            ),
+          ),
+      )}`,
+    })
+    .from(batches)
+    .innerJoin(indicator, eq(indicator.id, batches.indicatorId))
+    .leftJoin(valueType, eq(valueType.id, indicator.valueTypeId))
+    .leftJoin(
+      series,
+      and(
+        eq(series.indicatorId, batches.indicatorId),
+        eq(series.areaId, only.id),
+        eq(series.sex, ''),
+        eq(series.periodType, 'all'),
+      ),
+    )
+    .where(and(inArray(batches.indicatorId, ids), eq(batches.version, OBSERVATION_SERIES_VERSION)));
+  // An indicator with a value but no stored summary is left unanswered, to be worked out.
+  const settled = rows.filter(({ hasValue, summary }) => !hasValue || summary !== null);
+  return {
+    inputs: new Map(
+      settled.flatMap(({ id, hasValue, summary, valueType, valueMeasure }) =>
+        hasValue && summary ? [[id, { summary, valueType, valueMeasure }] as const] : [],
+      ),
+    ),
+    answered: new Set(settled.map(({ id }) => id)),
+  };
 }
 
 /** The trend summary of each indicator's headline series in one area, as `trendInputs` finds it. */
@@ -99,11 +198,12 @@ async function areaTrendInputs(
     value_measure: string | null;
   }>(sql`
     with cumulative_periods as (
-      select ${observation.indicatorId} as indicator_id, ${observation.dimensionKey} as segment,
+      select ${observation.indicatorId} as indicator_id, ${observation.areaId} as area_id,
+        ${observation.dimensionKey} as segment,
         max(${observation.periodType}) as period_type
       from ${observation}
       where ${inArray(observation.indicatorId, ids)} and ${observation.periodType} like 'cumulative-quarter-%'
-      group by ${observation.indicatorId}, ${observation.dimensionKey}
+      group by ${observation.indicatorId}, ${observation.areaId}, ${observation.dimensionKey}
     ), points as materialized (
       select ${observation.indicatorId} as indicator_id, ${observation.fromDate} as from_date,
         ${observation.toDate} as to_date, ${observation.value} as value,
@@ -114,6 +214,7 @@ async function areaTrendInputs(
       from ${observation}
       join ${area} on ${area.id} = ${observation.areaId} and ${area.code} = ${areaCode}
       left join cumulative_periods c on c.indicator_id = ${observation.indicatorId}
+        and c.area_id = ${observation.areaId}
         and c.segment = ${observation.dimensionKey}
       where ${inArray(observation.indicatorId, ids)}
         and (c.period_type is null or ${observation.periodType} = c.period_type)
@@ -126,7 +227,7 @@ async function areaTrendInputs(
           ...dimensionKeyRank(sql`segment`, views),
           latestPeriod: sql`max(to_date)`,
           length: sql`count(*)`,
-          periodLength: periodLengthSql(sql`period_type`),
+          periodLength: sql`max(${periodLengthSql(sql`period_type`, sql`from_date`, sql`to_date`)})`,
           firstPoint: sql`min(from_date::text || ':' || to_date::text)`,
         }),
         sql`, `,

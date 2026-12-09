@@ -1,7 +1,8 @@
 import {
-  PUBLISHING_NOTICE_WEEKS,
+  NEW_INDICATOR_NOTICE_WEEKS,
   type PublishingDateField,
   publishingDateSection,
+  UPDATE_NOTICE_WEEKS,
 } from '@fphd/internal-api-features/contract';
 import { Checkboxes, firstCheckboxId, Textarea } from '@fphd/ui';
 
@@ -14,12 +15,12 @@ interface PublishingDatePageProps extends SectionPageProps<PublishingDateField> 
 }
 
 const NEW_INDICATOR_WORDING = {
-  dateHint: `This date must be at least ${PUBLISHING_NOTICE_WEEKS} weeks from when you submit the indicator, to allow for IMRG review. Unless this indicator needs to be fast-tracked, but you will need to explain why. Use numbers only in the format DD MM YYYY.`,
+  dateHint: `This date must be at least ${NEW_INDICATOR_NOTICE_WEEKS} weeks from when you submit the indicator, to allow for IMRG review. Unless this indicator needs to be fast-tracked, but you will need to explain why. Use numbers only in the format DD MM YYYY.`,
   fastTracked: 'This indicator needs to be fast-tracked',
 };
 
 const UPDATE_WORDING = {
-  dateHint: `This date must be at least ${PUBLISHING_NOTICE_WEEKS} weeks from when you submit the update, to allow for possible IMRG review. Unless this update needs to be fast-tracked, but you will need to explain why. Use numbers only in the format DD MM YYYY.`,
+  dateHint: `This date must be at least ${UPDATE_NOTICE_WEEKS} weeks from when you submit the update, to allow for possible IMRG review. Unless this update needs to be fast-tracked, but you will need to explain why. Use numbers only in the format DD MM YYYY.`,
   fastTracked: 'This update needs to be fast-tracked',
 };
 

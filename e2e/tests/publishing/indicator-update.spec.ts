@@ -21,6 +21,7 @@ import {
 import { asUser } from '../support/review-response.ts';
 import { ADMIN, IMRG_MANAGER, IMRG_REVIEWER, PUBLISHER } from '../support/sign-in.ts';
 import { answerTo } from '../support/summary-list.ts';
+import { ukDateInDays } from '../support/uk-date-time.ts';
 
 // Only a publication gives a publisher a live indicator of their own, so the tests share one and
 // run in order: the first starts its update, and the rest work on it. A second live indicator,
@@ -371,7 +372,7 @@ test('"Preview indicator" shows an update that keeps the published data, with "S
   );
 });
 
-test('on an update the publishing date page asks "When should this update be published?" and whether the update needs to be fast-tracked, and reads "Complete" once saved', async ({
+test('on an update the publishing date page asks "When should this update be published?" and whether the update needs to be fast-tracked, refuses a date under 4 weeks ahead, and reads "Complete" once saved', async ({
   page,
 }, testInfo) => {
   await page.goto(taskListPath());
@@ -384,7 +385,17 @@ test('on an update the publishing date page asks "When should this update be pub
   ).toBeVisible();
   await expectNoAccessibilityViolations(page, testInfo);
 
+  // An update needs 4 weeks' notice, not a new indicator's 8.
   const date = page.getByRole('group', { name: 'Date' });
+  const tooSoon = ukDateInDays(27);
+  await date.getByLabel('Day', { exact: true }).fill(tooSoon.day);
+  await date.getByLabel('Month', { exact: true }).fill(tooSoon.month);
+  await date.getByLabel('Year', { exact: true }).fill(tooSoon.year);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('alert').getByRole('link')).toHaveText([
+    'Publishing date and time must be at least 4 weeks in the future',
+  ]);
+
   await date.getByLabel('Day', { exact: true }).fill('1');
   await date.getByLabel('Month', { exact: true }).fill('4');
   await date.getByLabel('Year', { exact: true }).fill(String(new Date().getFullYear() + 2));
