@@ -202,6 +202,15 @@ geography files into the corresponding paths under `packages/db-operations/data/
 rename against existing database references and upload labels before deploying the refreshed
 catalog.
 
+## Refresh peer groups and deprivation categories
+
+`export-area-neighbours` and `export-area-categories` rebuild `area_neighbour.csv.gz` and
+`area_category.csv.gz` in `packages/db-operations/data/geography/` from Pholio's
+`L_AreaCodeNeighbourMapping` and `L_CategorisedAreas`, and update the geography manifest. Like
+`export-core-reference-data`, they read a restored backup and name it in the manifest. See the
+[db-operations README](../../packages/db-operations/README.md#upload-reference-data) for when to run
+them.
+
 ## Confidence interval display
 
 The export retains raw CI bounds at both confidence levels, including values above 100 and
@@ -450,6 +459,8 @@ Run `pnpm vitest run --project @fphd/data-migration` and
   developer imports (see below).
 - `create-seed.ts` cuts the development seed from a prepared baseline (see below), with the
   indicators and years in `seed-selection.ts`.
+- `area-neighbours.ts` and `area-categories.ts` build the geography peer groups and deprivation
+  categories from Pholio.
 - `taxonomy.ts` translates explicit workbook placements and tags without profile or name heuristics.
 
 ## Create the development seed

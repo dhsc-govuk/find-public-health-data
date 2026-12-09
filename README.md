@@ -495,7 +495,7 @@ pnpm --filter @fphd/operations cli db import-published-snapshot # dev only: load
 pnpm --filter @fphd/operations cli db migrate-live-data       # apply a live baseline or increment
 pnpm --filter @fphd/operations cli db rebuild-read-models
 pnpm --filter @fphd/operations cli db reset                 # dev-class and preview only: drop all schema objects
-pnpm --filter @fphd/operations cli db reset --allow-production # the same, in production too
+pnpm --filter @fphd/operations cli db reset-production      # the same, in production too
 ```
 
 The `pnpm db:*` root scripts for these are thin wrappers over the same commands, so local and
@@ -556,8 +556,8 @@ These commands are worth noting:
 - `db reset` returns the database to its freshly created state (recreating the `public` schema and
   dropping the migration watermark) so `db migrate` rebuilds from empty — recreate rather than
   truncate, so it also recovers from a broken migration state. It refuses outside
-  `local`/`test`/`dev`/`preview`, and runs in production only as `db reset --allow-production`. It
-  never touches database roles.
+  `local`/`test`/`dev`/`preview`, and runs in production only as `db reset-production`. It never
+  touches database roles.
 
 `db bootstrap` needs `PUBLIC_API_PASSWORD` and `INTERNAL_API_PASSWORD`; the other commands do not,
 and fail naming them rather than requiring every job to hold role passwords. Under `DB_AUTH=entra`
@@ -584,7 +584,7 @@ db import-published-snapshot # dev only; requires the two PUBLISHED_SNAPSHOT_* v
 db migrate-live-data       # requires DATA_MIGRATION_URL and DATA_MIGRATION_SHA256
 db rebuild-read-models
 db reset
-db reset --allow-production
+db reset-production
 ```
 
 Required environment, for every command:
@@ -780,5 +780,5 @@ Each package has a README describing its purpose and entry points:
 | [`@fphd/public-api-features`](packages/public-api-features/README.md)     | The public API routes and their wire contract                                              |
 | [`@fphd/public-web-features`](packages/public-web-features/README.md)     | The public site's pages and loaders                                                        |
 | [`@fphd/ui`](packages/ui/README.md)                                       | Shared React components and styles                                                         |
-| [`@fphd/utils`](packages/utils/README.md)                                 | Side-effect-free helpers shared by Node and the browser: slugs, short ids, indicator paths |
+| [`@fphd/utils`](packages/utils/README.md)                                 | Indicator vocabularies (polarity, period type and more), slugs, short ids, indicator paths |
 | [`@fphd/web-server`](packages/web-server/README.md)                       | The Node host for the web apps and their server-side plumbing                              |

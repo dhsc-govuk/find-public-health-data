@@ -1,8 +1,11 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { createArchive } from './archive.ts';
+import { exportAreaCategories } from './area-categories.ts';
+import { exportAreaNeighbours } from './area-neighbours.ts';
 import { createSeed } from './create-seed.ts';
 import { createIncremental } from './diff.ts';
 import { exportDevSnapshot } from './export-dev-snapshot.ts';
+import { DEFAULT_DATA_DIRECTORY, readPholio } from './geography-files.ts';
 import {
   APPROVED_INDICATORS_FILE,
   parseApprovedIndicators,
@@ -110,9 +113,26 @@ async function main(argv: readonly string[]): Promise<void> {
         outDir: required(values, 'out-dir'),
       });
       return;
+    case 'export-area-neighbours':
+    case 'export-area-categories': {
+      const dataDirectory = values.get('data-dir') ?? DEFAULT_DATA_DIRECTORY;
+      const entry = await readPholio(
+        {
+          connectionString: requiredEnvironment('PHOLIO_CONNECTION_STRING'),
+          expectedDatabase: required(values, 'expected-database'),
+          backupSha256: required(values, 'backup-sha256'),
+        },
+        (query, source) =>
+          command === 'export-area-neighbours'
+            ? exportAreaNeighbours(dataDirectory, query, source)
+            : exportAreaCategories(dataDirectory, query, source),
+      );
+      console.log(JSON.stringify(entry));
+      return;
+    }
     default:
       throw new Error(
-        'Usage: data-migration <export-pholio|export-core-reference-data|prepare-baseline|create-incremental|archive|create-seed|generate-taxonomy-relationships|export-dev-snapshot> --option value',
+        'Usage: data-migration <export-pholio|export-core-reference-data|prepare-baseline|create-incremental|archive|create-seed|generate-taxonomy-relationships|export-dev-snapshot|export-area-neighbours|export-area-categories> --option value',
       );
   }
 }

@@ -182,7 +182,7 @@ export function assertSeedingAllowed(appEnv: string | undefined, action = 'seed 
 }
 
 export interface ResetOptions {
-  /** Set only by `db reset --allow-production`, which an operator chooses deliberately. */
+  /** Set only by `db reset-production`, which an operator chooses deliberately. */
   allowProduction?: boolean;
 }
 
@@ -190,7 +190,7 @@ export interface ResetOptions {
 // needed afterwards. Test (preview) may also be reset, so it can take a fresh Pholio baseline:
 // deploy (which migrates), db import-core-data, then db migrate-live-data, none of which is gated.
 // It is still never seeded. Production is reset only when the operator asks for it by name, as
-// `db reset --allow-production` does.
+// `db reset-production` does.
 export function assertResetAllowed(
   appEnv: string | undefined,
   { allowProduction = false }: ResetOptions = {},

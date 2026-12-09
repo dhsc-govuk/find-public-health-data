@@ -193,7 +193,7 @@ describe('db reset (integration)', () => {
     try {
       const context = testContext(migrated.sql, migrated.name, 'production');
 
-      await commands['db reset --allow-production']?.run(context);
+      await commands['db reset-production']?.run(context);
       expect(
         await migrated.sql`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`,
       ).toHaveLength(0);
