@@ -195,15 +195,15 @@ describe('bridge/registry schema', () => {
 
 describe('a whole read-model rebuild', () => {
   // A whole rebuild over the full seed takes close to a minute on CI, against a 60 s timeout, so
-  // these tests use a copy that keeps three indicators published. Those three hold observations in
-  // four of the seed's five display groups, and one has observations with more than one dimension,
-  // which the parity check's segments need. published.observation leaves out the copy's drafts, so
-  // the migration query sees the same three indicators as the rebuild.
+  // these tests use a copy that keeps five indicators published. Those five hold observations in
+  // four of the seed's five display groups, and the fifth is the smallest with observations split
+  // by more than one dimension, which the parity check's segments need. published.observation leaves
+  // out the copy's drafts, so the migration query sees the same five indicators as the rebuild.
   let lightDb: TestDb | undefined;
   let lightSql: postgres.Sql;
 
   beforeAll(async () => {
-    lightDb = await createLightTestDb(3);
+    lightDb = await createLightTestDb(5);
     lightSql = lightDb.sql;
   });
 
