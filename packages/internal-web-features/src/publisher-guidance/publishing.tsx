@@ -107,9 +107,18 @@ export function UpdatesReview() {
       <p className="govuk-body">An update can include any of the following:</p>
       <ul className="govuk-list govuk-list--bullet">
         <li>adding new data - most likely for the most recent time period</li>
-        <li>revising any existing data, due to recalculation - the service will check the uploaded data against the existing data</li>
-        <li>correcting any existing data, due to a previous error - the service will check the uploaded data against the existing data</li>
-        <li>replacing all existing data - this will completely replace the existing data, without checks</li>
+        <li>
+          revising any existing data, due to recalculation - the service will check the uploaded
+          data against the existing data
+        </li>
+        <li>
+          correcting any existing data, due to a previous error - the service will check the
+          uploaded data against the existing data
+        </li>
+        <li>
+          replacing all existing data - this will completely replace the existing data, without
+          checks
+        </li>
         <li>changing any metadata</li>
       </ul>
       <p className="govuk-body">
