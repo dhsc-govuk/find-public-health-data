@@ -18,6 +18,7 @@ import {
   negotiate,
   notModified,
   parseQuery,
+  searchParam,
   sendProblem,
   sendTable,
 } from './http.ts';
@@ -227,6 +228,36 @@ export function toIndicatorDetail(entry: CatalogueEntry) {
   };
 }
 
+/** More than the catalogue holds, so a search returns every match. */
+const SEARCH_LIMIT = 100_000;
+
+/**
+ * The indicators that match search text, each with its place in the results, best first. The
+ * matching and ranking are the search page's, which the spec leaves unpublished so they can
+ * improve.
+ */
+async function searchRanks(
+  indicators: Repositories['indicators'],
+  q: string,
+): Promise<Map<number, number>> {
+  const { indicators: rows } = await indicators.searchWithFilters({
+    query: q,
+    topics: [],
+    indicatorTypes: [],
+    lifeStages: [],
+    frameworks: [],
+    populations: [],
+    inequalities: [],
+    displayGroups: [],
+    areaCodes: [],
+    sources: [],
+    valueTypes: [],
+    yearTypes: [],
+    limit: SEARCH_LIMIT,
+  });
+  return new Map(rows.map(({ shortId }, index) => [shortId, index]));
+}
+
 export function indicatorsRouter(
   indicators: Repositories['indicators'],
   reference: Repositories['reference'],
@@ -235,6 +266,7 @@ export function indicatorsRouter(
 
   router.get('/v0/indicators', async (request, response) => {
     const query = parseQuery(request, response, {
+      q: searchParam(),
       shortId: listParam(/^\d{1,9}$/, 'indicator short ids'),
       ...groupQueryShape,
       areaType: z.string().regex(SLUG_PATTERN, 'must be an area type slug').optional(),
@@ -245,13 +277,23 @@ export function indicatorsRouter(
     if (notModified(request, response, await reference.dataVersion(), format)) return;
 
     const shortIds = listItems(query.shortId)?.map(Number);
-    const entries = (
-      await indicators.listCatalogue(shortIds === undefined ? {} : { shortIds })
-    ).filter(
-      (entry) =>
-        matchesGroups(entry, query) &&
-        (query.areaType === undefined || entry.levels.some(({ slug }) => slug === query.areaType)),
-    );
+    const ranks = query.q === undefined ? undefined : await searchRanks(indicators, query.q);
+    const entries = (await indicators.listCatalogue(shortIds === undefined ? {} : { shortIds }))
+      .filter(
+        (entry) =>
+          (ranks === undefined || ranks.has(entry.detail.shortId)) &&
+          matchesGroups(entry, query) &&
+          (query.areaType === undefined ||
+            entry.levels.some(({ slug }) => slug === query.areaType)),
+      )
+      .sort(
+        (a, b) =>
+          (ranks === undefined
+            ? 0
+            : (ranks.get(a.detail.shortId) ?? 0) - (ranks.get(b.detail.shortId) ?? 0)) ||
+          a.detail.name.localeCompare(b.detail.name) ||
+          a.detail.shortId - b.detail.shortId,
+      );
 
     // JSON gives each indicator's whole metadata; CSV, a summary row.
     sendTable(

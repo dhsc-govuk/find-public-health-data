@@ -319,7 +319,19 @@ paths:
 
         In JSON, each item is the indicator's full metadata, including the text of its note codes.
         In CSV, each row is a summary.
+
+        An indicator matches a parameter if it has any of the values listed, and must match every
+        parameter given.
+
+        With `q`, the best matches come first. Otherwise indicators are in name order.
       parameters:
+        - name: q
+          in: query
+          description: |
+            Search text. Matches indicators by name, short id, slug, topic and tags.
+          schema:
+            $ref: "#/components/schemas/SearchText"
+          example: smoking pregnancy
         - $ref: "#/components/parameters/shortIdList"
         - $ref: "#/components/parameters/topic"
         - $ref: "#/components/parameters/indicatorType"
@@ -795,19 +807,20 @@ paths:
         Returns areas, one row per area. With no parameters it returns every current area.
         `areaType` returns the most recent boundaries there are data for. `area` and `areaType`
         can't be combined.
+
+        With `q`, the best matches come first. Otherwise areas are in name order.
       parameters:
         - $ref: "#/components/parameters/area"
         - $ref: "#/components/parameters/areaType"
         - $ref: "#/components/parameters/parent"
         - $ref: "#/components/parameters/boundaries"
-        - name: name
+        - name: q
           in: query
-          description: |
-            Only areas whose name contains this text, ignoring case.
+          description: Search text. Matches areas by name and code.
           schema:
-            type: string
+            allOf:
+              - $ref: "#/components/schemas/SearchText"
             minLength: 2
-            maxLength: 100
           example: durham
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
