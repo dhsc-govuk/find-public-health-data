@@ -4,7 +4,7 @@ import { request } from '@fphd/express/testing';
 import express, { type Express } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AREA_COLUMNS, AREA_TYPE_COLUMNS, areasRouter, bySearchRank, startOf } from './areas.ts';
+import { AREA_COLUMNS, AREA_TYPE_COLUMNS, areasRouter, bySearchRank } from './areas.ts';
 import { expectToMatchSpec, specColumns } from './openapi.testing.ts';
 
 const durham: AreaRow = {
@@ -59,16 +59,6 @@ function createTestApp(areas: Partial<AreaRepository> = {}): Express {
 async function getJson(app: Express, path: string) {
   return request(app).get(path).set('Accept', 'application/json');
 }
-
-describe('startOf', () => {
-  it.each([
-    ['2021', '2021-01-01'],
-    ['2021-04', '2021-04-01'],
-    ['2021-04-15', '2021-04-15'],
-  ])('takes %s as %s', (partial, date) => {
-    expect(startOf(partial)).toBe(date);
-  });
-});
 
 describe('GET /v0/area-types', () => {
   it('lists the levels with their parents, nearest first', async () => {

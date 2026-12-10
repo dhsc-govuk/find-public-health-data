@@ -1,9 +1,10 @@
-import { z } from '@fphd/config/zod';
-import type { CatalogueEntry, Repositories } from '@fphd/db';
+import type { CatalogueEntry, CatalogueSelection, Repositories } from '@fphd/db';
 import type { ClassificationDimension } from '@fphd/utils/classification-dimension';
 import { SLUG_PATTERN, slugify } from '@fphd/utils/slug';
 import { SCHEMELESS_DIMENSIONS } from '@fphd/utils/standard-dimension';
 import { Router } from 'express';
+import { AREA_CODE_PATTERN } from './areas.ts';
+import { endOf, partialDateParam, startOf } from './dates.ts';
 import {
   CLASSIFICATION_GROUPS,
   classificationSlug,
@@ -269,7 +270,11 @@ export function indicatorsRouter(
       q: searchParam(),
       shortId: listParam(/^\d{1,9}$/, 'indicator short ids'),
       ...groupQueryShape,
-      areaType: z.string().regex(SLUG_PATTERN, 'must be an area type slug').optional(),
+      areaType: listParam(SLUG_PATTERN, 'area type slugs'),
+      area: listParam(AREA_CODE_PATTERN, 'area codes'),
+      from: partialDateParam('2020 or 2020-04'),
+      to: partialDateParam('2022 or 2022-03'),
+      updatedSince: partialDateParam('2026-01'),
     });
     if (query === undefined) return;
     const format = negotiate(request, response, ['csv', 'json']);
@@ -278,13 +283,30 @@ export function indicatorsRouter(
 
     const shortIds = listItems(query.shortId)?.map(Number);
     const ranks = query.q === undefined ? undefined : await searchRanks(indicators, query.q);
-    const entries = (await indicators.listCatalogue(shortIds === undefined ? {} : { shortIds }))
+    const areaTypes = listItems(query.areaType);
+    const areaCodes = listItems(query.area);
+    const updatedSince = query.updatedSince === undefined ? undefined : startOf(query.updatedSince);
+    const selection: CatalogueSelection = {
+      ...(shortIds === undefined ? {} : { shortIds }),
+      ...(areaCodes === undefined ? {} : { areaCodes }),
+      ...(query.from === undefined && query.to === undefined
+        ? {}
+        : {
+            periodsEnding: {
+              ...(query.from === undefined ? {} : { from: startOf(query.from) }),
+              ...(query.to === undefined ? {} : { to: endOf(query.to) }),
+            },
+          }),
+    };
+    const entries = (await indicators.listCatalogue(selection))
       .filter(
         (entry) =>
           (ranks === undefined || ranks.has(entry.detail.shortId)) &&
           matchesGroups(entry, query) &&
-          (query.areaType === undefined ||
-            entry.levels.some(({ slug }) => slug === query.areaType)),
+          (areaTypes === undefined || entry.levels.some(({ slug }) => areaTypes.includes(slug))) &&
+          (updatedSince === undefined ||
+            (entry.detail.dataUpdatedAt !== null &&
+              entry.detail.dataUpdatedAt.slice(0, 10) >= updatedSince)),
       )
       .sort(
         (a, b) =>

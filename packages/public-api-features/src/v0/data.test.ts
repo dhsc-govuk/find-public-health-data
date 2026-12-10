@@ -4,7 +4,7 @@ import { request } from '@fphd/express/testing';
 import express, { type Express } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
-import { comparedToBenchmark, DATA_COLUMNS, dataRouter, endOf } from './data.ts';
+import { comparedToBenchmark, DATA_COLUMNS, dataRouter } from './data.ts';
 import { expectToMatchSpec, specColumns } from './openapi.testing.ts';
 
 const row: DataRowRecord = {
@@ -105,17 +105,6 @@ function createTestApp(stream = vi.fn((_query: DataQuery) => batches([row]))): E
   );
   return app;
 }
-
-describe('endOf', () => {
-  it.each([
-    ['2022', '2022-12-31'],
-    ['2024-02', '2024-02-29'],
-    ['2023-02', '2023-02-28'],
-    ['2022-03-15', '2022-03-15'],
-  ])('takes %s as ending %s', (partial, date) => {
-    expect(endOf(partial)).toBe(date);
-  });
-});
 
 describe('comparedToBenchmark', () => {
   it.each([

@@ -12,7 +12,8 @@ import { SLUG_PATTERN } from '@fphd/utils/slug';
 import type { Request, Response } from 'express';
 import { Router } from 'express';
 
-import { areaQuery, startOf, toAreaRef } from './areas.ts';
+import { areaQuery, toAreaRef } from './areas.ts';
+import { endOf, partialDateParam, startOf } from './dates.ts';
 import { GROUP_PARAMS, type GroupParam, groupQueryShape } from './groups.ts';
 import {
   csvLines,
@@ -69,19 +70,9 @@ export const DATA_COLUMNS = [
   'comparedToBenchmark',
 ] as const;
 
-const PARTIAL_DATE = /^\d{4}(-\d{2}(-\d{2})?)?$/;
 const DURATION = /^P(\d+)([YMWD])$/;
 const DIMENSION_LIST = /^([a-z0-9]+(-[a-z0-9]+)*)?(,([a-z0-9]+(-[a-z0-9]+)*)?)*$/;
 const INCLUDES = ['parents', 'siblings', 'statistical-neighbours'] as const;
-
-/** The last day of a year, month or day, written as ISO 8601 at any of those precisions. */
-export function endOf(partialDate: string): string {
-  const [year = '', month, day] = partialDate.split('-');
-  if (day !== undefined) return partialDate;
-  if (month === undefined) return `${year}-12-31`;
-  const last = new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate();
-  return `${year}-${month}-${String(last).padStart(2, '0')}`;
-}
 
 function durationDaysOf(duration: string): number {
   return isoDurationDays(duration) ?? 0;
@@ -115,8 +106,8 @@ export const dataQueryShape = {
   ...groupQueryShape,
   ...areaQuery,
   include: listParam(new RegExp(`^(${INCLUDES.join('|')})$`), `one of ${INCLUDES.join(', ')}`),
-  from: z.string().regex(PARTIAL_DATE, 'must be a date such as 2020 or 2020-04').optional(),
-  to: z.string().regex(PARTIAL_DATE, 'must be a date such as 2022 or 2022-03').optional(),
+  from: partialDateParam('2020 or 2020-04'),
+  to: partialDateParam('2022 or 2022-03'),
   latest: z
     .string()
     .regex(/^[1-9]\d{0,5}$/, 'must be a whole number from 1')

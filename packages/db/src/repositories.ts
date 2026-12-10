@@ -4,6 +4,7 @@ import {
   type AreaParentRow,
   type AreaRow,
   findAreas,
+  findLatestBoundaries,
   listAreaAncestors,
   listAreaLevels,
 } from './area-level-repository.ts';
@@ -133,6 +134,8 @@ export interface AreaRepository {
   /** The area levels published data covers, for the public API. */
   listLevels(): Promise<AreaLevelRow[]>;
   find(filters: AreaFilters): Promise<AreaRow[]>;
+  /** The latest boundaries of a level's areas with data for any of the indicators. */
+  findLatestBoundaries(level: string, shortIds: readonly number[]): Promise<string | null>;
   /** Every area above an area, nearest first, with England last. */
   listAncestors(code: string): Promise<AreaParentRow[]>;
 }
@@ -203,6 +206,8 @@ export function createRepositoriesOn(
       listNeighbours: (codes) => run((db) => listAreaNeighbours(db, views, codes)),
       listLevels: () => run((db) => listAreaLevels(db)),
       find: (filters) => run((db) => findAreas(db, filters)),
+      findLatestBoundaries: (level, shortIds) =>
+        run((db) => findLatestBoundaries(db, level, shortIds)),
       listAncestors: (code) => run((db) => listAreaAncestors(db, code)),
     },
     indicators: {
