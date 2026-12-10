@@ -14,7 +14,8 @@ info:
     ## Formats
 
     Routes that return a table send CSV by default, so a link pasted into a browser, Excel or Power
-    BI returns CSV. Send `Accept: application/json` for JSON. The `Accept` header is the only way to
+    BI returns CSV. An `Accept` header that allows any type, as browsers' does, gets CSV too. Send
+    `Accept: application/json` for JSON. The `Accept` header is the only way to
     choose a format, and every response sends `Vary: Accept`.
 
     In JSON, a table is an object with a `data` array, one item per row. CSV columns are the JSON
@@ -35,6 +36,22 @@ info:
     - **Areas** use their GSS or NHS code (`E06000047`).
     - **Everything else**, such as area types, topics, dimensions and their values, uses a slug of
       lower-case letters, digits and hyphens. Slugs never need percent-encoding.
+    - **Subtopics** are unique only within their topic, so a subtopic's slug is its topic's slug,
+      two hyphens and its own: `heart-and-kidney-disease--stroke`. No other slug contains two
+      hyphens together.
+
+    ## Choosing indicators
+
+    `/v0/indicators`, `/v0/data` and `/v0/data/metadata` choose indicators with the same parameters,
+    one for each group: `topic`, `indicatorType`, `lifeStage`, `riskFactor`, `framework`,
+    `breakdownAvailable`, `valueType` and `source`, as well as short ids. An indicator matches a
+    parameter if it has any of the values listed, and must match every parameter given. So
+    `topic=diabetes,liver-disease&lifeStage=children` is indicators about diabetes or liver disease
+    that are about children.
+
+    `topic` takes topics and subtopics. A subtopic doesn't narrow its topic, so
+    `topic=health-behaviours,health-behaviours--smoking-and-vaping` is every health behaviours
+    indicator. Send the subtopic alone for only its indicators.
 
     ## Lists in query strings
 
@@ -55,7 +72,14 @@ info:
     ## Ambiguous requests
 
     The API rejects a request it would otherwise have to guess at, with `400`. That includes unknown
-    parameters, so a misspelt parameter doesn't silently return everything.
+    parameters, so a misspelt parameter doesn't silently return everything. It also rejects a
+    request that can't match anything whatever the data holds, such as a date that doesn't exist,
+    an `ageUnder` that isn't above `ageFrom`, a `deprivation` group above `deprivationGroups`, or a
+    `benchmark` that names no area type.
+
+    A filter value that is well formed but matches nothing, such as a short id, area code or slug
+    that nothing has, gives an empty result rather than an error. A path that names something that
+    doesn't exist, such as `/v0/indicators/1`, gives `404`.
 
     ## Caching
 
@@ -118,6 +142,11 @@ paths:
         Every response has the same columns, whatever the request. A column that doesn't apply to a
         row is empty.
 
+        ## Indicators
+
+        `indicator` and the group parameters, such as `topic`, choose indicators as
+        `/v0/indicators` does. With none of them, the response covers every indicator.
+
         ## Areas
 
         - `area` selects areas by code.
@@ -154,8 +183,9 @@ paths:
         ## Metadata
 
         The `Link` header has two `describedby` links. The first is a CSV on the Web (CSVW) metadata
-        document describing the columns. The second is the catalogue, filtered to the indicators in
-        the response, which holds their metadata and the text of each note code.
+        document describing the columns. The second is the catalogue, narrowed by the request's
+        `indicator` list and indicator group filters. It holds the metadata of every indicator in the
+        response, and the text of each note code, and may hold others that matched no rows.
       parameters:
         - $ref: "#/components/parameters/indicatorList"
         - $ref: "#/components/parameters/topic"
@@ -1471,7 +1501,8 @@ components:
     LinkDescribedBy:
       description: |
         Two `describedby` links. The first is the CSVW metadata document for this response. The
-        second is the catalogue, filtered to the indicators in the response.
+        second is the catalogue, narrowed by the request's `indicator` list and indicator group
+        filters, so it holds every indicator in the response.
       schema:
         type: string
       example: >-
@@ -1493,6 +1524,8 @@ components:
           $ref: "#/components/headers/CacheControl"
         ETag:
           $ref: "#/components/headers/ETag"
+        Vary:
+          $ref: "#/components/headers/Vary"
 
     BadRequest:
       description: |
@@ -1646,7 +1679,10 @@ components:
         type:
           allOf:
             - $ref: "#/components/schemas/Slug"
-          description: The area type's slug.
+          description: |
+            The area type's slug. Some areas, such as unitary authorities, belong to more than one
+            area type. Such an area takes the type the request asked for with `areaType`, or
+            otherwise the first of them in the order `/v0/area-types` lists them.
           example: counties-and-unitary-authorities
         validFrom:
           type: [string, "null"]
@@ -1874,7 +1910,9 @@ components:
           example: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
         "rdfs:seeAlso":
           type: string
-          description: The catalogue, filtered to the indicators in the response.
+          description: |
+            The catalogue, narrowed by the request's `indicator` list and indicator group filters, so
+            it holds every indicator in the response.
           example: /v0/indicators?shortId=90366
         tableSchema:
           type: object
