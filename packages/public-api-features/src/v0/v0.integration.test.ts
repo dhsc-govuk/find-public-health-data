@@ -116,6 +116,16 @@ describe('areas', () => {
     expect(codes(in2020)).not.toContain('E06000063');
   });
 
+  it('lists the areas an indicator has data for', async () => {
+    const response = await getJson(
+      '/v0/areas?indicator=108&areaType=counties-and-unitary-authorities',
+    );
+    const codes = response.body.data.map((area: { code: string }) => area.code);
+
+    expectToMatchSpec('/v0/areas', 200, response.body);
+    expect(codes).toContain('E06000047');
+  });
+
   it('finds areas by name or code, codes first', async () => {
     const byName = await getJson('/v0/areas?q=durham');
     const byCode = await getJson('/v0/areas?q=E06000047');
@@ -256,6 +266,29 @@ describe('indicators', () => {
 
     expect(shortIds).toContain(108);
     expect(response.headers.link).toContain(`</v0/indicators?topic=${topic}>`);
+  });
+
+  it('keeps only indicators with data for an area, an area type or a period', async () => {
+    const all = await getJson('/v0/indicators');
+    const forArea = await getJson('/v0/indicators?area=E06000047');
+    const before1900 = await getJson('/v0/indicators?to=1899');
+    const forRegions = await getJson('/v0/indicators?areaType=regions,no-such-type');
+
+    expect(forArea.body.data.length).toBeGreaterThan(0);
+    expect(forArea.body.data.length).toBeLessThanOrEqual(all.body.data.length);
+    expect(before1900.body.data).toEqual([]);
+    for (const entry of forRegions.body.data as { areaTypes: { slug: string }[] }[]) {
+      expect(entry.areaTypes.map(({ slug }) => slug)).toContain('regions');
+    }
+  });
+
+  it('refuses a date that does not exist', async () => {
+    const response = await getJson('/v0/indicators?from=2024-02-30');
+
+    expect(response.status).toBe(400);
+    expect(response.body.invalidParams).toEqual([
+      { name: 'from', reason: 'must be a date that exists, such as 2020 or 2020-04' },
+    ]);
   });
 
   it('finds indicators by search text', async () => {

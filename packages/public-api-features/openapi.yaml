@@ -343,10 +343,41 @@ paths:
         - $ref: "#/components/parameters/source"
         - name: areaType
           in: query
-          description: Only indicators with data for this area type.
+          description: Only indicators with data for any of these area types.
           schema:
-            $ref: "#/components/schemas/Slug"
-          example: counties-and-unitary-authorities
+            type: string
+            pattern: "^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$"
+          example: counties-and-unitary-authorities,districts-and-unitary-authorities
+        - name: area
+          in: query
+          description: Only indicators with data for any of these areas, by code.
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9._~-]+(,[A-Za-z0-9._~-]+)*$"
+          example: E06000047
+        - name: from
+          in: query
+          description: |
+            Only indicators with data for a period that ends on or after this date. `2020` means 1
+            January 2020.
+          schema:
+            $ref: "#/components/schemas/PartialDate"
+          example: "2020"
+        - name: to
+          in: query
+          description: |
+            Only indicators with data for a period that ends on or before this date. `2022` means
+            31 December 2022.
+          schema:
+            $ref: "#/components/schemas/PartialDate"
+          example: "2022"
+        - name: updatedSince
+          in: query
+          description: |
+            Only indicators whose data was published on or after this date, as in `dataUpdatedAt`.
+          schema:
+            $ref: "#/components/schemas/PartialDate"
+          example: 2026-05-01
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
@@ -814,6 +845,15 @@ paths:
         - $ref: "#/components/parameters/areaType"
         - $ref: "#/components/parameters/parent"
         - $ref: "#/components/parameters/boundaries"
+        - name: indicator
+          in: query
+          description: |
+            Only areas with data for any of these indicators, by short id. To list the indicators
+            with data for an area, use `/v0/indicators?area={code}`.
+          schema:
+            type: string
+            pattern: '^\d+(,\d+)*$'
+          example: "90366"
         - name: q
           in: query
           description: Search text. Matches areas by name and code.

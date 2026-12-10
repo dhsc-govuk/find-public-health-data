@@ -82,8 +82,17 @@ export interface CatalogueEntry {
   notes: { code: string; text: string }[];
 }
 
-/** Which indicators: those with these short ids or internal ids, or (neither) every one. */
-export type CatalogueSelection = { shortIds?: readonly number[]; ids?: readonly string[] };
+/**
+ * Which indicators: those with these short ids or internal ids, or (neither) every one. The
+ * others keep only indicators with data for any of these areas, by code, or with a period ending
+ * between two dates.
+ */
+export type CatalogueSelection = {
+  shortIds?: readonly number[];
+  ids?: readonly string[];
+  areaCodes?: readonly string[];
+  periodsEnding?: { from?: string; to?: string };
+};
 
 function uuidArray(ids: readonly string[]): string {
   return `{${ids.join(',')}}`;
@@ -97,15 +106,34 @@ export async function listCatalogue(
   db: DatabaseReader,
   selection: CatalogueSelection = {},
 ): Promise<CatalogueEntry[]> {
-  const where =
-    selection.ids !== undefined
-      ? sql`WHERE id = ANY(${uuidArray(selection.ids)}::uuid[])`
-      : selection.shortIds !== undefined
-        ? sql`WHERE short_id = ANY(${`{${selection.shortIds.join(',')}}`}::int[])`
-        : sql``;
-  const indicators = await db.execute<{ id: string }>(
-    sql`SELECT id FROM published.indicator ${where} ORDER BY short_id`,
-  );
+  const conditions = [sql`true`];
+  if (selection.ids !== undefined) {
+    conditions.push(sql`i.id = ANY(${uuidArray(selection.ids)}::uuid[])`);
+  } else if (selection.shortIds !== undefined) {
+    conditions.push(sql`i.short_id = ANY(${`{${selection.shortIds.join(',')}}`}::int[])`);
+  }
+  if (selection.areaCodes !== undefined) {
+    const codes = `{${selection.areaCodes.map((code) => `"${code.replaceAll('"', '')}"`).join(',')}}`;
+    conditions.push(sql`EXISTS (
+      SELECT 1 FROM published.observation o
+      JOIN published.area a ON a.id = o.area_id
+      WHERE o.indicator_id = i.id AND a.code = ANY(${codes}::text[])
+    )`);
+  }
+  const { from, to } = selection.periodsEnding ?? {};
+  if (from !== undefined || to !== undefined) {
+    conditions.push(sql`EXISTS (
+      SELECT 1 FROM published.observation o
+      WHERE o.indicator_id = i.id
+        ${from === undefined ? sql`` : sql`AND o.to_date >= ${from}::date`}
+        ${to === undefined ? sql`` : sql`AND o.to_date <= ${to}::date`}
+    )`);
+  }
+  const indicators = await db.execute<{ id: string }>(sql`
+    SELECT i.id FROM published.indicator i
+    WHERE ${sql.join(conditions, sql` AND `)}
+    ORDER BY i.short_id
+  `);
   const ids = indicators.map(({ id }) => id);
   if (ids.length === 0) return [];
   const idArray = uuidArray(ids);

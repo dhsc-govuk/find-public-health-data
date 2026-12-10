@@ -40,6 +40,35 @@ export interface AreaFilters {
   on?: string;
   /** Search text: every word in the area's name, or the start of its code, ignoring case. */
   search?: string;
+  /** Only areas with data for any of these indicators, by short id. */
+  shortIds?: readonly number[];
+}
+
+/**
+ * The most recent boundaries a level's areas with data for any of the indicators took effect,
+ * or null if the level has none: the date the API takes the level's areas at for them.
+ */
+export async function findLatestBoundaries(
+  db: DatabaseReader,
+  level: string,
+  shortIds: readonly number[],
+): Promise<string | null> {
+  const [row] = await db.execute<{ date: string | null }>(sql`
+    SELECT max(a.valid_from)::text AS date
+    FROM published.area a
+    JOIN published.area_level l ON a.area_type_id = ANY(l.area_type_ids)
+    WHERE l.slug = ${level}
+      AND ${withDataFor(shortIds)}
+  `);
+  return row?.date ?? null;
+}
+
+function withDataFor(shortIds: readonly number[]) {
+  return sql`EXISTS (
+    SELECT 1 FROM published.observation o
+    JOIN published.indicator i ON i.id = o.indicator_id
+    WHERE o.area_id = a.id AND i.short_id = ANY(${`{${shortIds.join(',')}}`}::int[])
+  )`;
 }
 
 /** The England area, which is the parent of every English area whether or not a link says so. */
@@ -66,6 +95,7 @@ export async function findAreas(db: DatabaseReader, filters: AreaFilters): Promi
     conditions.push(sql`a.code = ANY(${codesArray(filters.codes)}::text[])`);
   }
   if (filters.level !== undefined) conditions.push(sql`l.slug = ${filters.level}`);
+  if (filters.shortIds !== undefined) conditions.push(withDataFor(filters.shortIds));
   if (filters.search !== undefined) {
     const like = (text: string) => text.replace(/[\\%_]/g, '\\$&');
     const words = filters.search.trim().split(/\s+/);

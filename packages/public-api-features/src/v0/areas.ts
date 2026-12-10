@@ -2,7 +2,7 @@ import { z } from '@fphd/config/zod';
 import { type AreaRow, ENGLAND_CODE, type Repositories } from '@fphd/db';
 import { SLUG_PATTERN } from '@fphd/utils/slug';
 import { Router } from 'express';
-
+import { partialDateParam, startOf, today } from './dates.ts';
 import {
   listItems,
   listParam,
@@ -29,18 +29,6 @@ export const AREA_TYPE_COLUMNS = ['slug', 'name', 'hierarchy', 'parentTypes'] as
 // GSS and NHS codes are letters and digits, but Fingertips gives some areas, such as laboratories
 // and area classification groups, codes with other characters URLs leave unencoded.
 export const AREA_CODE_PATTERN = /^[A-Za-z0-9._~-]{1,100}$/;
-const PARTIAL_DATE = /^\d{4}(-\d{2}(-\d{2})?)?$/;
-
-/** The first day of a year, month or day, written as ISO 8601 at any of those precisions. */
-export function startOf(partialDate: string): string {
-  const [year, month = '01', day = '01'] = partialDate.split('-');
-  return `${year}-${month}-${day}`;
-}
-
-/** Today in UTC, as the date boundaries are taken at when none is asked for. */
-export function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 export function toAreaRef({ code, name, level, validFrom, validTo }: AreaRow): AreaRef {
   return { code, name, type: level, validFrom, validTo };
@@ -68,7 +56,7 @@ export const areaQuery = {
   area: listParam(AREA_CODE_PATTERN, 'area codes'),
   areaType: z.string().regex(SLUG_PATTERN, 'must be an area type slug').optional(),
   parent: z.string().regex(AREA_CODE_PATTERN, 'must be an area code').optional(),
-  boundaries: z.string().regex(PARTIAL_DATE, 'must be a date such as 2021 or 2021-04').optional(),
+  boundaries: partialDateParam('2021 or 2021-04'),
 };
 
 export function areasRouter(
@@ -100,6 +88,7 @@ export function areasRouter(
   router.get('/v0/areas', async (request, response) => {
     const query = parseQuery(request, response, {
       ...areaQuery,
+      indicator: listParam(/^\d{1,9}$/, 'indicator short ids'),
       q: searchParam(2),
     });
     if (query === undefined) return;
@@ -124,13 +113,22 @@ export function areasRouter(
     if (notModified(request, response, await reference.dataVersion(), format)) return;
 
     const codes = listItems(query.area);
+    const shortIds = listItems(query.indicator)?.map(Number);
+    // With indicators, a level's areas are taken at the latest boundaries they have data for.
+    const boundaries =
+      query.boundaries !== undefined
+        ? startOf(query.boundaries)
+        : shortIds !== undefined && query.areaType !== undefined
+          ? ((await areas.findLatestBoundaries(query.areaType, shortIds)) ?? today())
+          : today();
     const rows = await areas.find({
+      ...(shortIds === undefined ? {} : { shortIds }),
       ...(codes === undefined ? {} : { codes }),
       ...(query.areaType === undefined ? {} : { level: query.areaType }),
       ...(query.parent === undefined ? {} : { parent: query.parent }),
       ...(query.q === undefined ? {} : { search: query.q }),
       // Codes name areas whatever their boundaries. Otherwise, areas as they stand.
-      ...(codes === undefined ? { on: startOf(query.boundaries ?? today()) } : {}),
+      ...(codes === undefined ? { on: boundaries } : {}),
     });
 
     const ordered = query.q === undefined ? byName(rows) : bySearchRank(rows, query.q);
