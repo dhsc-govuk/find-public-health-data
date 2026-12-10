@@ -136,6 +136,10 @@ paths:
         `latest=5` returns the five most recent periods of each indicator, for each area type. It
         can be combined with `to`, but not with `from`.
 
+        A cumulative value runs from the start of its series, so the full year of a cumulative
+        quarterly series has the same dates as that year's own value. `cumulative` tells them apart.
+        Periods are matched by their dates, so a filter returns both.
+
         ## Dimensions
 
         A dimension parameter keeps only the rows whose value is in the list. An empty item in the
@@ -202,8 +206,8 @@ paths:
                   One header row, then one row per observation. The columns are `DataRow`'s
                   properties in order, with nested objects joined by dots.
               example: |
-                indicator.shortId,indicator.slug,indicator.name,area.code,area.name,area.type,area.validFrom,area.validTo,fromDate,toDate,sex,age,ageFrom,ageUnder,deprivation,deprivationGroups,deprivationScheme,ethnicity,ethnicityScheme,socioeconomicGroup,socioeconomicGroupScheme,religion,religionScheme,sexuality,sexualityScheme,category1Type,category1,value,lowerCi95,upperCi95,lowerCi998,upperCi998,count,numerator,denominator,note,benchmark.code,comparedToBenchmark
-                90366,life-expectancy-at-birth,Life expectancy at birth,E06000047,County Durham,counties-and-unitary-authorities,2009-04-01,,2021-01-01,2023-12-31,f,,,,,,,,,,,,,,,,,81.2,80.9,81.5,80.7,81.7,,,,E92000001,worse
+                indicator.shortId,indicator.slug,indicator.name,area.code,area.name,area.type,area.validFrom,area.validTo,fromDate,toDate,cumulative,sex,age,ageFrom,ageUnder,deprivation,deprivationGroups,deprivationScheme,ethnicity,ethnicityScheme,socioeconomicGroup,socioeconomicGroupScheme,religion,religionScheme,sexuality,sexualityScheme,category1Type,category1,value,lowerCi95,upperCi95,lowerCi998,upperCi998,count,numerator,denominator,note,benchmark.code,comparedToBenchmark
+                90366,life-expectancy-at-birth,Life expectancy at birth,E06000047,County Durham,counties-and-unitary-authorities,2009-04-01,,2021-01-01,2023-12-31,false,f,,,,,,,,,,,,,,,,,81.2,80.9,81.5,80.7,81.7,,,,E92000001,worse
             application/json:
               schema:
                 type: object
@@ -1221,6 +1225,7 @@ components:
         - area
         - fromDate
         - toDate
+        - cumulative
         - sex
         - age
         - ageFrom
@@ -1264,6 +1269,11 @@ components:
           format: date
           description: The last day of the period, inclusive.
           example: "2023-12-31"
+        cumulative:
+          type: boolean
+          description: |
+            Whether the value is cumulative from `fromDate`, as each quarter of a cumulative series
+            is. A cumulative value can have the same dates as one that isn't.
         sex:
           type: [string, "null"]
           enum: [m, f, null]
@@ -1390,8 +1400,8 @@ components:
           type: [string, "null"]
           enum: [better, similar, worse, lower, higher, not-compared, null]
           description: |
-            How the value compares with the benchmark's value for the same indicator, period and
-            breakdown, using the indicator's comparison method:
+            How the value compares with the benchmark's value for the same indicator, period,
+            `cumulative` and breakdown, using the indicator's comparison method:
 
             - `better`, `similar` or `worse` where higher or lower is better.
             - `lower`, `similar` or `higher` where the polarity is `no-polarity`.

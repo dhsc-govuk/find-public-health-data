@@ -36,6 +36,7 @@ export const DATA_COLUMNS = [
   'area.validTo',
   'fromDate',
   'toDate',
+  'cumulative',
   'sex',
   'age',
   'ageFrom',
@@ -171,6 +172,7 @@ export function toDataRow(row: DataRowRecord) {
     }),
     fromDate: row.fromDate,
     toDate: row.toDate,
+    cumulative: row.cumulative,
     sex: row.sex,
     age: row.age,
     ageFrom: row.ageFrom,
@@ -424,5 +426,6 @@ function datatypeOf(column: string): string {
   if (NUMBER_COLUMNS.has(column)) return 'number';
   if (DATE_COLUMNS.has(column)) return 'date';
   if (column === 'ageFrom' || column === 'ageUnder') return 'duration';
+  if (column === 'cumulative') return 'boolean';
   return 'string';
 }

@@ -69,6 +69,8 @@ export type DataRowRecord = {
   areaValidTo: string | null;
   fromDate: string;
   toDate: string;
+  /** Whether the value is cumulative from its series' start, as a cumulative quarter's is. */
+  cumulative: boolean;
   sex: string | null;
   age: string | null;
   /** The age band's range as ISO 8601 durations, null for an age that isn't a range. */
@@ -296,6 +298,7 @@ function run(
       r.area_valid_to::text AS "areaValidTo",
       r.from_date::text AS "fromDate",
       r.to_date::text AS "toDate",
+      r.period_type IS NOT NULL AS cumulative,
       d.sex, d.age,
       d.age_from AS "ageFrom", d.age_under AS "ageUnder",
       d.deprivation, d.deprivation_groups AS "deprivationGroups",
@@ -361,9 +364,10 @@ function run(
      AND b.area_id = bm.id
      AND b.from_date = r.from_date
      AND b.to_date = r.to_date
+     AND b.period_type IS NOT DISTINCT FROM r.period_type
      AND b.dimension_key = r.dimension_key
     WHERE ${conditions.reduce((all, condition) => sql`${all} AND ${condition}`)}
-    ORDER BY ind.short_id, r.area_code, r.from_date, r.to_date,
+    ORDER BY ind.short_id, r.area_code, r.from_date, r.to_date, r.period_type NULLS FIRST,
       d.sex NULLS FIRST, d.age NULLS FIRST, d.deprivation_scheme NULLS FIRST, d.deprivation NULLS FIRST,
       d.ethnicity_scheme NULLS FIRST, d.ethnicity NULLS FIRST, d.category1_type NULLS FIRST,
       d.category1 NULLS FIRST
