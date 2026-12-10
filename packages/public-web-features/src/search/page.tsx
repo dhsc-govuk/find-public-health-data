@@ -52,6 +52,7 @@ export function SearchPage(data: SearchData) {
       <Tabs
         mobileTabs
         linkSelection
+        followNavigation
         history="push"
         paramKey="tab-search"
         title="Search results"
