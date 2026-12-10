@@ -48,6 +48,7 @@ function createTestApp(areas: Partial<AreaRepository> = {}): Express {
           parentLevels: ['regions', 'england'],
         },
       ],
+      listNeighbours: async () => [],
       ...areas,
     },
   });
@@ -197,6 +198,27 @@ describe('GET /v0/areas/{code}', () => {
       'E12000001',
       'E92000001',
     ]);
+  });
+
+  it('lists its statistical neighbours, most similar first, and the model they come from', async () => {
+    const darlington = { ...durham, code: 'E06000005', name: 'Darlington' };
+    const app = createTestApp({
+      find: async ({ codes }: AreaFilters) =>
+        codes?.includes('E06000005') ? [darlington, northEast] : [durham],
+      listAncestors: async () => [],
+      listNeighbours: async () => [{ code: 'E06000047', neighbours: ['E12000001', 'E06000005'] }],
+    });
+
+    const response = await getJson(app, '/v0/areas/E06000047');
+
+    expectToMatchSpec('/v0/areas/{code}', 200, response.body);
+    expect(response.body.statisticalNeighbours).toEqual({
+      model: 'NHS England peer groups (2024)',
+      areas: [
+        expect.objectContaining({ code: 'E12000001' }),
+        expect.objectContaining({ code: 'E06000005' }),
+      ],
+    });
   });
 
   it('answers 404 for a code no area has', async () => {

@@ -1,5 +1,5 @@
 import { z } from '@fphd/config/zod';
-import { type AreaRow, ENGLAND_CODE, type Repositories } from '@fphd/db';
+import { type AreaRow, ENGLAND_CODE, NEIGHBOUR_MODEL, type Repositories } from '@fphd/db';
 import { SLUG_PATTERN } from '@fphd/utils/slug';
 import { Router } from 'express';
 import { partialDateParam, startOf, today } from './dates.ts';
@@ -50,6 +50,25 @@ export function bySearchRank(rows: readonly AreaRow[], q: string): AreaRow[] {
           ? 2
           : 3;
   return byName(rows).sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * An area's statistical neighbours, most similar first. An area of a type with no neighbour model
+ * has none, and no model.
+ */
+export async function statisticalNeighbours(
+  areas: Repositories['areas'],
+  code: string,
+): Promise<{ model: string | null; areas: AreaRef[] }> {
+  const [found] = await areas.listNeighbours([code]);
+  if (found === undefined || found.neighbours.length === 0) return { model: null, areas: [] };
+  const byCode = new Map(
+    (await areas.find({ codes: found.neighbours })).map((row) => [row.code, toAreaRef(row)]),
+  );
+  return {
+    model: NEIGHBOUR_MODEL,
+    areas: found.neighbours.flatMap((neighbour) => byCode.get(neighbour) ?? []),
+  };
 }
 
 export const areaQuery = {
@@ -162,8 +181,7 @@ export function areasRouter(
     response.json({
       ...toAreaRef(area),
       parents,
-      // No neighbour model is loaded yet.
-      statisticalNeighbours: { model: null, areas: [] },
+      statisticalNeighbours: await statisticalNeighbours(areas, area.code),
     });
   });
 

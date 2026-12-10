@@ -12,7 +12,7 @@ import { SLUG_PATTERN } from '@fphd/utils/slug';
 import type { Request, Response } from 'express';
 import { Router } from 'express';
 
-import { areaQuery, toAreaRef } from './areas.ts';
+import { areaQuery, statisticalNeighbours, toAreaRef } from './areas.ts';
 import { endOf, partialDateParam, startOf } from './dates.ts';
 import { GROUP_PARAMS, type GroupParam, groupQueryShape } from './groups.ts';
 import {
@@ -276,9 +276,6 @@ async function parseDataQuery(
   if (params.include !== undefined && params.area === undefined) {
     invalid.push({ name: 'include', reason: 'needs area' });
   }
-  if (listItems(params.include)?.includes('statistical-neighbours')) {
-    invalid.push({ name: 'include', reason: 'no statistical neighbour model is loaded yet' });
-  }
   const levels = await areas.listLevels();
   const levelSlugs = new Set(levels.map(({ slug }) => slug));
   if (params.areaType !== undefined && !levelSlugs.has(params.areaType)) {
@@ -352,6 +349,11 @@ async function withIncluded(
     if (include.includes('parents')) {
       for (const parent of parents) all.add(parent.code);
       if (parentLevels.includes('england')) all.add(ENGLAND_CODE);
+    }
+    if (include.includes('statistical-neighbours')) {
+      for (const neighbour of (await statisticalNeighbours(areas, area.code)).areas) {
+        all.add(neighbour.code);
+      }
     }
     const defaultParent = parents.find(({ level }) => level === parentLevels[0]);
     if (include.includes('siblings') && defaultParent !== undefined) {
