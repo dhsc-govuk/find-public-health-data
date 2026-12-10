@@ -1,9 +1,9 @@
 import '@fphd/ui/styles.scss';
 
-import { AppDocument, AppShell, RootErrorBoundary, rootMeta } from '@fphd/ui';
+import { AppDocument, rootMeta } from '@fphd/ui';
 import { environmentContext } from '@fphd/web-server/environment-context';
 import { feedbackMailboxContext } from '@fphd/web-server/feedback-mailbox-context';
-import { href, Outlet, useRouteLoaderData } from 'react-router';
+import { Outlet } from 'react-router';
 
 import type { Route } from './+types/root';
 
@@ -27,30 +27,15 @@ export function shouldRevalidate() {
   return false;
 }
 
-const navigation = [
-  { href: href('/'), text: 'Home' },
-  { href: href('/search'), text: 'Search' },
-  { href: href('/topics'), text: 'Topics' },
-  { href: href('/contact'), text: 'Contact us' },
-];
-
 /**
- * The environment name and feedback mailbox from the root loader. The error boundary renders
- * without them if the loader failed.
+ * The root renders only its child routes. The page layout, and the error page for every error
+ * below the root, live in shell.tsx. React Router wraps the root's component in `Layout`, so the
+ * root needs one even though the shell does the work.
  */
-function useShellSettings() {
-  const data = useRouteLoaderData<typeof loader>('root');
-  return { environmentName: data?.environmentName, feedbackMailbox: data?.feedbackMailbox };
-}
-
 export default function PublicApp() {
-  return (
-    <AppShell audience="Public" navigation={navigation} {...useShellSettings()}>
-      <Outlet />
-    </AppShell>
-  );
+  return <Outlet />;
 }
 
-export function ErrorBoundary() {
-  return <RootErrorBoundary audience="Public" navigation={navigation} {...useShellSettings()} />;
-}
+// The root's error boundary shows the same error page as the shell's, for a failure of the root
+// loader itself.
+export { ErrorBoundary } from './shell.tsx';

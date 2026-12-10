@@ -12,7 +12,8 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { createRoutesStub, Meta } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import PublicApp, { ErrorBoundary, meta } from './root.tsx';
+import { meta } from './root.tsx';
+import PublicShell, { ErrorBoundary } from './shell.tsx';
 
 afterEach(() => {
   cleanup();
@@ -24,7 +25,7 @@ describe('public application routes', () => {
     const Routes = createRoutesStub([
       {
         path: '/',
-        Component: PublicApp,
+        Component: PublicShell,
         children: [{ index: true, Component: HomeRoute }],
       },
     ]);
@@ -48,7 +49,7 @@ describe('public application routes', () => {
     const Routes = createRoutesStub([
       {
         path: '/',
-        Component: PublicApp,
+        Component: PublicShell,
         children: [{ path: 'contact', Component: ContactRoute }],
       },
     ]);
@@ -74,7 +75,7 @@ describe('public application routes', () => {
     const Routes = createRoutesStub([
       {
         path: '/',
-        Component: PublicApp,
+        Component: PublicShell,
         children: [{ path: 'topics', Component: TopicsRoute, loader: () => topics }],
       },
     ]);
@@ -104,7 +105,7 @@ describe('public application routes', () => {
     const Routes = createRoutesStub([
       {
         path: '/',
-        Component: PublicApp,
+        Component: PublicShell,
         children: [
           {
             path: 'topics/:slug',
@@ -128,7 +129,7 @@ describe('public application routes', () => {
     const Routes = createRoutesStub([
       {
         path: '/',
-        Component: PublicApp,
+        Component: PublicShell,
         ErrorBoundary,
         children: [
           {
@@ -151,7 +152,7 @@ describe('public application routes', () => {
     const Routes = createRoutesStub([
       {
         path: '/',
-        Component: PublicApp,
+        Component: PublicShell,
         ErrorBoundary,
         children: [
           {
@@ -175,7 +176,7 @@ describe('public application routes', () => {
       {
         id: 'root',
         path: '/',
-        Component: PublicApp,
+        Component: PublicShell,
         loader: () => ({ environmentName: 'Dev', feedbackMailbox: 'feedback@example.com' }),
         children: [{ index: true, Component: PublicHomePage }],
       },
@@ -196,7 +197,7 @@ describe('public application routes', () => {
       {
         id: 'root',
         path: '/',
-        Component: PublicApp,
+        Component: PublicShell,
         ErrorBoundary,
         loader: () => ({ environmentName: 'Test', feedbackMailbox: undefined }),
         children: [
@@ -223,7 +224,7 @@ describe('public application routes', () => {
     const Routes = createRoutesStub([
       {
         path: '/',
-        Component: PublicApp,
+        Component: PublicShell,
         children: [{ index: true, Component: PublicHomePage }],
       },
     ]);
@@ -247,7 +248,7 @@ describe('error page titles', () => {
         Component: () => (
           <>
             <Meta />
-            <PublicApp />
+            <PublicShell />
           </>
         ),
         ErrorBoundary: () => (
