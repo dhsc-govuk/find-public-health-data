@@ -38,8 +38,8 @@ export interface AreaFilters {
   parent?: string;
   /** The date boundaries are taken at, as an ISO date. Areas named by code are found whatever it is. */
   on?: string;
-  /** Text the area's name contains, ignoring case. */
-  name?: string;
+  /** Search text: every word in the area's name, or the start of its code, ignoring case. */
+  search?: string;
 }
 
 /** The England area, which is the parent of every English area whether or not a link says so. */
@@ -66,8 +66,16 @@ export async function findAreas(db: DatabaseReader, filters: AreaFilters): Promi
     conditions.push(sql`a.code = ANY(${codesArray(filters.codes)}::text[])`);
   }
   if (filters.level !== undefined) conditions.push(sql`l.slug = ${filters.level}`);
-  if (filters.name !== undefined) {
-    conditions.push(sql`a.name ILIKE ${`%${filters.name.replace(/[\\%_]/g, '\\$&')}%`}`);
+  if (filters.search !== undefined) {
+    const like = (text: string) => text.replace(/[\\%_]/g, '\\$&');
+    const words = filters.search.trim().split(/\s+/);
+    conditions.push(sql`(
+      ${sql.join(
+        words.map((word) => sql`a.name ILIKE ${`%${like(word)}%`}`),
+        sql` AND `,
+      )}
+      OR a.code ILIKE ${`${like(filters.search.trim())}%`}
+    )`);
   }
   if (filters.parent !== undefined && filters.parent !== ENGLAND_CODE) {
     conditions.push(sql`a.id IN (

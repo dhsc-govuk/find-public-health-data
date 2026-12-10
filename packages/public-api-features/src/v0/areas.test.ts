@@ -4,7 +4,7 @@ import { request } from '@fphd/express/testing';
 import express, { type Express } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AREA_COLUMNS, AREA_TYPE_COLUMNS, areasRouter, startOf } from './areas.ts';
+import { AREA_COLUMNS, AREA_TYPE_COLUMNS, areasRouter, bySearchRank, startOf } from './areas.ts';
 import { expectToMatchSpec, specColumns } from './openapi.testing.ts';
 
 const durham: AreaRow = {
@@ -91,6 +91,31 @@ describe('GET /v0/area-types', () => {
     expect(response.text.split('\r\n')[3]).toBe(
       'counties-and-unitary-authorities,Counties and unitary authorities,administrative,regions england',
     );
+  });
+});
+
+describe('bySearchRank', () => {
+  const area = (code: string, name: string) => ({
+    code,
+    name,
+    level: 'regions',
+    validFrom: null,
+    validTo: null,
+  });
+
+  it('puts an exact code first, then codes and names that start with the text', () => {
+    const rows = [
+      area('E1', 'North East'),
+      area('E06000047', 'County Durham'),
+      area('E06000005', 'Darlington'),
+    ];
+
+    expect(bySearchRank(rows, 'e06000047').map(({ code }) => code)).toEqual([
+      'E06000047',
+      'E06000005',
+      'E1',
+    ]);
+    expect(bySearchRank(rows, 'county').map(({ code }) => code)[0]).toBe('E06000047');
   });
 });
 

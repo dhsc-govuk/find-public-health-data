@@ -9,6 +9,7 @@ import {
   negotiate,
   notModified,
   parseQuery,
+  searchParam,
   sendInvalid,
   sendProblem,
   sendTable,
@@ -43,6 +44,24 @@ export function today(): string {
 
 export function toAreaRef({ code, name, level, validFrom, validTo }: AreaRow): AreaRef {
   return { code, name, type: level, validFrom, validTo };
+}
+
+function byName(rows: readonly AreaRow[]): AreaRow[] {
+  return [...rows].sort((a, b) => a.name.localeCompare(b.name) || a.code.localeCompare(b.code));
+}
+
+/** Areas that match search text, best first: by code, then by the start of the name. */
+export function bySearchRank(rows: readonly AreaRow[], q: string): AreaRow[] {
+  const text = q.trim().toLowerCase();
+  const rank = ({ code, name }: AreaRow) =>
+    code.toLowerCase() === text
+      ? 0
+      : code.toLowerCase().startsWith(text)
+        ? 1
+        : name.toLowerCase().startsWith(text)
+          ? 2
+          : 3;
+  return byName(rows).sort((a, b) => rank(a) - rank(b));
 }
 
 export const areaQuery = {
@@ -81,7 +100,7 @@ export function areasRouter(
   router.get('/v0/areas', async (request, response) => {
     const query = parseQuery(request, response, {
       ...areaQuery,
-      name: z.string().min(2).max(100).optional(),
+      q: searchParam(2),
     });
     if (query === undefined) return;
     if (query.area !== undefined && query.areaType !== undefined) {
@@ -109,12 +128,13 @@ export function areasRouter(
       ...(codes === undefined ? {} : { codes }),
       ...(query.areaType === undefined ? {} : { level: query.areaType }),
       ...(query.parent === undefined ? {} : { parent: query.parent }),
-      ...(query.name === undefined ? {} : { name: query.name }),
+      ...(query.q === undefined ? {} : { search: query.q }),
       // Codes name areas whatever their boundaries. Otherwise, areas as they stand.
       ...(codes === undefined ? { on: startOf(query.boundaries ?? today()) } : {}),
     });
 
-    sendTable(response, format, AREA_COLUMNS, rows.map(toAreaRef));
+    const ordered = query.q === undefined ? byName(rows) : bySearchRank(rows, query.q);
+    sendTable(response, format, AREA_COLUMNS, ordered.map(toAreaRef));
   });
 
   router.get('/v0/areas/:code', async (request, response) => {

@@ -116,6 +116,20 @@ describe('areas', () => {
     expect(codes(in2020)).not.toContain('E06000063');
   });
 
+  it('finds areas by name or code, codes first', async () => {
+    const byName = await getJson('/v0/areas?q=durham');
+    const byCode = await getJson('/v0/areas?q=E06000047');
+
+    expect(byName.body.data.map((area: { code: string }) => area.code)).toContain('E06000047');
+    expect(byCode.body.data[0].code).toBe('E06000047');
+  });
+
+  it('refuses search text of one character', async () => {
+    const response = await getJson('/v0/areas?q=d');
+
+    expect(response.status).toBe(400);
+  });
+
   it('finds the areas within a parent', async () => {
     const response = await getJson(
       '/v0/areas?areaType=counties-and-unitary-authorities&parent=E12000001',
@@ -242,6 +256,15 @@ describe('indicators', () => {
 
     expect(shortIds).toContain(108);
     expect(response.headers.link).toContain(`</v0/indicators?topic=${topic}>`);
+  });
+
+  it('finds indicators by search text', async () => {
+    const all = await getJson('/v0/indicators?shortId=108');
+    const name: string = all.body.data[0].name;
+
+    const found = await getJson(`/v0/indicators?q=${encodeURIComponent(name)}`);
+
+    expect(found.body.data[0].shortId).toBe(108);
   });
 
   it('returns one indicator by short id or slug', async () => {
