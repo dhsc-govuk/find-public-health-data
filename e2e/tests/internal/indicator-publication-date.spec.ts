@@ -50,10 +50,10 @@ test('an admin confirms the publication date of an approved indicator, which sho
     `Proposed publication date: 1 April ${NEXT_YEAR} at 9:30am`,
   );
 
-  await page.getByRole('button', { name: 'Confirm publication date' }).click();
+  await page.getByRole('button', { name: 'Review publication date' }).click();
   await expect(page).toHaveURL(publicationDatePath(id));
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Confirm publication date' }),
+    page.getByRole('heading', { level: 1, name: 'Review publication date' }),
   ).toBeVisible();
   const date = page.getByRole('group', { name: 'Date' });
   await expect(date.getByLabel('Day')).toHaveValue('1');
@@ -71,7 +71,7 @@ test('an admin confirms the publication date of an approved indicator, which sho
   await expect(dateLine(page)).toHaveText(
     `Scheduled publication date: 2 April ${CONFIRMED_YEAR} at 9:30am`,
   );
-  await expect(page.getByRole('button', { name: 'Confirm publication date' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Review publication date' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Change publication date' })).toBeVisible();
   await expectNoAccessibilityViolations(page, testInfo);
 });
@@ -150,7 +150,7 @@ test('the publisher sees Pending scheduling and the proposed date, and no way to
     await expect(dateLine(page)).toHaveText(
       `Proposed publication date: 1 April ${NEXT_YEAR} at 9:30am`,
     );
-    await expect(page.getByRole('button', { name: 'Confirm publication date' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Review publication date' })).toHaveCount(0);
 
     const response = await page.goto(publicationDatePath(id));
     expect(response?.status()).toBe(404);

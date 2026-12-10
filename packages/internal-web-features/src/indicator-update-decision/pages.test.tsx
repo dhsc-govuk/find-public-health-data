@@ -24,16 +24,16 @@ describe('UpdateDecisionPage', () => {
       screen.getByRole('heading', { level: 1, name: 'What should happen to this update?' }),
     ).toBeTruthy();
     expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('value'))).toEqual([
-      'imrg_review',
-      'request_revisions',
       'publish_with_history',
       'publish_without_history',
+      'imrg_review',
+      'request_revisions',
     ]);
     for (const label of [
-      'IMRG review',
-      'Request revisions',
       'Publish with visibility in history',
       'Publish without visibility in history',
+      'IMRG review',
+      'Request revisions',
     ]) {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }
@@ -56,7 +56,7 @@ describe('UpdateDecisionPage', () => {
     );
 
     expect(screen.getByRole('link', { name: message }).getAttribute('href')).toBe(
-      `#${screen.getByLabelText('IMRG review').id}`,
+      `#${screen.getByLabelText('Publish with visibility in history').id}`,
     );
   });
 });

@@ -108,8 +108,12 @@ export function UpdatesReview() {
       <ul className="govuk-list govuk-list--bullet">
         <li>adding new data - most likely for the most recent time period</li>
         <li>
-          revising any existing data - the service will check the uploaded data against the existing
-          data
+          revising any existing data, due to recalculation - the service will check the uploaded
+          data against the existing data
+        </li>
+        <li>
+          correcting any existing data, due to a previous error - the service will check the
+          uploaded data against the existing data
         </li>
         <li>
           replacing all existing data - this will completely replace the existing data, without
@@ -118,8 +122,8 @@ export function UpdatesReview() {
         <li>changing any metadata</li>
       </ul>
       <p className="govuk-body">
-        If you are revising data, you need to ensure that facts are consistent. The following can
-        change:
+        If you are revising or correcting data, you need to ensure that facts are consistent. The
+        following can change:
       </p>
       <ul className="govuk-list govuk-list--bullet">
         <li>value</li>
@@ -134,10 +138,10 @@ export function UpdatesReview() {
         new fact in the indicator.
       </p>
       <p className="govuk-body">
-        For any update you will need to provide an update summary that will be visible on the
-        consumer-facing ‘About this indicator’ section. This should briefly explain what has been
-        added or changed, and why if necessary. You can also provide additional detail about the
-        update for reviewer use only.
+        For any update, an update summary will be automatically generated based on what you’re
+        changing. If there are any additional notes about what’s changed, you should add these to
+        the most relevant metadata field. There is also a dedicated field where you can provide
+        additional detail about the update for reviewer use only.
       </p>
       <p className="govuk-body">
         When you submit an update, the core DHSC team will check it and decide whether the update

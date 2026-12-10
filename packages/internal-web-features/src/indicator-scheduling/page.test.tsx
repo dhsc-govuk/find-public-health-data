@@ -8,7 +8,7 @@ import { PublicationDatePage } from './page.tsx';
 
 afterEach(cleanup);
 
-const TITLE = 'Confirm publication date';
+const TITLE = 'Review publication date';
 const SHOWN = '2027-04-01T08:30:00.000Z';
 
 const values = {
