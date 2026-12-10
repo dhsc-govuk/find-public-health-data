@@ -98,7 +98,7 @@ const FILTER_PARAMS: readonly DataFilterColumn[] = [
   'category1',
 ];
 
-export const dataQueryShape = {
+const dataQueryShape = {
   indicator: listParam(/^\d{1,9}$/, 'indicator short ids'),
   ...groupQueryShape,
   ...areaQuery,
@@ -157,7 +157,7 @@ export function comparedToBenchmark(row: DataRowRecord): string | null {
 }
 
 /** A row as the spec's `DataRow` shapes it. */
-export function toDataRow(row: DataRowRecord) {
+function toDataRow(row: DataRowRecord) {
   return {
     indicator: { shortId: row.shortId, slug: row.indicatorSlug, name: row.indicatorName },
     area: toAreaRef({
