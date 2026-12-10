@@ -13,6 +13,7 @@ import type { Request, Response } from 'express';
 import { Router } from 'express';
 
 import { areaQuery, startOf, toAreaRef } from './areas.ts';
+import { GROUP_PARAMS, type GroupParam, groupQueryShape } from './groups.ts';
 import {
   csvLines,
   type Format,
@@ -23,6 +24,7 @@ import {
   parseQuery,
   sendInvalid,
 } from './http.ts';
+import { hasGroupFilters, matchesGroups } from './indicators.ts';
 
 /** The CSV columns of `/v0/data`, which are `DataRow`'s properties in the spec, in order. */
 export const DATA_COLUMNS = [
@@ -110,6 +112,7 @@ const FILTER_PARAMS: readonly DataFilterColumn[] = [
 
 export const dataQueryShape = {
   indicator: listParam(/^\d{1,9}$/, 'indicator short ids'),
+  ...groupQueryShape,
   ...areaQuery,
   include: listParam(new RegExp(`^(${INCLUDES.join('|')})$`), `one of ${INCLUDES.join(', ')}`),
   from: z.string().regex(PARTIAL_DATE, 'must be a date such as 2020 or 2020-04').optional(),
@@ -125,7 +128,9 @@ export const dataQueryShape = {
   ageUnder: z.string().regex(DURATION, 'must be a duration such as P70Y').optional(),
 } as const;
 
-type DataQueryParams = Partial<Record<keyof typeof dataQueryShape | DataFilterColumn, string>>;
+type DataQueryParams = Partial<
+  Record<keyof typeof dataQueryShape | DataFilterColumn | GroupParam, string>
+>;
 
 function filterOf(value: string): DataFilter {
   const items = value.split(',');
@@ -210,14 +215,47 @@ function queryString(request: Request): string {
   return index === -1 ? '' : request.originalUrl.slice(index);
 }
 
+/**
+ * The catalogue narrowed by the request's indicator list and group filters, so it holds every
+ * indicator in the response. It is built from the request alone, since the `Link` header goes
+ * before any rows.
+ */
+function catalogueLink(params: DataQueryParams): string {
+  const search = new URLSearchParams();
+  if (params.indicator !== undefined) search.set('shortId', params.indicator);
+  for (const param of GROUP_PARAMS) {
+    const value = params[param];
+    if (value !== undefined) search.set(param, value);
+  }
+  const query = search.toString().replaceAll('%2C', ',');
+  return query === '' ? '/v0/indicators' : `/v0/indicators?${query}`;
+}
+
 /** The CSVW document first, then the catalogue, as the spec's `Link` header lists them. */
-function describedBy(request: Request, shortIds: string | undefined): string {
-  const catalogue =
-    shortIds === undefined ? '/v0/indicators' : `/v0/indicators?shortId=${shortIds}`;
+function describedBy(request: Request, params: DataQueryParams): string {
   return [
     `</v0/data/metadata${queryString(request)}>; rel="describedby"; type="application/csvm+json"`,
-    `<${catalogue}>; rel="describedby"; type="application/json"`,
+    `<${catalogueLink(params)}>; rel="describedby"; type="application/json"`,
   ].join(', ');
+}
+
+/**
+ * Narrows the query to the indicators in the groups asked for. With no group filters, the query
+ * keeps the indicators it named, or every indicator.
+ */
+async function withGroups(
+  indicators: Repositories['indicators'],
+  params: DataQueryParams,
+  query: DataQuery,
+): Promise<DataQuery> {
+  if (!hasGroupFilters(params)) return query;
+  const entries = await indicators.listCatalogue(
+    query.shortIds === undefined ? {} : { shortIds: query.shortIds },
+  );
+  const shortIds = entries
+    .filter((entry) => matchesGroups(entry, params))
+    .map(({ detail }) => detail.shortId);
+  return { ...query, shortIds };
 }
 
 /**
@@ -381,8 +419,9 @@ export function dataRouter(repositories: Repositories): Router {
     if (format === undefined) return;
     if (notModified(request, response, await repositories.reference.dataVersion(), format)) return;
 
-    response.set('Link', describedBy(request, parsed.params.indicator));
-    await streamRows(response, format, repositories.data.stream(parsed.query));
+    response.set('Link', describedBy(request, parsed.params));
+    const query = await withGroups(repositories.indicators, parsed.params, parsed.query);
+    await streamRows(response, format, repositories.data.stream(query));
   });
 
   router.get('/v0/data/metadata', async (request, response) => {
@@ -390,14 +429,12 @@ export function dataRouter(repositories: Repositories): Router {
     if (parsed === undefined) return;
     if (notModified(request, response, await repositories.reference.dataVersion(), 'json')) return;
 
-    const shortIds = parsed.params.indicator;
     response.type('application/csvm+json').json({
       '@context': 'http://www.w3.org/ns/csvw',
       url: `/v0/data${queryString(request)}`,
       'dc:title': 'Find Public Health Data',
       'dc:license': 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
-      'rdfs:seeAlso':
-        shortIds === undefined ? '/v0/indicators' : `/v0/indicators?shortId=${shortIds}`,
+      'rdfs:seeAlso': catalogueLink(parsed.params),
       tableSchema: {
         columns: DATA_COLUMNS.map((name) => ({ name, titles: name, datatype: datatypeOf(name) })),
       },

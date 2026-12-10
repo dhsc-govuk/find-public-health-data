@@ -60,7 +60,7 @@ import {
 } from './indicator-repository.ts';
 import { getPublishedIndicatorScatterData } from './indicator-scatter-repository.ts';
 import { getIndicatorRankingData, getIndicatorTableData } from './indicator-table-repository.ts';
-import { getDataVersion, listTags, type TagRow } from './reference-repository.ts';
+import { type GroupRows, getDataVersion, listGroups } from './reference-repository.ts';
 import { publishedViews, type ViewSet } from './schema/index.ts';
 import {
   getTopicBySlug,
@@ -139,7 +139,8 @@ export interface AreaRepository {
 
 /** What the public API's v0 routes read besides indicators and areas. */
 export interface ReferenceRepository {
-  listTags(): Promise<TagRow[]>;
+  /** The values of the groups indicators are filtered by. */
+  listGroups(): Promise<GroupRows>;
   /** The dimension types published data uses, with their public names and values. */
   listDimensions(): Promise<{ types: PublicDimensionTypeRow[]; values: PublicDimensionValueRow[] }>;
   /** Changes whenever anything the public API serves changes, for its ETags. */
@@ -241,7 +242,7 @@ export function createRepositoriesOn(
       },
     },
     reference: {
-      listTags: () => run((db) => listTags(db)),
+      listGroups: () => run((db) => listGroups(db)),
       listDimensions: () => run((db) => listPublicDimensions(db)),
       dataVersion: () => run((db) => getDataVersion(db)),
     },

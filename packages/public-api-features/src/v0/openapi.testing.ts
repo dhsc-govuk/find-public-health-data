@@ -25,7 +25,7 @@ function pointer(path: readonly string[]): string {
 
 /**
  * Throws unless `body` matches the schema the spec gives for a GET of `path` answering `status`
- * as `mediaType`. `path` is the spec's path template, such as `/v0/tags`.
+ * as `mediaType`. `path` is the spec's path template, such as `/v0/topics`.
  */
 export function expectToMatchSpec(
   path: string,

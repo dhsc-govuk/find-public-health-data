@@ -33,7 +33,7 @@ info:
     - **Indicators** have a short id (`90366`) and a slug (`life-expectancy-at-birth`). A path takes
       either. A list in a query string takes short ids only, to keep URLs short.
     - **Areas** use their GSS or NHS code (`E06000047`).
-    - **Everything else**, such as area types, tags, dimensions and their values, uses a slug of
+    - **Everything else**, such as area types, topics, dimensions and their values, uses a slug of
       lower-case letters, digits and hyphens. Slugs never need percent-encoding.
 
     ## Lists in query strings
@@ -96,8 +96,10 @@ tags:
     description: Indicator values.
   - name: indicators
     description: The indicator catalogue and each indicator's metadata.
-  - name: tags
-    description: Topics, subtopics and other tags that group indicators.
+  - name: groups
+    description: |
+      Topics, subtopics and the other groups that indicators are chosen by, each with its own
+      parameter.
   - name: areas
     description: Area types and areas.
   - name: dimensions
@@ -156,6 +158,14 @@ paths:
         the response, which holds their metadata and the text of each note code.
       parameters:
         - $ref: "#/components/parameters/indicatorList"
+        - $ref: "#/components/parameters/topic"
+        - $ref: "#/components/parameters/indicatorType"
+        - $ref: "#/components/parameters/lifeStage"
+        - $ref: "#/components/parameters/riskFactor"
+        - $ref: "#/components/parameters/breakdownAvailable"
+        - $ref: "#/components/parameters/framework"
+        - $ref: "#/components/parameters/valueType"
+        - $ref: "#/components/parameters/source"
         - $ref: "#/components/parameters/area"
         - $ref: "#/components/parameters/areaType"
         - $ref: "#/components/parameters/parent"
@@ -241,6 +251,14 @@ paths:
         metadata. It points at the catalogue for that, with `rdfs:seeAlso`.
       parameters:
         - $ref: "#/components/parameters/indicatorList"
+        - $ref: "#/components/parameters/topic"
+        - $ref: "#/components/parameters/indicatorType"
+        - $ref: "#/components/parameters/lifeStage"
+        - $ref: "#/components/parameters/riskFactor"
+        - $ref: "#/components/parameters/breakdownAvailable"
+        - $ref: "#/components/parameters/framework"
+        - $ref: "#/components/parameters/valueType"
+        - $ref: "#/components/parameters/source"
         - $ref: "#/components/parameters/area"
         - $ref: "#/components/parameters/areaType"
         - $ref: "#/components/parameters/parent"
@@ -303,13 +321,14 @@ paths:
         In CSV, each row is a summary.
       parameters:
         - $ref: "#/components/parameters/shortIdList"
-        - name: tag
-          in: query
-          description: |
-            Only indicators with every tag listed. Tag slugs are unique across tag types.
-          schema:
-            type: string
-          example: smoking,children-and-young-people
+        - $ref: "#/components/parameters/topic"
+        - $ref: "#/components/parameters/indicatorType"
+        - $ref: "#/components/parameters/lifeStage"
+        - $ref: "#/components/parameters/riskFactor"
+        - $ref: "#/components/parameters/breakdownAvailable"
+        - $ref: "#/components/parameters/framework"
+        - $ref: "#/components/parameters/valueType"
+        - $ref: "#/components/parameters/source"
         - name: areaType
           in: query
           description: Only indicators with data for this area type.
@@ -398,27 +417,29 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
-  /v0/tags:
+  /v0/topics:
     get:
-      operationId: listTags
-      tags: [tags]
-      summary: List tags
+      operationId: listTopics
+      tags: [groups]
+      summary: List topics and subtopics
       description: |
-        Returns every tag. Topics and subtopics are tags, as are indicator types, populations,
-        inequalities, frameworks and life stages. Find a tag's indicators with
-        `/v0/indicators?tag={slug}`.
+        Returns every topic and subtopic, each topic followed by its subtopics. Use their slugs in
+        `topic`.
+
+        With `q`, only the matches are returned, best first. A matching subtopic names its topic,
+        but the topic is only returned if it matches too.
       parameters:
-        - name: type
+        - name: q
           in: query
-          description: Only tags of these types.
+          description: Search text. Matches topics and subtopics by name and description.
           schema:
-            type: string
-          example: topic,subtopic
+            $ref: "#/components/schemas/SearchText"
+          example: mental health
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
         "200":
-          description: The tags.
+          description: The values.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -432,7 +453,7 @@ paths:
             text/csv:
               schema:
                 type: string
-                description: One row per tag. The columns are `Tag`'s properties.
+                description: One row per topic or subtopic. The columns are `Topic`'s properties.
             application/json:
               schema:
                 type: object
@@ -441,7 +462,275 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: "#/components/schemas/Tag"
+                      $ref: "#/components/schemas/Topic"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /v0/indicator-types:
+    get:
+      operationId: listIndicatorTypes
+      tags: [groups]
+      summary: List indicator types
+      description: |
+        Returns every indicator type. Use their slugs in `indicatorType`.
+      parameters:
+        - $ref: "#/components/parameters/accept"
+        - $ref: "#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The values.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            Access-Control-Allow-Origin:
+              $ref: "#/components/headers/AccessControlAllowOrigin"
+          content:
+            text/csv:
+              schema:
+                type: string
+                description: One row per indicator type. The columns are `GroupValue`'s properties.
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GroupValue"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /v0/life-stages:
+    get:
+      operationId: listLifeStages
+      tags: [groups]
+      summary: List life stages
+      description: |
+        Returns every life stage. Use their slugs in `lifeStage`.
+      parameters:
+        - $ref: "#/components/parameters/accept"
+        - $ref: "#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The values.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            Access-Control-Allow-Origin:
+              $ref: "#/components/headers/AccessControlAllowOrigin"
+          content:
+            text/csv:
+              schema:
+                type: string
+                description: One row per life stage. The columns are `GroupValue`'s properties.
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GroupValue"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /v0/risk-factors:
+    get:
+      operationId: listRiskFactors
+      tags: [groups]
+      summary: List risk factors
+      description: |
+        Returns every risk factor. Use their slugs in `riskFactor`.
+      parameters:
+        - $ref: "#/components/parameters/accept"
+        - $ref: "#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The values.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            Access-Control-Allow-Origin:
+              $ref: "#/components/headers/AccessControlAllowOrigin"
+          content:
+            text/csv:
+              schema:
+                type: string
+                description: One row per risk factor. The columns are `GroupValue`'s properties.
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GroupValue"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /v0/frameworks:
+    get:
+      operationId: listFrameworks
+      tags: [groups]
+      summary: List frameworks
+      description: |
+        Returns every framework. Use their slugs in `framework`.
+      parameters:
+        - $ref: "#/components/parameters/accept"
+        - $ref: "#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The values.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            Access-Control-Allow-Origin:
+              $ref: "#/components/headers/AccessControlAllowOrigin"
+          content:
+            text/csv:
+              schema:
+                type: string
+                description: One row per framework. The columns are `GroupValue`'s properties.
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GroupValue"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /v0/value-types:
+    get:
+      operationId: listValueTypes
+      tags: [groups]
+      summary: List value types
+      description: |
+        Returns every value type. Use their slugs in `valueType`.
+      parameters:
+        - $ref: "#/components/parameters/accept"
+        - $ref: "#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The values.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            Access-Control-Allow-Origin:
+              $ref: "#/components/headers/AccessControlAllowOrigin"
+          content:
+            text/csv:
+              schema:
+                type: string
+                description: One row per value type. The columns are `GroupValue`'s properties.
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GroupValue"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /v0/sources:
+    get:
+      operationId: listSources
+      tags: [groups]
+      summary: List data sources
+      description: |
+        Returns every data source that published indicators name. Use their slugs in `source`.
+
+        With `q`, only the matches are returned, best first.
+      parameters:
+        - name: q
+          in: query
+          description: Search text. Matches data sources by name.
+          schema:
+            $ref: "#/components/schemas/SearchText"
+          example: census
+        - $ref: "#/components/parameters/accept"
+        - $ref: "#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The values.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            Access-Control-Allow-Origin:
+              $ref: "#/components/headers/AccessControlAllowOrigin"
+          content:
+            text/csv:
+              schema:
+                type: string
+                description: One row per data source. The columns are `Source`'s properties.
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Source"
         "304":
           $ref: "#/components/responses/NotModified"
         "400":
@@ -730,6 +1019,92 @@ components:
       description: The `ETag` of a copy you already have. If it is current, the API returns `304`.
       schema:
         type: string
+
+    topic:
+      name: topic
+      in: query
+      description: |
+        Only indicators in any of these topics or subtopics, by slug from `/v0/topics`. A subtopic
+        doesn't narrow its topic, so send a subtopic without its topic for only its indicators.
+      schema:
+        type: string
+        pattern: "^[a-z0-9]+(-[a-z0-9]+)*(--[a-z0-9]+(-[a-z0-9]+)*)?(,[a-z0-9]+(-[a-z0-9]+)*(--[a-z0-9]+(-[a-z0-9]+)*)?)*$"
+      example: diabetes,heart-and-kidney-disease--stroke
+
+    indicatorType:
+      name: indicatorType
+      in: query
+      description: |
+        Only indicators in any of these indicator types, by slug from `/v0/indicator-types`.
+      schema:
+        type: string
+        pattern: "^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$"
+      example: outcome
+
+    lifeStage:
+      name: lifeStage
+      in: query
+      description: |
+        Only indicators in any of these life stages, by slug from `/v0/life-stages`.
+      schema:
+        type: string
+        pattern: "^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$"
+      example: older-people
+
+    riskFactor:
+      name: riskFactor
+      in: query
+      description: |
+        Only indicators related to any of these risk factors, by slug from `/v0/risk-factors`.
+      schema:
+        type: string
+        pattern: "^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$"
+      example: alcohol
+
+    breakdownAvailable:
+      name: breakdownAvailable
+      in: query
+      description: |
+        Only indicators whose data is broken down by any of these dimensions, by slug from
+        `/v0/dimensions`, as listed in each indicator's `breakdownsAvailable`.
+
+        This chooses whole indicators, not rows. `/v0/data?breakdownAvailable=ethnicity` returns
+        every row of the indicators broken down by ethnicity, including rows not broken down. To
+        choose rows, use the dimension parameters, such as `ethnicity`.
+      schema:
+        type: string
+        pattern: "^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$"
+      example: ethnicity,deprivation
+
+    framework:
+      name: framework
+      in: query
+      description: |
+        Only indicators in any of these frameworks, by slug from `/v0/frameworks`.
+      schema:
+        type: string
+        pattern: "^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$"
+      example: public-health-outcomes-framework
+
+    valueType:
+      name: valueType
+      in: query
+      description: |
+        Only indicators in any of these value types, by slug from `/v0/value-types`.
+      schema:
+        type: string
+        pattern: "^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$"
+      example: directly-standardised-rate
+
+    source:
+      name: source
+      in: query
+      description: |
+        Only indicators in any of these data sources, by slug from `/v0/sources`.
+      schema:
+        type: string
+        pattern: "^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$"
+      example: office-for-national-statistics
 
     shortIdList:
       name: shortId
@@ -1157,6 +1532,15 @@ components:
       pattern: "^[A-Za-z0-9._~-]+$"
       maxLength: 100
 
+    SearchText:
+      type: string
+      description: |
+        Text to search for, ignoring case. It can't be empty or only spaces. How results are
+        matched and ranked may change.
+      minLength: 1
+      maxLength: 100
+      pattern: '\S'
+
     PartialDate:
       type: string
       description: An ISO 8601 date as a year, a year and month, or a full date.
@@ -1542,7 +1926,12 @@ components:
             - dataValues
             - numeratorSources
             - denominatorSources
-            - tags
+            - topics
+            - indicatorTypes
+            - lifeStages
+            - riskFactors
+            - breakdownsAvailable
+            - frameworks
             - comparatorMethod
             - areaTypes
             - periods
@@ -1630,10 +2019,38 @@ components:
               type: [string, "null"]
               description: How areas are compared with their benchmark.
               example: Confidence intervals overlapping reference value (95.0)
-            tags:
+            topics:
               type: array
+              description: The indicator's topics and subtopics, by slug from `/v0/topics`.
               items:
-                $ref: "#/components/schemas/Tag"
+                $ref: "#/components/schemas/TopicSlug"
+            indicatorTypes:
+              type: array
+              description: By slug from `/v0/indicator-types`.
+              items:
+                $ref: "#/components/schemas/Slug"
+            lifeStages:
+              type: array
+              description: By slug from `/v0/life-stages`.
+              items:
+                $ref: "#/components/schemas/Slug"
+            riskFactors:
+              type: array
+              description: By slug from `/v0/risk-factors`.
+              items:
+                $ref: "#/components/schemas/Slug"
+            breakdownsAvailable:
+              type: array
+              description: |
+                The dimensions, by slug from `/v0/dimensions`, that the indicator's data is broken
+                down by. `dimensions` lists the values the data holds.
+              items:
+                $ref: "#/components/schemas/Slug"
+            frameworks:
+              type: array
+              description: By slug from `/v0/frameworks`.
+              items:
+                $ref: "#/components/schemas/Slug"
             areaTypes:
               type: array
               description: The area types the indicator has data for.
@@ -1954,33 +2371,57 @@ components:
           type: string
           format: date
 
-    Tag:
+    TopicSlug:
+      type: string
+      description: A topic's slug, or a subtopic's, which is its topic's slug, `--` and its own.
+      pattern: "^[a-z0-9]+(-[a-z0-9]+)*(--[a-z0-9]+(-[a-z0-9]+)*)?$"
+      maxLength: 202
+
+    Topic:
       type: object
-      required: [slug, name, type, parent]
+      required: [slug, name, description, topic]
+      properties:
+        slug:
+          $ref: "#/components/schemas/TopicSlug"
+        name:
+          type: string
+          example: Heart and kidney disease
+        description:
+          type: [string, "null"]
+          description: What the topic or subtopic covers. Empty where it has none yet.
+          example: |-
+            Heart conditions, high blood pressure and cholesterol, stroke and kidney disease
+            (cardiovascular and renal conditions).
+        topic:
+          description: A subtopic's topic. Empty for a topic.
+          oneOf:
+            - $ref: "#/components/schemas/Slug"
+            - type: "null"
+          example: null
+
+    GroupValue:
+      type: object
+      description: An indicator type, life stage, risk factor, framework or value type.
+      required: [slug, name]
       properties:
         slug:
           $ref: "#/components/schemas/Slug"
         name:
           type: string
-          example: Smoking
-        type:
+          example: Outcome
+
+    Source:
+      type: object
+      required: [slug, name, url]
+      properties:
+        slug:
+          $ref: "#/components/schemas/Slug"
+        name:
           type: string
-          enum:
-            [
-              topic,
-              subtopic,
-              indicator-type,
-              population,
-              inequality,
-              framework,
-              life-stage,
-              risk-factor,
-            ]
-        parent:
-          oneOf:
-            - $ref: "#/components/schemas/Slug"
-            - type: "null"
-          description: A subtopic's topic. Empty for every other tag.
+          example: Office for National Statistics
+        url:
+          type: [string, "null"]
+          format: uri
 
     AreaType:
       type: object

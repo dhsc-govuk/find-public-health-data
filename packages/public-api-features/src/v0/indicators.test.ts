@@ -1,7 +1,7 @@
 import type { CatalogueEntry } from '@fphd/db';
 import { describe, expect, it } from 'vitest';
 
-import { toIndicatorDetail } from './indicators.ts';
+import { matchesGroups, toIndicatorDetail } from './indicators.ts';
 
 const entry = {
   detail: {
@@ -115,22 +115,26 @@ describe('toIndicatorDetail', () => {
     ]);
   });
 
-  it('lists topics, subtopics and classifications as tags', () => {
-    expect(toIndicatorDetail(entry).tags).toEqual([
-      {
-        slug: 'heart-and-kidney-disease',
-        name: 'Heart and kidney disease',
-        type: 'topic',
-        parent: null,
-      },
-      {
-        slug: 'heart-and-kidney-disease-stroke',
-        name: 'Stroke',
-        type: 'subtopic',
-        parent: 'heart-and-kidney-disease',
-      },
-      { slug: 'life-stage-adults', name: 'Adults', type: 'life-stage', parent: null },
-    ]);
+  it('lists the indicator in each group, with subtopics under their topics', () => {
+    expect(toIndicatorDetail(entry)).toMatchObject({
+      topics: ['heart-and-kidney-disease', 'heart-and-kidney-disease--stroke'],
+      lifeStages: ['adults'],
+      indicatorTypes: [],
+      breakdownsAvailable: ['sex', 'deprivation', 'tenure-4'],
+    });
+  });
+
+  it('matches any value within a group, and every group given', () => {
+    expect(matchesGroups(entry, { topic: 'diabetes,heart-and-kidney-disease--stroke' })).toBe(true);
+    expect(matchesGroups(entry, { topic: 'heart-and-kidney-disease', lifeStage: 'children' })).toBe(
+      false,
+    );
+    expect(
+      matchesGroups(entry, {
+        breakdownAvailable: 'deprivation',
+        valueType: 'directly-standardised-rate',
+      }),
+    ).toBe(true);
   });
 
   it('lists the dimensions the data uses, with schemes only for those that have them', () => {

@@ -125,6 +125,30 @@ export function listParam(pattern: RegExp, description: string) {
     .optional();
 }
 
+/**
+ * Search text. An empty or blank `q` has no sensible meaning, so it is refused rather than read
+ * as "everything". How it matches is not published, so it can be improved.
+ */
+export function searchParam(minLength = 1) {
+  return z
+    .string()
+    .min(minLength, `must be at least ${minLength} characters`)
+    .max(100, 'must be at most 100 characters')
+    .regex(/\S/, 'must not be blank')
+    .optional();
+}
+
+/** The words of search text, lower-cased, for matching. */
+export function searchWords(q: string): string[] {
+  return q.toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+/** Whether every word appears in the text, ignoring case. */
+export function matchesWords(words: readonly string[], text: string): boolean {
+  const lower = text.toLowerCase();
+  return words.every((word) => lower.includes(word));
+}
+
 /** The items of a comma-separated list parameter, or undefined if it wasn't given. */
 export function listItems(value: string | undefined): string[] | undefined {
   return value === undefined ? undefined : value.split(',');

@@ -1,44 +1,52 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import type { ClassificationDimension } from '@fphd/utils/classification-dimension';
+import { sql } from 'drizzle-orm';
 
 import type { DatabaseReader } from './client.ts';
-import { publishedClassification, publishedSubtopic, publishedTopic } from './schema/index.ts';
 
-/** A topic, subtopic or classification, as the public API lists them together as tags. */
-export type TagRow =
-  | { kind: 'topic'; slug: string; name: string }
-  | { kind: 'subtopic'; slug: string; name: string; topicSlug: string }
-  | { kind: 'classification'; slug: string; name: string; dimension: string };
+/** The values of the groups the public API filters indicators by, each group in name order. */
+export type GroupRows = {
+  /** Each topic followed by its subtopics. A subtopic names its topic; a topic has none. */
+  topics: { slug: string; name: string; description: string | null; topicSlug: string | null }[];
+  classifications: { dimension: ClassificationDimension; slug: string; name: string }[];
+  valueTypes: { name: string }[];
+  /** The data sources that published indicators name. */
+  sources: { name: string; url: string | null }[];
+};
 
-export async function listTags(db: DatabaseReader): Promise<TagRow[]> {
-  const [topics, subtopics, classifications] = await Promise.all([
-    db
-      .select({ slug: publishedTopic.slug, name: publishedTopic.title })
-      .from(publishedTopic)
-      .orderBy(asc(publishedTopic.title)),
-    db
-      .select({
-        slug: publishedSubtopic.slug,
-        name: publishedSubtopic.title,
-        topicSlug: publishedTopic.slug,
-      })
-      .from(publishedSubtopic)
-      .innerJoin(publishedTopic, eq(publishedSubtopic.topicId, publishedTopic.id))
-      .orderBy(asc(publishedTopic.title), asc(publishedSubtopic.title)),
-    db
-      .select({
-        slug: publishedClassification.slug,
-        name: publishedClassification.name,
-        dimension: publishedClassification.dimension,
-      })
-      .from(publishedClassification)
-      .orderBy(asc(publishedClassification.dimension), asc(publishedClassification.name)),
+export async function listGroups(db: DatabaseReader): Promise<GroupRows> {
+  const [topics, classifications, valueTypes, sources] = await Promise.all([
+    db.execute<GroupRows['topics'][number]>(sql`
+      SELECT slug, name, description, "topicSlug" FROM (
+        SELECT t.slug, t.title AS name, t.description, NULL AS "topicSlug",
+          t.title AS topic_title, 0 AS level
+        FROM published.topic t
+        UNION ALL
+        SELECT s.slug, s.title, NULL, t.slug, t.title, 1
+        FROM published.subtopic s
+        JOIN published.topic t ON t.id = s.topic_id
+      ) groups
+      ORDER BY topic_title, "topicSlug" NULLS FIRST, level, name
+    `),
+    db.execute<GroupRows['classifications'][number]>(sql`
+      SELECT dimension, slug, name FROM published.classification ORDER BY dimension, name
+    `),
+    db.execute<GroupRows['valueTypes'][number]>(sql`
+      SELECT name FROM published.value_type ORDER BY name
+    `),
+    db.execute<GroupRows['sources'][number]>(sql`
+      SELECT DISTINCT ds.name, ds.url
+      FROM published.data_source ds
+      JOIN published.indicator i ON i.data_source_id = ds.id
+      ORDER BY ds.name
+    `),
   ]);
 
-  return [
-    ...topics.map((row) => ({ kind: 'topic' as const, ...row })),
-    ...subtopics.map((row) => ({ kind: 'subtopic' as const, ...row })),
-    ...classifications.map((row) => ({ kind: 'classification' as const, ...row })),
-  ];
+  return {
+    topics: [...topics],
+    classifications: [...classifications],
+    valueTypes: [...valueTypes],
+    sources: [...sources],
+  };
 }
 
 /**
