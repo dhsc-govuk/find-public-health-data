@@ -1328,7 +1328,7 @@ components:
         broken down by deprivation.
       schema:
         type: string
-        pattern: '^(\d{1,2})?(,(\d{1,2})?)*$'
+        pattern: "^(10|[1-9])?(,(10|[1-9])?)*$"
       example: 1,10
 
     deprivationGroups:
@@ -1604,6 +1604,12 @@ components:
       description: |
         An ISO 8601 duration in one unit: years, months, weeks or days. Age ranges follow HL7's
         Time Period Ranges: the lower bound is inclusive and the upper bound exclusive.
+
+        Durations in different units are ordered as XML Schema orders them. A year is 12 months
+        and a week is 7 days. A month or year against weeks or days counts only if it holds
+        whatever the month's or year's length, so `P1M` is shorter than `P5W` but neither shorter
+        nor longer than `P30D`. An age band lies within an `ageFrom` and `ageUnder` range only if it
+        does for every length.
       pattern: '^P\d+[YMWD]$'
       examples: [P0Y, P5Y, P28D, P6W]
 
