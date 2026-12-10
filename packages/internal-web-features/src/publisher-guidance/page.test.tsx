@@ -74,7 +74,7 @@ describe('PublisherGuidancePage', () => {
       'Publishing',
       'Update frequency',
       'Publishing date',
-      'Notes for reviewers (only for internal use and for new indicators)',
+      'Notes for IMRG review (not visible to consumers)',
       'Review process for new indicators',
       'Updating indicators',
     ]);

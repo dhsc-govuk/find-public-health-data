@@ -116,7 +116,7 @@ test('shows the data quality improvements to reviewers only once they are given'
   await continueForm(page);
   await expect(page).toHaveURL(taskListPath);
   await page.goto(overviewPath);
-  await page.getByRole('tab', { name: 'Notes for reviewers' }).click();
+  await page.getByRole('tab', { name: 'Notes for IMRG review' }).click();
 
   await expect(answerTo(page, QUALITY_ASSURANCE)).toHaveText('Checked against ONS figures.');
   await expect(answerTo(page, question)).toHaveCount(0);
@@ -126,7 +126,7 @@ test('shows the data quality improvements to reviewers only once they are given'
   await continueForm(page);
   await expect(page).toHaveURL(taskListPath);
   await page.goto(overviewPath);
-  await page.getByRole('tab', { name: 'Notes for reviewers' }).click();
+  await page.getByRole('tab', { name: 'Notes for IMRG review' }).click();
 
   await expect(answerTo(page, question)).toHaveText('Chasing late returns.');
 });

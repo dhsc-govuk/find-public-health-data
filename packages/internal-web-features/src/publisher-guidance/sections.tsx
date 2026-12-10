@@ -122,7 +122,7 @@ const SECTIONS_AFTER_DATA_TABLE: readonly GuidanceSection[] = [
   },
   {
     anchor: 'notes-for-reviewers',
-    title: 'Notes for reviewers (only for internal use and for new indicators)',
+    title: 'Notes for IMRG review (not visible to consumers)',
     content: <ReviewerNotesFields />,
   },
   {

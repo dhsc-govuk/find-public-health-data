@@ -105,18 +105,18 @@ export function IndicatorOverviewPage({
         />
       ),
     },
+    ...(history === null
+      ? []
+      : [{ id: 'history', label: 'History', content: <History items={history} /> }]),
     ...(notesForReviewers === null
       ? []
       : [
           {
             id: 'notes-for-reviewers',
-            label: 'Notes for reviewers',
+            label: 'Notes for IMRG review',
             content: <NotesForReviewers notes={notesForReviewers} indicator={indicator} />,
           },
         ]),
-    ...(history === null
-      ? []
-      : [{ id: 'history', label: 'History', content: <History items={history} /> }]),
   ];
 
   const noteError = reviewerNotes?.form.fieldErrors.reviewerNote;

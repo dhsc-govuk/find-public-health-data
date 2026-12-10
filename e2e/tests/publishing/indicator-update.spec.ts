@@ -730,7 +730,7 @@ test.describe('the publisher responding to the core team', () => {
     await expectNoAccessibilityViolations(page, testInfo);
   });
 
-  test('the update task list shows the flagged "Update summary" as "Revisions needed" with the request, and "Response to revisions or clarifications" in the Notes for reviewers group', async ({
+  test('the update task list shows the flagged "Update summary" as "Revisions needed" with the request, and "Response to revisions or clarifications" in the Notes for IMRG review group', async ({
     page,
   }) => {
     await page.goto(taskListPath(sentBack.id));
@@ -742,7 +742,7 @@ test.describe('the publisher responding to the core team', () => {
     await expect(summary.getByText('Revisions needed')).toHaveClass(/govuk-tag--orange/);
     await expect(taskStatus(page, 'Polarity')).toHaveText('Changed');
     const notes = page
-      .getByRole('heading', { level: 2, name: 'Notes for reviewers (not visible to consumers)' })
+      .getByRole('heading', { level: 2, name: 'Notes for IMRG review (not visible to consumers)' })
       .locator('xpath=..');
     await expect(notes.getByRole('link', { name: REPLY })).toBeVisible();
     await expect(taskRow(page, REPLY).getByText('Incomplete')).toBeVisible();

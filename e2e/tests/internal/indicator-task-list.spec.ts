@@ -29,7 +29,7 @@ const TASK_GROUPS = {
     'Tagging',
   ],
   Publishing: ['Update frequency', 'Publishing date'],
-  'Notes for reviewers (not visible to consumers)': [
+  'Notes for IMRG review (not visible to consumers)': [
     'Variance and quality',
     'Justifications',
     'Other comments',

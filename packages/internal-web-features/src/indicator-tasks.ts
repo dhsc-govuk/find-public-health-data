@@ -75,7 +75,7 @@ const TASK_GROUPS: readonly TaskGroup[] = [
   },
   {
     id: 'reviewer-notes',
-    title: 'Notes for reviewers (not visible to consumers)',
+    title: 'Notes for IMRG review (not visible to consumers)',
     tasks: [task('variance-and-quality'), task('justifications'), task('other-comments')],
   },
 ];

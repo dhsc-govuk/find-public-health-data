@@ -65,7 +65,7 @@ export function NotesForReviewers({ notes, indicator }: NotesForReviewersProps) 
 
   return (
     <>
-      <h2 className="govuk-heading-m">Notes for reviewers</h2>
+      <h2 className="govuk-heading-m">Notes for IMRG review</h2>
       <NotesSection
         title="Variance and quality"
         rows={[
