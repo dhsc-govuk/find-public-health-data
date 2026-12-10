@@ -1142,7 +1142,7 @@ components:
       type: string
       description: Lower-case letters, digits and hyphens.
       pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
-      maxLength: 100
+      maxLength: 200
 
     AreaCode:
       type: string
@@ -1453,9 +1453,11 @@ components:
         - slug
         - name
         - valueType
-        - unit
         - polarity
         - updateFrequency
+        - updateFrequencyYears
+        - updateFrequencyText
+        - updateFrequencyReason
         - dataUpdatedAt
       properties:
         shortId:
@@ -1467,11 +1469,10 @@ components:
           type: string
           example: Life expectancy at birth
         valueType:
-          type: string
-          example: Life expectancy
-        unit:
-          type: [string, "null"]
-          example: years
+          description: The value type's slug, from `/v0/value-types`.
+          allOf:
+            - $ref: "#/components/schemas/Slug"
+          example: life-expectancy
         polarity:
           type: string
           enum: [higher-is-better, lower-is-better, no-polarity, no-comparison-possible]
@@ -1479,9 +1480,36 @@ components:
             Which way the values are better, which decides how `comparedToBenchmark` reads. The
             values are the service's own.
         updateFrequency:
-          type: string
-          enum: [monthly, quarterly, annually, every-2-years, no-fixed-frequency, no-longer-updated]
-          description: How often the data is updated. The values are the service's own.
+          type: [string, "null"]
+          enum:
+            [
+              monthly,
+              quarterly,
+              annually,
+              every-n-years,
+              other,
+              no-fixed-frequency,
+              no-longer-updated,
+              null,
+            ]
+          description: |
+            How often the data is updated. The values are the service's own. Empty where the
+            publisher hasn't said.
+        updateFrequencyYears:
+          type: [integer, "null"]
+          minimum: 2
+          maximum: 99
+          description: The number of years between updates, with `every-n-years` only.
+          example: 3
+        updateFrequencyText:
+          type: [string, "null"]
+          description: How often the data is updated, in the publisher's words, with `other` only.
+          example: Annually, in the spring
+        updateFrequencyReason:
+          type: [string, "null"]
+          description: |
+            Why there is no fixed frequency, or why the indicator will no longer be updated, with
+            `no-fixed-frequency` and `no-longer-updated` only.
         dataUpdatedAt:
           type: [string, "null"]
           format: date-time
@@ -1497,6 +1525,11 @@ components:
             - definition
             - firstPublishedAt
             - lastPublishedAt
+            - counts
+            - values
+            - timePeriods
+            - policyGoals
+            - dataValues
             - numeratorSources
             - denominatorSources
             - tags
@@ -1531,17 +1564,46 @@ components:
             notes:
               type: [string, "null"]
               description: Other notes about the indicator.
-            disclosureControl:
+            counts:
+              description: |
+                What the indicator's counts are, where it has counts of its own. Empty where it has
+                none, or the publisher hasn't said.
+              oneOf:
+                - $ref: "#/components/schemas/Counts"
+                - type: "null"
+            values:
+              $ref: "#/components/schemas/Values"
+            timePeriods:
+              $ref: "#/components/schemas/TimePeriods"
+            policyGoals:
+              type: array
+              description: The policy goals the indicator's values are measured against, if any.
+              items:
+                $ref: "#/components/schemas/PolicyGoal"
+            numeratorDisclosureControl:
               type: [string, "null"]
+              description: The disclosure control applied to the numerator, where some was.
+            denominatorDisclosureControl:
+              type: [string, "null"]
+              description: The disclosure control applied to the denominator, where some was.
             dataSource:
               type: [object, "null"]
-              required: [name, url]
+              required: [slug, name, url]
               properties:
+                slug:
+                  $ref: "#/components/schemas/Slug"
                 name:
                   type: string
                 url:
                   type: [string, "null"]
                   format: uri
+            dataValues:
+              type: array
+              description: |
+                The figures an indicator without a numerator and denominator is calculated from, in
+                order. Empty for an indicator with a numerator and denominator.
+              items:
+                $ref: "#/components/schemas/DataValue"
             numeratorSources:
               type: array
               description: Who provides the numerator, and the source it comes from.
@@ -1624,6 +1686,241 @@ components:
                   text:
                     type: string
                     example: Value suppressed because of small numbers.
+
+    Counts:
+      type: object
+      required: [measure, measureDetail, isEstimate]
+      properties:
+        measure:
+          $ref: "#/components/schemas/Measure"
+        measureDetail:
+          type: [string, "null"]
+          description: What the count measures, in the publisher's words, with `other` only.
+        isEstimate:
+          type: [boolean, "null"]
+          description: Whether the counts are estimates.
+
+    Values:
+      type: object
+      description: |
+        What the indicator's values measure. Each property is empty where the value type doesn't
+        ask it, or the publisher hasn't said. public-web builds phrases such as "per 100,000
+        people" from these.
+      required:
+        [
+          measure,
+          measureDetail,
+          sameAsCount,
+          ratePer,
+          rateObject,
+          rateObjectDetail,
+          gapObject,
+          gapObjectDetail,
+          ratioFormat,
+        ]
+      properties:
+        measure:
+          description: What a proportion, mean, median, gap or index measures.
+          oneOf:
+            - $ref: "#/components/schemas/Measure"
+            - type: "null"
+        measureDetail:
+          type: [string, "null"]
+          description: What the values measure, in the publisher's words, with `other` only.
+        sameAsCount:
+          type: [boolean, "null"]
+          description: Whether a proportion is of the same thing as the counts.
+        ratePer:
+          type: [integer, "null"]
+          enum: [1, 10, 100, 1000, 10000, 100000, 1000000, 1000000000, null]
+          description: The number a rate is per.
+          example: 100000
+        rateObject:
+          type: [string, "null"]
+          enum:
+            [
+              bed-days,
+              capita,
+              days,
+              expected-deaths,
+              expected-incidences,
+              people,
+              person-years,
+              smokers-aged-16-plus,
+              smokers-aged-18-plus,
+              re-offender,
+              star-pu,
+              vehicle-miles,
+              other,
+              null,
+            ]
+          description: What a rate is per.
+          example: people
+        rateObjectDetail:
+          type: [string, "null"]
+          description: What a rate is per, in the publisher's words, with `other` only.
+        gapObject:
+          type: [string, "null"]
+          enum: [employment-rates, life-expectancies, other, null]
+          description: What a gap is between.
+        gapObjectDetail:
+          type: [string, "null"]
+          description: What a gap is between, in the publisher's words, with `other` only.
+        ratioFormat:
+          type: [string, "null"]
+          enum: [number, percentage, null]
+          description: Whether a ratio is a number or a percentage.
+
+    Measure:
+      type: string
+      description: What is measured. The values are the service's own.
+      enum:
+        [
+          pounds,
+          admissions,
+          adults,
+          births,
+          cases,
+          casualties,
+          children,
+          days,
+          deaths,
+          diagnoses,
+          households,
+          incidences,
+          minutes,
+          organisations,
+          people,
+          percentage-points,
+          person-years,
+          tests,
+          vaccinations,
+          years,
+          other,
+        ]
+
+    TimePeriods:
+      type: object
+      description: |
+        The kinds of time period the indicator's data has, as the publisher describes them. Each
+        property is empty where the publisher hasn't said, or the kinds don't ask it.
+      required: [kinds, multipleYears, singleYears, dateRange, rollingFrequency, cumulative]
+      properties:
+        kinds:
+          type: array
+          items:
+            type: string
+            enum: [multiple-years, single-years, quarters, months, date-range]
+        multipleYears:
+          description: Periods of more than one year.
+          oneOf:
+            - type: object
+              required: [years, yearType, yearEnd]
+              properties:
+                years:
+                  type: integer
+                  minimum: 2
+                  maximum: 99
+                yearType:
+                  $ref: "#/components/schemas/YearType"
+                yearEnd:
+                  $ref: "#/components/schemas/YearEnd"
+            - type: "null"
+        singleYears:
+          oneOf:
+            - type: object
+              required: [yearType, yearEnd]
+              properties:
+                yearType:
+                  $ref: "#/components/schemas/YearType"
+                yearEnd:
+                  $ref: "#/components/schemas/YearEnd"
+            - type: "null"
+        dateRange:
+          description: The dates each period of a specific date range runs between.
+          oneOf:
+            - type: object
+              required: [start, end]
+              properties:
+                start:
+                  $ref: "#/components/schemas/MonthDay"
+                end:
+                  $ref: "#/components/schemas/MonthDay"
+            - type: "null"
+        rollingFrequency:
+          type: [string, "null"]
+          enum: [years, quarters, months, null]
+          description: How often rolling periods move on. Empty where periods don't roll.
+        cumulative:
+          type: [boolean, "null"]
+          description: Whether the values are cumulative across time periods.
+
+    YearType:
+      type: string
+      enum: [calendar, financial, academic, specified-end-date]
+      description: The year the periods belong to. The values are the service's own.
+
+    YearEnd:
+      description: The last day of a `specified-end-date` year. Empty for other year types.
+      oneOf:
+        - $ref: "#/components/schemas/MonthDay"
+        - type: "null"
+
+    MonthDay:
+      type: string
+      description: A day of the year, as `--MM-DD`.
+      pattern: ^--((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))$
+      example: "--03-31"
+
+    PolicyGoal:
+      type: object
+      description: |
+        A policy goal splits the values into bands. `lower` bounds the band below it, and `upper`,
+        where there is one, the band above it. Each comparison says whether the bound itself is in
+        its band. `polarity` says which band is good. Values in neither band are neither good nor
+        bad. A goal with only `lower` puts every other value in the other band.
+      required: [lower, upper, polarity, policyDetail]
+      properties:
+        lower:
+          type: object
+          required: [value, comparison]
+          properties:
+            value:
+              type: number
+            comparison:
+              type: string
+              enum: [less-than, less-than-or-equal]
+        upper:
+          oneOf:
+            - type: object
+              required: [value, comparison]
+              properties:
+                value:
+                  type: number
+                comparison:
+                  type: string
+                  enum: [more-than, more-than-or-equal]
+            - type: "null"
+        polarity:
+          type: string
+          enum: [higher-is-better, lower-is-better]
+        policyDetail:
+          type: [string, "null"]
+          description: The policy the goal comes from.
+
+    DataValue:
+      type: object
+      required: [definition, disclosureControl, sources]
+      properties:
+        definition:
+          type: [string, "null"]
+        disclosureControl:
+          type: [string, "null"]
+          description: The disclosure control applied to this figure, where some was.
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProviderSource"
 
     ProviderSource:
       type: object

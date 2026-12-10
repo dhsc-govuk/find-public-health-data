@@ -1,3 +1,13 @@
+import type {
+  GapObject,
+  Measure,
+  RateObject,
+  RatePer,
+  RatioFormat,
+} from '@fphd/utils/counts-and-values';
+import type { RollingFrequency, TimePeriod, YearType } from '@fphd/utils/period-type';
+import type { GoalPolarity } from '@fphd/utils/polarity';
+import type { GoalLowerComparison, GoalUpperComparison } from '@fphd/utils/policy-goal';
 import type { StandardDimension } from '@fphd/utils/standard-dimension';
 import { sql } from 'drizzle-orm';
 
@@ -9,9 +19,55 @@ import {
 } from './indicator-repository.ts';
 import { publishedViews } from './schema/index.ts';
 
+/**
+ * The publisher's answers about counts, values and time periods, as the published view holds them.
+ * The interim detail turns these into words, which the public API leaves to its clients.
+ */
+export type IndicatorAnswers = {
+  hasCount: boolean | null;
+  countMeasure: Measure | null;
+  countMeasureDetail: string | null;
+  countIsEstimate: boolean | null;
+  ratePer: RatePer | null;
+  rateObject: RateObject | null;
+  rateObjectDetail: string | null;
+  valueSameAsCount: boolean | null;
+  valueMeasure: Measure | null;
+  valueMeasureDetail: string | null;
+  gapObject: GapObject | null;
+  gapObjectDetail: string | null;
+  ratioFormat: RatioFormat | null;
+  timePeriods: TimePeriod[] | null;
+  multipleYearsCount: number | null;
+  multipleYearsYearType: YearType | null;
+  multipleYearsEndDay: number | null;
+  multipleYearsEndMonth: number | null;
+  yearType: YearType | null;
+  yearEndDay: number | null;
+  yearEndMonth: number | null;
+  dateRangeStartDay: number | null;
+  dateRangeStartMonth: number | null;
+  dateRangeEndDay: number | null;
+  dateRangeEndMonth: number | null;
+  rollingFrequency: RollingFrequency | null;
+  valuesCumulative: boolean | null;
+};
+
+/** One of an indicator's policy goals, in the order the publisher gave them. */
+export type CatalogueGoal = {
+  lowerComparison: GoalLowerComparison;
+  lowerValue: number;
+  upperComparison: GoalUpperComparison | null;
+  upperValue: number | null;
+  polarity: GoalPolarity;
+  policyDetail: string | null;
+};
+
 /** An indicator's metadata with what the public API adds: its data's levels, periods and so on. */
 export interface CatalogueEntry {
   detail: IndicatorDetail;
+  answers: IndicatorAnswers;
+  goals: CatalogueGoal[];
   levels: { slug: string; name: string; areaCount: number }[];
   periods: {
     count: number;
@@ -54,8 +110,54 @@ export async function listCatalogue(
   if (ids.length === 0) return [];
   const idArray = uuidArray(ids);
 
-  const [details, levels, periods, dimensions, notes] = await Promise.all([
+  const [details, answers, goals, levels, periods, dimensions, notes] = await Promise.all([
     getIndicatorDetailsByIds(db, publishedViews, ids),
+    db.execute<IndicatorAnswers & { indicatorId: string }>(sql`
+      SELECT
+        id AS "indicatorId",
+        has_count AS "hasCount",
+        count_measure AS "countMeasure",
+        count_measure_detail AS "countMeasureDetail",
+        count_is_estimate AS "countIsEstimate",
+        rate_per AS "ratePer",
+        rate_object AS "rateObject",
+        rate_object_detail AS "rateObjectDetail",
+        value_same_as_count AS "valueSameAsCount",
+        value_measure AS "valueMeasure",
+        value_measure_detail AS "valueMeasureDetail",
+        gap_object AS "gapObject",
+        gap_object_detail AS "gapObjectDetail",
+        ratio_format AS "ratioFormat",
+        time_periods AS "timePeriods",
+        multiple_years_count AS "multipleYearsCount",
+        multiple_years_year_type AS "multipleYearsYearType",
+        multiple_years_end_day AS "multipleYearsEndDay",
+        multiple_years_end_month AS "multipleYearsEndMonth",
+        year_type AS "yearType",
+        year_end_day AS "yearEndDay",
+        year_end_month AS "yearEndMonth",
+        date_range_start_day AS "dateRangeStartDay",
+        date_range_start_month AS "dateRangeStartMonth",
+        date_range_end_day AS "dateRangeEndDay",
+        date_range_end_month AS "dateRangeEndMonth",
+        rolling_frequency AS "rollingFrequency",
+        values_cumulative AS "valuesCumulative"
+      FROM published.indicator
+      WHERE id = ANY(${idArray}::uuid[])
+    `),
+    db.execute<CatalogueGoal & { indicatorId: string }>(sql`
+      SELECT
+        indicator_id AS "indicatorId",
+        lower_comparison AS "lowerComparison",
+        lower_value AS "lowerValue",
+        upper_comparison AS "upperComparison",
+        upper_value AS "upperValue",
+        polarity,
+        policy_detail AS "policyDetail"
+      FROM published.indicator_goal
+      WHERE indicator_id = ANY(${idArray}::uuid[])
+      ORDER BY indicator_id, position
+    `),
     db.execute<{ indicatorId: string; slug: string; name: string; areaCount: number }>(sql`
       SELECT d.indicator_id AS "indicatorId", l.slug, l.name, sum(d.area_count)::int AS "areaCount"
       FROM published.available_data d
@@ -113,6 +215,8 @@ export async function listCatalogue(
 
   const byIndicator = <T extends { indicatorId: string }>(rows: Iterable<T>) =>
     Map.groupBy([...rows], (row) => row.indicatorId);
+  const answersOf = byIndicator(answers);
+  const goalsOf = byIndicator(goals);
   const levelsOf = byIndicator(levels);
   const periodsOf = byIndicator(periods);
   const dimensionsOf = byIndicator(dimensions);
@@ -121,11 +225,15 @@ export async function listCatalogue(
   return ids.flatMap((id): CatalogueEntry[] => {
     const found = details.get(id);
     const detail = found && completeIndicatorDetail(found);
-    if (detail === undefined) return [];
+    const answer = answersOf.get(id)?.[0];
+    if (detail === undefined || answer === undefined) return [];
+    const { indicatorId: _, ...ownAnswers } = answer;
     const period = periodsOf.get(id)?.[0];
     return [
       {
         detail,
+        answers: ownAnswers,
+        goals: (goalsOf.get(id) ?? []).map(({ indicatorId: _, ...goal }) => goal),
         levels: (levelsOf.get(id) ?? []).map(({ slug, name, areaCount }) => ({
           slug,
           name,
