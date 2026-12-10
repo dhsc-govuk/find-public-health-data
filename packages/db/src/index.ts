@@ -5,7 +5,7 @@ export {
   type AreaRow,
   ENGLAND_CODE,
 } from './area-level-repository.ts';
-export { type AreaSummary, listAreasByType } from './area-repository.ts';
+export { type AreaSummary, listAreasByType, NEIGHBOUR_MODEL } from './area-repository.ts';
 export type { CatalogueEntry, CatalogueSelection } from './catalogue-repository.ts';
 export {
   closeDb,

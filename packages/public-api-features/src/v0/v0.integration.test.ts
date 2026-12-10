@@ -150,6 +150,13 @@ describe('areas', () => {
     expect(codes).not.toContain('E10000006');
   });
 
+  it("lists a county's statistical neighbours", async () => {
+    const response = await getJson('/v0/areas/E06000047');
+
+    expect(response.body.statisticalNeighbours.model).toBe('NHS England peer groups (2024)');
+    expect(response.body.statisticalNeighbours.areas.length).toBeGreaterThan(0);
+  });
+
   it('returns an area with its region and England above it', async () => {
     const response = await getJson('/v0/areas/E06000047');
 

@@ -204,7 +204,6 @@ describe('GET /v0/data', () => {
     ['latest=1&from=2020', 'from'],
     ['parent=E12000001', 'parent'],
     ['include=parents', 'include'],
-    ['area=E06000047&include=statistical-neighbours', 'include'],
     ['areaType=counties', 'areaType'],
     ['benchmark=ccgs', 'benchmark'],
     ['sex=M', 'sex'],
