@@ -12,6 +12,7 @@ import { ageRanges } from './age-ranges.ts';
 import { exportDimensions } from './dimensions.ts';
 import { exportGeography } from './geography.ts';
 import { exportNoteTypes } from './lookups.ts';
+import { publicDimensions } from './public-dimensions.ts';
 import { connectToPholio, queryPholio } from './source.ts';
 
 const lookupTables = {
@@ -19,6 +20,12 @@ const lookupTables = {
   dimensionTypes: 'dimension_type',
   dimensionValues: 'dimension_value',
   noteTypes: 'note_type',
+} as const;
+// The public API's names for dimensions, derived from the lookups above.
+const publicNameFiles = {
+  dimensionTypesPublic: 'dimension-types-public.json',
+  dimensionValuesPublic: 'dimension-values-public.json',
+  deprivationSchemes: 'deprivation-schemes.json',
 } as const;
 const integerColumns = new Set(['display_order', 'sort_order']);
 const booleanColumns = new Set(['is_required', 'is_aggregate']);
@@ -103,13 +110,19 @@ export async function exportCoreReferenceData(options: CoreReferenceOptions): Pr
       if (rows.length !== file.rows) throw new Error(`Missing lookup rows for ${table}`);
       lookupRows[key] = rows;
     }
+    const dimensionTypes = referenceDataSchema.shape.dimensionTypes.parse(
+      lookupRows.dimensionTypes,
+    );
+    const dimensionValues = referenceDataSchema.shape.dimensionValues.parse(
+      lookupRows.dimensionValues,
+    );
+    const names = publicDimensions(dimensionTypes, dimensionValues);
     const lookups = parseReferenceData({
       ...lookupRows,
-      dimensionValueAgeRanges: ageRanges(
-        referenceDataSchema.shape.dimensionTypes.parse(lookupRows.dimensionTypes),
-        referenceDataSchema.shape.dimensionValues.parse(lookupRows.dimensionValues),
-        ageYears,
-      ),
+      dimensionValueAgeRanges: ageRanges(dimensionTypes, dimensionValues, ageYears),
+      dimensionTypesPublic: names.types,
+      dimensionValuesPublic: names.values,
+      deprivationSchemes: names.deprivationSchemes,
     });
     for (const key of Object.keys(lookupTables) as (keyof typeof lookupTables)[]) {
       const file = `${lookupTables[key].replace('_', '-')}s.json`;
@@ -119,6 +132,12 @@ export async function exportCoreReferenceData(options: CoreReferenceOptions): Pr
       join(staged, 'dimension-value-age-ranges.json'),
       `${JSON.stringify(lookups.dimensionValueAgeRanges, null, 2)}\n`,
     );
+    for (const [key, file] of Object.entries(publicNameFiles) as [
+      keyof typeof publicNameFiles,
+      string,
+    ][]) {
+      await writeFile(join(staged, file), `${JSON.stringify(lookups[key], null, 2)}\n`);
+    }
 
     const geographyDir = join(staged, 'geography');
     await mkdir(geographyDir);
