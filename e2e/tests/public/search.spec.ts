@@ -82,6 +82,26 @@ test('says a search was blocked when the gateway refuses it', async ({ page }, t
   await expectNoAccessibilityViolations(page, testInfo);
 });
 
+// An error page that replaced the whole document would insert the stylesheet links afresh, and
+// the page would stay unstyled until they loaded again. Refusing every stylesheet request after
+// the first load leaves such a page unstyled for good, so this fails unless the error page keeps
+// the stylesheets the search page loaded.
+test('keeps the page styled when the gateway refuses a search', async ({ page }) => {
+  await ready(page);
+  await page.route('**/*.css', (route) => route.abort());
+  await page.route('**/search.data?*', (route) =>
+    route.fulfill({ status: 403, contentType: 'text/html', body: '403 Forbidden' }),
+  );
+
+  await page.getByRole('searchbox', { name: 'Search by keywords' }).fill('a<b');
+  await page.getByRole('searchbox', { name: 'Search by keywords' }).press('Enter');
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sorry, this request was blocked' }),
+  ).toBeVisible();
+  await expect(page.locator('.govuk-header')).toHaveCSS('background-color', 'rgb(29, 112, 184)');
+});
+
 test('keeps direct indicator matches ahead of taxonomy-only matches', async ({
   page,
 }, testInfo) => {
