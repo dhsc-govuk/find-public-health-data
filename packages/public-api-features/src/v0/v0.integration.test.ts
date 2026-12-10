@@ -27,26 +27,34 @@ async function getJson(path: string) {
   return request(app).get(path).set('Accept', 'application/json');
 }
 
-describe('GET /v0/tags', () => {
-  it('matches the spec', async () => {
-    const response = await getJson('/v0/tags');
+describe('indicator groups', () => {
+  it.each([
+    '/v0/topics',
+    '/v0/indicator-types',
+    '/v0/life-stages',
+    '/v0/risk-factors',
+    '/v0/frameworks',
+    '/v0/value-types',
+    '/v0/sources',
+  ])('lists %s, matching the spec', async (path) => {
+    const response = await getJson(path);
 
     expect(response.status).toBe(200);
-    expectToMatchSpec('/v0/tags', 200, response.body);
-    expect(response.body.data.length).toBeGreaterThan(0);
+    expectToMatchSpec(path, 200, response.body);
   });
 
-  it('gives every tag a slug no other tag has, since the catalogue takes them in one list', async () => {
-    const response = await getJson('/v0/tags');
-    const slugs: string[] = response.body.data.map((tag: { slug: string }) => tag.slug);
+  it('gives every topic and subtopic a slug of its own', async () => {
+    const response = await getJson('/v0/topics');
+    const slugs: string[] = response.body.data.map((topic: { slug: string }) => topic.slug);
 
+    expect(slugs.length).toBeGreaterThan(0);
     expect(slugs.length).toBe(new Set(slugs).size);
   });
 
   it('keeps its ETag until the data changes', async () => {
-    const first = await request(app).get('/v0/tags');
+    const first = await request(app).get('/v0/topics');
     const second = await request(app)
-      .get('/v0/tags')
+      .get('/v0/topics')
       .set('If-None-Match', String(first.headers.etag));
 
     expect(second.status).toBe(304);
@@ -211,16 +219,29 @@ describe('indicators', () => {
     expect(response.text.split('\r\n')[1]).toMatch(/^108,/);
   });
 
-  it('keeps only indicators with every tag asked for', async () => {
+  it('keeps only indicators in any value of each group, and in every group asked for', async () => {
     const all = await getJson('/v0/indicators?shortId=108');
-    const [tag] = all.body.data[0].tags as { slug: string }[];
-    if (!tag) throw new Error('Indicator 108 has no tags in the seed');
+    const [topic] = all.body.data[0].topics as string[];
+    if (!topic) throw new Error('Indicator 108 has no topic in the seed');
 
-    const tagged = await getJson(`/v0/indicators?tag=${tag.slug}`);
-    const both = await getJson(`/v0/indicators?tag=${tag.slug},no-such-tag`);
+    const inTopic = await getJson(`/v0/indicators?topic=${topic},no-such-topic`);
+    const inBoth = await getJson(`/v0/indicators?topic=${topic}&source=no-such-source`);
 
-    expect(tagged.body.data.map((entry: { shortId: number }) => entry.shortId)).toContain(108);
-    expect(both.body.data).toEqual([]);
+    expect(inTopic.body.data.map((entry: { shortId: number }) => entry.shortId)).toContain(108);
+    expect(inBoth.body.data).toEqual([]);
+  });
+
+  it('chooses the data of the indicators in a group', async () => {
+    const all = await getJson('/v0/indicators?shortId=108');
+    const [topic] = all.body.data[0].topics as string[];
+
+    const response = await getJson(`/v0/data?topic=${topic}&latest=1&areaType=england`);
+    const shortIds = new Set(
+      response.body.data.map((row: { indicator: { shortId: number } }) => row.indicator.shortId),
+    );
+
+    expect(shortIds).toContain(108);
+    expect(response.headers.link).toContain(`</v0/indicators?topic=${topic}>`);
   });
 
   it('returns one indicator by short id or slug', async () => {

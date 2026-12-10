@@ -11,10 +11,15 @@ const dataVersion = async () => '2026-11-01T00:00:00.000Z';
 
 const stubs: Partial<ReferenceRepository> = {
   dataVersion,
-  listTags: async () => [{ kind: 'topic', slug: 'smoking', name: 'Smoking' }],
+  listGroups: async () => ({
+    topics: [{ slug: 'smoking', name: 'Smoking', description: null, topicSlug: null }],
+    classifications: [],
+    valueTypes: [],
+    sources: [],
+  }),
 };
 
-// Behaviour every v0 route shares, tested once through /v0/tags.
+// Behaviour every v0 route shares, tested once through /v0/topics.
 function createTestApp(reference: Partial<ReferenceRepository> = stubs): Express {
   const app = express();
 
@@ -25,16 +30,16 @@ function createTestApp(reference: Partial<ReferenceRepository> = stubs): Express
 
 describe('v0 formats', () => {
   it('returns CSV when the request names no format', async () => {
-    const response = await request(createTestApp()).get('/v0/tags');
+    const response = await request(createTestApp()).get('/v0/topics');
 
     expect(response.status).toBe(200);
     expect(response.headers['content-type']).toBe('text/csv; charset=utf-8');
-    expect(response.text).toBe('slug,name,type,parent\r\nsmoking,Smoking,topic,\r\n');
+    expect(response.text).toBe('slug,name,description,topic\r\nsmoking,Smoking,,\r\n');
   });
 
   it('returns CSV to a browser, which accepts anything after HTML', async () => {
     const response = await request(createTestApp())
-      .get('/v0/tags')
+      .get('/v0/topics')
       .set('Accept', 'text/html,application/xhtml+xml,*/*;q=0.8');
 
     expect(response.headers['content-type']).toBe('text/csv; charset=utf-8');
@@ -42,61 +47,61 @@ describe('v0 formats', () => {
 
   it('returns JSON when Accept asks for it', async () => {
     const response = await request(createTestApp())
-      .get('/v0/tags')
+      .get('/v0/topics')
       .set('Accept', 'application/json');
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
-      data: [{ slug: 'smoking', name: 'Smoking', type: 'topic', parent: null }],
+      data: [{ slug: 'smoking', name: 'Smoking', description: null, topic: null }],
     });
   });
 
   it('refuses a format the route cannot return', async () => {
-    const response = await request(createTestApp()).get('/v0/tags').set('Accept', 'text/html');
+    const response = await request(createTestApp()).get('/v0/topics').set('Accept', 'text/html');
 
     expect(response.status).toBe(406);
     expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
     expect(response.body.error).toBe('not_acceptable');
-    expectToMatchSpec('/v0/tags', 406, response.body, 'application/problem+json');
+    expectToMatchSpec('/v0/topics', 406, response.body, 'application/problem+json');
   });
 });
 
 describe('v0 parameters', () => {
   it('rejects a parameter the route does not take', async () => {
-    const response = await request(createTestApp()).get('/v0/tags?typ=topic');
+    const response = await request(createTestApp()).get('/v0/topics?typ=topic');
 
     expect(response.status).toBe(400);
     expect(response.body).toMatchObject({
       error: 'unknown_parameter',
       invalidParams: [{ name: 'typ', reason: 'unknown parameter' }],
     });
-    expectToMatchSpec('/v0/tags', 400, response.body, 'application/problem+json');
+    expectToMatchSpec('/v0/topics', 400, response.body, 'application/problem+json');
   });
 
   it('rejects a parameter given more than once', async () => {
-    const response = await request(createTestApp()).get('/v0/tags?type=topic&type=subtopic');
+    const response = await request(createTestApp()).get('/v0/topics?q=smoking&q=alcohol');
 
     expect(response.status).toBe(400);
     expect(response.body).toMatchObject({
       error: 'invalid_parameter',
-      invalidParams: [{ name: 'type', reason: 'given more than once' }],
+      invalidParams: [{ name: 'q', reason: 'given more than once' }],
     });
   });
 
   it('rejects an invalid value', async () => {
-    const response = await request(createTestApp()).get('/v0/tags?type=topic,colour');
+    const response = await request(createTestApp()).get('/v0/topics?q=%20');
 
     expect(response.status).toBe(400);
     expect(response.body).toMatchObject({
       error: 'invalid_parameter',
-      invalidParams: [{ name: 'type' }],
+      invalidParams: [{ name: 'q' }],
     });
   });
 });
 
 describe('v0 caching', () => {
   it('sends an ETag, Cache-Control and Vary: Accept', async () => {
-    const response = await request(createTestApp()).get('/v0/tags');
+    const response = await request(createTestApp()).get('/v0/topics');
 
     expect(response.headers.etag).toMatch(/^"[\w-]+"$/);
     expect(response.headers['cache-control']).toBe('public, max-age=300');
@@ -105,12 +110,12 @@ describe('v0 caching', () => {
 
   it('answers 304 to a matching If-None-Match without reading the data', async () => {
     const app = createTestApp();
-    const first = await request(app).get('/v0/tags');
-    // listTags isn't stubbed, so reading the data would fail the request.
+    const first = await request(app).get('/v0/topics');
+    // listGroups isn't stubbed, so reading the data would fail the request.
     const versionOnly = createTestApp({ dataVersion });
 
     const response = await request(versionOnly)
-      .get('/v0/tags')
+      .get('/v0/topics')
       .set('If-None-Match', String(first.headers.etag));
 
     expect(response.status).toBe(304);
@@ -118,17 +123,17 @@ describe('v0 caching', () => {
 
   it('gives each format its own ETag', async () => {
     const app = createTestApp();
-    const csv = await request(app).get('/v0/tags');
-    const json = await request(app).get('/v0/tags').set('Accept', 'application/json');
+    const csv = await request(app).get('/v0/topics');
+    const json = await request(app).get('/v0/topics').set('Accept', 'application/json');
 
     expect(csv.headers.etag).not.toBe(json.headers.etag);
   });
 
   it('changes the ETag when the data changes', async () => {
-    const before = await request(createTestApp()).get('/v0/tags');
+    const before = await request(createTestApp()).get('/v0/topics');
     const after = await request(
       createTestApp({ ...stubs, dataVersion: async () => '2026-11-02T00:00:00.000Z' }),
-    ).get('/v0/tags');
+    ).get('/v0/topics');
 
     expect(before.headers.etag).not.toBe(after.headers.etag);
   });
@@ -136,14 +141,14 @@ describe('v0 caching', () => {
 
 describe('v0 cross-origin requests', () => {
   it('allows any origin and exposes the headers a client reads', async () => {
-    const response = await request(createTestApp()).get('/v0/tags');
+    const response = await request(createTestApp()).get('/v0/topics');
 
     expect(response.headers['access-control-allow-origin']).toBe('*');
     expect(response.headers['access-control-expose-headers']).toBe('ETag, Link');
   });
 
   it('answers a preflight request', async () => {
-    const response = await request(createTestApp()).options('/v0/tags');
+    const response = await request(createTestApp()).options('/v0/topics');
 
     expect(response.status).toBe(204);
     expect(response.headers['access-control-allow-headers']).toBe('Accept, If-None-Match');
@@ -167,12 +172,12 @@ describe('v0 errors', () => {
   it('answers a thrown error with a 500 problem', async () => {
     const app = createTestApp({
       dataVersion,
-      listTags: async () => {
+      listGroups: async () => {
         throw new Error('boom');
       },
     });
 
-    const response = await request(app).get('/v0/tags');
+    const response = await request(app).get('/v0/topics');
 
     expect(response.status).toBe(500);
     expect(response.body).toMatchObject({ status: 500, error: 'internal_error' });

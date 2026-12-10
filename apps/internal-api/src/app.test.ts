@@ -70,14 +70,16 @@ describe('internal API', () => {
     expect(findTableData).toHaveBeenCalledWith([108], ['E92000001']);
   });
   it('mounts the v0 public surface', async () => {
-    const listTags = vi.fn().mockResolvedValue([]);
+    const listGroups = vi
+      .fn()
+      .mockResolvedValue({ topics: [], classifications: [], valueTypes: [], sources: [] });
     const dataVersion = vi.fn().mockResolvedValue('v1');
     const response = await request(
-      createTestApp(createFakeRepositories({ reference: { listTags, dataVersion } })),
-    ).get('/v0/tags');
+      createTestApp(createFakeRepositories({ reference: { listGroups, dataVersion } })),
+    ).get('/v0/topics');
 
     expect(response.status).toBe(200);
-    expect(listTags).toHaveBeenCalled();
+    expect(listGroups).toHaveBeenCalled();
   });
 
   it('keeps the public surface open', async () => {

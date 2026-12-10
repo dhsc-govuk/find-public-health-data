@@ -1,9 +1,17 @@
 import { z } from '@fphd/config/zod';
 import type { CatalogueEntry, Repositories } from '@fphd/db';
+import type { ClassificationDimension } from '@fphd/utils/classification-dimension';
 import { SLUG_PATTERN, slugify } from '@fphd/utils/slug';
 import { SCHEMELESS_DIMENSIONS } from '@fphd/utils/standard-dimension';
 import { Router } from 'express';
-
+import {
+  CLASSIFICATION_GROUPS,
+  classificationSlug,
+  GROUP_PARAMS,
+  type GroupParam,
+  groupQueryShape,
+  subtopicSlug,
+} from './groups.ts';
 import {
   listItems,
   listParam,
@@ -13,7 +21,6 @@ import {
   sendProblem,
   sendTable,
 } from './http.ts';
-import { type Tag, toTag } from './tags.ts';
 
 export const INDICATOR_COLUMNS = [
   'shortId',
@@ -27,20 +34,6 @@ export const INDICATOR_COLUMNS = [
   'updateFrequencyReason',
   'dataUpdatedAt',
 ] as const;
-
-function tagsOf({ detail }: CatalogueEntry): Tag[] {
-  return [
-    ...detail.topics.flatMap(({ slug, title, subtopics = [] }) => [
-      toTag({ kind: 'topic', slug, name: title }),
-      ...subtopics.map((subtopic) =>
-        toTag({ kind: 'subtopic', slug: subtopic.slug, name: subtopic.title, topicSlug: slug }),
-      ),
-    ]),
-    ...detail.classifications.map(({ dimension, slug, name }) =>
-      toTag({ kind: 'classification', slug, name, dimension }),
-    ),
-  ];
-}
 
 /** The dimensions an indicator's data uses, by public slug, with their schemes and values. */
 function dimensionsOf({ dimensions }: CatalogueEntry) {
@@ -60,6 +53,48 @@ function dimensionsOf({ dimensions }: CatalogueEntry) {
     schemes: [...schemes].sort(),
     values: [...values].sort(),
   }));
+}
+
+/** An indicator's slugs in each group, by the parameter that filters on the group. */
+export function groupsOf(entry: CatalogueEntry): Record<GroupParam, string[]> {
+  const { detail } = entry;
+  const classifications = (dimension: ClassificationDimension) =>
+    detail.classifications
+      .filter((row) => row.dimension === dimension)
+      .map((row) => classificationSlug(row.dimension, row.slug));
+  return {
+    topic: detail.topics.flatMap(({ slug, subtopics = [] }) => [
+      slug,
+      ...subtopics.map((subtopic) => subtopicSlug(slug, subtopic.slug)),
+    ]),
+    indicatorType: classifications(CLASSIFICATION_GROUPS.indicatorType),
+    lifeStage: classifications(CLASSIFICATION_GROUPS.lifeStage),
+    riskFactor: classifications(CLASSIFICATION_GROUPS.riskFactor),
+    breakdownAvailable: dimensionsOf(entry).map(({ slug }) => slug),
+    framework: classifications(CLASSIFICATION_GROUPS.framework),
+    valueType: [slugify(detail.valueType)],
+    source: detail.dataSource === null ? [] : [slugify(detail.dataSource.name)],
+  };
+}
+
+/**
+ * Whether an indicator matches the group parameters given: any of the values within each, and
+ * every parameter given.
+ */
+export function matchesGroups(
+  entry: CatalogueEntry,
+  params: Partial<Record<GroupParam, string | undefined>>,
+): boolean {
+  const groups = groupsOf(entry);
+  return GROUP_PARAMS.every((param) => {
+    const wanted = listItems(params[param]);
+    return wanted === undefined || wanted.some((slug) => groups[param].includes(slug));
+  });
+}
+
+/** Whether any group parameter was given. */
+export function hasGroupFilters(params: Partial<Record<GroupParam, string | undefined>>): boolean {
+  return GROUP_PARAMS.some((param) => params[param] !== undefined);
 }
 
 function summaryOf({ detail }: CatalogueEntry) {
@@ -150,6 +185,7 @@ function policyGoalsOf({ goals }: CatalogueEntry) {
 /** An indicator's metadata, as the spec's `IndicatorDetail` shapes it. */
 export function toIndicatorDetail(entry: CatalogueEntry) {
   const { detail } = entry;
+  const groups = groupsOf(entry);
   return {
     ...summaryOf(entry),
     firstPublishedAt: detail.firstPublishedAt,
@@ -178,7 +214,12 @@ export function toIndicatorDetail(entry: CatalogueEntry) {
     denominatorSources: detail.denominatorSources,
     ciMethod: detail.ciMethod,
     comparatorMethod: detail.comparatorMethod,
-    tags: tagsOf(entry),
+    topics: groups.topic,
+    indicatorTypes: groups.indicatorType,
+    lifeStages: groups.lifeStage,
+    riskFactors: groups.riskFactor,
+    breakdownsAvailable: groups.breakdownAvailable,
+    frameworks: groups.framework,
     areaTypes: entry.levels,
     periods: entry.periods,
     dimensions: dimensionsOf(entry),
@@ -195,7 +236,7 @@ export function indicatorsRouter(
   router.get('/v0/indicators', async (request, response) => {
     const query = parseQuery(request, response, {
       shortId: listParam(/^\d{1,9}$/, 'indicator short ids'),
-      tag: listParam(SLUG_PATTERN, 'tag slugs'),
+      ...groupQueryShape,
       areaType: z.string().regex(SLUG_PATTERN, 'must be an area type slug').optional(),
     });
     if (query === undefined) return;
@@ -204,16 +245,13 @@ export function indicatorsRouter(
     if (notModified(request, response, await reference.dataVersion(), format)) return;
 
     const shortIds = listItems(query.shortId)?.map(Number);
-    const tags = listItems(query.tag) ?? [];
     const entries = (
       await indicators.listCatalogue(shortIds === undefined ? {} : { shortIds })
-    ).filter((entry) => {
-      const slugs = new Set(tagsOf(entry).map(({ slug }) => slug));
-      return (
-        tags.every((tag) => slugs.has(tag)) &&
-        (query.areaType === undefined || entry.levels.some(({ slug }) => slug === query.areaType))
-      );
-    });
+    ).filter(
+      (entry) =>
+        matchesGroups(entry, query) &&
+        (query.areaType === undefined || entry.levels.some(({ slug }) => slug === query.areaType)),
+    );
 
     // JSON gives each indicator's whole metadata; CSV, a summary row.
     sendTable(

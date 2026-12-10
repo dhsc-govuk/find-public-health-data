@@ -4,10 +4,10 @@ import { Router } from 'express';
 import { areasRouter } from './areas.ts';
 import { dataRouter } from './data.ts';
 import { dimensionsRouter } from './dimensions.ts';
+import { groupsRouter } from './groups.ts';
 import { cors, handleError, notFound } from './http.ts';
 import { indicatorsRouter } from './indicators.ts';
 import { openApiRouter } from './openapi.ts';
-import { tagsRouter } from './tags.ts';
 
 /**
  * Version 0 of the public API. Its errors are problem details, unlike the interim `/api`
@@ -18,7 +18,7 @@ export function v0Routes(repositories: Repositories): Router {
 
   router.use('/v0', cors);
   router.use(openApiRouter());
-  router.use(tagsRouter(repositories.reference));
+  router.use(groupsRouter(repositories.reference));
   router.use(dimensionsRouter(repositories.reference));
   router.use(areasRouter(repositories.areas, repositories.reference));
   router.use(dataRouter(repositories));
