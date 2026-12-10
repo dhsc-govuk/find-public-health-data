@@ -827,6 +827,13 @@
       "when": 1796754227662,
       "tag": "0117_series-batch-latest-period",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1796920138390,
+      "tag": "0118_public-dimension-names",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,7 @@ import { GOAL_POLARITIES, POLARITIES } from '@fphd/utils/polarity';
 import { GOAL_LOWER_COMPARISONS, GOAL_UPPER_COMPARISONS } from '@fphd/utils/policy-goal';
 import type { TrendSummary } from '@fphd/utils/recent-trend';
 import { INDICATOR_SOURCE_PARTS } from '@fphd/utils/source-part';
+import { STANDARD_DIMENSIONS } from '@fphd/utils/standard-dimension';
 import { UPDATE_FREQUENCIES } from '@fphd/utils/update-frequency';
 import type { FingertipsFormatting } from '@fphd/utils/value-type-and-unit';
 import { sql } from 'drizzle-orm';
@@ -143,6 +144,34 @@ export const publishedDimensionValueAgeRange = publishedSchema
     ageFromUnit: text('age_from_unit', { enum: AGE_UNITS }).notNull(),
     ageUnderValue: smallint('age_under_value'),
     ageUnderUnit: text('age_under_unit', { enum: AGE_UNITS }),
+  })
+  .existing();
+
+/** How the public API names each dimension type: see `dimension_type_public`. */
+export const publishedDimensionTypePublic = publishedSchema
+  .view('dimension_type_public', {
+    id: uuid('id').notNull(),
+    standardDimension: text('standard_dimension', { enum: STANDARD_DIMENSIONS }),
+    slug: text('slug'),
+  })
+  .existing();
+
+export const publishedDimensionValuePublic = publishedSchema
+  .view('dimension_value_public', {
+    id: uuid('id').notNull(),
+    slug: text('slug').notNull(),
+    deprivationGroup: smallint('deprivation_group'),
+  })
+  .existing();
+
+export const publishedDeprivationScheme = publishedSchema
+  .view('deprivation_scheme', {
+    id: uuid('id').notNull(),
+    release: text('release').notNull(),
+    ranked: text('ranked').notNull(),
+    within: text('within').notNull(),
+    boundaries: text('boundaries'),
+    groups: smallint('groups').notNull(),
   })
   .existing();
 

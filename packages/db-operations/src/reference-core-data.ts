@@ -4,6 +4,8 @@ import { z } from '@fphd/config';
 import { schema } from '@fphd/db';
 import { AGE_UNITS } from '@fphd/utils/age-range';
 import { AGE_DIMENSION_NAME } from '@fphd/utils/observation-series';
+import { SLUG_PATTERN } from '@fphd/utils/slug';
+import { STANDARD_DIMENSIONS } from '@fphd/utils/standard-dimension';
 import { getTableColumns, getTableName } from 'drizzle-orm';
 import { toSnakeCase } from 'drizzle-orm/casing';
 import type postgres from 'postgres';
@@ -47,6 +49,25 @@ const dimensionValueAgeRangeRecord = z.object({
   ageUnderValue: ageValue.nullable(),
   ageUnderUnit: ageUnit.nullable(),
 });
+const slug = z.string().regex(SLUG_PATTERN);
+const dimensionTypePublicRecord = z.object({
+  id,
+  standardDimension: z.enum(STANDARD_DIMENSIONS).nullable(),
+  slug: slug.nullable(),
+});
+const dimensionValuePublicRecord = z.object({
+  id,
+  slug,
+  deprivationGroup: z.int().min(1).max(10).nullable(),
+});
+const deprivationSchemeRecord = z.object({
+  id,
+  release: name,
+  ranked: name,
+  within: z.enum(schema.DEPRIVATION_WITHIN),
+  boundaries: name.nullable(),
+  groups: z.union([z.literal(5), z.literal(10)]),
+});
 const noteTypeRecord = z.object({
   id,
   text: name,
@@ -58,6 +79,9 @@ export const referenceDataSchema = z.object({
   dimensionTypes: z.array(dimensionTypeRecord),
   dimensionValues: z.array(dimensionValueRecord),
   dimensionValueAgeRanges: z.array(dimensionValueAgeRangeRecord),
+  dimensionTypesPublic: z.array(dimensionTypePublicRecord),
+  dimensionValuesPublic: z.array(dimensionValuePublicRecord),
+  deprivationSchemes: z.array(deprivationSchemeRecord),
   noteTypes: z.array(noteTypeRecord),
 });
 
@@ -82,8 +106,30 @@ const lists = {
     label: 'id',
     prune: true,
   },
+  dimensionTypesPublic: {
+    file: 'dimension-types-public.json',
+    table: schema.dimensionTypePublic,
+    label: 'slug',
+  },
+  dimensionValuesPublic: {
+    file: 'dimension-values-public.json',
+    table: schema.dimensionValuePublic,
+    label: 'slug',
+  },
+  deprivationSchemes: {
+    file: 'deprivation-schemes.json',
+    table: schema.deprivationScheme,
+    label: 'release',
+  },
   noteTypes: { file: 'note-types.json', table: schema.noteType, label: 'text' },
 } as const;
+
+// The public names describe rows of their own lists, so they share those rows' ids.
+const publicNameOwners = [
+  ['dimensionTypesPublic', 'dimensionTypes'],
+  ['deprivationSchemes', 'dimensionTypes'],
+  ['dimensionValuesPublic', 'dimensionValues'],
+] as const;
 
 export function parseReferenceData(data: unknown): ReferenceData {
   const records = referenceDataSchema.parse(data);
@@ -123,6 +169,12 @@ export function parseReferenceData(data: unknown): ReferenceData {
     if (!value) throw new Error(`Age range ${range.id} names an unknown dimension value`);
     if (!ageTypeIds.has(value.dimensionTypeId) || value.isAggregate) {
       throw new Error(`Age range ${range.id} names a value that isn't an age band`);
+    }
+  }
+  for (const [list, owner] of publicNameOwners) {
+    const owners = new Set(records[owner].map(({ id }) => id));
+    for (const row of records[list]) {
+      if (!owners.has(row.id)) throw new Error(`${list} entry ${row.id} names no ${owner} entry`);
     }
   }
   return records;
