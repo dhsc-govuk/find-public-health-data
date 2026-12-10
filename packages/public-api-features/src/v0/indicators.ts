@@ -1,6 +1,6 @@
 import { z } from '@fphd/config/zod';
 import type { CatalogueEntry, Repositories } from '@fphd/db';
-import { SLUG_PATTERN } from '@fphd/utils/slug';
+import { SLUG_PATTERN, slugify } from '@fphd/utils/slug';
 import { SCHEMELESS_DIMENSIONS } from '@fphd/utils/standard-dimension';
 import { Router } from 'express';
 
@@ -20,9 +20,11 @@ export const INDICATOR_COLUMNS = [
   'slug',
   'name',
   'valueType',
-  'unit',
   'polarity',
   'updateFrequency',
+  'updateFrequencyYears',
+  'updateFrequencyText',
+  'updateFrequencyReason',
   'dataUpdatedAt',
 ] as const;
 
@@ -65,12 +67,84 @@ function summaryOf({ detail }: CatalogueEntry) {
     shortId: detail.shortId,
     slug: detail.slug,
     name: detail.name,
-    valueType: detail.valueType,
-    unit: detail.unit,
+    valueType: slugify(detail.valueType),
     polarity: detail.polarity,
     updateFrequency: detail.updateFrequency,
+    updateFrequencyYears: detail.updateFrequencyYears,
+    updateFrequencyText: detail.updateFrequencyText,
+    updateFrequencyReason: detail.updateFrequencyReason,
     dataUpdatedAt: detail.dataUpdatedAt,
   };
+}
+
+/** A day of the year as `--MM-DD`, or null if either part is missing. */
+function monthDay(day: number | null, month: number | null): string | null {
+  if (day === null || month === null) return null;
+  return `--${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** The answers about counts, values and time periods, as the spec shapes them. */
+function answersOf({ answers }: CatalogueEntry) {
+  return {
+    counts:
+      answers.countMeasure === null
+        ? null
+        : {
+            measure: answers.countMeasure,
+            measureDetail: answers.countMeasureDetail,
+            isEstimate: answers.countIsEstimate,
+          },
+    values: {
+      measure: answers.valueMeasure,
+      measureDetail: answers.valueMeasureDetail,
+      sameAsCount: answers.valueSameAsCount,
+      ratePer: answers.ratePer,
+      rateObject: answers.rateObject,
+      rateObjectDetail: answers.rateObjectDetail,
+      gapObject: answers.gapObject,
+      gapObjectDetail: answers.gapObjectDetail,
+      ratioFormat: answers.ratioFormat,
+    },
+    timePeriods: {
+      kinds: answers.timePeriods ?? [],
+      multipleYears:
+        answers.multipleYearsCount === null || answers.multipleYearsYearType === null
+          ? null
+          : {
+              years: answers.multipleYearsCount,
+              yearType: answers.multipleYearsYearType,
+              yearEnd: monthDay(answers.multipleYearsEndDay, answers.multipleYearsEndMonth),
+            },
+      singleYears:
+        answers.yearType === null
+          ? null
+          : {
+              yearType: answers.yearType,
+              yearEnd: monthDay(answers.yearEndDay, answers.yearEndMonth),
+            },
+      dateRange:
+        answers.dateRangeStartDay === null
+          ? null
+          : {
+              start: monthDay(answers.dateRangeStartDay, answers.dateRangeStartMonth),
+              end: monthDay(answers.dateRangeEndDay, answers.dateRangeEndMonth),
+            },
+      rollingFrequency: answers.rollingFrequency,
+      cumulative: answers.valuesCumulative,
+    },
+  };
+}
+
+function policyGoalsOf({ goals }: CatalogueEntry) {
+  return goals.map((goal) => ({
+    lower: { value: goal.lowerValue, comparison: goal.lowerComparison },
+    upper:
+      goal.upperValue === null || goal.upperComparison === null
+        ? null
+        : { value: goal.upperValue, comparison: goal.upperComparison },
+    polarity: goal.polarity,
+    policyDetail: goal.policyDetail,
+  }));
 }
 
 /** An indicator's metadata, as the spec's `IndicatorDetail` shapes it. */
@@ -87,9 +161,19 @@ export function toIndicatorDetail(entry: CatalogueEntry) {
     denominatorDefinition: detail.denominatorDefinition,
     caveats: detail.caveats,
     notes: detail.notes,
+    ...answersOf(entry),
+    policyGoals: policyGoalsOf(entry),
     numeratorDisclosureControl: detail.numeratorDisclosureControl,
     denominatorDisclosureControl: detail.denominatorDisclosureControl,
-    dataSource: detail.dataSource,
+    dataSource: detail.dataSource && {
+      slug: slugify(detail.dataSource.name),
+      ...detail.dataSource,
+    },
+    dataValues: detail.dataValues.map(({ definition, disclosureControl, sources }) => ({
+      definition,
+      disclosureControl,
+      sources,
+    })),
     numeratorSources: detail.numeratorSources,
     denominatorSources: detail.denominatorSources,
     ciMethod: detail.ciMethod,

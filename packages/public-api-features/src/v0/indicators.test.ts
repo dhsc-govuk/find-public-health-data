@@ -9,10 +9,14 @@ const entry = {
     slug: 'under-75-mortality',
     name: 'Under 75 mortality',
     valueType: 'Directly standardised rate',
-    unit: 'per 100,000',
     polarity: 'lower-is-better',
-    updateFrequency: 'annually',
+    updateFrequency: 'every-n-years',
+    updateFrequencyYears: 3,
+    updateFrequencyText: null,
+    updateFrequencyReason: null,
     dataUpdatedAt: null,
+    dataSource: { name: 'Office for National Statistics', url: null },
+    dataValues: [],
     topics: [
       {
         slug: 'heart-and-kidney-disease',
@@ -22,6 +26,45 @@ const entry = {
     ],
     classifications: [{ dimension: 'life_stage', slug: 'life-stage-adults', name: 'Adults' }],
   },
+  answers: {
+    hasCount: true,
+    countMeasure: 'deaths',
+    countMeasureDetail: null,
+    countIsEstimate: false,
+    ratePer: 100000,
+    rateObject: 'people',
+    rateObjectDetail: null,
+    valueSameAsCount: null,
+    valueMeasure: null,
+    valueMeasureDetail: null,
+    gapObject: null,
+    gapObjectDetail: null,
+    ratioFormat: null,
+    timePeriods: ['multiple-years'],
+    multipleYearsCount: 3,
+    multipleYearsYearType: 'specified-end-date',
+    multipleYearsEndDay: 31,
+    multipleYearsEndMonth: 3,
+    yearType: null,
+    yearEndDay: null,
+    yearEndMonth: null,
+    dateRangeStartDay: null,
+    dateRangeStartMonth: null,
+    dateRangeEndDay: null,
+    dateRangeEndMonth: null,
+    rollingFrequency: 'years',
+    valuesCumulative: false,
+  },
+  goals: [
+    {
+      lowerComparison: 'less-than',
+      lowerValue: 100,
+      upperComparison: null,
+      upperValue: null,
+      polarity: 'lower-is-better',
+      policyDetail: null,
+    },
+  ],
   levels: [],
   periods: { count: 0, earliest: null, latest: null },
   dimensions: [
@@ -34,6 +77,44 @@ const entry = {
 } as unknown as CatalogueEntry;
 
 describe('toIndicatorDetail', () => {
+  it('gives the value type and data source slugs, and how often the data is updated', () => {
+    expect(toIndicatorDetail(entry)).toMatchObject({
+      valueType: 'directly-standardised-rate',
+      updateFrequency: 'every-n-years',
+      updateFrequencyYears: 3,
+      dataSource: {
+        slug: 'office-for-national-statistics',
+        name: 'Office for National Statistics',
+      },
+    });
+  });
+
+  it("gives the publisher's answers about counts, values and time periods", () => {
+    const detail = toIndicatorDetail(entry);
+
+    expect(detail.counts).toEqual({ measure: 'deaths', measureDetail: null, isEstimate: false });
+    expect(detail.values).toMatchObject({ ratePer: 100000, rateObject: 'people' });
+    expect(detail.timePeriods).toEqual({
+      kinds: ['multiple-years'],
+      multipleYears: { years: 3, yearType: 'specified-end-date', yearEnd: '--03-31' },
+      singleYears: null,
+      dateRange: null,
+      rollingFrequency: 'years',
+      cumulative: false,
+    });
+  });
+
+  it('lists every policy goal, with an empty upper band for a goal with one value', () => {
+    expect(toIndicatorDetail(entry).policyGoals).toEqual([
+      {
+        lower: { value: 100, comparison: 'less-than' },
+        upper: null,
+        polarity: 'lower-is-better',
+        policyDetail: null,
+      },
+    ]);
+  });
+
   it('lists topics, subtopics and classifications as tags', () => {
     expect(toIndicatorDetail(entry).tags).toEqual([
       {
