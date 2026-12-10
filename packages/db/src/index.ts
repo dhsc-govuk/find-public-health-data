@@ -21,7 +21,7 @@ export {
   type SqlClient,
 } from './client.ts';
 export {
-  type AgeEndDays,
+  type AgeRangeFilter,
   DATA_FILTER_COLUMNS,
   type DataFilter,
   type DataFilterColumn,

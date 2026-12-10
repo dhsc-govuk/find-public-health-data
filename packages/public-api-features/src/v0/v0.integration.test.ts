@@ -226,8 +226,11 @@ describe('GET /v0/data', () => {
 
   it('keeps only age bands within an age range', async () => {
     const data = await rows('indicator=94194&area=E92000001&ageFrom=P0Y&ageUnder=P5Y');
+    const none = await rows('indicator=94194&area=E92000001&ageFrom=P100Y');
 
+    expect(data.length).toBeGreaterThan(0);
     expect(data.every((row) => row.ageFrom !== null)).toBe(true);
+    expect(none).toEqual([]);
   });
 });
 

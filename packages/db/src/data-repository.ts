@@ -1,3 +1,4 @@
+import { DURATION_REFERENCE_DATES } from '@fphd/utils/age-range';
 import type { Polarity } from '@fphd/utils/polarity';
 import type postgres from 'postgres';
 
@@ -30,10 +31,10 @@ export interface DataFilter {
   empty: boolean;
 }
 
-/** An age band end, in days, for comparing ends written in different units. */
-export interface AgeEndDays {
-  from?: number;
-  under?: number;
+/** An age range as ISO 8601 durations, which the bands kept must lie within. */
+export interface AgeRangeFilter {
+  from?: string;
+  under?: string;
 }
 
 export interface DataQuery {
@@ -53,7 +54,7 @@ export interface DataQuery {
   benchmark: string;
   filters: Partial<Record<DataFilterColumn, DataFilter>>;
   deprivationGroups?: number;
-  ageRange?: AgeEndDays;
+  ageRange?: AgeRangeFilter;
 }
 
 export type DataRowRecord = {
@@ -214,10 +215,19 @@ function run(
   }
   if (query.ageRange !== undefined) {
     const { from, under } = query.ageRange;
-    conditions.push(sql`d.age_from_days IS NOT NULL`);
-    if (from !== undefined) conditions.push(sql`d.age_from_days >= ${from}`);
+    // A band lies within the range only if it does from every date XML Schema orders durations
+    // from, so a band in months isn't taken as within a range in days unless it always is.
+    const always = (condition: postgres.PendingQuery<postgres.Row[]>) => sql`NOT EXISTS (
+      SELECT 1 FROM unnest(${`{${DURATION_REFERENCE_DATES.join(',')}}`}::date[]) ref
+      WHERE NOT (${condition})
+    )`;
+    conditions.push(sql`d.age_from_interval IS NOT NULL`);
+    if (from !== undefined) {
+      conditions.push(always(sql`ref + d.age_from_interval >= ref + ${from}::interval`));
+    }
     if (under !== undefined) {
-      conditions.push(sql`d.age_under_days IS NOT NULL AND d.age_under_days <= ${under}`);
+      conditions.push(sql`d.age_under_interval IS NOT NULL`);
+      conditions.push(always(sql`ref + d.age_under_interval <= ref + ${under}::interval`));
     }
   }
 
@@ -250,9 +260,10 @@ function run(
           WHERE up.depth < 8
         )`;
 
-  const days = (value: string, unit: string) => `
-    ${value} * CASE ${unit}
-      WHEN 'year' THEN 365.25 WHEN 'month' THEN 365.25 / 12 WHEN 'week' THEN 7 ELSE 1 END`;
+  const interval = (value: string, unit: string) => `
+    CASE ${unit} WHEN 'year' THEN make_interval(years => ${value})
+      WHEN 'month' THEN make_interval(months => ${value})
+      WHEN 'week' THEN make_interval(weeks => ${value}) ELSE make_interval(days => ${value}) END`;
   const duration = (value: string, unit: string) => `
     'P' || ${value} || CASE ${unit} WHEN 'year' THEN 'Y' WHEN 'month' THEN 'M' WHEN 'week' THEN 'W'
       ELSE 'D' END`;
@@ -326,10 +337,10 @@ function run(
           FILTER (WHERE tp.standard_dimension = 'age') AS age_from,
         max(${sql.unsafe(duration('ar.age_under_value', 'ar.age_under_unit'))})
           FILTER (WHERE tp.standard_dimension = 'age') AS age_under,
-        max(${sql.unsafe(days('ar.age_from_value', 'ar.age_from_unit'))})
-          FILTER (WHERE tp.standard_dimension = 'age') AS age_from_days,
-        max(${sql.unsafe(days('ar.age_under_value', 'ar.age_under_unit'))})
-          FILTER (WHERE tp.standard_dimension = 'age') AS age_under_days,
+        max(${sql.unsafe(interval('ar.age_from_value', 'ar.age_from_unit'))})
+          FILTER (WHERE tp.standard_dimension = 'age') AS age_from_interval,
+        max(${sql.unsafe(interval('ar.age_under_value', 'ar.age_under_unit'))})
+          FILTER (WHERE tp.standard_dimension = 'age') AS age_under_interval,
         max(vp.deprivation_group) FILTER (WHERE tp.standard_dimension = 'deprivation') AS deprivation,
         max(ds.groups) FILTER (WHERE tp.standard_dimension = 'deprivation') AS deprivation_groups,
         max(tp.slug) FILTER (WHERE tp.standard_dimension = 'deprivation') AS deprivation_scheme,

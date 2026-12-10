@@ -185,7 +185,7 @@ describe('GET /v0/data', () => {
       latest: 5,
       benchmark: 'england',
       filters: { sex: { values: ['m'], empty: true } },
-      ageRange: { from: 50 * 365.25, under: 70 * 365.25 },
+      ageRange: { from: 'P50Y', under: 'P70Y' },
     });
   });
 
@@ -208,6 +208,10 @@ describe('GET /v0/data', () => {
     ['benchmark=ccgs', 'benchmark'],
     ['sex=M', 'sex'],
     ['ageFrom=50', 'ageFrom'],
+    ['ageFrom=P70Y&ageUnder=P50Y', 'ageUnder'],
+    ['ageFrom=P1M&ageUnder=P30D', 'ageUnder'],
+    ['deprivation=11', 'deprivation'],
+    ['deprivation=6&deprivationGroups=5', 'deprivation'],
   ])('refuses %s', async (query, name) => {
     const response = await request(createTestApp()).get(`/v0/data?${query}`);
 

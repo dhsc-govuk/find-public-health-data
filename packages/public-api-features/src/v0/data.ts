@@ -7,13 +7,13 @@ import {
   ENGLAND_CODE,
   type Repositories,
 } from '@fphd/db';
-import { isoDurationDays } from '@fphd/utils/age-range';
 import { SLUG_PATTERN } from '@fphd/utils/slug';
 import type { Request, Response } from 'express';
 import { Router } from 'express';
 
 import { areaQuery, statisticalNeighbours, toAreaRef } from './areas.ts';
 import { endOf, partialDateParam, startOf } from './dates.ts';
+import { isLonger } from './durations.ts';
 import { GROUP_PARAMS, type GroupParam, groupQueryShape } from './groups.ts';
 import {
   csvLines,
@@ -72,11 +72,8 @@ export const DATA_COLUMNS = [
 
 const DURATION = /^P(\d+)([YMWD])$/;
 const DIMENSION_LIST = /^([a-z0-9]+(-[a-z0-9]+)*)?(,([a-z0-9]+(-[a-z0-9]+)*)?)*$/;
+const DEPRIVATION_LIST = /^(10|[1-9])?(,(10|[1-9])?)*$/;
 const INCLUDES = ['parents', 'siblings', 'statistical-neighbours'] as const;
-
-function durationDaysOf(duration: string): number {
-  return isoDurationDays(duration) ?? 0;
-}
 
 const dimensionParam = z
   .string()
@@ -114,6 +111,10 @@ export const dataQueryShape = {
     .optional(),
   benchmark: z.string().regex(SLUG_PATTERN, 'must be england or an area type').optional(),
   ...Object.fromEntries(FILTER_PARAMS.map((name) => [name, dimensionParam])),
+  deprivation: z
+    .string()
+    .regex(DEPRIVATION_LIST, 'must be groups from 1 to 10 separated by commas')
+    .optional(),
   deprivationGroups: z.enum(['5', '10']).optional(),
   ageFrom: z.string().regex(DURATION, 'must be a duration such as P50Y').optional(),
   ageUnder: z.string().regex(DURATION, 'must be a duration such as P70Y').optional(),
@@ -276,6 +277,18 @@ async function parseDataQuery(
   if (params.include !== undefined && params.area === undefined) {
     invalid.push({ name: 'include', reason: 'needs area' });
   }
+  // Requests that can't match anything are refused rather than answered with nothing.
+  if (
+    params.ageFrom !== undefined &&
+    params.ageUnder !== undefined &&
+    !isLonger(params.ageUnder, params.ageFrom)
+  ) {
+    invalid.push({ name: 'ageUnder', reason: 'must be longer than ageFrom' });
+  }
+  const groups = params.deprivationGroups === undefined ? 10 : Number(params.deprivationGroups);
+  if (listItems(params.deprivation)?.some((group) => Number(group) > groups)) {
+    invalid.push({ name: 'deprivation', reason: `must be groups from 1 to ${groups}` });
+  }
   const levels = await areas.listLevels();
   const levelSlugs = new Set(levels.map(({ slug }) => slug));
   if (params.areaType !== undefined && !levelSlugs.has(params.areaType)) {
@@ -325,8 +338,8 @@ async function parseDataQuery(
     query.deprivationGroups = Number(params.deprivationGroups);
   if (params.ageFrom !== undefined || params.ageUnder !== undefined) {
     query.ageRange = {
-      ...(params.ageFrom === undefined ? {} : { from: durationDaysOf(params.ageFrom) }),
-      ...(params.ageUnder === undefined ? {} : { under: durationDaysOf(params.ageUnder) }),
+      ...(params.ageFrom === undefined ? {} : { from: params.ageFrom }),
+      ...(params.ageUnder === undefined ? {} : { under: params.ageUnder }),
     };
   }
   return { params, query };
