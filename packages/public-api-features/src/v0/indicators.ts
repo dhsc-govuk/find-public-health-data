@@ -58,7 +58,7 @@ function dimensionsOf({ dimensions }: CatalogueEntry) {
 }
 
 /** An indicator's slugs in each group, by the parameter that filters on the group. */
-export function groupsOf(entry: CatalogueEntry): Record<GroupParam, string[]> {
+function groupsOf(entry: CatalogueEntry): Record<GroupParam, string[]> {
   const { detail } = entry;
   const classifications = (dimension: ClassificationDimension) =>
     detail.classifications

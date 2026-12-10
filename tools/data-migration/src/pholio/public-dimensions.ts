@@ -22,7 +22,7 @@ export interface DimensionValueInput {
   isAggregate: boolean;
 }
 
-export interface PublicDimensionType {
+interface PublicDimensionType {
   id: string;
   /** Null for a custom dimension. */
   standardDimension: StandardDimension | null;
@@ -30,7 +30,7 @@ export interface PublicDimensionType {
   slug: string | null;
 }
 
-export interface PublicDimensionValue {
+interface PublicDimensionValue {
   id: string;
   slug: string;
   deprivationGroup: number | null;

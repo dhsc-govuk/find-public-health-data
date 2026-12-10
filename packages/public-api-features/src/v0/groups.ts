@@ -15,7 +15,7 @@ import {
 } from './http.ts';
 
 /** A topic's slug, or a subtopic's: its topic's slug, `--` and its own. */
-export const TOPIC_SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*(--[a-z0-9]+(-[a-z0-9]+)*)?$/;
+const TOPIC_SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*(--[a-z0-9]+(-[a-z0-9]+)*)?$/;
 
 /**
  * A subtopic's slug is unique only within its topic: two topics have a "stroke" subtopic. Its
@@ -66,9 +66,9 @@ export interface Topic {
   topic: string | null;
 }
 
-export const TOPIC_COLUMNS = ['slug', 'name', 'description', 'topic'] as const;
-export const GROUP_VALUE_COLUMNS = ['slug', 'name'] as const;
-export const SOURCE_COLUMNS = ['slug', 'name', 'url'] as const;
+const TOPIC_COLUMNS = ['slug', 'name', 'description', 'topic'] as const;
+const GROUP_VALUE_COLUMNS = ['slug', 'name'] as const;
+const SOURCE_COLUMNS = ['slug', 'name', 'url'] as const;
 
 export function toTopic(row: GroupRows['topics'][number]): Topic {
   return {

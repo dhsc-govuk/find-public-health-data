@@ -23,7 +23,7 @@ import { publishedViews } from './schema/index.ts';
  * The publisher's answers about counts, values and time periods, as the published view holds them.
  * The interim detail turns these into words, which the public API leaves to its clients.
  */
-export type IndicatorAnswers = {
+type IndicatorAnswers = {
   hasCount: boolean | null;
   countMeasure: Measure | null;
   countMeasureDetail: string | null;
@@ -54,7 +54,7 @@ export type IndicatorAnswers = {
 };
 
 /** One of an indicator's policy goals, in the order the publisher gave them. */
-export type CatalogueGoal = {
+type CatalogueGoal = {
   lowerComparison: GoalLowerComparison;
   lowerValue: number;
   upperComparison: GoalUpperComparison | null;

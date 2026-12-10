@@ -151,7 +151,7 @@ export interface ReferenceRepository {
 }
 
 /** The rows of `/v0/data`. */
-export interface DataRepository {
+interface DataRepository {
   stream(query: DataQuery): AsyncIterable<DataRowRecord[]>;
 }
 

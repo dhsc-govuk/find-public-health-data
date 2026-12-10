@@ -9,14 +9,14 @@ import { Router } from 'express';
 
 import { negotiate, notModified, parseQuery, sendProblem, sendTable } from './http.ts';
 
-export interface DimensionValue {
+interface DimensionValue {
   slug: string;
   name: string;
   ageFrom?: string;
   ageUnder?: string | null;
 }
 
-export interface Scheme {
+interface Scheme {
   slug: string;
   name: string;
   structure: {
@@ -29,14 +29,14 @@ export interface Scheme {
   values: DimensionValue[];
 }
 
-export interface Dimension {
+interface Dimension {
   slug: string;
   name: string;
   standard: boolean;
   hasSchemes: boolean;
 }
 
-export interface DimensionDetail extends Dimension {
+interface DimensionDetail extends Dimension {
   schemes: Scheme[];
   values: DimensionValue[];
 }
@@ -70,7 +70,7 @@ function mergeValues(into: DimensionValue[], values: readonly DimensionValue[]):
  * dimension of its own. A decile and a quintile version of one deprivation ranking share a
  * scheme, which lists both numbers of groups.
  */
-export function toDimensions(
+function toDimensions(
   types: readonly PublicDimensionTypeRow[],
   values: readonly PublicDimensionValueRow[],
 ): Map<string, DimensionDetail> {
