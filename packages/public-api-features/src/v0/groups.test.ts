@@ -108,6 +108,6 @@ describe('groups', () => {
     const response = await getJson('/v0/topics?q=%20');
 
     expect(response.status).toBe(400);
-    expect(response.body.invalidParams).toEqual([{ name: 'q', reason: 'must not be blank' }]);
+    expect(response.body.invalid_params).toEqual([{ name: 'q', reason: 'must not be blank' }]);
   });
 });

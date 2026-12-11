@@ -5,6 +5,7 @@ import express, { type Express } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AREA_COLUMNS, AREA_TYPE_COLUMNS, areasRouter, bySearchRank } from './areas.ts';
+import { snakeCase } from './names.ts';
 import { expectToMatchSpec, specColumns } from './openapi.testing.ts';
 
 const durham: AreaRow = {
@@ -71,14 +72,14 @@ describe('GET /v0/area-types', () => {
       slug: 'counties-and-unitary-authorities',
       name: 'Counties and unitary authorities',
       hierarchy: 'administrative',
-      parentTypes: ['regions', 'england'],
+      parent_types: ['regions', 'england'],
     });
   });
 
   it('writes parent types separated by spaces in CSV', async () => {
     const response = await request(createTestApp()).get('/v0/area-types');
 
-    expect(AREA_TYPE_COLUMNS).toEqual(specColumns('AreaType'));
+    expect(AREA_TYPE_COLUMNS.map(snakeCase)).toEqual(specColumns('AreaType'));
     expect(response.text.split('\r\n')[3]).toBe(
       'counties-and-unitary-authorities,Counties and unitary authorities,administrative,regions england',
     );
@@ -115,7 +116,7 @@ describe('GET /v0/areas', () => {
     const find = vi.fn(async (_filters: AreaFilters) => [durham]);
     const response = await getJson(
       createTestApp({ find }),
-      '/v0/areas?areaType=counties-and-unitary-authorities',
+      '/v0/areas?area_type=counties-and-unitary-authorities',
     );
 
     expect(response.status).toBe(200);
@@ -125,8 +126,8 @@ describe('GET /v0/areas', () => {
         code: 'E06000047',
         name: 'County Durham',
         type: 'counties-and-unitary-authorities',
-        validFrom: '2009-04-01',
-        validTo: null,
+        valid_from: '2009-04-01',
+        valid_to: null,
       },
     ]);
     expect(find).toHaveBeenCalledWith({
@@ -139,7 +140,7 @@ describe('GET /v0/areas', () => {
     const find = vi.fn(async (_filters: AreaFilters) => []);
     await getJson(
       createTestApp({ find }),
-      '/v0/areas?areaType=counties-and-unitary-authorities&boundaries=2020',
+      '/v0/areas?area_type=counties-and-unitary-authorities&boundaries=2020',
     );
 
     expect(find).toHaveBeenCalledWith(expect.objectContaining({ on: '2020-01-01' }));
@@ -153,16 +154,16 @@ describe('GET /v0/areas', () => {
   });
 
   it('refuses area and areaType together', async () => {
-    const response = await getJson(createTestApp(), '/v0/areas?area=E06000047&areaType=regions');
+    const response = await getJson(createTestApp(), '/v0/areas?area=E06000047&area_type=regions');
 
     expect(response.status).toBe(400);
-    expect(response.body.invalidParams).toEqual([
-      { name: 'areaType', reason: 'cannot be used with area' },
+    expect(response.body.invalid_params).toEqual([
+      { name: 'area_type', reason: 'cannot be used with area' },
     ]);
   });
 
   it('refuses an area type that does not exist', async () => {
-    const response = await getJson(createTestApp(), '/v0/areas?areaType=counties');
+    const response = await getJson(createTestApp(), '/v0/areas?area_type=counties');
 
     expect(response.status).toBe(400);
   });
@@ -172,7 +173,7 @@ describe('GET /v0/areas', () => {
       '/v0/areas?area=E06000047',
     );
 
-    expect(AREA_COLUMNS).toEqual(specColumns('AreaRef'));
+    expect(AREA_COLUMNS.map(snakeCase)).toEqual(specColumns('AreaRef'));
     expect(response.text.split('\r\n')[1]).toBe(
       'E06000047,County Durham,counties-and-unitary-authorities,2009-04-01,',
     );
@@ -212,7 +213,7 @@ describe('GET /v0/areas/{code}', () => {
     const response = await getJson(app, '/v0/areas/E06000047');
 
     expectToMatchSpec('/v0/areas/{code}', 200, response.body);
-    expect(response.body.statisticalNeighbours).toEqual({
+    expect(response.body.statistical_neighbours).toEqual({
       model: 'NHS England peer groups (2024)',
       areas: [
         expect.objectContaining({ code: 'E12000001' }),

@@ -26,6 +26,7 @@ import {
   sendInvalid,
 } from './http.ts';
 import { hasGroupFilters, matchesGroups } from './indicators.ts';
+import { snakeCase, snakeKeys } from './names.ts';
 
 /** The CSV columns of `/v0/data`, which are `DataRow`'s properties in the spec, in order. */
 export const DATA_COLUMNS = [
@@ -214,10 +215,10 @@ function queryString(request: Request): string {
  */
 function catalogueLink(params: DataQueryParams): string {
   const search = new URLSearchParams();
-  if (params.indicator !== undefined) search.set('shortId', params.indicator);
+  if (params.indicator !== undefined) search.set('short_id', params.indicator);
   for (const param of GROUP_PARAMS) {
     const value = params[param];
-    if (value !== undefined) search.set(param, value);
+    if (value !== undefined) search.set(snakeCase(param), value);
   }
   const query = search.toString().replaceAll('%2C', ',');
   return query === '' ? '/v0/indicators' : `/v0/indicators?${query}`;
@@ -271,7 +272,7 @@ async function parseDataQuery(
   }
   for (const name of ['parent', 'boundaries'] as const) {
     if (params[name] !== undefined && params.areaType === undefined) {
-      invalid.push({ name, reason: 'needs areaType' });
+      invalid.push({ name, reason: 'needs area_type' });
     }
   }
   if (params.include !== undefined && params.area === undefined) {
@@ -286,7 +287,7 @@ async function parseDataQuery(
     params.ageUnder !== undefined &&
     !isLonger(params.ageUnder, params.ageFrom)
   ) {
-    invalid.push({ name: 'ageUnder', reason: 'must be longer than ageFrom' });
+    invalid.push({ name: 'ageUnder', reason: 'must be longer than age_from' });
   }
   const groups = params.deprivationGroups === undefined ? 10 : Number(params.deprivationGroups);
   if (listItems(params.deprivation)?.some((group) => Number(group) > groups)) {
@@ -402,7 +403,7 @@ async function streamRows(
       response.write('{"data":[');
       for await (const batch of batches) {
         for (const row of batch) {
-          response.write(`${first ? '' : ','}${JSON.stringify(toDataRow(row))}`);
+          response.write(`${first ? '' : ','}${JSON.stringify(snakeKeys(toDataRow(row)))}`);
           first = false;
         }
       }
@@ -445,7 +446,11 @@ export function dataRouter(repositories: Repositories): Router {
       'dc:license': 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
       'rdfs:seeAlso': catalogueLink(parsed.params),
       tableSchema: {
-        columns: DATA_COLUMNS.map((name) => ({ name, titles: name, datatype: datatypeOf(name) })),
+        columns: DATA_COLUMNS.map((column) => ({
+          name: snakeCase(column),
+          titles: snakeCase(column),
+          datatype: datatypeOf(column),
+        })),
       },
     });
   });

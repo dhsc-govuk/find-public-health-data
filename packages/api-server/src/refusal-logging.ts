@@ -23,11 +23,11 @@ export function refusalOf(statusCode: number, body: unknown): LoggedRefusal | un
   if (!isRecord(body) || typeof body.error !== 'string') return undefined;
 
   // The internal routes name fields in `fieldErrors`. The public API's problem details list
-  // parameters in `invalidParams`, each with a name and the reason it was refused.
+  // parameters in `invalid_params`, each with a name and the reason it was refused.
   const fields = isRecord(body.fieldErrors)
     ? Object.keys(body.fieldErrors)
-    : Array.isArray(body.invalidParams)
-      ? body.invalidParams.flatMap((param) =>
+    : Array.isArray(body.invalid_params)
+      ? body.invalid_params.flatMap((param) =>
           isRecord(param) && typeof param.name === 'string' ? [param.name] : [],
         )
       : [];

@@ -27,6 +27,12 @@ info:
     CSV follows the government tabular data standard: RFC 4180, UTF-8 without a byte-order mark, and
     one header row.
 
+    ## Names
+
+    Parameters and fields are lower case, with underscores between words: `area_type`,
+    `valid_from`. A CSV column is its JSON field's path, with dots between the names:
+    `area.valid_from`. Values such as slugs use hyphens instead.
+
     ## Identifiers
 
     Identifiers are readable. There are no database ids.
@@ -43,10 +49,10 @@ info:
     ## Choosing indicators
 
     `/v0/indicators`, `/v0/data` and `/v0/data/metadata` choose indicators with the same parameters,
-    one for each group: `topic`, `indicatorType`, `lifeStage`, `riskFactor`, `framework`,
-    `breakdownAvailable`, `valueType` and `source`, as well as short ids. An indicator matches a
+    one for each group: `topic`, `indicator_type`, `life_stage`, `risk_factor`, `framework`,
+    `breakdown_available`, `value_type` and `source`, as well as short ids. An indicator matches a
     parameter if it has any of the values listed, and must match every parameter given. So
-    `topic=diabetes,liver-disease&lifeStage=children` is indicators about diabetes or liver disease
+    `topic=diabetes,liver-disease&life_stage=children` is indicators about diabetes or liver disease
     that are about children.
 
     `topic` takes topics and subtopics. A subtopic doesn't narrow its topic, so
@@ -74,8 +80,8 @@ info:
     The API rejects a request it would otherwise have to guess at, with `400`. That includes unknown
     parameters, so a misspelt parameter doesn't silently return everything. It also rejects a
     request that can't match anything whatever the data holds, such as a date that doesn't exist, a
-    `from` later than `to`, an `ageUnder` that isn't above `ageFrom`, a `deprivation` group above
-    `deprivationGroups`, or a `benchmark` that names no area type.
+    `from` later than `to`, an `age_under` that isn't above `age_from`, a `deprivation` group above
+    `deprivation_groups`, or a `benchmark` that names no area type.
 
     A filter value that is well formed but matches nothing, such as a short id, area code or slug
     that nothing has, gives an empty result rather than an error. A path that names something that
@@ -150,12 +156,12 @@ paths:
         ## Areas
 
         - `area` selects areas by code.
-        - `areaType` selects every area of a type, at the most recent boundaries each indicator has
+        - `area_type` selects every area of a type, at the most recent boundaries each indicator has
           data for. With `parent`, it selects only those within that area:
-          `areaType=districts-and-unitary-authorities&parent=E12000001` is every district and
+          `area_type=districts-and-unitary-authorities&parent=E12000001` is every district and
           unitary authority in the North East.
         - `boundaries` selects areas as they stood on a date instead.
-        - `area` and `areaType` can't be combined.
+        - `area` and `area_type` can't be combined.
         - `include` adds areas related to the ones selected.
         - With no area parameters, the response covers every area.
 
@@ -177,7 +183,7 @@ paths:
         list keeps the rows not broken down by that dimension. Leaving a parameter out keeps every
         row.
 
-        `ageFrom` and `ageUnder` keep the age bands that lie wholly within the range. Unlike
+        `age_from` and `age_under` keep the age bands that lie wholly within the range. Unlike
         periods, a band that reaches outside the range is left out.
 
         ## Metadata
@@ -189,15 +195,15 @@ paths:
       parameters:
         - $ref: "#/components/parameters/indicatorList"
         - $ref: "#/components/parameters/topic"
-        - $ref: "#/components/parameters/indicatorType"
-        - $ref: "#/components/parameters/lifeStage"
-        - $ref: "#/components/parameters/riskFactor"
-        - $ref: "#/components/parameters/breakdownAvailable"
+        - $ref: "#/components/parameters/indicator_type"
+        - $ref: "#/components/parameters/life_stage"
+        - $ref: "#/components/parameters/risk_factor"
+        - $ref: "#/components/parameters/breakdown_available"
         - $ref: "#/components/parameters/framework"
-        - $ref: "#/components/parameters/valueType"
+        - $ref: "#/components/parameters/value_type"
         - $ref: "#/components/parameters/source"
         - $ref: "#/components/parameters/area"
-        - $ref: "#/components/parameters/areaType"
+        - $ref: "#/components/parameters/area_type"
         - $ref: "#/components/parameters/parent"
         - $ref: "#/components/parameters/boundaries"
         - $ref: "#/components/parameters/include"
@@ -207,20 +213,20 @@ paths:
         - $ref: "#/components/parameters/benchmark"
         - $ref: "#/components/parameters/sex"
         - $ref: "#/components/parameters/age"
-        - $ref: "#/components/parameters/ageFrom"
-        - $ref: "#/components/parameters/ageUnder"
+        - $ref: "#/components/parameters/age_from"
+        - $ref: "#/components/parameters/age_under"
         - $ref: "#/components/parameters/deprivation"
-        - $ref: "#/components/parameters/deprivationGroups"
-        - $ref: "#/components/parameters/deprivationScheme"
+        - $ref: "#/components/parameters/deprivation_groups"
+        - $ref: "#/components/parameters/deprivation_scheme"
         - $ref: "#/components/parameters/ethnicity"
-        - $ref: "#/components/parameters/ethnicityScheme"
-        - $ref: "#/components/parameters/socioeconomicGroup"
-        - $ref: "#/components/parameters/socioeconomicGroupScheme"
+        - $ref: "#/components/parameters/ethnicity_scheme"
+        - $ref: "#/components/parameters/socioeconomic_group"
+        - $ref: "#/components/parameters/socioeconomic_group_scheme"
         - $ref: "#/components/parameters/religion"
-        - $ref: "#/components/parameters/religionScheme"
+        - $ref: "#/components/parameters/religion_scheme"
         - $ref: "#/components/parameters/sexuality"
-        - $ref: "#/components/parameters/sexualityScheme"
-        - $ref: "#/components/parameters/category1Type"
+        - $ref: "#/components/parameters/sexuality_scheme"
+        - $ref: "#/components/parameters/category1_type"
         - $ref: "#/components/parameters/category1"
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
@@ -246,7 +252,7 @@ paths:
                   One header row, then one row per observation. The columns are `DataRow`'s
                   properties in order, with nested objects joined by dots.
               example: |
-                indicator.shortId,indicator.slug,indicator.name,area.code,area.name,area.type,area.validFrom,area.validTo,fromDate,toDate,cumulative,sex,age,ageFrom,ageUnder,deprivation,deprivationGroups,deprivationScheme,ethnicity,ethnicityScheme,socioeconomicGroup,socioeconomicGroupScheme,religion,religionScheme,sexuality,sexualityScheme,category1Type,category1,value,lowerCi95,upperCi95,lowerCi998,upperCi998,count,numerator,denominator,note,benchmark.code,comparedToBenchmark
+                indicator.short_id,indicator.slug,indicator.name,area.code,area.name,area.type,area.valid_from,area.valid_to,from_date,to_date,cumulative,sex,age,age_from,age_under,deprivation,deprivation_groups,deprivation_scheme,ethnicity,ethnicity_scheme,socioeconomic_group,socioeconomic_group_scheme,religion,religion_scheme,sexuality,sexuality_scheme,category1_type,category1,value,lower_ci95,upper_ci95,lower_ci998,upper_ci998,count,numerator,denominator,note,benchmark.code,compared_to_benchmark
                 90366,life-expectancy-at-birth,Life expectancy at birth,E06000047,County Durham,counties-and-unitary-authorities,2009-04-01,,2021-01-01,2023-12-31,false,f,,,,,,,,,,,,,,,,,81.2,80.9,81.5,80.7,81.7,,,,E92000001,worse
             application/json:
               schema:
@@ -282,15 +288,15 @@ paths:
       parameters:
         - $ref: "#/components/parameters/indicatorList"
         - $ref: "#/components/parameters/topic"
-        - $ref: "#/components/parameters/indicatorType"
-        - $ref: "#/components/parameters/lifeStage"
-        - $ref: "#/components/parameters/riskFactor"
-        - $ref: "#/components/parameters/breakdownAvailable"
+        - $ref: "#/components/parameters/indicator_type"
+        - $ref: "#/components/parameters/life_stage"
+        - $ref: "#/components/parameters/risk_factor"
+        - $ref: "#/components/parameters/breakdown_available"
         - $ref: "#/components/parameters/framework"
-        - $ref: "#/components/parameters/valueType"
+        - $ref: "#/components/parameters/value_type"
         - $ref: "#/components/parameters/source"
         - $ref: "#/components/parameters/area"
-        - $ref: "#/components/parameters/areaType"
+        - $ref: "#/components/parameters/area_type"
         - $ref: "#/components/parameters/parent"
         - $ref: "#/components/parameters/boundaries"
         - $ref: "#/components/parameters/include"
@@ -300,20 +306,20 @@ paths:
         - $ref: "#/components/parameters/benchmark"
         - $ref: "#/components/parameters/sex"
         - $ref: "#/components/parameters/age"
-        - $ref: "#/components/parameters/ageFrom"
-        - $ref: "#/components/parameters/ageUnder"
+        - $ref: "#/components/parameters/age_from"
+        - $ref: "#/components/parameters/age_under"
         - $ref: "#/components/parameters/deprivation"
-        - $ref: "#/components/parameters/deprivationGroups"
-        - $ref: "#/components/parameters/deprivationScheme"
+        - $ref: "#/components/parameters/deprivation_groups"
+        - $ref: "#/components/parameters/deprivation_scheme"
         - $ref: "#/components/parameters/ethnicity"
-        - $ref: "#/components/parameters/ethnicityScheme"
-        - $ref: "#/components/parameters/socioeconomicGroup"
-        - $ref: "#/components/parameters/socioeconomicGroupScheme"
+        - $ref: "#/components/parameters/ethnicity_scheme"
+        - $ref: "#/components/parameters/socioeconomic_group"
+        - $ref: "#/components/parameters/socioeconomic_group_scheme"
         - $ref: "#/components/parameters/religion"
-        - $ref: "#/components/parameters/religionScheme"
+        - $ref: "#/components/parameters/religion_scheme"
         - $ref: "#/components/parameters/sexuality"
-        - $ref: "#/components/parameters/sexualityScheme"
-        - $ref: "#/components/parameters/category1Type"
+        - $ref: "#/components/parameters/sexuality_scheme"
+        - $ref: "#/components/parameters/category1_type"
         - $ref: "#/components/parameters/category1"
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
@@ -364,14 +370,14 @@ paths:
           example: smoking pregnancy
         - $ref: "#/components/parameters/shortIdList"
         - $ref: "#/components/parameters/topic"
-        - $ref: "#/components/parameters/indicatorType"
-        - $ref: "#/components/parameters/lifeStage"
-        - $ref: "#/components/parameters/riskFactor"
-        - $ref: "#/components/parameters/breakdownAvailable"
+        - $ref: "#/components/parameters/indicator_type"
+        - $ref: "#/components/parameters/life_stage"
+        - $ref: "#/components/parameters/risk_factor"
+        - $ref: "#/components/parameters/breakdown_available"
         - $ref: "#/components/parameters/framework"
-        - $ref: "#/components/parameters/valueType"
+        - $ref: "#/components/parameters/value_type"
         - $ref: "#/components/parameters/source"
-        - name: areaType
+        - name: area_type
           in: query
           description: Only indicators with data for any of these area types.
           schema:
@@ -401,10 +407,10 @@ paths:
           schema:
             $ref: "#/components/schemas/PartialDate"
           example: "2022"
-        - name: updatedSince
+        - name: updated_since
           in: query
           description: |
-            Only indicators whose data was published on or after this date, as in `dataUpdatedAt`.
+            Only indicators whose data was published on or after this date, as in `data_updated_at`.
           schema:
             $ref: "#/components/schemas/PartialDate"
           example: 2026-05-01
@@ -464,7 +470,7 @@ paths:
           schema:
             type: string
           examples:
-            shortId:
+            short_id:
               value: "90366"
             slug:
               value: life-expectancy-at-birth
@@ -551,7 +557,7 @@ paths:
       tags: [groups]
       summary: List indicator types
       description: |
-        Returns every indicator type. Use their slugs in `indicatorType`.
+        Returns every indicator type. Use their slugs in `indicator_type`.
       parameters:
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
@@ -594,7 +600,7 @@ paths:
       tags: [groups]
       summary: List life stages
       description: |
-        Returns every life stage. Use their slugs in `lifeStage`.
+        Returns every life stage. Use their slugs in `life_stage`.
       parameters:
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
@@ -637,7 +643,7 @@ paths:
       tags: [groups]
       summary: List risk factors
       description: |
-        Returns every risk factor. Use their slugs in `riskFactor`.
+        Returns every risk factor. Use their slugs in `risk_factor`.
       parameters:
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
@@ -723,7 +729,7 @@ paths:
       tags: [groups]
       summary: List value types
       description: |
-        Returns every value type. Use their slugs in `valueType`.
+        Returns every value type. Use their slugs in `value_type`.
       parameters:
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
@@ -842,7 +848,7 @@ paths:
                 type: string
                 description: |
                   One row per area type. The columns are `AreaType`'s properties, with
-                  `parentTypes` as slugs separated by spaces.
+                  `parent_types` as slugs separated by spaces.
             application/json:
               schema:
                 type: object
@@ -866,13 +872,13 @@ paths:
       summary: Find areas
       description: |
         Returns areas, one row per area. With no parameters it returns every current area.
-        `areaType` returns the most recent boundaries there are data for. `area` and `areaType`
+        `area_type` returns the most recent boundaries there are data for. `area` and `area_type`
         can't be combined.
 
         With `q`, the best matches come first. Otherwise areas are in name order.
       parameters:
         - $ref: "#/components/parameters/area"
-        - $ref: "#/components/parameters/areaType"
+        - $ref: "#/components/parameters/area_type"
         - $ref: "#/components/parameters/parent"
         - $ref: "#/components/parameters/boundaries"
         - name: indicator
@@ -975,7 +981,7 @@ paths:
       summary: List dimensions
       description: |
         Returns every dimension that data is broken down by. Standard dimensions have their own
-        columns in `/v0/data`. Custom dimensions appear in `category1Type`, with their values in
+        columns in `/v0/data`. Custom dimensions appear in `category1_type`, with their values in
         `category1`.
       parameters:
         - $ref: "#/components/parameters/accept"
@@ -1051,7 +1057,7 @@ paths:
       tags: [dimensions]
       summary: Get a scheme
       description: |
-        Returns one scheme and its values, so that a `deprivationScheme` or `ethnicityScheme` value
+        Returns one scheme and its values, so that a `deprivation_scheme` or `ethnicity_scheme` value
         from `/v0/data` can be looked up directly.
       parameters:
         - $ref: "#/components/parameters/dimension"
@@ -1114,8 +1120,8 @@ components:
         pattern: "^[a-z0-9]+(-[a-z0-9]+)*(--[a-z0-9]+(-[a-z0-9]+)*)?(,[a-z0-9]+(-[a-z0-9]+)*(--[a-z0-9]+(-[a-z0-9]+)*)?)*$"
       example: diabetes,heart-and-kidney-disease--stroke
 
-    indicatorType:
-      name: indicatorType
+    indicator_type:
+      name: indicator_type
       in: query
       description: |
         Only indicators in any of these indicator types, by slug from `/v0/indicator-types`.
@@ -1124,8 +1130,8 @@ components:
         pattern: "^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$"
       example: outcome
 
-    lifeStage:
-      name: lifeStage
+    life_stage:
+      name: life_stage
       in: query
       description: |
         Only indicators in any of these life stages, by slug from `/v0/life-stages`.
@@ -1134,8 +1140,8 @@ components:
         pattern: "^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$"
       example: older-people
 
-    riskFactor:
-      name: riskFactor
+    risk_factor:
+      name: risk_factor
       in: query
       description: |
         Only indicators related to any of these risk factors, by slug from `/v0/risk-factors`.
@@ -1144,14 +1150,14 @@ components:
         pattern: "^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$"
       example: alcohol
 
-    breakdownAvailable:
-      name: breakdownAvailable
+    breakdown_available:
+      name: breakdown_available
       in: query
       description: |
         Only indicators whose data is broken down by any of these dimensions, by slug from
-        `/v0/dimensions`, as listed in each indicator's `breakdownsAvailable`.
+        `/v0/dimensions`, as listed in each indicator's `breakdowns_available`.
 
-        This chooses whole indicators, not rows. `/v0/data?breakdownAvailable=ethnicity` returns
+        This chooses whole indicators, not rows. `/v0/data?breakdown_available=ethnicity` returns
         every row of the indicators broken down by ethnicity, including rows not broken down. To
         choose rows, use the dimension parameters, such as `ethnicity`.
       schema:
@@ -1169,8 +1175,8 @@ components:
         pattern: "^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$"
       example: public-health-outcomes-framework
 
-    valueType:
-      name: valueType
+    value_type:
+      name: value_type
       in: query
       description: |
         Only indicators in any of these value types, by slug from `/v0/value-types`.
@@ -1190,10 +1196,10 @@ components:
       example: office-for-national-statistics
 
     shortIdList:
-      name: shortId
+      name: short_id
       in: query
       description: |
-        Only these indicators, by short id. The name matches the `shortId` field, so a value read
+        Only these indicators, by short id. The name matches the `short_id` field, so a value read
         from a response can be used here.
       schema:
         type: string
@@ -1213,14 +1219,14 @@ components:
     area:
       name: area
       in: query
-      description: Area codes. Can't be combined with `areaType`.
+      description: Area codes. Can't be combined with `area_type`.
       schema:
         type: string
         pattern: "^[A-Za-z0-9._~-]+(,[A-Za-z0-9._~-]+)*$"
       example: E06000047,E06000005
 
-    areaType:
-      name: areaType
+    area_type:
+      name: area_type
       in: query
       description: |
         Every area of this type, at the most recent boundaries each indicator has data for, even if
@@ -1233,7 +1239,7 @@ components:
       name: parent
       in: query
       description: |
-        Only areas within this area. Use it with `areaType`.
+        Only areas within this area. Use it with `area_type`.
       schema:
         $ref: "#/components/schemas/AreaCode"
       example: E12000001
@@ -1243,7 +1249,7 @@ components:
       in: query
       description: |
         Areas as they stood on this date, rather than at the most recent boundaries. Use it with
-        `areaType`. A year or month means its first day: `2021` is 1 January 2021.
+        `area_type`. A year or month means its first day: `2021` is 1 January 2021.
       schema:
         $ref: "#/components/schemas/PartialDate"
       example: "2021"
@@ -1252,12 +1258,12 @@ components:
       name: include
       in: query
       description: |
-        Adds areas related to the ones selected with `area`. Can't be used with `areaType`, which
+        Adds areas related to the ones selected with `area`. Can't be used with `area_type`, which
         already selects every area of the level:
 
-        - `parents`: each area's parents, of the types its area type lists in `parentTypes`.
+        - `parents`: each area's parents, of the types its area type lists in `parent_types`.
         - `siblings`: the other areas of the same type that share a parent of the type's default
-          parent type, the first in its `parentTypes`.
+          parent type, the first in its `parent_types`.
         - `statistical-neighbours`: each area's statistical neighbours. Each area type has one
           neighbour model.
       schema:
@@ -1300,10 +1306,10 @@ components:
       name: benchmark
       in: query
       description: |
-        What `comparedToBenchmark` compares each area with:
+        What `compared_to_benchmark` compares each area with:
 
         - `england`, the default.
-        - An area type in the area's `parentTypes`, such as `regions`, for each area's parent of
+        - An area type in the area's `parent_types`, such as `regions`, for each area's parent of
           that type. Rows for an area with no parent of that type have an empty `benchmark.code`.
       schema:
         $ref: "#/components/schemas/Slug"
@@ -1329,8 +1335,8 @@ components:
         $ref: "#/components/schemas/DimensionFilter"
       example: 0-4,5-9
 
-    ageFrom:
-      name: ageFrom
+    age_from:
+      name: age_from
       in: query
       description: |
         Only age bands that lie wholly within a range starting at this age, inclusive. Rows not
@@ -1339,12 +1345,12 @@ components:
         $ref: "#/components/schemas/Duration"
       example: P50Y
 
-    ageUnder:
-      name: ageUnder
+    age_under:
+      name: age_under
       in: query
       description: |
         Only age bands that lie wholly within a range ending below this age. With
-        `ageFrom=P50Y&ageUnder=P70Y`, the response has 50-54 up to 65-69, but not 45-54 or 70+.
+        `age_from=P50Y&age_under=P70Y`, the response has 50-54 up to 65-69, but not 45-54 or 70+.
         Rows not broken down by age are left out.
       schema:
         $ref: "#/components/schemas/Duration"
@@ -1361,8 +1367,8 @@ components:
         pattern: "^(10|[1-9])?(,(10|[1-9])?)*$"
       example: 1,10
 
-    deprivationGroups:
-      name: deprivationGroups
+    deprivation_groups:
+      name: deprivation_groups
       in: query
       description: Only deciles (`10`) or quintiles (`5`).
       schema:
@@ -1370,8 +1376,8 @@ components:
         enum: [5, 10]
       example: 10
 
-    deprivationScheme:
-      name: deprivationScheme
+    deprivation_scheme:
+      name: deprivation_scheme
       in: query
       description: Only these deprivation schemes.
       schema:
@@ -1383,21 +1389,21 @@ components:
       in: query
       description: |
         Only these ethnic groups. An empty item keeps rows not broken down by ethnicity. Values are
-        unique within a scheme, not across schemes, so use this with `ethnicityScheme`.
+        unique within a scheme, not across schemes, so use this with `ethnicity_scheme`.
       schema:
         $ref: "#/components/schemas/DimensionFilter"
       example: white-british,indian
 
-    ethnicityScheme:
-      name: ethnicityScheme
+    ethnicity_scheme:
+      name: ethnicity_scheme
       in: query
       description: Only these ethnicity schemes.
       schema:
         $ref: "#/components/schemas/DimensionFilter"
       example: census-2021-19
 
-    socioeconomicGroup:
-      name: socioeconomicGroup
+    socioeconomic_group:
+      name: socioeconomic_group
       in: query
       description: |
         Only these socioeconomic groups. An empty item keeps rows not broken down by socioeconomic
@@ -1406,8 +1412,8 @@ components:
         $ref: "#/components/schemas/DimensionFilter"
       example: routine-manual
 
-    socioeconomicGroupScheme:
-      name: socioeconomicGroupScheme
+    socioeconomic_group_scheme:
+      name: socioeconomic_group_scheme
       in: query
       description: Only these socioeconomic group schemes.
       schema:
@@ -1421,8 +1427,8 @@ components:
         $ref: "#/components/schemas/DimensionFilter"
       example: none,muslim
 
-    religionScheme:
-      name: religionScheme
+    religion_scheme:
+      name: religion_scheme
       in: query
       description: Only these religion schemes.
       schema:
@@ -1436,15 +1442,15 @@ components:
         $ref: "#/components/schemas/DimensionFilter"
       example: bisexual
 
-    sexualityScheme:
-      name: sexualityScheme
+    sexuality_scheme:
+      name: sexuality_scheme
       in: query
       description: Only these sexuality schemes.
       schema:
         $ref: "#/components/schemas/DimensionFilter"
 
-    category1Type:
-      name: category1Type
+    category1_type:
+      name: category1_type
       in: query
       description: |
         Only these custom dimensions. An empty item keeps rows with no custom dimension.
@@ -1457,7 +1463,7 @@ components:
       in: query
       description: |
         Only these custom dimension values. Values are unique within a custom dimension, so use this
-        with `category1Type`.
+        with `category1_type`.
       schema:
         $ref: "#/components/schemas/DimensionFilter"
       example: owner-occupied
@@ -1506,8 +1512,8 @@ components:
       schema:
         type: string
       example: >-
-        </v0/data/metadata?indicator=90366&areaType=regions>; rel="describedby";
-        type="application/csvm+json", </v0/indicators?shortId=90366>; rel="describedby";
+        </v0/data/metadata?indicator=90366&area_type=regions>; rel="describedby";
+        type="application/csvm+json", </v0/indicators?short_id=90366>; rel="describedby";
         type="application/json"
 
     RetryAfter:
@@ -1542,9 +1548,9 @@ components:
                 title: Bad Request
                 status: 400
                 error: invalid_parameter
-                detail: "`area` and `areaType` cannot be used together."
-                invalidParams:
-                  - name: areaType
+                detail: "`area` and `area_type` cannot be used together."
+                invalid_params:
+                  - name: area_type
                     reason: cannot be used with area
             unknown:
               value:
@@ -1552,9 +1558,9 @@ components:
                 title: Bad Request
                 status: 400
                 error: unknown_parameter
-                detail: The API has no parameter called `areatype`.
-                invalidParams:
-                  - name: areatype
+                detail: The API has no parameter called `areaType`.
+                invalid_params:
+                  - name: areaType
                     reason: unknown parameter
 
     NotFound:
@@ -1586,7 +1592,7 @@ components:
     UriTooLong:
       description: |
         The query string is longer than 4,096 bytes. Split the request, or select areas by
-        `areaType` and `parent` rather than listing them.
+        `area_type` and `parent` rather than listing them.
       content:
         application/problem+json:
           schema:
@@ -1641,7 +1647,7 @@ components:
         Durations in different units are ordered as XML Schema orders them. A year is 12 months
         and a week is 7 days. A month or year against weeks or days counts only if it holds
         whatever the month's or year's length, so `P1M` is shorter than `P5W` but neither shorter
-        nor longer than `P30D`. An age band lies within an `ageFrom` and `ageUnder` range only if it
+        nor longer than `P30D`. An age band lies within an `age_from` and `age_under` range only if it
         does for every length.
       pattern: '^P\d+[YMWD]$'
       examples: [P0Y, P5Y, P28D, P6W]
@@ -1654,9 +1660,9 @@ components:
 
     IndicatorRef:
       type: object
-      required: [shortId, slug, name]
+      required: [short_id, slug, name]
       properties:
-        shortId:
+        short_id:
           type: integer
           example: 90366
         slug:
@@ -1668,7 +1674,7 @@ components:
 
     AreaRef:
       type: object
-      required: [code, name, type, validFrom, validTo]
+      required: [code, name, type, valid_from, valid_to]
       properties:
         code:
           $ref: "#/components/schemas/AreaCode"
@@ -1681,15 +1687,15 @@ components:
             - $ref: "#/components/schemas/Slug"
           description: |
             The area type's slug. Some areas, such as unitary authorities, belong to more than one
-            area type. Such an area takes the type the request asked for with `areaType`, or
+            area type. Such an area takes the type the request asked for with `area_type`, or
             otherwise the first of them in the order `/v0/area-types` lists them.
           example: counties-and-unitary-authorities
-        validFrom:
+        valid_from:
           type: [string, "null"]
           format: date
           description: When the area's boundaries took effect. Empty if not known.
           example: "2009-04-01"
-        validTo:
+        valid_to:
           type: [string, "null"]
           format: date
           description: When the area's boundaries ended. Empty if they are current.
@@ -1702,48 +1708,48 @@ components:
       required:
         - indicator
         - area
-        - fromDate
-        - toDate
+        - from_date
+        - to_date
         - cumulative
         - sex
         - age
-        - ageFrom
-        - ageUnder
+        - age_from
+        - age_under
         - deprivation
-        - deprivationGroups
-        - deprivationScheme
+        - deprivation_groups
+        - deprivation_scheme
         - ethnicity
-        - ethnicityScheme
-        - socioeconomicGroup
-        - socioeconomicGroupScheme
+        - ethnicity_scheme
+        - socioeconomic_group
+        - socioeconomic_group_scheme
         - religion
-        - religionScheme
+        - religion_scheme
         - sexuality
-        - sexualityScheme
-        - category1Type
+        - sexuality_scheme
+        - category1_type
         - category1
         - value
-        - lowerCi95
-        - upperCi95
-        - lowerCi998
-        - upperCi998
+        - lower_ci95
+        - upper_ci95
+        - lower_ci998
+        - upper_ci998
         - count
         - numerator
         - denominator
         - note
         - benchmark
-        - comparedToBenchmark
+        - compared_to_benchmark
       properties:
         indicator:
           $ref: "#/components/schemas/IndicatorRef"
         area:
           $ref: "#/components/schemas/AreaRef"
-        fromDate:
+        from_date:
           type: string
           format: date
           description: The first day of the period.
           example: "2021-01-01"
-        toDate:
+        to_date:
           type: string
           format: date
           description: The last day of the period, inclusive.
@@ -1751,7 +1757,7 @@ components:
         cumulative:
           type: boolean
           description: |
-            Whether the value is cumulative from `fromDate`, as each quarter of a cumulative series
+            Whether the value is cumulative from `from_date`, as each quarter of a cumulative series
             is. A cumulative value can have the same dates as one that isn't.
         sex:
           type: [string, "null"]
@@ -1763,13 +1769,13 @@ components:
             - type: "null"
           description: The age band's slug. Empty if not broken down by age.
           example: 0-4
-        ageFrom:
+        age_from:
           oneOf:
             - $ref: "#/components/schemas/Duration"
             - type: "null"
           description: The youngest age in the band, inclusive.
           example: P0Y
-        ageUnder:
+        age_under:
           oneOf:
             - $ref: "#/components/schemas/Duration"
             - type: "null"
@@ -1781,12 +1787,12 @@ components:
           type: [integer, "null"]
           minimum: 1
           maximum: 10
-          description: The deprivation group, from 1 (most deprived) to `deprivationGroups`.
-        deprivationGroups:
+          description: The deprivation group, from 1 (most deprived) to `deprivation_groups`.
+        deprivation_groups:
           type: [integer, "null"]
           enum: [5, 10, null]
           description: "`10` for deciles and `5` for quintiles."
-        deprivationScheme:
+        deprivation_scheme:
           oneOf:
             - $ref: "#/components/schemas/Slug"
             - type: "null"
@@ -1796,16 +1802,16 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Slug"
             - type: "null"
-        ethnicityScheme:
+        ethnicity_scheme:
           oneOf:
             - $ref: "#/components/schemas/Slug"
             - type: "null"
           example: census-2021-19
-        socioeconomicGroup:
+        socioeconomic_group:
           oneOf:
             - $ref: "#/components/schemas/Slug"
             - type: "null"
-        socioeconomicGroupScheme:
+        socioeconomic_group_scheme:
           oneOf:
             - $ref: "#/components/schemas/Slug"
             - type: "null"
@@ -1813,7 +1819,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Slug"
             - type: "null"
-        religionScheme:
+        religion_scheme:
           oneOf:
             - $ref: "#/components/schemas/Slug"
             - type: "null"
@@ -1821,11 +1827,11 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Slug"
             - type: "null"
-        sexualityScheme:
+        sexuality_scheme:
           oneOf:
             - $ref: "#/components/schemas/Slug"
             - type: "null"
-        category1Type:
+        category1_type:
           oneOf:
             - $ref: "#/components/schemas/Slug"
             - type: "null"
@@ -1838,16 +1844,16 @@ components:
         value:
           type: [number, "null"]
           example: 81.2
-        lowerCi95:
+        lower_ci95:
           type: [number, "null"]
           description: The lower 95% confidence limit.
-        upperCi95:
+        upper_ci95:
           type: [number, "null"]
           description: The upper 95% confidence limit.
-        lowerCi998:
+        lower_ci998:
           type: [number, "null"]
           description: The lower 99.8% confidence limit.
-        upperCi998:
+        upper_ci998:
           type: [number, "null"]
           description: The upper 99.8% confidence limit.
         count:
@@ -1875,7 +1881,7 @@ components:
                 - type: "null"
               description: The area this row is compared with.
               example: E92000001
-        comparedToBenchmark:
+        compared_to_benchmark:
           type: [string, "null"]
           enum: [better, similar, worse, lower, higher, not-compared, null]
           description: |
@@ -1901,7 +1907,7 @@ components:
         url:
           type: string
           description: The data response this document describes.
-          example: /v0/data?indicator=90366&areaType=regions
+          example: /v0/data?indicator=90366&area_type=regions
         "dc:title":
           type: string
           example: Find Public Health Data
@@ -1913,7 +1919,7 @@ components:
           description: |
             The catalogue, narrowed by the request's `indicator` list and indicator group filters, so
             it holds every indicator in the response.
-          example: /v0/indicators?shortId=90366
+          example: /v0/indicators?short_id=90366
         tableSchema:
           type: object
           required: [columns]
@@ -1940,18 +1946,18 @@ components:
       type: object
       description: One indicator in the catalogue.
       required:
-        - shortId
+        - short_id
         - slug
         - name
-        - valueType
+        - value_type
         - polarity
-        - updateFrequency
-        - updateFrequencyYears
-        - updateFrequencyText
-        - updateFrequencyReason
-        - dataUpdatedAt
+        - update_frequency
+        - update_frequency_years
+        - update_frequency_text
+        - update_frequency_reason
+        - data_updated_at
       properties:
-        shortId:
+        short_id:
           type: integer
           example: 90366
         slug:
@@ -1959,7 +1965,7 @@ components:
         name:
           type: string
           example: Life expectancy at birth
-        valueType:
+        value_type:
           description: The value type's slug, from `/v0/value-types`.
           allOf:
             - $ref: "#/components/schemas/Slug"
@@ -1968,9 +1974,9 @@ components:
           type: string
           enum: [higher-is-better, lower-is-better, no-polarity, no-comparison-possible]
           description: |
-            Which way the values are better, which decides how `comparedToBenchmark` reads. The
+            Which way the values are better, which decides how `compared_to_benchmark` reads. The
             values are the service's own.
-        updateFrequency:
+        update_frequency:
           type: [string, "null"]
           enum:
             [
@@ -1986,22 +1992,22 @@ components:
           description: |
             How often the data is updated. The values are the service's own. Empty where the
             publisher hasn't said.
-        updateFrequencyYears:
+        update_frequency_years:
           type: [integer, "null"]
           minimum: 2
           maximum: 99
           description: The number of years between updates, with `every-n-years` only.
           example: 3
-        updateFrequencyText:
+        update_frequency_text:
           type: [string, "null"]
           description: How often the data is updated, in the publisher's words, with `other` only.
           example: Annually, in the spring
-        updateFrequencyReason:
+        update_frequency_reason:
           type: [string, "null"]
           description: |
             Why there is no fixed frequency, or why the indicator will no longer be updated, with
             `no-fixed-frequency` and `no-longer-updated` only.
-        dataUpdatedAt:
+        data_updated_at:
           type: [string, "null"]
           format: date-time
           description: When the indicator's data was last published.
@@ -2014,33 +2020,33 @@ components:
         - type: object
           required:
             - definition
-            - firstPublishedAt
-            - lastPublishedAt
+            - first_published_at
+            - last_published_at
             - counts
             - values
-            - timePeriods
-            - policyGoals
-            - dataValues
-            - numeratorSources
-            - denominatorSources
+            - time_periods
+            - policy_goals
+            - data_values
+            - numerator_sources
+            - denominator_sources
             - topics
-            - indicatorTypes
-            - lifeStages
-            - riskFactors
-            - breakdownsAvailable
+            - indicator_types
+            - life_stages
+            - risk_factors
+            - breakdowns_available
             - frameworks
-            - comparatorMethod
-            - areaTypes
+            - comparator_method
+            - area_types
             - periods
             - dimensions
-            - valueNotes
+            - value_notes
           properties:
-            firstPublishedAt:
+            first_published_at:
               type: string
               format: date-time
               description: When the indicator was first published.
               example: "2025-11-04T09:30:00Z"
-            lastPublishedAt:
+            last_published_at:
               type: string
               format: date-time
               description: When the indicator's metadata or data was last published.
@@ -2051,9 +2057,9 @@ components:
               type: [string, "null"]
             methodology:
               type: [string, "null"]
-            numeratorDefinition:
+            numerator_definition:
               type: [string, "null"]
-            denominatorDefinition:
+            denominator_definition:
               type: [string, "null"]
             caveats:
               type: [string, "null"]
@@ -2069,20 +2075,20 @@ components:
                 - type: "null"
             values:
               $ref: "#/components/schemas/Values"
-            timePeriods:
+            time_periods:
               $ref: "#/components/schemas/TimePeriods"
-            policyGoals:
+            policy_goals:
               type: array
               description: The policy goals the indicator's values are measured against, if any.
               items:
                 $ref: "#/components/schemas/PolicyGoal"
-            numeratorDisclosureControl:
+            numerator_disclosure_control:
               type: [string, "null"]
               description: The disclosure control applied to the numerator, where some was.
-            denominatorDisclosureControl:
+            denominator_disclosure_control:
               type: [string, "null"]
               description: The disclosure control applied to the denominator, where some was.
-            dataSource:
+            data_source:
               type: [object, "null"]
               required: [slug, name, url]
               properties:
@@ -2093,26 +2099,26 @@ components:
                 url:
                   type: [string, "null"]
                   format: uri
-            dataValues:
+            data_values:
               type: array
               description: |
                 The figures an indicator without a numerator and denominator is calculated from, in
                 order. Empty for an indicator with a numerator and denominator.
               items:
                 $ref: "#/components/schemas/DataValue"
-            numeratorSources:
+            numerator_sources:
               type: array
               description: Who provides the numerator, and the source it comes from.
               items:
                 $ref: "#/components/schemas/ProviderSource"
-            denominatorSources:
+            denominator_sources:
               type: array
               description: Who provides the denominator, and the source it comes from.
               items:
                 $ref: "#/components/schemas/ProviderSource"
-            ciMethod:
+            ci_method:
               type: [string, "null"]
-            comparatorMethod:
+            comparator_method:
               type: [string, "null"]
               description: How areas are compared with their benchmark.
               example: Confidence intervals overlapping reference value (95.0)
@@ -2121,22 +2127,22 @@ components:
               description: The indicator's topics and subtopics, by slug from `/v0/topics`.
               items:
                 $ref: "#/components/schemas/TopicSlug"
-            indicatorTypes:
+            indicator_types:
               type: array
               description: By slug from `/v0/indicator-types`.
               items:
                 $ref: "#/components/schemas/Slug"
-            lifeStages:
+            life_stages:
               type: array
               description: By slug from `/v0/life-stages`.
               items:
                 $ref: "#/components/schemas/Slug"
-            riskFactors:
+            risk_factors:
               type: array
               description: By slug from `/v0/risk-factors`.
               items:
                 $ref: "#/components/schemas/Slug"
-            breakdownsAvailable:
+            breakdowns_available:
               type: array
               description: |
                 The dimensions, by slug from `/v0/dimensions`, that the indicator's data is broken
@@ -2148,18 +2154,18 @@ components:
               description: By slug from `/v0/frameworks`.
               items:
                 $ref: "#/components/schemas/Slug"
-            areaTypes:
+            area_types:
               type: array
               description: The area types the indicator has data for.
               items:
                 type: object
-                required: [slug, name, areaCount]
+                required: [slug, name, area_count]
                 properties:
                   slug:
                     $ref: "#/components/schemas/Slug"
                   name:
                     type: string
-                  areaCount:
+                  area_count:
                     type: integer
             periods:
               type: object
@@ -2197,7 +2203,7 @@ components:
                     type: array
                     items:
                       $ref: "#/components/schemas/Slug"
-            valueNotes:
+            value_notes:
               type: array
               description: The notes that the indicator's values carry, by code.
               items:
@@ -2213,14 +2219,14 @@ components:
 
     Counts:
       type: object
-      required: [measure, measureDetail, isEstimate]
+      required: [measure, measure_detail, is_estimate]
       properties:
         measure:
           $ref: "#/components/schemas/Measure"
-        measureDetail:
+        measure_detail:
           type: [string, "null"]
           description: What the count measures, in the publisher's words, with `other` only.
-        isEstimate:
+        is_estimate:
           type: [boolean, "null"]
           description: Whether the counts are estimates.
 
@@ -2233,14 +2239,14 @@ components:
       required:
         [
           measure,
-          measureDetail,
-          sameAsCount,
-          ratePer,
-          rateObject,
-          rateObjectDetail,
-          gapObject,
-          gapObjectDetail,
-          ratioFormat,
+          measure_detail,
+          same_as_count,
+          rate_per,
+          rate_object,
+          rate_object_detail,
+          gap_object,
+          gap_object_detail,
+          ratio_format,
         ]
       properties:
         measure:
@@ -2248,18 +2254,18 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Measure"
             - type: "null"
-        measureDetail:
+        measure_detail:
           type: [string, "null"]
           description: What the values measure, in the publisher's words, with `other` only.
-        sameAsCount:
+        same_as_count:
           type: [boolean, "null"]
           description: Whether a proportion is of the same thing as the counts.
-        ratePer:
+        rate_per:
           type: [integer, "null"]
           enum: [1, 10, 100, 1000, 10000, 100000, 1000000, 1000000000, null]
           description: The number a rate is per.
           example: 100000
-        rateObject:
+        rate_object:
           type: [string, "null"]
           enum:
             [
@@ -2280,17 +2286,17 @@ components:
             ]
           description: What a rate is per.
           example: people
-        rateObjectDetail:
+        rate_object_detail:
           type: [string, "null"]
           description: What a rate is per, in the publisher's words, with `other` only.
-        gapObject:
+        gap_object:
           type: [string, "null"]
           enum: [employment-rates, life-expectancies, other, null]
           description: What a gap is between.
-        gapObjectDetail:
+        gap_object_detail:
           type: [string, "null"]
           description: What a gap is between, in the publisher's words, with `other` only.
-        ratioFormat:
+        ratio_format:
           type: [string, "null"]
           enum: [number, percentage, null]
           description: Whether a ratio is a number or a percentage.
@@ -2328,39 +2334,39 @@ components:
       description: |
         The kinds of time period the indicator's data has, as the publisher describes them. Each
         property is empty where the publisher hasn't said, or the kinds don't ask it.
-      required: [kinds, multipleYears, singleYears, dateRange, rollingFrequency, cumulative]
+      required: [kinds, multiple_years, single_years, date_range, rolling_frequency, cumulative]
       properties:
         kinds:
           type: array
           items:
             type: string
             enum: [multiple-years, single-years, quarters, months, date-range]
-        multipleYears:
+        multiple_years:
           description: Periods of more than one year.
           oneOf:
             - type: object
-              required: [years, yearType, yearEnd]
+              required: [years, year_type, year_end]
               properties:
                 years:
                   type: integer
                   minimum: 2
                   maximum: 99
-                yearType:
+                year_type:
                   $ref: "#/components/schemas/YearType"
-                yearEnd:
+                year_end:
                   $ref: "#/components/schemas/YearEnd"
             - type: "null"
-        singleYears:
+        single_years:
           oneOf:
             - type: object
-              required: [yearType, yearEnd]
+              required: [year_type, year_end]
               properties:
-                yearType:
+                year_type:
                   $ref: "#/components/schemas/YearType"
-                yearEnd:
+                year_end:
                   $ref: "#/components/schemas/YearEnd"
             - type: "null"
-        dateRange:
+        date_range:
           description: The dates each period of a specific date range runs between.
           oneOf:
             - type: object
@@ -2371,7 +2377,7 @@ components:
                 end:
                   $ref: "#/components/schemas/MonthDay"
             - type: "null"
-        rollingFrequency:
+        rolling_frequency:
           type: [string, "null"]
           enum: [years, quarters, months, null]
           description: How often rolling periods move on. Empty where periods don't roll.
@@ -2403,7 +2409,7 @@ components:
         where there is one, the band above it. Each comparison says whether the bound itself is in
         its band. `polarity` says which band is good. Values in neither band are neither good nor
         bad. A goal with only `lower` puts every other value in the other band.
-      required: [lower, upper, polarity, policyDetail]
+      required: [lower, upper, polarity, policy_detail]
       properties:
         lower:
           type: object
@@ -2428,17 +2434,17 @@ components:
         polarity:
           type: string
           enum: [higher-is-better, lower-is-better]
-        policyDetail:
+        policy_detail:
           type: [string, "null"]
           description: The policy the goal comes from.
 
     DataValue:
       type: object
-      required: [definition, disclosureControl, sources]
+      required: [definition, disclosure_control, sources]
       properties:
         definition:
           type: [string, "null"]
-        disclosureControl:
+        disclosure_control:
           type: [string, "null"]
           description: The disclosure control applied to this figure, where some was.
         sources:
@@ -2459,12 +2465,12 @@ components:
 
     Period:
       type: object
-      required: [fromDate, toDate]
+      required: [from_date, to_date]
       properties:
-        fromDate:
+        from_date:
           type: string
           format: date
-        toDate:
+        to_date:
           type: string
           format: date
 
@@ -2522,7 +2528,7 @@ components:
 
     AreaType:
       type: object
-      required: [slug, name, hierarchy, parentTypes]
+      required: [slug, name, hierarchy, parent_types]
       properties:
         slug:
           $ref: "#/components/schemas/Slug"
@@ -2534,7 +2540,7 @@ components:
           enum: [administrative, nhs, null]
           description: |
             The hierarchy the area type belongs to. Empty for area types in neither, such as trusts.
-        parentTypes:
+        parent_types:
           type: array
           description: |
             The area types above this one. Each can be a `benchmark`. The first is the default
@@ -2552,14 +2558,14 @@ components:
       allOf:
         - $ref: "#/components/schemas/AreaRef"
         - type: object
-          required: [parents, statisticalNeighbours]
+          required: [parents, statistical_neighbours]
           properties:
             parents:
               type: array
-              description: The areas of the types this area's type lists in `parentTypes`, in that order.
+              description: The areas of the types this area's type lists in `parent_types`, in that order.
               items:
                 $ref: "#/components/schemas/AreaRef"
-            statisticalNeighbours:
+            statistical_neighbours:
               type: object
               required: [model, areas]
               properties:
@@ -2574,7 +2580,7 @@ components:
 
     Dimension:
       type: object
-      required: [slug, name, standard, hasSchemes]
+      required: [slug, name, standard, has_schemes]
       properties:
         slug:
           $ref: "#/components/schemas/Slug"
@@ -2585,8 +2591,8 @@ components:
           type: boolean
           description: |
             True for a standard dimension, with its own columns in `/v0/data`. False for a custom
-            dimension, which appears in `category1Type`.
-        hasSchemes:
+            dimension, which appears in `category1_type`.
+        has_schemes:
           type: boolean
           description: True if rows name a scheme for this dimension.
 
@@ -2663,9 +2669,9 @@ components:
         name:
           type: string
           example: 0-4 yrs
-        ageFrom:
+        age_from:
           $ref: "#/components/schemas/Duration"
-        ageUnder:
+        age_under:
           oneOf:
             - $ref: "#/components/schemas/Duration"
             - type: "null"
@@ -2698,7 +2704,7 @@ components:
             A machine-readable code, such as `not_found`, `invalid_parameter` or
             `unknown_parameter`.
           example: invalid_parameter
-        invalidParams:
+        invalid_params:
           type: array
           description: The parameters that are invalid, and why.
           items:

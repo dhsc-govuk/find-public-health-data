@@ -4,8 +4,8 @@ import { request } from '@fphd/express/testing';
 import express from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { DATA_COLUMNS } from './data.ts';
 import { INDICATOR_COLUMNS } from './indicators.ts';
+import { snakeCase } from './names.ts';
 import { expectToMatchSpec, specColumns } from './openapi.testing.ts';
 import { v0Routes } from './routes.ts';
 
@@ -115,9 +115,9 @@ describe('areas', () => {
   });
 
   it("lists today's counties without Northamptonshire, and 2020's with it", async () => {
-    const today = await getJson('/v0/areas?areaType=counties-and-unitary-authorities');
+    const today = await getJson('/v0/areas?area_type=counties-and-unitary-authorities');
     const in2020 = await getJson(
-      '/v0/areas?areaType=counties-and-unitary-authorities&boundaries=2020',
+      '/v0/areas?area_type=counties-and-unitary-authorities&boundaries=2020',
     );
     const codes = (response: typeof today) =>
       response.body.data.map((area: { code: string }) => area.code);
@@ -131,7 +131,7 @@ describe('areas', () => {
 
   it('lists the areas an indicator has data for', async () => {
     const response = await getJson(
-      '/v0/areas?indicator=108&areaType=counties-and-unitary-authorities',
+      '/v0/areas?indicator=108&area_type=counties-and-unitary-authorities',
     );
     const codes = response.body.data.map((area: { code: string }) => area.code);
 
@@ -155,7 +155,7 @@ describe('areas', () => {
 
   it('finds the areas within a parent', async () => {
     const response = await getJson(
-      '/v0/areas?areaType=counties-and-unitary-authorities&parent=E12000001',
+      '/v0/areas?area_type=counties-and-unitary-authorities&parent=E12000001',
     );
     const codes = response.body.data.map((area: { code: string }) => area.code);
 
@@ -166,8 +166,8 @@ describe('areas', () => {
   it("lists a county's statistical neighbours", async () => {
     const response = await getJson('/v0/areas/E06000047');
 
-    expect(response.body.statisticalNeighbours.model).toBe('NHS England peer groups (2024)');
-    expect(response.body.statisticalNeighbours.areas.length).toBeGreaterThan(0);
+    expect(response.body.statistical_neighbours.model).toBe('NHS England peer groups (2024)');
+    expect(response.body.statistical_neighbours.areas.length).toBeGreaterThan(0);
   });
 
   it('returns an area with its region and England above it', async () => {
@@ -201,12 +201,12 @@ describe('GET /v0/data', () => {
     const response = await request(app).get('/v0/data?indicator=108&area=E92000001&latest=1');
 
     expect(response.status).toBe(200);
-    expect(response.text.split('\r\n')[0]).toBe(DATA_COLUMNS.join(','));
+    expect(response.text.split('\r\n')[0]).toBe(specColumns('DataRow').join(','));
     expect(response.text.split('\r\n').length).toBeGreaterThan(2);
   });
 
   it('gives the latest period only, compared with England', async () => {
-    const data = await rows('indicator=108&areaType=regions&latest=1');
+    const data = await rows('indicator=108&area_type=regions&latest=1');
 
     expect(new Set(data.map((row) => row.toDate)).size).toBe(1);
     expect(new Set(data.map((row) => row.area.type))).toEqual(new Set(['regions']));
@@ -215,7 +215,7 @@ describe('GET /v0/data', () => {
 
   it('compares each county with its region when asked', async () => {
     const data = await rows(
-      'indicator=108&areaType=counties-and-unitary-authorities&parent=E12000001&latest=1&benchmark=regions',
+      'indicator=108&area_type=counties-and-unitary-authorities&parent=E12000001&latest=1&benchmark=regions',
     );
 
     expect(data.length).toBeGreaterThan(0);
@@ -238,8 +238,8 @@ describe('GET /v0/data', () => {
   });
 
   it('keeps only age bands within an age range', async () => {
-    const data = await rows('indicator=94194&area=E92000001&ageFrom=P0Y&ageUnder=P5Y');
-    const none = await rows('indicator=94194&area=E92000001&ageFrom=P100Y');
+    const data = await rows('indicator=94194&area=E92000001&age_from=P0Y&age_under=P5Y');
+    const none = await rows('indicator=94194&area=E92000001&age_from=P100Y');
 
     expect(data.length).toBeGreaterThan(0);
     expect(data.every((row) => row.ageFrom !== null)).toBe(true);
@@ -255,36 +255,36 @@ describe('indicators', () => {
     expectToMatchSpec('/v0/indicators', 200, response.body);
     const [first] = response.body.data;
     expect(first.periods.count).toBeGreaterThan(0);
-    expect(first.areaTypes.length).toBeGreaterThan(0);
+    expect(first.area_types.length).toBeGreaterThan(0);
   });
 
   it("writes summary rows with the spec's columns in CSV", async () => {
-    const response = await request(app).get('/v0/indicators?shortId=108');
+    const response = await request(app).get('/v0/indicators?short_id=108');
 
-    expect(INDICATOR_COLUMNS).toEqual(specColumns('IndicatorSummary'));
-    expect(response.text.split('\r\n')[0]).toBe(INDICATOR_COLUMNS.join(','));
+    expect(INDICATOR_COLUMNS.map(snakeCase)).toEqual(specColumns('IndicatorSummary'));
+    expect(response.text.split('\r\n')[0]).toBe(specColumns('IndicatorSummary').join(','));
     expect(response.text.split('\r\n')[1]).toMatch(/^108,/);
   });
 
   it('keeps only indicators in any value of each group, and in every group asked for', async () => {
-    const all = await getJson('/v0/indicators?shortId=108');
+    const all = await getJson('/v0/indicators?short_id=108');
     const [topic] = all.body.data[0].topics as string[];
     if (!topic) throw new Error('Indicator 108 has no topic in the seed');
 
     const inTopic = await getJson(`/v0/indicators?topic=${topic},no-such-topic`);
     const inBoth = await getJson(`/v0/indicators?topic=${topic}&source=no-such-source`);
 
-    expect(inTopic.body.data.map((entry: { shortId: number }) => entry.shortId)).toContain(108);
+    expect(inTopic.body.data.map((entry: { short_id: number }) => entry.short_id)).toContain(108);
     expect(inBoth.body.data).toEqual([]);
   });
 
   it('chooses the data of the indicators in a group', async () => {
-    const all = await getJson('/v0/indicators?shortId=108');
+    const all = await getJson('/v0/indicators?short_id=108');
     const [topic] = all.body.data[0].topics as string[];
 
-    const response = await getJson(`/v0/data?topic=${topic}&latest=1&areaType=england`);
+    const response = await getJson(`/v0/data?topic=${topic}&latest=1&area_type=england`);
     const shortIds = new Set(
-      response.body.data.map((row: { indicator: { shortId: number } }) => row.indicator.shortId),
+      response.body.data.map((row: { indicator: { short_id: number } }) => row.indicator.short_id),
     );
 
     expect(shortIds).toContain(108);
@@ -295,13 +295,13 @@ describe('indicators', () => {
     const all = await getJson('/v0/indicators');
     const forArea = await getJson('/v0/indicators?area=E06000047');
     const before1900 = await getJson('/v0/indicators?to=1899');
-    const forRegions = await getJson('/v0/indicators?areaType=regions,no-such-type');
+    const forRegions = await getJson('/v0/indicators?area_type=regions,no-such-type');
 
     expect(forArea.body.data.length).toBeGreaterThan(0);
     expect(forArea.body.data.length).toBeLessThanOrEqual(all.body.data.length);
     expect(before1900.body.data).toEqual([]);
-    for (const entry of forRegions.body.data as { areaTypes: { slug: string }[] }[]) {
-      expect(entry.areaTypes.map(({ slug }) => slug)).toContain('regions');
+    for (const entry of forRegions.body.data as { area_types: { slug: string }[] }[]) {
+      expect(entry.area_types.map(({ slug }) => slug)).toContain('regions');
     }
   });
 
@@ -309,7 +309,7 @@ describe('indicators', () => {
     const response = await getJson('/v0/indicators?from=2024-02-30');
 
     expect(response.status).toBe(400);
-    expect(response.body.invalidParams).toEqual([
+    expect(response.body.invalid_params).toEqual([
       { name: 'from', reason: 'must be a date that exists, such as 2020 or 2020-04' },
     ]);
   });
@@ -318,18 +318,18 @@ describe('indicators', () => {
     const response = await getJson('/v0/indicators?from=2023&to=2022-12');
 
     expect(response.status).toBe(400);
-    expect(response.body.invalidParams).toEqual([
+    expect(response.body.invalid_params).toEqual([
       { name: 'from', reason: 'must not be later than to' },
     ]);
   });
 
   it('finds indicators by search text', async () => {
-    const all = await getJson('/v0/indicators?shortId=108');
+    const all = await getJson('/v0/indicators?short_id=108');
     const name: string = all.body.data[0].name;
 
     const found = await getJson(`/v0/indicators?q=${encodeURIComponent(name)}`);
 
-    expect(found.body.data[0].shortId).toBe(108);
+    expect(found.body.data[0].short_id).toBe(108);
   });
 
   it('returns one indicator by short id or slug', async () => {
@@ -338,7 +338,7 @@ describe('indicators', () => {
 
     expect(byShortId.status).toBe(200);
     expectToMatchSpec('/v0/indicators/{indicator}', 200, byShortId.body);
-    expect(bySlug.body.shortId).toBe(108);
+    expect(bySlug.body.short_id).toBe(108);
   });
 
   it('answers 404 for an identifier no indicator has', async () => {

@@ -11,6 +11,7 @@ import {
   parseQuery,
   searchParam,
   sendInvalid,
+  sendJson,
   sendProblem,
   sendTable,
 } from './http.ts';
@@ -116,7 +117,7 @@ export function areasRouter(
       return;
     }
     if (query.boundaries !== undefined && query.areaType === undefined) {
-      sendInvalid(response, [{ name: 'boundaries', reason: 'needs areaType' }]);
+      sendInvalid(response, [{ name: 'boundaries', reason: 'needs area_type' }]);
       return;
     }
     const format = negotiate(request, response, ['csv', 'json']);
@@ -178,7 +179,7 @@ export function areasRouter(
     }
     const parents = parentLevels.flatMap((level) => ancestors.filter((p) => p.type === level));
 
-    response.json({
+    sendJson(response, {
       ...toAreaRef(area),
       parents,
       statisticalNeighbours: await statisticalNeighbours(areas, area.code),

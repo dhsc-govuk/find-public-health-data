@@ -27,7 +27,7 @@ describe('refusalOf', () => {
     expect(
       refusalOf(400, {
         error: 'invalid_parameter',
-        invalidParams: [{ name: 'from', reason: 'must be a date that exists' }, { name: 'q' }],
+        invalid_params: [{ name: 'from', reason: 'must be a date that exists' }, { name: 'q' }],
       }),
     ).toEqual({ error: 'invalid_parameter', fields: ['from', 'q'] });
   });
