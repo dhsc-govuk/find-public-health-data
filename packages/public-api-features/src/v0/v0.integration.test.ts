@@ -4,6 +4,14 @@ import { request } from '@fphd/express/testing';
 import express from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import {
+  v0AreaDetailSchema,
+  v0AreaListSchema,
+  v0AreaTypeListSchema,
+  v0DataSchema,
+  v0DimensionListSchema,
+  v0DimensionSchema,
+} from './contract.ts';
 import { INDICATOR_COLUMNS } from './indicators.ts';
 import { snakeCase } from './names.ts';
 import { expectToMatchSpec, specColumns } from './openapi.testing.ts';
@@ -80,6 +88,7 @@ describe('GET /v0/dimensions', () => {
 
     expect(list.status).toBe(200);
     expectToMatchSpec('/v0/dimensions', 200, list.body);
+    expect(() => v0DimensionListSchema.parse(list.body)).not.toThrow();
     const slugs: string[] = list.body.data.map((dimension: { slug: string }) => dimension.slug);
     expect(slugs).toContain('sex');
 
@@ -87,6 +96,7 @@ describe('GET /v0/dimensions', () => {
       const detail = await getJson(`/v0/dimensions/${slug}`);
       expect(detail.status).toBe(200);
       expectToMatchSpec('/v0/dimensions/{dimension}', 200, detail.body);
+      expect(() => v0DimensionSchema.parse(detail.body)).not.toThrow();
 
       for (const scheme of detail.body.schemes as { slug: string }[]) {
         const found = await getJson(`/v0/dimensions/${slug}/schemes/${scheme.slug}`);
@@ -111,6 +121,7 @@ describe('areas', () => {
     const response = await getJson('/v0/area-types');
 
     expectToMatchSpec('/v0/area-types', 200, response.body);
+    expect(() => v0AreaTypeListSchema.parse(response.body)).not.toThrow();
     expect(response.body.data.map((type: { slug: string }) => type.slug)).toContain('regions');
   });
 
@@ -123,6 +134,7 @@ describe('areas', () => {
       response.body.data.map((area: { code: string }) => area.code);
 
     expectToMatchSpec('/v0/areas', 200, today.body);
+    expect(() => v0AreaListSchema.parse(today.body)).not.toThrow();
     expect(codes(today)).toContain('E06000063');
     expect(codes(today)).not.toContain('E10000021');
     expect(codes(in2020)).toContain('E10000021');
@@ -175,6 +187,7 @@ describe('areas', () => {
 
     expect(response.status).toBe(200);
     expectToMatchSpec('/v0/areas/{code}', 200, response.body);
+    expect(() => v0AreaDetailSchema.parse(response.body)).not.toThrow();
     const parents = response.body.parents.map((parent: { code: string }) => parent.code);
     expect(parents).toContain('E12000001');
     expect(parents.at(-1)).toBe('E92000001');
@@ -194,6 +207,7 @@ describe('GET /v0/data', () => {
     const response = await getJson(`/v0/data?${query}`);
     expect(response.status).toBe(200);
     expectToMatchSpec('/v0/data', 200, response.body);
+    expect(() => v0DataSchema.parse(response.body)).not.toThrow();
     return response.body.data;
   };
 
