@@ -33,7 +33,7 @@ export function nullIfSentinel(v: number | null): number | null {
 }
 
 /** Pholio's one Count, as the numerator of an indicator whose value type has one, else the count. */
-export function countAndNumerator(
+function countAndNumerator(
   count: number | null,
   isNumerator: boolean,
 ): { count: number | null; numerator: number | null } {

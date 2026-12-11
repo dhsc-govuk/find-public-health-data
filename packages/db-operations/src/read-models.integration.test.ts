@@ -16,6 +16,9 @@ const ACTOR = SYSTEM_USER_IDS.pholioMigration;
 
 const MISSING_UUID = '00000000-0000-0000-0000-000000000000';
 
+// The only seeded indicator with a Fingertips target: MMR vaccination coverage, one dose, aged 2.
+const MMR_ONE_DOSE_AGED_2 = 30309;
+
 let testDb: TestDb;
 let sql: postgres.Sql;
 
@@ -31,7 +34,7 @@ afterAll(async () => {
 describe('bridge/registry schema', () => {
   it('holds the seeded indicators', async () => {
     const rows = await sql`SELECT count(*)::int AS count FROM indicator`;
-    expect(rows[0]?.count).toBe(12);
+    expect(rows[0]?.count).toBe(14);
   });
 
   it('puts every seeded indicator in the Fingertips team', async () => {
@@ -48,9 +51,7 @@ describe('bridge/registry schema', () => {
       UNION SELECT uploaded_by FROM upload_batch
       ORDER BY actor
     `;
-    expect(rows.map(({ actor }) => actor)).toEqual(
-      [SYSTEM_USER_IDS.pholioMigration, SYSTEM_USER_IDS.testSeed].sort(),
-    );
+    expect(rows.map(({ actor }) => actor)).toEqual([SYSTEM_USER_IDS.pholioMigration]);
   });
 
   it('locks every seeded published version', async () => {
@@ -58,7 +59,7 @@ describe('bridge/registry schema', () => {
       SELECT status, is_locked AS "isLocked", count(*)::int AS count
       FROM indicator_version GROUP BY status, is_locked
     `;
-    expect(rows).toEqual([{ status: 'published', isLocked: true, count: 12 }]);
+    expect(rows).toEqual([{ status: 'published', isLocked: true, count: 14 }]);
   });
 
   it('holds observations for every seeded indicator', async () => {
@@ -67,6 +68,29 @@ describe('bridge/registry schema', () => {
       WHERE NOT EXISTS (SELECT 1 FROM observation o WHERE o.indicator_id = i.id)
     `;
     expect(orphaned).toHaveLength(0);
+  });
+
+  it('gives the seeded indicator with a Fingertips target that target as its policy goal', async () => {
+    const goals = await sql`
+      SELECT i.short_id AS "shortId", v.has_goal_benchmark AS "hasGoalBenchmark", g.position,
+        g.lower_comparison AS "lowerComparison", g.lower_value AS "lowerValue",
+        g.upper_comparison AS "upperComparison", g.upper_value AS "upperValue", g.polarity
+      FROM indicator_version_goal g
+      JOIN indicator_version v ON v.id = g.indicator_version_id
+      JOIN indicator i ON i.id = v.indicator_id
+    `;
+    expect(goals).toEqual([
+      {
+        shortId: MMR_ONE_DOSE_AGED_2,
+        hasGoalBenchmark: true,
+        position: 0,
+        lowerComparison: 'less-than',
+        lowerValue: 90,
+        upperComparison: 'more-than-or-equal',
+        upperValue: 95,
+        polarity: 'higher-is-better',
+      },
+    ]);
   });
 
   it('generates time-ordered uuidv7 ids by default', async () => {
@@ -171,15 +195,15 @@ describe('bridge/registry schema', () => {
 
 describe('a whole read-model rebuild', () => {
   // A whole rebuild over the full seed takes close to a minute on CI, against a 60 s timeout, so
-  // these tests use a copy that keeps three indicators published. Those three hold observations in
-  // four of the seed's five display groups, and one has observations with more than one dimension,
-  // which the parity check's segments need. published.observation leaves out the copy's drafts, so
-  // the migration query sees the same three indicators as the rebuild.
+  // these tests use a copy that keeps five indicators published. Those five hold observations in
+  // four of the seed's five display groups, and the fifth is the smallest with observations split
+  // by more than one dimension, which the parity check's segments need. published.observation leaves
+  // out the copy's drafts, so the migration query sees the same five indicators as the rebuild.
   let lightDb: TestDb | undefined;
   let lightSql: postgres.Sql;
 
   beforeAll(async () => {
-    lightDb = await createLightTestDb(3);
+    lightDb = await createLightTestDb(5);
     lightSql = lightDb.sql;
   });
 

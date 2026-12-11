@@ -104,6 +104,28 @@ describe('db seed-dummy-data (integration)', () => {
     }
   }, 60_000);
 
+  // The seeded template has been seeded once, so this seeds a second time. The seed is applied
+  // as a data migration, so its ledger row must be replaced rather than refuse the second run.
+  it('seeds a database that is already seeded', async () => {
+    const seeded = await createTestDb({ template: 'seeded' });
+    const sql = seeded.sql;
+    try {
+      const indicators = await count(sql, 'indicator');
+      const observations = await count(sql, 'observation');
+
+      await seedDummyData(testContext(sql, seeded.name, 'test'));
+
+      expect(await sql`SELECT id, kind FROM data_migration`).toEqual([
+        { id: 'seed', kind: 'baseline' },
+      ]);
+      expect(await count(sql, 'indicator')).toBe(indicators);
+      expect(await count(sql, 'observation')).toBe(observations);
+      expect(await count(sql, 'published.indicator')).toBe(indicators);
+    } finally {
+      await seeded.drop();
+    }
+  }, 300_000);
+
   it.each([
     {
       name: 'classifications are incomplete',

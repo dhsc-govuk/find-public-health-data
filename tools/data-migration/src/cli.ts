@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { createArchive } from './archive.ts';
 import { exportAreaCategories } from './area-categories.ts';
 import { exportAreaNeighbours } from './area-neighbours.ts';
+import { createSeed } from './create-seed.ts';
 import { createIncremental } from './diff.ts';
 import { exportDevSnapshot } from './export-dev-snapshot.ts';
 import { DEFAULT_DATA_DIRECTORY, readPholio } from './geography-files.ts';
@@ -10,11 +11,9 @@ import {
   parseApprovedIndicators,
   parseIndicatorIds,
 } from './indicator-checks.ts';
-import { exportLegacySeed } from './legacy-seed.ts';
 import { exportCoreReferenceData } from './pholio/export-core-reference-data.ts';
 import { exportPholio } from './pholio/export-pholio.ts';
 import { prepareBaseline } from './prepare-baseline.ts';
-import { importPrototypeSeed } from './prototype-seed.ts';
 import { taxonomyRelationships } from './taxonomy.ts';
 
 function argumentsFor(argv: readonly string[]): { command: string; values: Map<string, string> } {
@@ -92,6 +91,9 @@ async function main(argv: readonly string[]): Promise<void> {
     case 'archive':
       await createArchive(required(values, 'directory'), required(values, 'output'));
       return;
+    case 'create-seed':
+      await createSeed(required(values, 'directory'), required(values, 'out-dir'));
+      return;
     case 'generate-taxonomy-relationships': {
       const json = async (name: string) =>
         JSON.parse(await readFile(required(values, name), 'utf8'));
@@ -105,23 +107,6 @@ async function main(argv: readonly string[]): Promise<void> {
       await writeFile(required(values, 'output'), `${JSON.stringify(file, null, 2)}\n`);
       return;
     }
-    case 'export-legacy-seed':
-      await exportLegacySeed(
-        requiredEnvironment('MSSQL_CONNECTION_STRING'),
-        required(values, 'out-dir'),
-      );
-      return;
-    case 'import-prototype-seed':
-      await importPrototypeSeed({
-        databaseUrl: requiredEnvironment('SOURCE_DATABASE_URL'),
-        dataCsv: required(values, 'data-csv'),
-        metadataJson: required(values, 'metadata-json'),
-        areaTypesJson: required(values, 'area-types-json'),
-        areaDirectory: required(values, 'area-dir'),
-        seedDirectory: required(values, 'seed-dir'),
-        outDirectory: required(values, 'out-dir'),
-      });
-      return;
     case 'export-dev-snapshot':
       await exportDevSnapshot({
         connectionString: requiredEnvironment('PHOLIO_CONNECTION_STRING'),
@@ -147,7 +132,7 @@ async function main(argv: readonly string[]): Promise<void> {
     }
     default:
       throw new Error(
-        'Usage: data-migration <export-pholio|export-core-reference-data|prepare-baseline|create-incremental|archive|generate-taxonomy-relationships|export-legacy-seed|import-prototype-seed|export-dev-snapshot|export-area-neighbours|export-area-categories> --option value',
+        'Usage: data-migration <export-pholio|export-core-reference-data|prepare-baseline|create-incremental|archive|create-seed|generate-taxonomy-relationships|export-dev-snapshot|export-area-neighbours|export-area-categories> --option value',
       );
   }
 }

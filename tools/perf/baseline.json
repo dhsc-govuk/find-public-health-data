@@ -3,7 +3,13 @@
     "statements": 3,
     "buffers": 55,
     "rows": 12,
-    "bytes": 4581
+    "bytes": 4695
+  },
+  "internal-api /api/internal/indicators/019de0d5-c800-700f-8000-0000000001e2": {
+    "statements": 3,
+    "buffers": 16,
+    "rows": 3,
+    "bytes": 665
   },
   "internal-api /api/internal/indicators/01a00000-0000-7000-8000-0000000f4040/data-table": {
     "statements": 6,
@@ -13,21 +19,15 @@
   },
   "internal-api /api/internal/indicators/01a00000-0000-7000-8000-0000000f4040/data-table?page=1048&rowsPerPage=50": {
     "statements": 6,
-    "buffers": 5780,
+    "buffers": 6045,
     "rows": 103,
     "bytes": 16851
   },
   "internal-api /api/internal/indicators/01a00000-0000-7000-8000-0000000f4040/data-table?page=524&rowsPerPage=50&f=sex.b719ce180e": {
     "statements": 9,
-    "buffers": 26600,
+    "buffers": 27433,
     "rows": 108,
     "bytes": 16906
-  },
-  "internal-api /api/internal/indicators/01a00ab4-ce0a-70c1-b22b-f8192c94a59d": {
-    "statements": 3,
-    "buffers": 16,
-    "rows": 3,
-    "bytes": 665
   },
   "internal-api /api/internal/topics": {
     "statements": 2,
@@ -37,15 +37,15 @@
   },
   "internal-web /dashboard": {
     "statements": 7,
-    "buffers": 92,
+    "buffers": 96,
     "rows": 14,
-    "bytes": 43387
+    "bytes": 43819
   },
-  "internal-web /dashboard/indicators/01a00ab4-ce0a-70c1-b22b-f8192c94a59d": {
+  "internal-web /dashboard/indicators/019de0d5-c800-700f-8000-0000000001e2": {
     "statements": 9,
     "buffers": 49,
     "rows": 9,
-    "bytes": 38318
+    "bytes": 38336
   },
   "internal-web /manage/topics": {
     "statements": 2,
@@ -61,21 +61,21 @@
   },
   "internal-web /publish/indicators/01a00000-0000-7000-8000-0000000f4040/data-table/check?f=sex.b719ce180e": {
     "statements": 9,
-    "buffers": 21085,
+    "buffers": 21799,
     "rows": 28,
     "bytes": 44698
   },
   "internal-web /topics/mortality-and-life-expectancy?tab-topic=areas": {
     "statements": 49,
-    "buffers": 2213,
-    "rows": 1256,
-    "bytes": 160233
+    "buffers": 2572,
+    "rows": 1336,
+    "bytes": 170421
   },
   "internal-web /topics/mortality-and-life-expectancy?tab-topic=data": {
     "statements": 49,
-    "buffers": 2213,
-    "rows": 1256,
-    "bytes": 160230
+    "buffers": 2577,
+    "rows": 1336,
+    "bytes": 170418
   },
   "public-api /api/areas/search?q=leeds": {
     "statements": 1,
@@ -91,21 +91,21 @@
   },
   "public-api /api/indicators/241": {
     "statements": 5,
-    "buffers": 69,
+    "buffers": 82,
     "rows": 6,
-    "bytes": 3760
+    "bytes": 3846
   },
   "public-api /api/indicators/241/data?areaCode=E92000001&areaCode=E08000003&areaCode=E07000223&areaCode=E07000032&areaCode=E06000047": {
     "statements": 4,
-    "buffers": 2891,
-    "rows": 1421,
-    "bytes": 412509
+    "buffers": 164,
+    "rows": 71,
+    "bytes": 23493
   },
   "public-api /api/indicators/241/range?displayGroup=GP%20practices": {
     "statements": 2,
-    "buffers": 13,
+    "buffers": 14,
     "rows": 17,
-    "bytes": 3745
+    "bytes": 3816
   },
   "public-api /api/indicators/search?q=diabetes": {
     "statements": 4,
@@ -115,9 +115,9 @@
   },
   "public-api /api/indicators/search?t=mortality-and-life-expectancy&page=1&sort=trend-desc": {
     "statements": 6,
-    "buffers": 168,
-    "rows": 22,
-    "bytes": 2374
+    "buffers": 215,
+    "rows": 29,
+    "bytes": 3219
   },
   "public-api /api/indicators?q=mortality": {
     "statements": 1,
@@ -135,55 +135,55 @@
     "statements": 0,
     "buffers": 0,
     "rows": 0,
-    "bytes": 28764
+    "bytes": 27978
   },
   "public-web /indicator/diabetes-qof-prevalence": {
     "statements": 18,
-    "buffers": 8348,
-    "rows": 2424,
-    "bytes": 369814
+    "buffers": 35907,
+    "rows": 1074,
+    "bytes": 302148
   },
   "public-web /indicator/diabetes-qof-prevalence/table.csv": {
     "statements": 9,
-    "buffers": 2874,
-    "rows": 1375,
-    "bytes": 992
+    "buffers": 160,
+    "rows": 25,
+    "bytes": 999
   },
   "public-web /indicator/diabetes-qof-prevalence?tab-indicator=compare&compareWith=92443&as=E07000223&as=E07000032": {
     "statements": 30,
-    "buffers": 20027,
-    "rows": 4209,
-    "bytes": 473412
+    "buffers": 47954,
+    "rows": 2959,
+    "bytes": 410290
   },
   "public-web /indicator/diabetes-qof-prevalence?tab-indicator=compare&find=mortality": {
     "statements": 19,
-    "buffers": 8361,
-    "rows": 2428,
-    "bytes": 371714
+    "buffers": 35920,
+    "rows": 1078,
+    "bytes": 303996
   },
   "public-web /indicator/under-75-mortality-rate-from-all-causes/all-data.csv": {
     "statements": 9,
-    "buffers": 301,
-    "rows": 1475,
-    "bytes": 281348
+    "buffers": 821,
+    "rows": 1867,
+    "bytes": 340604
   },
   "public-web /search?q=mortality": {
     "statements": 13,
-    "buffers": 281,
-    "rows": 648,
-    "bytes": 95712
+    "buffers": 294,
+    "rows": 659,
+    "bytes": 98797
   },
   "public-web /topics": {
     "statements": 1,
     "buffers": 1,
     "rows": 19,
-    "bytes": 39045
+    "bytes": 38259
   },
   "public-web /topics/diabetes": {
     "statements": 50,
-    "buffers": 1470,
+    "buffers": 1405,
     "rows": 1123,
-    "bytes": 142517
+    "bytes": 140882
   },
   "public-web /topics/diabetes?ga=E10000032": {
     "statements": 46,
@@ -193,32 +193,32 @@
   },
   "public-web /topics/mortality-and-life-expectancy/table.csv?tab-topic=areas": {
     "statements": 23,
-    "buffers": 1318,
-    "rows": 555,
-    "bytes": 2672
+    "buffers": 1402,
+    "rows": 620,
+    "bytes": 4542
   },
   "public-web /topics/mortality-and-life-expectancy?tab-topic=areas": {
     "statements": 49,
-    "buffers": 2213,
-    "rows": 1256,
-    "bytes": 158852
+    "buffers": 2572,
+    "rows": 1336,
+    "bytes": 168555
   },
   "public-web /topics/mortality-and-life-expectancy?tab-topic=data": {
     "statements": 49,
-    "buffers": 2213,
-    "rows": 1256,
-    "bytes": 158849
+    "buffers": 2572,
+    "rows": 1336,
+    "bytes": 168552
   },
   "public-web /topics/mortality-and-life-expectancy?tab-topic=data&sort=period-desc": {
     "statements": 49,
-    "buffers": 2189,
-    "rows": 1256,
-    "bytes": 159300
+    "buffers": 9552,
+    "rows": 1345,
+    "bytes": 170548
   },
   "public-web /topics/mortality-and-life-expectancy?tab-topic=data&sort=trend-desc": {
     "statements": 53,
-    "buffers": 2270,
-    "rows": 1264,
-    "bytes": 159401
+    "buffers": 2695,
+    "rows": 1355,
+    "bytes": 170641
   }
 }

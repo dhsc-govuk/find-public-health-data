@@ -9,8 +9,9 @@ import { apiLogin, createTestDb, type TestDb } from './testing.ts';
 // Emergency admissions for gastroenteritis: given England series for each sex and none for all
 // persons, with the female series a year behind the male one.
 const SEXED_ONLY = 94194;
-// Air pollution: seeded with no England values, so it has no England series.
-const NO_ENGLAND = 93861;
+// Inequality in healthy life expectancy: the source has no England values, so it has no England
+// series.
+const NO_ENGLAND = 92031;
 
 let testDb: TestDb;
 let owner: postgres.Sql;

@@ -91,7 +91,7 @@ it('keeps the seeded diabetes and smoking comparison within its statement budget
           expect.objectContaining({
             code: 'E92000001',
             xPeriod: { fromDate: '2024-04-01', toDate: '2025-03-31' },
-            yPeriod: expect.objectContaining({ toDate: '2024-12-31' }),
+            yPeriod: expect.objectContaining({ toDate: '2025-12-31' }),
           }),
         ]),
       );
