@@ -35,8 +35,10 @@ function previewRepositories(): PreviewRepositories {
  */
 function createTestApp(preview: Partial<InternalPreviewRepository> = {}) {
   const given: PreviewRepositories[] = [];
-  const publicRoutes: PublicApiRoutes = (repositories, { detailBody }) => {
+  const cacheControls: string[] = [];
+  const publicRoutes: PublicApiRoutes = (repositories, { detailBody, v0 }) => {
     given.push(repositories as PreviewRepositories);
+    cacheControls.push(v0.cacheControl);
     return Router().get('/api/indicators/:indicator', async (_request, response) => {
       response.json(await detailBody(found, INDICATOR_ID));
     });
@@ -57,7 +59,7 @@ function createTestApp(preview: Partial<InternalPreviewRepository> = {}) {
       publicRoutes,
     ),
   );
-  return { app, given };
+  return { app, given, cacheControls };
 }
 
 describe('the indicator preview API', () => {
@@ -68,6 +70,16 @@ describe('the indicator preview API', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ ...found, dataState: 'no-upload' });
+  });
+
+  it('stops any cache keeping the public API answers about the draft', async () => {
+    const { app, cacheControls } = createTestApp();
+
+    await request(app)
+      .get(PATH)
+      .set('Authorization', await testAuthorization(['data-publisher']));
+
+    expect(cacheControls).toEqual(['private, no-store']);
   });
 
   it("gives the public routes repositories made for the indicator's draft, each request", async () => {
