@@ -1,6 +1,7 @@
 import { type SQL, sql } from 'drizzle-orm';
 
 import type { DatabaseReader } from './client.ts';
+import type { ViewSet } from './schema/index.ts';
 
 export type AreaLevelRow = {
   slug: string;
@@ -10,12 +11,12 @@ export type AreaLevelRow = {
 };
 
 /** The area levels that published data covers, in display order. */
-export async function listAreaLevels(db: DatabaseReader): Promise<AreaLevelRow[]> {
+export async function listAreaLevels(db: DatabaseReader, views: ViewSet): Promise<AreaLevelRow[]> {
   const rows = await db.execute<AreaLevelRow>(sql`
     SELECT l.slug, l.name, l.hierarchy, l.parent_levels AS "parentLevels"
     FROM published.area_level l
     WHERE EXISTS (
-      SELECT 1 FROM published.available_data d WHERE d.area_type_id = ANY(l.area_type_ids)
+      SELECT 1 FROM ${views.availableData} d WHERE d.area_type_id = ANY(l.area_type_ids)
     )
     ORDER BY l.display_order
   `);
@@ -50,6 +51,7 @@ export interface AreaFilters {
  */
 export async function findLatestBoundaries(
   db: DatabaseReader,
+  views: ViewSet,
   level: string,
   shortIds: readonly number[],
 ): Promise<string | null> {
@@ -58,15 +60,15 @@ export async function findLatestBoundaries(
     FROM published.area a
     JOIN published.area_level l ON a.area_type_id = ANY(l.area_type_ids)
     WHERE l.slug = ${level}
-      AND ${withDataFor(shortIds)}
+      AND ${withDataFor(views, shortIds)}
   `);
   return row?.date ?? null;
 }
 
-function withDataFor(shortIds: readonly number[]) {
+function withDataFor(views: ViewSet, shortIds: readonly number[]) {
   return sql`EXISTS (
-    SELECT 1 FROM published.observation o
-    JOIN published.indicator i ON i.id = o.indicator_id
+    SELECT 1 FROM ${views.observation} o
+    JOIN ${views.indicator} i ON i.id = o.indicator_id
     WHERE o.area_id = a.id AND i.short_id = ANY(${`{${shortIds.join(',')}}`}::int[])
   )`;
 }
@@ -83,7 +85,11 @@ function codesArray(codes: readonly string[]): string {
  * asked for, or else the first by display order. An area whose validity is unknown, as an NHS
  * organisation's is, counts as valid on any date.
  */
-export async function findAreas(db: DatabaseReader, filters: AreaFilters): Promise<AreaRow[]> {
+export async function findAreas(
+  db: DatabaseReader,
+  views: ViewSet,
+  filters: AreaFilters,
+): Promise<AreaRow[]> {
   const conditions: SQL[] = [sql`true`];
   if (filters.on !== undefined) {
     conditions.push(
@@ -95,7 +101,7 @@ export async function findAreas(db: DatabaseReader, filters: AreaFilters): Promi
     conditions.push(sql`a.code = ANY(${codesArray(filters.codes)}::text[])`);
   }
   if (filters.level !== undefined) conditions.push(sql`l.slug = ${filters.level}`);
-  if (filters.shortIds !== undefined) conditions.push(withDataFor(filters.shortIds));
+  if (filters.shortIds !== undefined) conditions.push(withDataFor(views, filters.shortIds));
   if (filters.search !== undefined) {
     const like = (text: string) => text.replace(/[\\%_]/g, '\\$&');
     const words = filters.search.trim().split(/\s+/);

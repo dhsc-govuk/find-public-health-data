@@ -22,6 +22,7 @@ import { loadIndicator } from './loader.ts';
 import { indicatorPageContext } from './page-context.ts';
 import { loadIndicatorPage } from './single-loader.ts';
 
+import { type AreaDataFor, type AreaGroups, v0AreaDetailStubs, v0Stubs } from './v0.testing.ts';
 import { indicatorDetail, observation, sex } from './view.testing.ts';
 
 /** The page with its data, for an indicator whose data the page shows. */
@@ -36,7 +37,8 @@ const localAuthorities = [
     displayGroup: 'Local authorities',
     areas: Array.from({ length: 25 }, (_, index) => ({
       code: `E${String(index).padStart(8, '0')}`,
-      name: `Area ${index}`,
+      // Padded, so the areas' order by name is their order by code.
+      name: `Area ${String(index).padStart(2, '0')}`,
     })),
   },
 ];
@@ -45,16 +47,18 @@ function areaCodes(path: string) {
   return new URL(`http://localhost${path}`).searchParams.getAll('areaCode');
 }
 
-/**
- * The data of the areas a call asks for, with no observations. The API answers a query of one
- * area with that area alone, and of several with a list.
- */
-function areaData(call: FakeApiCall, observations?: ReturnType<typeof observation>[]) {
-  const areas = rankings(call).map((area) => ({
-    ...area,
-    observations: observations ?? area.observations,
+/** The data of the areas a call asks for, each with `observations`, or none. */
+function areaData(codes: string[], observations: ReturnType<typeof observation>[] = []) {
+  return codes.map((code) => ({
+    areaCode: code,
+    areaName: code === 'E92000001' ? 'England' : `Area ${code}`,
+    observations,
   }));
-  return areas.length === 1 ? (areas[0] ?? null) : areas;
+}
+
+/** The area codes a `/v0/data` path asks for. */
+function dataAreaCodes(path: string) {
+  return (new URL(`http://localhost${path}`).searchParams.get('area') ?? '').split(',');
 }
 
 /** The rankings of the areas a call asks for, with no observations: always a list. */
@@ -73,18 +77,27 @@ function indicatorStubs(shortId: number): FakeApiStubs {
   return {
     [`GET /api/indicators/${slug}`]: detail,
     [`GET /api/indicators/${shortId}`]: detail,
-    [`GET /api/indicators/${slug}/areas`]: localAuthorities,
     [`GET /api/indicators/${shortId}/range`]: { periods: [] },
-    [`GET /api/indicators/${shortId}/data`]: (call: FakeApiCall) => areaData(call),
     [`GET /api/indicators/${shortId}/ranking`]: rankings,
   };
 }
 
-/** Answers for indicators 108 and 241, the areas they cover, and `stubs`. */
-function api(stubs: FakeApiStubs = {}) {
+/**
+ * Answers for indicators 108 and 241, and `stubs`. Each indicator's data has no observations
+ * unless `data` gives it some, and its areas are 25 local authorities unless `areas` gives others.
+ */
+function api(
+  stubs: FakeApiStubs = {},
+  data: Record<number, AreaDataFor> = {},
+  areas: Record<number, AreaGroups> = {},
+) {
   return createFakeApiClient({
     ...indicatorStubs(108),
     ...indicatorStubs(241),
+    ...v0Stubs(
+      { 108: (codes) => areaData(codes), 241: (codes) => areaData(codes), ...data },
+      { 108: localAuthorities, 241: localAuthorities, ...areas },
+    ),
     'GET /api/indicator-scatter': { points: [] },
     'GET /api/indicator-data': (call) =>
       new URL(call.path, 'http://api').searchParams.getAll('indicator').map((id) => ({
@@ -103,7 +116,6 @@ function api(stubs: FakeApiStubs = {}) {
         displayGroup: 'Local authorities',
       })),
     'GET /api/areas/parents': [],
-    'GET /api/areas/neighbours': [],
     ...stubs,
   });
 }
@@ -129,18 +141,20 @@ function args(
 describe('loadIndicator', () => {
   it('keeps all benchmark choices on compare pages using the enriched area lookup', async () => {
     const fixture = benchmarkFixture();
-    const client = api({
-      'GET /api/indicators/indicator-108': fixture.detail,
-      'GET /api/indicators/108/data': fixture.areaData,
-      'GET /api/areas/lookup': fixture.lookup,
-      'GET /api/areas/parents': Object.entries(fixture.geography.regionByCode).map(
-        ([code, parent]) => ({
-          code,
-          parentCode: parent.code,
-          parentName: parent.name,
-        }),
-      ),
-    });
+    const client = api(
+      {
+        'GET /api/indicators/indicator-108': fixture.detail,
+        'GET /api/areas/lookup': fixture.lookup,
+        'GET /api/areas/parents': Object.entries(fixture.geography.regionByCode).map(
+          ([code, parent]) => ({
+            code,
+            parentCode: parent.code,
+            parentName: parent.name,
+          }),
+        ),
+      },
+      { 108: () => fixture.areaData },
+    );
     const page = await loadPage(
       args(
         client,
@@ -185,18 +199,23 @@ describe('loadIndicator', () => {
   ])(
     'includes only highlighted neighbours in page loader data when needed: %s',
     async (query, detailed) => {
-      const client = api({
-        'GET /api/indicators/indicator-108/areas': [
-          {
-            displayGroup: 'Local authorities',
-            areas: [
-              { code: 'E06000001', name: 'Hartlepool' },
-              { code: 'E06000047', name: 'County Durham' },
-            ],
-          },
-        ],
-        'GET /api/areas/neighbours': [{ code: 'E06000001', neighbours: ['E06000006'] }],
-      });
+      const client = api(
+        {
+          ...v0AreaDetailStubs({ E06000001: ['E06000006'] }),
+        },
+        {},
+        {
+          108: [
+            {
+              displayGroup: 'Local authorities',
+              areas: [
+                { code: 'E06000001', name: 'Hartlepool' },
+                { code: 'E06000047', name: 'County Durham' },
+              ],
+            },
+          ],
+        },
+      );
       const page = await loadPage(
         args(client, `http://localhost/indicator/indicator-108?highlight=E06000001&${query}`),
       );
@@ -204,27 +223,27 @@ describe('loadIndicator', () => {
       expect(
         comparison.compareAreaOptions.map(({ code, neighbours }) => ({ code, neighbours })),
       ).toEqual([
-        { code: 'E06000001', neighbours: detailed ? ['E06000006'] : undefined },
         { code: 'E06000047', neighbours: undefined },
+        { code: 'E06000001', neighbours: detailed ? ['E06000006'] : undefined },
       ]);
-      expect(paths(client).filter((path) => path.startsWith('/api/areas/neighbours?'))).toEqual(
-        detailed ? ['/api/areas/neighbours?areaCode=E06000001'] : [],
+      expect(paths(client).filter((path) => path.startsWith('/v0/areas/'))).toEqual(
+        detailed ? ['/v0/areas/E06000001'] : [],
       );
     },
   );
 
-  it('loads neighbours for every SSR highlight in capped requests', async () => {
+  it('loads neighbours for every SSR highlight', async () => {
     const areas = Array.from({ length: MAX_NEIGHBOUR_AREAS_PER_REQUEST + 1 }, (_, index) => ({
       code: `E06${String(index).padStart(6, '0')}`,
       name: `Area ${index}`,
     }));
-    const client = api({
-      'GET /api/indicators/indicator-108/areas': [{ displayGroup: 'Local authorities', areas }],
-      'GET /api/areas/neighbours': (call) =>
-        areaCodes(call.path)
-          .slice(0, MAX_NEIGHBOUR_AREAS_PER_REQUEST)
-          .map((code) => ({ code, neighbours: ['E06000006'] })),
-    });
+    const client = api(
+      {
+        ...v0AreaDetailStubs(Object.fromEntries(areas.map(({ code }) => [code, ['E06000006']]))),
+      },
+      {},
+      { 108: [{ displayGroup: 'Local authorities', areas }] },
+    );
     const query = new URLSearchParams([
       ['tab-indicator', 'areas'],
       ...areas.map(({ code }) => ['highlight', code]),
@@ -235,16 +254,14 @@ describe('loadIndicator', () => {
     expect(result.compareAreaOptions.every(({ neighbours }) => neighbours?.length === 1)).toBe(
       true,
     );
-    const requested = paths(client)
-      .filter((path) => path.startsWith('/api/areas/neighbours?'))
-      .map(areaCodes);
-    expect(requested.map((codes) => codes.length)).toEqual([MAX_NEIGHBOUR_AREAS_PER_REQUEST, 1]);
-    expect(requested.flat()).toEqual(areas.map(({ code }) => code));
+    expect(paths(client).filter((path) => path.startsWith('/v0/areas/'))).toEqual(
+      areas.map(({ code }) => `/v0/areas/${code}`),
+    );
   });
 
   it('keeps SSR indicator data and comparisons available when neighbours fail', async () => {
     const client = api({
-      'GET /api/areas/neighbours': fails(new Response('Bad Gateway', { status: 502 })),
+      'GET /v0/areas/E00000000': fails(new Response('Bad Gateway', { status: 502 })),
     });
     const result = await loadIndicator(
       args(
@@ -312,13 +329,11 @@ describe('loadIndicator', () => {
       history.resolve();
       await data;
     }
-    expect(paths(client).some((path) => path.includes('/241/data?'))).toBe(false);
+    expect(paths(client).some((path) => path.startsWith('/v0/data?indicator=241&'))).toBe(false);
   });
 
   it('keeps comparisons available when the primary history fails', async () => {
-    const client = api({
-      'GET /api/indicators/108/data': fails(new Response('Bad Gateway', { status: 502 })),
-    });
+    const client = api({}, { 108: () => fails(new Response('Bad Gateway', { status: 502 })) });
     const page = await loadPage(
       args(client, 'http://localhost/indicator/indicator-108?compareWith=241'),
     );
@@ -378,24 +393,29 @@ describe('loadIndicator', () => {
   });
 
   it('keeps England in comparisons when there is no supported comparison group', async () => {
-    const client = api({
-      'GET /api/indicators/indicator-108/areas': [{ displayGroup: 'Countries', areas: [] }],
-      'GET /api/indicators/indicator-241/areas': [{ displayGroup: 'Countries', areas: [] }],
-      'GET /api/indicator-data': [
-        {
-          detail: indicatorDetail(108),
-          areaData: [
-            { areaCode: 'E92000001', areaName: 'England', observations: [observation(10)] },
-          ],
-        },
-        {
-          detail: indicatorDetail(241),
-          areaData: [
-            { areaCode: 'E92000001', areaName: 'England', observations: [observation(20)] },
-          ],
-        },
-      ],
-    });
+    const client = api(
+      {
+        'GET /api/indicator-data': [
+          {
+            detail: indicatorDetail(108),
+            areaData: [
+              { areaCode: 'E92000001', areaName: 'England', observations: [observation(10)] },
+            ],
+          },
+          {
+            detail: indicatorDetail(241),
+            areaData: [
+              { areaCode: 'E92000001', areaName: 'England', observations: [observation(20)] },
+            ],
+          },
+        ],
+      },
+      {},
+      {
+        108: [{ displayGroup: 'Countries', areas: [] }],
+        241: [{ displayGroup: 'Countries', areas: [] }],
+      },
+    );
     const page = await loadPage(
       args(client, 'http://localhost/indicator/indicator-108?compareWith=241'),
     );
@@ -417,18 +437,21 @@ describe('loadIndicator', () => {
       toDate: '2025-12-31',
       value: null,
     };
-    const client = api({
-      'GET /api/indicators/indicator-108/areas': [{ displayGroup: 'Countries', areas: [] }],
-      'GET /api/indicators/108/ranking': [
-        { areaCode: 'E92000001', areaName: 'England', observations: [observation(10)] },
-      ],
-      'GET /api/indicator-data': [
-        {
-          detail: indicatorDetail(108),
-          areaData: [{ areaCode: 'E92000001', areaName: 'England', observations: [latest] }],
-        },
-      ],
-    });
+    const client = api(
+      {
+        'GET /api/indicators/108/ranking': [
+          { areaCode: 'E92000001', areaName: 'England', observations: [observation(10)] },
+        ],
+        'GET /api/indicator-data': [
+          {
+            detail: indicatorDetail(108),
+            areaData: [{ areaCode: 'E92000001', areaName: 'England', observations: [latest] }],
+          },
+        ],
+      },
+      {},
+      { 108: [{ displayGroup: 'Countries', areas: [] }] },
+    );
     const page = await loadPage(args(client));
     const comparison = await page.comparison;
     expect(comparison.areas.rows).toMatchObject([{ areaCode: 'E92000001', value: null }]);
@@ -442,21 +465,21 @@ describe('loadIndicator', () => {
   ])(
     'keeps a missing England benchmark without substituting an unmatched point: %j',
     async (benchmark) => {
-      const client = api({
-        'GET /api/indicators/108/ranking': [
-          {
-            areaCode: 'E06000052',
-            areaName: 'Cornwall',
-            observations: [observation(30, [sex('Female')])],
-          },
-          { areaCode: 'E92000001', areaName: 'England', observations: [] },
-        ],
-        'GET /api/indicators/108/data': {
-          areaCode: 'E92000001',
-          areaName: 'England',
-          observations: [benchmark],
+      const client = api(
+        {
+          'GET /api/indicators/108/ranking': [
+            {
+              areaCode: 'E06000052',
+              areaName: 'Cornwall',
+              observations: [observation(30, [sex('Female')])],
+            },
+            { areaCode: 'E92000001', areaName: 'England', observations: [] },
+          ],
         },
-      });
+        {
+          108: () => [{ areaCode: 'E92000001', areaName: 'England', observations: [benchmark] }],
+        },
+      );
       const page = await loadPage(args(client));
       const comparison = await page.comparison;
       expect(comparison.areas.rows).toMatchObject([
@@ -495,10 +518,13 @@ describe('loadIndicator', () => {
   it.each(['/api/indicators?q=', '/api/indicator-data?'])(
     'waits for final document data from %s without blocking navigation data',
     async (pathPrefix) => {
-      const client = api({
-        'GET /api/indicators/indicator-108/areas': [{ displayGroup: 'Countries', areas: [] }],
-        'GET /api/indicator-data': [{ detail: indicatorDetail(108), areaData: [] }],
-      });
+      const client = api(
+        {
+          'GET /api/indicator-data': [{ detail: indicatorDetail(108), areaData: [] }],
+        },
+        {},
+        { 108: [{ displayGroup: 'Countries', areas: [] }] },
+      );
       const gate = Promise.withResolvers<void>();
       const started = Promise.withResolvers<void>();
       const delayed: FakeApiClient = {
@@ -570,7 +596,7 @@ describe('loadIndicator', () => {
     const result = await loadIndicator(args(client));
     expect(result.selected.map(({ detail }) => detail.shortId)).toEqual([108]);
     expect(paths(client)).toContain('/api/indicators/indicator-108');
-    expect(paths(client)).toContain('/api/indicators/108/data?areaCode=E92000001');
+    expect(paths(client)).toContain('/v0/data?indicator=108&area=E92000001');
   });
 
   it('ignores obsolete multi-indicator selections in the page URL', async () => {
@@ -680,7 +706,7 @@ describe('loadIndicator', () => {
       const page = await load(args(client));
       await Promise.all(Object.values(page));
       const requests = paths(client).filter(
-        (path) => path === '/api/indicators/indicator-108/areas?displayGroup=Local%20authorities',
+        (path) => path === '/v0/areas?indicator=108&area_type=counties-and-unitary-authorities',
       );
       expect(requests).toHaveLength(1);
     }
@@ -689,9 +715,7 @@ describe('loadIndicator', () => {
   it('fetches complete non-authority groups before applying the selection limit', async () => {
     const client = api();
     await loadIndicator(args(client, 'http://localhost/indicator/indicator-108?als=NHS+regions'));
-    expect(paths(client)).toContain(
-      '/api/indicators/indicator-108/areas?displayGroup=NHS%20regions',
-    );
+    expect(paths(client)).toContain('/v0/areas?indicator=108&area_type=nhs-regions');
   });
 
   it('redirects numeric public addresses to the canonical slug', async () => {
@@ -729,9 +753,10 @@ describe('loadIndicator', () => {
     expect(result.areasLimited).toBe(true);
     const path =
       paths(client).find(
-        (candidate) => candidate.includes('/108/data?') && candidate.includes('E92000001'),
+        (candidate) =>
+          candidate.startsWith('/v0/data?indicator=108&') && candidate.includes('E92000001'),
       ) ?? '';
-    expect(areaCodes(path)).toEqual([...codes.slice(0, 19), 'E92000001']);
+    expect(dataAreaCodes(path)).toEqual([...codes.slice(0, 19), 'E92000001']);
   });
 
   it("loads the spread of the picked areas' level with an England benchmark", async () => {
@@ -826,7 +851,7 @@ describe('loadIndicator', () => {
       expect(result.compareAreasData).toHaveLength(26);
       expect(result.compareAreaOptions).toHaveLength(25);
       expect(paths(client)).toContain(
-        '/api/indicators/indicator-108/areas?displayGroup=Local%20authorities',
+        '/v0/areas?indicator=108&area_type=counties-and-unitary-authorities',
       );
       const rankingPaths = paths(client).filter((path) => path.includes('/108/ranking?'));
       expect(rankingPaths).toHaveLength(1);
@@ -834,33 +859,37 @@ describe('loadIndicator', () => {
         ...(localAuthorities[0]?.areas.map(({ code }) => code) ?? []),
         'E92000001',
       ]);
-      const histories = paths(client).filter((path) => path.includes('/108/data?'));
+      const histories = paths(client).filter((path) => path.startsWith('/v0/data?indicator=108&'));
       expect(histories).toHaveLength(1);
     }
   });
 
   it('pairs the full comparison geography group without paging histories when an area is picked', async () => {
-    const client = api({
-      'GET /api/indicators/108/ranking': (call) =>
-        rankings(call).map((area) => ({ ...area, observations: [observation(10)] })),
-      'GET /api/indicators/241/ranking': (call) =>
-        rankings(call).map((area) => ({ ...area, observations: [observation(20)] })),
-      'GET /api/indicator-scatter': (call) => ({
-        points: rankings(call).map((area) => ({
-          code: area.areaCode,
-          name: area.areaName,
-          xPeriod: { fromDate: '2024-01-01', toDate: '2024-12-31' },
-          yPeriod: { fromDate: '2024-01-01', toDate: '2024-12-31' },
-          x: 10,
-          y: 20,
-        })),
-        rankings: [10, 20].map((value) =>
-          rankings(call).map((area) => ({ ...area, observations: [observation(value)] })),
-        ),
-      }),
-      'GET /api/indicators/108/data': (call) => areaData(call, [observation(10)]),
-      'GET /api/indicators/241/data': (call) => areaData(call, [observation(20)]),
-    });
+    const client = api(
+      {
+        'GET /api/indicators/108/ranking': (call) =>
+          rankings(call).map((area) => ({ ...area, observations: [observation(10)] })),
+        'GET /api/indicators/241/ranking': (call) =>
+          rankings(call).map((area) => ({ ...area, observations: [observation(20)] })),
+        'GET /api/indicator-scatter': (call) => ({
+          points: rankings(call).map((area) => ({
+            code: area.areaCode,
+            name: area.areaName,
+            xPeriod: { fromDate: '2024-01-01', toDate: '2024-12-31' },
+            yPeriod: { fromDate: '2024-01-01', toDate: '2024-12-31' },
+            x: 10,
+            y: 20,
+          })),
+          rankings: [10, 20].map((value) =>
+            rankings(call).map((area) => ({ ...area, observations: [observation(value)] })),
+          ),
+        }),
+      },
+      {
+        108: (codes) => areaData(codes, [observation(10)]),
+        241: (codes) => areaData(codes, [observation(20)]),
+      },
+    );
     const result = await loadIndicator(
       args(client, 'http://localhost/indicator/indicator-108?compareWith=241&as=E06000052'),
     );
@@ -879,12 +908,14 @@ describe('loadIndicator', () => {
   });
 
   it('preserves picked-area histories when the pair has no supported comparison geography', async () => {
-    const client = api({
-      'GET /api/indicators/indicator-108/areas': [],
-      'GET /api/indicators/indicator-241/areas': [],
-      'GET /api/indicators/108/data': (call) => areaData(call, [observation(10)]),
-      'GET /api/indicators/241/data': (call) => areaData(call, [observation(20)]),
-    });
+    const client = api(
+      {},
+      {
+        108: (codes) => areaData(codes, [observation(10)]),
+        241: (codes) => areaData(codes, [observation(20)]),
+      },
+      { 108: [], 241: [] },
+    );
     const result = await loadIndicator(
       args(client, 'http://localhost/indicator/indicator-108?compareWith=241&as=E06000052'),
     );
@@ -1106,10 +1137,7 @@ describe('loadIndicator for an indicator with no England value', () => {
       { code: 'E12000002', name: 'North West' },
     ],
   };
-  const areasWithRegions = (call: FakeApiCall) =>
-    new URL(call.path, 'http://api').searchParams.get('displayGroup') === 'Statistical regions'
-      ? [regions]
-      : [...localAuthorities, regions];
+  const areasWithRegions = [...localAuthorities, regions];
 
   const annual = { ...observation(), value: null };
   const rolling = { ...observation(3), fromDate: '2022-01-01' };
@@ -1126,10 +1154,11 @@ describe('loadIndicator for an indicator with no England value', () => {
   ] as const)(
     'resolves the period before choosing default geography for %s with %j',
     async (query, observations, expected) => {
-      const client = api({
-        'GET /api/indicators/indicator-108/areas': areasWithRegions,
-        'GET /api/indicators/108/data': (call: FakeApiCall) => areaData(call, [...observations]),
-      });
+      const client = api(
+        {},
+        { 108: (codes) => areaData(codes, [...observations]) },
+        { 108: areasWithRegions },
+      );
 
       const result = await loadIndicator(
         args(client, `http://localhost/indicator/indicator-108${query}`),
@@ -1145,10 +1174,11 @@ describe('loadIndicator for an indicator with no England value', () => {
   it.each([{ observations: [] }, { observations: [{ ...observation(), value: null }] }])(
     'opens on statistical regions when England has no values in %j and nothing is chosen',
     async ({ observations }) => {
-      const client = api({
-        'GET /api/indicators/indicator-108/areas': areasWithRegions,
-        'GET /api/indicators/108/data': (call: FakeApiCall) => areaData(call, observations),
-      });
+      const client = api(
+        {},
+        { 108: (codes) => areaData(codes, observations) },
+        { 108: areasWithRegions },
+      );
 
       const result = await loadIndicator(args(client));
 
@@ -1172,7 +1202,7 @@ describe('loadIndicator for an indicator with no England value', () => {
   });
 
   it('shows the chosen areas rather than the regions', async () => {
-    const client = api({ 'GET /api/indicators/indicator-108/areas': areasWithRegions });
+    const client = api({}, {}, { 108: areasWithRegions });
 
     const result = await loadIndicator(
       args(client, 'http://localhost/indicator/indicator-108?as=E00000001'),
@@ -1186,17 +1216,18 @@ describe('loadIndicator for an indicator with no England value', () => {
   });
 
   it('opens on England, asking for its data once, when England has a value', async () => {
-    const client = api({
-      'GET /api/indicators/indicator-108/areas': areasWithRegions,
-      'GET /api/indicators/108/data': (call: FakeApiCall) => areaData(call, [observation()]),
-    });
+    const client = api(
+      {},
+      { 108: (codes) => areaData(codes, [observation()]) },
+      { 108: areasWithRegions },
+    );
 
     const result = await loadIndicator(args(client));
 
     expect(result.defaultAreaLevel).toBeUndefined();
     expect(result.selected[0]?.areaData.map(({ areaCode }) => areaCode)).toEqual(['E92000001']);
     expect(
-      paths(client).filter((path) => path === '/api/indicators/108/data?areaCode=E92000001'),
+      paths(client).filter((path) => path === '/v0/data?indicator=108&area=E92000001'),
     ).toHaveLength(1);
   });
 });
@@ -1206,8 +1237,8 @@ describe('loadIndicatorPage notices of area types without data', () => {
     displayGroup: 'NHS regions',
     areas: [{ code: 'E40000003', name: 'London' }],
   };
-  const englandValue = {
-    'GET /api/indicators/108/data': (call: FakeApiCall) => areaData(call, [observation(10)]),
+  const englandValue: Record<number, AreaDataFor> = {
+    108: (codes) => areaData(codes, [observation(10)]),
   };
 
   const covering = (...names: string[]) => ({
@@ -1218,11 +1249,13 @@ describe('loadIndicatorPage notices of area types without data', () => {
   });
 
   it('says England is the only geography when the data covers England alone', async () => {
-    const client = api({
-      ...covering('England'),
-      'GET /api/indicators/indicator-108/areas': [],
-      ...englandValue,
-    });
+    const client = api(
+      {
+        ...covering('England'),
+      },
+      englandValue,
+      { 108: [] },
+    );
 
     const page = await loadPage(args(client));
 
@@ -1238,11 +1271,13 @@ describe('loadIndicatorPage notices of area types without data', () => {
     ],
     ['trusts', 'Acute Trust', []],
   ])('says nothing when the data also covers %s', async (_kind, name, groups) => {
-    const client = api({
-      ...covering('England', name),
-      'GET /api/indicators/indicator-108/areas': groups,
-      ...englandValue,
-    });
+    const client = api(
+      {
+        ...covering('England', name),
+      },
+      englandValue,
+      { 108: groups },
+    );
 
     const page = await loadPage(args(client));
 
@@ -1251,10 +1286,11 @@ describe('loadIndicatorPage notices of area types without data', () => {
   });
 
   it('keeps comparisons available when the data load fails and there is no area type to compare', async () => {
-    const client = api({
-      'GET /api/indicators/indicator-108/areas': [],
-      'GET /api/indicators/108/data': fails(new Response('Bad Gateway', { status: 502 })),
-    });
+    const client = api(
+      {},
+      { 108: () => fails(new Response('Bad Gateway', { status: 502 })) },
+      { 108: [] },
+    );
 
     const page = await loadPage(args(client));
     await expect(page.data).rejects.toMatchObject({ status: 502 });
@@ -1263,10 +1299,13 @@ describe('loadIndicatorPage notices of area types without data', () => {
   });
 
   it('says nothing when the data covers England alone and England has no value', async () => {
-    const client = api({
-      ...covering('England'),
-      'GET /api/indicators/indicator-108/areas': [],
-    });
+    const client = api(
+      {
+        ...covering('England'),
+      },
+      {},
+      { 108: [] },
+    );
 
     const page = await loadPage(args(client));
 
@@ -1275,7 +1314,7 @@ describe('loadIndicatorPage notices of area types without data', () => {
   });
 
   it('points out an area type the catalogue holds and the indicator has no data for', async () => {
-    const client = api(englandValue);
+    const client = api({}, englandValue);
 
     const page = await loadPage(args(client));
 
@@ -1284,10 +1323,7 @@ describe('loadIndicatorPage notices of area types without data', () => {
   });
 
   it('says nothing when the indicator has data for every area type the catalogue holds', async () => {
-    const client = api({
-      'GET /api/indicators/indicator-108/areas': [...localAuthorities, nhsRegions],
-      ...englandValue,
-    });
+    const client = api({}, englandValue, { 108: [...localAuthorities, nhsRegions] });
 
     const page = await loadPage(args(client));
 
@@ -1296,12 +1332,12 @@ describe('loadIndicatorPage notices of area types without data', () => {
   });
 
   it('asks for the area catalogue without waiting for the areas, and for the page only', async () => {
-    const client = api(englandValue);
+    const client = api({}, englandValue);
     const areas = Promise.withResolvers<void>();
     const delayed: FakeApiClient = {
       ...client,
       get: async (path, schema) => {
-        if (path.includes('/indicator-108/areas')) await areas.promise;
+        if (path.startsWith('/v0/areas?indicator=108&')) await areas.promise;
         return client.get(path, schema);
       },
     };
@@ -1315,16 +1351,16 @@ describe('loadIndicatorPage notices of area types without data', () => {
       await Promise.all([page.data, page.comparison]);
     }
 
-    const csv = api(englandValue);
+    const csv = api({}, englandValue);
     await loadIndicator(args(csv));
     expect(paths(csv)).not.toContain('/api/areas/display-groups');
   });
 
   it('loads the page without the notice when the area catalogue cannot be loaded', async () => {
-    const client = api({
-      'GET /api/areas/display-groups': fails(new Response('Bad Gateway', { status: 502 })),
-      ...englandValue,
-    });
+    const client = api(
+      { 'GET /api/areas/display-groups': fails(new Response('Bad Gateway', { status: 502 })) },
+      englandValue,
+    );
 
     const page = await loadPage(args(client));
 

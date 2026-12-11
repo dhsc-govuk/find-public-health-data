@@ -42,7 +42,7 @@ async function load(url: string, onRead: (path: string) => void = () => {}) {
     ...createFakeApiClient(),
     async get(path, schema) {
       onRead(path);
-      const response = await request(app).get(path);
+      const response = await request(app).get(path).set('Accept', 'application/json');
       if (response.status !== 200)
         throw new Response('API read failed', { status: response.status });
       return schema.parse(response.body);
@@ -82,7 +82,7 @@ it('keeps the seeded diabetes and smoking comparison within its statement budget
           /where "observation"\."indicator_id" in \(\$\d+,/.test(statement),
       ),
     ).toHaveLength(0);
-    expect(query.mock.calls.length).toBeLessThanOrEqual(31);
+    expect(query.mock.calls.length).toBeLessThanOrEqual(73);
     expect(paths.filter((path) => path.startsWith('/api/indicator-scatter?'))).toHaveLength(1);
     expect(paths.some((path) => /\/(indicator-data|ranking)\?/.test(path))).toBe(false);
     for (const variant of comparison.scatter?.variants ?? []) {

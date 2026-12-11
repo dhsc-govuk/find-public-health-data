@@ -2,6 +2,7 @@ import type { ClassificationDimension } from '@fphd/utils/classification-dimensi
 import { sql } from 'drizzle-orm';
 
 import type { DatabaseReader } from './client.ts';
+import type { ViewSet } from './schema/index.ts';
 
 /** The values of the groups the public API filters indicators by, each group in name order. */
 export type GroupRows = {
@@ -13,7 +14,7 @@ export type GroupRows = {
   sources: { name: string; url: string | null }[];
 };
 
-export async function listGroups(db: DatabaseReader): Promise<GroupRows> {
+export async function listGroups(db: DatabaseReader, views: ViewSet): Promise<GroupRows> {
   const [topics, classifications, valueTypes, sources] = await Promise.all([
     db.execute<GroupRows['topics'][number]>(sql`
       SELECT slug, name, description, "topicSlug" FROM (
@@ -36,7 +37,7 @@ export async function listGroups(db: DatabaseReader): Promise<GroupRows> {
     db.execute<GroupRows['sources'][number]>(sql`
       SELECT DISTINCT ds.name, ds.url
       FROM published.data_source ds
-      JOIN published.indicator i ON i.data_source_id = ds.id
+      JOIN ${views.indicator} i ON i.data_source_id = ds.id
       ORDER BY ds.name
     `),
   ]);
@@ -53,10 +54,10 @@ export async function listGroups(db: DatabaseReader): Promise<GroupRows> {
  * Changes whenever anything the public API serves changes: an indicator is published, a topic,
  * subtopic or classification is edited, or a deployment imports different core data.
  */
-export async function getDataVersion(db: DatabaseReader): Promise<string> {
+export async function getDataVersion(db: DatabaseReader, views: ViewSet): Promise<string> {
   const [row] = await db.execute<{ version: string | null }>(sql`
     SELECT concat_ws('|',
-      (SELECT max(last_published_at) FROM published.indicator),
+      (SELECT max(last_published_at) FROM ${views.indicator}),
       (SELECT max(updated_at) FROM published.topic),
       (SELECT max(updated_at) FROM published.subtopic),
       (SELECT max(updated_at) FROM published.classification),

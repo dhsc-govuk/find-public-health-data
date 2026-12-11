@@ -69,6 +69,20 @@ async function readsOf(
   return { areas, data, ranking, table, scatter, range };
 }
 
+/** The public API's rows for an indicator at England, read through its stream. */
+async function englandRows(repositories: Repositories, shortId: number) {
+  const rows = [];
+  for await (const batch of repositories.data.stream({
+    shortIds: [shortId],
+    areas: { kind: 'codes', codes: [ENGLAND_AREA_CODE] },
+    benchmark: 'england',
+    filters: {},
+  })) {
+    rows.push(...batch);
+  }
+  return rows;
+}
+
 describe('a new draft with nothing answered', () => {
   let draft: Awaited<ReturnType<typeof newDraft>>;
   let shortId: number;
@@ -204,6 +218,29 @@ describe('an update that keeps the published batch', () => {
     expect(published.table[0]?.detail.name).toBe('Under 75 mortality rate from all causes');
     expect({ ...previewed, table: undefined }).toEqual({ ...published, table: undefined });
   });
+
+  it("gives the public API's catalogue and rows the update's answers and the published data", async () => {
+    const preview = await previewOf(indicatorId);
+
+    const [previewed] = await preview.indicators.listCatalogue({ ids: [indicatorId] });
+    const [published] = await publicSite.indicators.listCatalogue({ ids: [indicatorId] });
+    const previewedRows = await englandRows(preview, MORTALITY_UNDER_75);
+    const publishedRows = await englandRows(publicSite, MORTALITY_UNDER_75);
+
+    expect(previewed?.detail.name).toBe(PREVIEWED_NAME);
+    expect(published?.detail.name).toBe('Under 75 mortality rate from all causes');
+    expect(previewed?.periods).toEqual(published?.periods);
+    expect(previewedRows.length).toBeGreaterThan(0);
+    expect(new Set(previewedRows.map(({ indicatorName }) => indicatorName))).toEqual(
+      new Set([PREVIEWED_NAME]),
+    );
+    // Renaming the indicator changes the slug publishing it would give, so only the data compares.
+    const data = (rows: typeof publishedRows) =>
+      rows
+        .map((row) => JSON.stringify({ ...row, indicatorName: null, indicatorSlug: null }))
+        .sort();
+    expect(data(previewedRows)).toEqual(data(publishedRows));
+  });
 });
 
 describe('an update with data of its own, which has no read models yet', () => {
@@ -251,6 +288,8 @@ describe('an update with data of its own, which has no read models yet', () => {
     ).toBeGreaterThan(0);
     expect(published.range.length).toBeGreaterThan(0);
     expect(published.scatter?.points.length).toBeGreaterThan(0);
+    expect(await englandRows(preview, SCATTER_PARTNER)).toEqual([]);
+    expect((await englandRows(publicSite, SCATTER_PARTNER)).length).toBeGreaterThan(0);
   });
 });
 

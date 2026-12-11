@@ -1,9 +1,10 @@
 import { DURATION_REFERENCE_DATES } from '@fphd/utils/age-range';
 import type { Polarity } from '@fphd/utils/polarity';
+import { getViewConfig } from 'drizzle-orm/pg-core';
 import type postgres from 'postgres';
 
 import { ENGLAND_CODE } from './area-level-repository.ts';
-import type { Database } from './client.ts';
+import type { ViewSet } from './schema/index.ts';
 
 /** A standard dimension column, or a custom dimension's, that `/v0/data` can filter on. */
 export const DATA_FILTER_COLUMNS = [
@@ -128,9 +129,15 @@ const ROWS_PER_BATCH = 1000;
  * memory. Each row carries its benchmark's value for the same indicator, period and breakdown.
  * An observation broken down by a value with no public name is left out.
  */
-export function streamData(db: Database, query: DataQuery): AsyncIterable<DataRowRecord[]> {
-  const sql = db.$client;
+export function streamData(
+  sql: postgres.Sql,
+  views: ViewSet,
+  query: DataQuery,
+): AsyncIterable<DataRowRecord[]> {
   const empty = sql``;
+  // The schema of the views that show each indicator's chosen version: the published ones, or
+  // the preview's. The other relations are the same for both, so they stay in `published`.
+  const versioned = sql(getViewConfig(views.observation).schema ?? 'published');
 
   const indicatorFilter =
     query.shortIds === undefined
@@ -170,7 +177,7 @@ export function streamData(db: Database, query: DataQuery): AsyncIterable<DataRo
       query.areas.boundaries === undefined
         ? sql`
           SELECT o.indicator_id, max(c.valid_from) AS on_date
-          FROM published.observation o
+          FROM ${versioned}.observation o
           JOIN candidate c ON c.id = o.area_id
           JOIN ind ON ind.id = o.indicator_id
           GROUP BY o.indicator_id`
@@ -180,13 +187,22 @@ export function streamData(db: Database, query: DataQuery): AsyncIterable<DataRo
       JOIN candidate c
         ON (b.on_date IS NULL OR c.valid_from IS NULL OR c.valid_from <= b.on_date)
        AND (b.on_date IS NULL OR c.valid_to IS NULL OR c.valid_to >= b.on_date)`;
-    return run(sql, query, indicatorFilter, levelFilter, candidates, selected);
+    return run(sql, versioned, query, indicatorFilter, levelFilter, candidates, selected);
   }
-  return run(sql, query, indicatorFilter, levelFilter, sql`SELECT * FROM area_level_of`, selected);
+  return run(
+    sql,
+    versioned,
+    query,
+    indicatorFilter,
+    levelFilter,
+    sql`SELECT * FROM area_level_of`,
+    selected,
+  );
 }
 
 function run(
   sql: postgres.Sql,
+  versioned: postgres.Helper<string>,
   query: DataQuery,
   indicatorFilter: postgres.PendingQuery<postgres.Row[]>,
   levelFilter: postgres.PendingQuery<postgres.Row[]>,
@@ -272,7 +288,7 @@ function run(
     WITH RECURSIVE
     ind AS (
       SELECT i.id, i.short_id, i.slug, i.name, i.polarity, cm.name AS comparator_method
-      FROM published.indicator i
+      FROM ${versioned}.indicator i
       LEFT JOIN published.comparator_method cm ON cm.id = i.comparator_method_id
       ${indicatorFilter}
     ),
@@ -291,7 +307,7 @@ function run(
         dense_rank() OVER (
           PARTITION BY o.indicator_id, s.level ORDER BY o.to_date DESC, o.from_date DESC
         ) AS period_rank
-      FROM published.observation o
+      FROM ${versioned}.observation o
       JOIN ind ON ind.id = o.indicator_id
       JOIN selected s ON s.id = o.area_id AND (s.indicator_id IS NULL OR s.indicator_id = o.indicator_id)
       ${query.to === undefined ? empty : sql`WHERE o.to_date <= ${query.to}::date`}
@@ -356,7 +372,7 @@ function run(
         max(tp.slug) FILTER (WHERE tp.id IS NOT NULL AND tp.standard_dimension IS NULL) AS category1_type,
         max(vp.slug) FILTER (WHERE tp.id IS NOT NULL AND tp.standard_dimension IS NULL) AS category1,
         count(*) FILTER (WHERE vp.id IS NULL OR tp.id IS NULL) AS hidden
-      FROM published.observation_dimension od
+      FROM ${versioned}.observation_dimension od
       LEFT JOIN published.dimension_value_public vp ON vp.id = od.dimension_value_id
       LEFT JOIN published.dimension_value_age_range ar ON ar.id = od.dimension_value_id
       LEFT JOIN published.dimension_type_public tp ON tp.id = od.dimension_type_id
@@ -365,12 +381,12 @@ function run(
     ) d ON true
     LEFT JOIN LATERAL (
       SELECT min(np.code) AS code
-      FROM published.observation_note n
+      FROM ${versioned}.observation_note n
       JOIN published.note_type_public np ON np.id = n.note_type_id
       WHERE n.observation_id = r.id
     ) nt ON true
     ${benchmark}
-    LEFT JOIN published.observation b
+    LEFT JOIN ${versioned}.observation b
       ON b.indicator_id = r.indicator_id
      AND b.area_id = bm.id
      AND b.from_date = r.from_date

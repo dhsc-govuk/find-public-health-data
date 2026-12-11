@@ -117,6 +117,16 @@ describe('v0 caching', () => {
     expect(response.headers.vary).toBe('Accept');
   });
 
+  it('sends the Cache-Control header the mount chooses', async () => {
+    const app = express().use(
+      v0Routes(createFakeRepositories({ reference: stubs }), { cacheControl: 'private, no-store' }),
+    );
+
+    const response = await request(app).get('/v0/topics');
+
+    expect(response.headers['cache-control']).toBe('private, no-store');
+  });
+
   it('answers 304 to a matching If-None-Match without reading the data', async () => {
     const app = createTestApp();
     const first = await request(app).get('/v0/topics');

@@ -38,6 +38,7 @@ import { periodTypeChoice } from './data.ts';
 import { choosesNothing, noEnglandLevel } from './no-england.ts';
 import { ENGLAND_CODE, requestedAreaCodes, requestedAreaLevels } from './paths.ts';
 import { loadIndicatorTableEntries } from './table-loader.ts';
+import { loadIndicatorAreas } from './v0-areas.ts';
 
 export type {
   AreaSummary,
@@ -165,7 +166,7 @@ export async function loadIndicatorData(
   const indicatorLevels = indicatorGroups?.map(({ displayGroup }) => displayGroup) ?? [];
   let defaultAreaLevel: string | undefined;
   if (singlePage && routeDetail && choosesNothing(url.searchParams, indicatorLevels)) {
-    const areaData = await loadAreaData(api, String(routeDetail.shortId), [ENGLAND_CODE]);
+    const areaData = await loadAreaData(api, routeDetail.shortId, [ENGLAND_CODE]);
     const requestedPeriod = url.searchParams.get(`pt-${routeDetail.shortId}`);
     const { periodType } = periodTypeChoice(
       areaData,
@@ -184,10 +185,7 @@ export async function loadIndicatorData(
       indicatorGroups && routeDetail
         ? (
             await loadInBatches(sources, (source) =>
-              api.get(
-                `${apiPath`/api/indicators/${routeDetail.slug}/areas`}?displayGroup=${encodeURIComponent(source)}`,
-                areaDisplayGroupListSchema,
-              ),
+              loadIndicatorAreas(api, routeDetail.shortId, { displayGroup: source }),
             )
           ).flat()
         : await api.get(
@@ -343,7 +341,7 @@ export async function loadIndicatorData(
     tableDisplayGroups !== undefined
       ? await loadIndicatorTableEntries(api, shortIds, codesToLoad, observationHistory)
       : await loadInBatches(shortIds, async (id) => {
-          const dataBatch = (codes: string[]) => loadAreaData(api, String(id), codes);
+          const dataBatch = (codes: string[]) => loadAreaData(api, id, codes);
           const dataFor = async (codes: string[]) => {
             // A stable first batch lets whole-group and individual-area tables share their England read.
             const ordered =
