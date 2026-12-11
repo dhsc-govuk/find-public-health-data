@@ -18,9 +18,11 @@ async function openOverview(page: Page, id: string) {
 
 /** Opens the tab and checks a few of a submitted indicator's sample answers in it. */
 async function expectNotesForReviewers(page: Page) {
-  await page.getByRole('tab', { name: 'Notes for reviewers' }).click();
+  await page.getByRole('tab', { name: 'Notes for IMRG review' }).click();
 
-  await expect(page.getByRole('heading', { level: 2, name: 'Notes for reviewers' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Notes for IMRG review' }),
+  ).toBeVisible();
   await expect(answerTo(page, 'How does the indicator vary?')).toHaveText('Little.');
   await expect(answerTo(page, 'Have there been any exclusions?')).toHaveText('No');
   await expect(
@@ -40,22 +42,22 @@ test.describe('as the publisher', () => {
     const id = await submitNewIndicator(browser, uniqueIndicatorName('notes'));
 
     await openOverview(page, id);
-    await expect(page.getByRole('tab')).toHaveText(['Actions', 'Notes for reviewers', 'History']);
+    await expect(page.getByRole('tab')).toHaveText(['Actions', 'History', 'Notes for IMRG review']);
     await expectNotesForReviewers(page);
 
     await expectNoAccessibilityViolations(page, testInfo);
   });
 
-  test('shows the Notes for reviewers tab on a draft not yet answered', async ({ page }) => {
+  test('shows the Notes for IMRG review tab on a draft not yet answered', async ({ page }) => {
     const id = await createDraft(page, uniqueIndicatorName('notes'));
 
     await page.goto(`/dashboard/indicators/${id}`);
-    await page.getByRole('tab', { name: 'Notes for reviewers' }).click();
+    await page.getByRole('tab', { name: 'Notes for IMRG review' }).click();
 
     await expect(answerTo(page, 'How does the indicator vary?')).toHaveText('[Not entered yet]');
   });
 
-  test('keeps the Notes for reviewers tab once the submission is withdrawn', async ({
+  test('keeps the Notes for IMRG review tab once the submission is withdrawn', async ({
     browser,
     page,
   }) => {
@@ -73,12 +75,14 @@ test.describe('as the publisher', () => {
 test.describe('as an admin', () => {
   test.use({ storageState: ADMIN.storageState });
 
-  test('shows the Notes for reviewers tab on a live indicator with no draft', async ({ page }) => {
+  test('shows the Notes for IMRG review tab on a live indicator with no draft', async ({
+    page,
+  }) => {
     await page.goto(`/dashboard/indicators/${MORTALITY_ID}`);
-    await page.getByRole('tab', { name: 'Notes for reviewers' }).click();
+    await page.getByRole('tab', { name: 'Notes for IMRG review' }).click();
 
     await expect(
-      page.getByRole('heading', { level: 2, name: 'Notes for reviewers' }),
+      page.getByRole('heading', { level: 2, name: 'Notes for IMRG review' }),
     ).toBeVisible();
     await expect(answerTo(page, 'How does the indicator vary?')).toBeVisible();
   });
@@ -87,7 +91,7 @@ test.describe('as an admin', () => {
 test.describe('as the IMRG manager', () => {
   test.use({ storageState: IMRG_MANAGER.storageState });
 
-  test('shows the IMRG manager the scheduled publication date and Notes for reviewers tab', async ({
+  test('shows the IMRG manager the scheduled publication date and Notes for IMRG review tab', async ({
     browser,
     page,
   }) => {
@@ -101,7 +105,7 @@ test.describe('as the IMRG manager', () => {
 test.describe('as an IMRG reviewer', () => {
   test.use({ storageState: IMRG_REVIEWER.storageState });
 
-  test("shows the indicator's reviewers the scheduled publication date and Notes for reviewers tab", async ({
+  test("shows the indicator's reviewers the scheduled publication date and Notes for IMRG review tab", async ({
     browser,
     page,
   }) => {

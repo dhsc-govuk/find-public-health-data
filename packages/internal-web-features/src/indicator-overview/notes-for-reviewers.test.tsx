@@ -42,7 +42,7 @@ describe('NotesForReviewers', () => {
   it("heads each of the publisher's sections under the tab's heading", () => {
     render(<NotesForReviewers notes={ANSWERED_NOTES} indicator={IN_REVIEW} />);
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Notes for reviewers' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Notes for IMRG review' })).toBeTruthy();
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Variance and quality',
       'Justifications',

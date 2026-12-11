@@ -213,7 +213,7 @@ describe('IndicatorOverviewPage', () => {
     expect(screen.queryByRole('link', { name: /^Continue/ })).toBeNull();
   });
 
-  it('offers the notes for reviewers in a tab after the actions to someone who may read them', () => {
+  it('offers the notes for IMRG review in a tab after the actions to someone who may read them', () => {
     render(
       <MemoryRouter initialEntries={[`/dashboard/indicators/${indicator.id}`]}>
         <IndicatorOverviewPage
@@ -226,9 +226,9 @@ describe('IndicatorOverviewPage', () => {
 
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Actions',
-      'Notes for reviewers',
+      'Notes for IMRG review',
     ]);
-    expect(screen.getByRole('heading', { level: 2, name: 'Notes for reviewers' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Notes for IMRG review' })).toBeTruthy();
   });
 
   it('offers no notes for reviewers to someone who may not read them', () => {
@@ -237,7 +237,7 @@ describe('IndicatorOverviewPage', () => {
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Actions']);
   });
 
-  it('offers the history in a tab after the notes for reviewers to someone who may read it', () => {
+  it('offers the history in a tab before the notes for IMRG review to someone who may read it', () => {
     render(
       <MemoryRouter initialEntries={[`/dashboard/indicators/${indicator.id}`]}>
         <IndicatorOverviewPage
@@ -258,8 +258,8 @@ describe('IndicatorOverviewPage', () => {
 
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Actions',
-      'Notes for reviewers',
       'History',
+      'Notes for IMRG review',
     ]);
     expect(screen.getByRole('heading', { level: 2, name: 'History' })).toBeTruthy();
   });

@@ -95,12 +95,17 @@ describe('IndicatorTaskListPage', () => {
 
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(['Data', 'Metadata', 'Publishing', 'Notes for reviewers (not visible to consumers)']);
+    ).toEqual([
+      'Data',
+      'Metadata',
+      'Publishing',
+      'Notes for IMRG review (not visible to consumers)',
+    ]);
     expect(group('Data').getAllByRole('listitem')).toHaveLength(6);
     expect(group('Metadata').getAllByRole('listitem')).toHaveLength(8);
     expect(group('Publishing').getAllByRole('listitem')).toHaveLength(2);
     expect(
-      group('Notes for reviewers (not visible to consumers)').getAllByRole('listitem'),
+      group('Notes for IMRG review (not visible to consumers)').getAllByRole('listitem'),
     ).toHaveLength(3);
   });
 
@@ -176,7 +181,7 @@ describe('IndicatorTaskListPage', () => {
     ]);
   });
 
-  const NOTES = 'Notes for reviewers (not visible to consumers)';
+  const NOTES = 'Notes for IMRG review (not visible to consumers)';
 
   it.each([
     ['Data', 'Value types, counts and units', 'value-type-and-units'],
@@ -334,9 +339,9 @@ describe('IndicatorTaskListPage for an update to a live indicator', () => {
     expect(statusOf('Data', 'Polarity')).toBe('Changed');
     expect(statusOf('Data', 'Data table')).toBe('Unchanged');
     expect(statusOf('Metadata', 'Name')).toBe('Unchanged');
-    expect(statusOf('Notes for reviewers (not visible to consumers)', 'Variance and quality')).toBe(
-      'Changed',
-    );
+    expect(
+      statusOf('Notes for IMRG review (not visible to consumers)', 'Variance and quality'),
+    ).toBe('Changed');
     expect(group('Data').getByRole('link', { name: 'Polarity' })).toBeTruthy();
     expect(group('Data').getByRole('link', { name: 'Data table' })).toBeTruthy();
   });
@@ -495,7 +500,7 @@ describe('IndicatorTaskListPage for a draft sent back for changes', () => {
     renderSentBack();
 
     const reply = row(
-      'Notes for reviewers (not visible to consumers)',
+      'Notes for IMRG review (not visible to consumers)',
       'Response to revisions or clarifications',
     );
     expect(
@@ -513,7 +518,7 @@ describe('IndicatorTaskListPage for a draft sent back for changes', () => {
 
     expect(
       row(
-        'Notes for reviewers (not visible to consumers)',
+        'Notes for IMRG review (not visible to consumers)',
         'Response to revisions or clarifications',
       ).getByText('Completed'),
     ).toBeTruthy();
@@ -558,7 +563,7 @@ describe('IndicatorTaskListPage for a draft sent back for changes', () => {
     expect(tag).toContain('govuk-tag--orange');
     expect(tag).not.toContain('govuk-tag--red');
     const reply = row(
-      'Notes for reviewers (not visible to consumers)',
+      'Notes for IMRG review (not visible to consumers)',
       'Response to revisions or clarifications',
     );
     expect(reply.getByText('Complete').className).toContain('govuk-tag--green');
