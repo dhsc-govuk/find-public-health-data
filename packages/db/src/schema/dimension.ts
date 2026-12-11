@@ -1,4 +1,5 @@
 import { AGE_UNITS } from '@fphd/utils/age-range';
+import { STANDARD_DIMENSIONS } from '@fphd/utils/standard-dimension';
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -83,5 +84,69 @@ export const dimensionValueAgeRange = pgTable(
       'dimension_value_age_range_age_under_check',
       sql`(${t.ageUnderValue} IS NULL) = (${t.ageUnderUnit} IS NULL) AND ${t.ageUnderUnit} IN (${literals(AGE_UNITS)})`,
     ),
+  ],
+);
+
+/**
+ * How the public API names a dimension type: the standard dimension it belongs to (null for a
+ * custom one) and its slug, a scheme's for a standard dimension with schemes or a custom
+ * dimension's own. Reference data the core data import loads, apart from the upload formats.
+ */
+export const dimensionTypePublic = pgTable(
+  'dimension_type_public',
+  {
+    id: uuid()
+      .primaryKey()
+      .references(() => dimensionType.id, { onUpdate: 'cascade', onDelete: 'cascade' }),
+    standardDimension: text({ enum: STANDARD_DIMENSIONS }),
+    slug: text(),
+  },
+  (t) => [
+    check(
+      'dimension_type_public_standard_dimension_check',
+      sql`${t.standardDimension} IN (${literals(STANDARD_DIMENSIONS)})`,
+    ),
+  ],
+);
+
+/**
+ * How the public API names a dimension value, with a deprivation value's group. A value with no
+ * row here, such as All ages, is never shown. An age band's range is in `dimension_value_age_range`.
+ */
+export const dimensionValuePublic = pgTable(
+  'dimension_value_public',
+  {
+    id: uuid()
+      .primaryKey()
+      .references(() => dimensionValue.id, { onUpdate: 'cascade', onDelete: 'cascade' }),
+    slug: text().notNull(),
+    deprivationGroup: smallint(),
+  },
+  (t) => [
+    check(
+      'dimension_value_public_deprivation_group_check',
+      sql`${t.deprivationGroup} BETWEEN 1 AND 10`,
+    ),
+  ],
+);
+
+export const DEPRIVATION_WITHIN = ['england', 'area'] as const;
+
+/** A deprivation scheme's parts: what was ranked, where, against which IMD release. */
+export const deprivationScheme = pgTable(
+  'deprivation_scheme',
+  {
+    id: uuid()
+      .primaryKey()
+      .references(() => dimensionType.id, { onUpdate: 'cascade', onDelete: 'cascade' }),
+    release: text().notNull(),
+    ranked: text().notNull(),
+    within: text({ enum: DEPRIVATION_WITHIN }).notNull(),
+    boundaries: text(),
+    groups: smallint().notNull(),
+  },
+  (t) => [
+    check('deprivation_scheme_within_check', sql`${t.within} IN (${literals(DEPRIVATION_WITHIN)})`),
+    check('deprivation_scheme_groups_check', sql`${t.groups} IN (5, 10)`),
   ],
 );

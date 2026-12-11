@@ -1,0 +1,482 @@
+import { z } from '@fphd/config/zod';
+import {
+  type DataFilter,
+  type DataFilterColumn,
+  type DataQuery,
+  type DataRowRecord,
+  ENGLAND_CODE,
+  type Repositories,
+} from '@fphd/db';
+import { SLUG_PATTERN } from '@fphd/utils/slug';
+import type { Request, Response } from 'express';
+import { Router } from 'express';
+
+import { areaQuery, statisticalNeighbours, toAreaRef } from './areas.ts';
+import { endOf, partialDateParam, startOf, startsAfter } from './dates.ts';
+import { isLonger } from './durations.ts';
+import { GROUP_PARAMS, type GroupParam, groupQueryShape } from './groups.ts';
+import {
+  csvLines,
+  type Format,
+  listItems,
+  listParam,
+  negotiate,
+  notModified,
+  parseQuery,
+  sendInvalid,
+} from './http.ts';
+import { hasGroupFilters, matchesGroups } from './indicators.ts';
+import { snakeCase, snakeKeys } from './names.ts';
+
+/** The CSV columns of `/v0/data`, which are `DataRow`'s properties in the spec, in order. */
+export const DATA_COLUMNS = [
+  'indicator.shortId',
+  'indicator.slug',
+  'indicator.name',
+  'area.code',
+  'area.name',
+  'area.type',
+  'area.validFrom',
+  'area.validTo',
+  'fromDate',
+  'toDate',
+  'cumulative',
+  'sex',
+  'age',
+  'ageFrom',
+  'ageUnder',
+  'deprivation',
+  'deprivationGroups',
+  'deprivationScheme',
+  'ethnicity',
+  'ethnicityScheme',
+  'socioeconomicGroup',
+  'socioeconomicGroupScheme',
+  'religion',
+  'religionScheme',
+  'sexuality',
+  'sexualityScheme',
+  'category1Type',
+  'category1',
+  'value',
+  'lowerCi95',
+  'upperCi95',
+  'lowerCi998',
+  'upperCi998',
+  'count',
+  'numerator',
+  'denominator',
+  'note',
+  'benchmark.code',
+  'comparedToBenchmark',
+] as const;
+
+const DURATION = /^P(\d+)([YMWD])$/;
+const DIMENSION_LIST = /^([a-z0-9]+(-[a-z0-9]+)*)?(,([a-z0-9]+(-[a-z0-9]+)*)?)*$/;
+const DEPRIVATION_LIST = /^(10|[1-9])?(,(10|[1-9])?)*$/;
+const INCLUDES = ['parents', 'siblings', 'statistical-neighbours'] as const;
+
+const dimensionParam = z
+  .string()
+  .regex(DIMENSION_LIST, 'must be slugs separated by commas')
+  .optional();
+
+// The dimension columns `/v0/data` filters on, by their query parameter.
+const FILTER_PARAMS: readonly DataFilterColumn[] = [
+  'sex',
+  'age',
+  'deprivation',
+  'deprivationScheme',
+  'ethnicity',
+  'ethnicityScheme',
+  'socioeconomicGroup',
+  'socioeconomicGroupScheme',
+  'religion',
+  'religionScheme',
+  'sexuality',
+  'sexualityScheme',
+  'category1Type',
+  'category1',
+];
+
+const dataQueryShape = {
+  indicator: listParam(/^\d{1,9}$/, 'indicator short ids'),
+  ...groupQueryShape,
+  ...areaQuery,
+  include: listParam(new RegExp(`^(${INCLUDES.join('|')})$`), `one of ${INCLUDES.join(', ')}`),
+  from: partialDateParam('2020 or 2020-04'),
+  to: partialDateParam('2022 or 2022-03'),
+  latest: z
+    .string()
+    .regex(/^[1-9]\d{0,5}$/, 'must be a whole number from 1')
+    .optional(),
+  benchmark: z.string().regex(SLUG_PATTERN, 'must be england or an area type').optional(),
+  ...Object.fromEntries(FILTER_PARAMS.map((name) => [name, dimensionParam])),
+  deprivation: z
+    .string()
+    .regex(DEPRIVATION_LIST, 'must be groups from 1 to 10 separated by commas')
+    .optional(),
+  deprivationGroups: z.enum(['5', '10']).optional(),
+  ageFrom: z.string().regex(DURATION, 'must be a duration such as P50Y').optional(),
+  ageUnder: z.string().regex(DURATION, 'must be a duration such as P70Y').optional(),
+} as const;
+
+type DataQueryParams = Partial<
+  Record<keyof typeof dataQueryShape | DataFilterColumn | GroupParam, string>
+>;
+
+function filterOf(value: string): DataFilter {
+  const items = value.split(',');
+  return { values: items.filter((item) => item !== ''), empty: items.includes('') };
+}
+
+/** Whether a row's value is better, worse or similar to its benchmark's, as Fingertips judges. */
+export function comparedToBenchmark(row: DataRowRecord): string | null {
+  if (row.benchmarkCode === null || row.benchmarkCode === row.areaCode) return null;
+  if (row.value === null || row.benchmarkValue === null) return 'not-compared';
+
+  const method = row.comparatorMethod?.toLowerCase() ?? '';
+  const byIntervals = method.includes('confidence intervals overlapping');
+  // A method naming only 99.8% compares at 99.8%; otherwise 95%.
+  const at998 = method.includes('99.8') && !method.includes('95');
+  const lower = at998 ? row.lowerCi998 : row.lowerCi95;
+  const upper = at998 ? row.upperCi998 : row.upperCi95;
+  const benchmark = row.benchmarkValue;
+
+  if (row.polarity === 'higher-is-better' || row.polarity === 'lower-is-better') {
+    if (!byIntervals || lower === null || upper === null) return 'not-compared';
+    if (lower > benchmark) return row.polarity === 'higher-is-better' ? 'better' : 'worse';
+    if (upper < benchmark) return row.polarity === 'lower-is-better' ? 'better' : 'worse';
+    return 'similar';
+  }
+  if (row.polarity !== 'no-polarity') return 'not-compared';
+  if (byIntervals) {
+    if (lower === null || upper === null) return 'not-compared';
+    return lower > benchmark ? 'higher' : upper < benchmark ? 'lower' : 'similar';
+  }
+  return row.value === benchmark ? 'similar' : row.value < benchmark ? 'lower' : 'higher';
+}
+
+/** A row as the spec's `DataRow` shapes it. */
+function toDataRow(row: DataRowRecord) {
+  return {
+    indicator: { shortId: row.shortId, slug: row.indicatorSlug, name: row.indicatorName },
+    area: toAreaRef({
+      code: row.areaCode,
+      name: row.areaName,
+      level: row.areaLevel,
+      validFrom: row.areaValidFrom,
+      validTo: row.areaValidTo,
+    }),
+    fromDate: row.fromDate,
+    toDate: row.toDate,
+    cumulative: row.cumulative,
+    sex: row.sex,
+    age: row.age,
+    ageFrom: row.ageFrom,
+    ageUnder: row.ageUnder,
+    deprivation: row.deprivation,
+    deprivationGroups: row.deprivationGroups,
+    deprivationScheme: row.deprivationScheme,
+    ethnicity: row.ethnicity,
+    ethnicityScheme: row.ethnicityScheme,
+    socioeconomicGroup: row.socioeconomicGroup,
+    socioeconomicGroupScheme: row.socioeconomicGroupScheme,
+    religion: row.religion,
+    religionScheme: row.religionScheme,
+    sexuality: row.sexuality,
+    sexualityScheme: row.sexualityScheme,
+    category1Type: row.category1Type,
+    category1: row.category1,
+    value: row.value,
+    lowerCi95: row.lowerCi95,
+    upperCi95: row.upperCi95,
+    lowerCi998: row.lowerCi998,
+    upperCi998: row.upperCi998,
+    count: row.count,
+    numerator: row.numerator,
+    denominator: row.denominator,
+    note: row.note,
+    benchmark: { code: row.benchmarkCode },
+    comparedToBenchmark: comparedToBenchmark(row),
+  };
+}
+
+/** The request's query string, or empty. */
+function queryString(request: Request): string {
+  const index = request.originalUrl.indexOf('?');
+  return index === -1 ? '' : request.originalUrl.slice(index);
+}
+
+/**
+ * The catalogue narrowed by the request's indicator list and group filters, so it holds every
+ * indicator in the response. It is built from the request alone, since the `Link` header goes
+ * before any rows.
+ */
+function catalogueLink(params: DataQueryParams): string {
+  const search = new URLSearchParams();
+  if (params.indicator !== undefined) search.set('short_id', params.indicator);
+  for (const param of GROUP_PARAMS) {
+    const value = params[param];
+    if (value !== undefined) search.set(snakeCase(param), value);
+  }
+  const query = search.toString().replaceAll('%2C', ',');
+  return query === '' ? '/v0/indicators' : `/v0/indicators?${query}`;
+}
+
+/** The CSVW document first, then the catalogue, as the spec's `Link` header lists them. */
+function describedBy(request: Request, params: DataQueryParams): string {
+  return [
+    `</v0/data/metadata${queryString(request)}>; rel="describedby"; type="application/csvm+json"`,
+    `<${catalogueLink(params)}>; rel="describedby"; type="application/json"`,
+  ].join(', ');
+}
+
+/**
+ * Narrows the query to the indicators in the groups asked for. With no group filters, the query
+ * keeps the indicators it named, or every indicator.
+ */
+async function withGroups(
+  indicators: Repositories['indicators'],
+  params: DataQueryParams,
+  query: DataQuery,
+): Promise<DataQuery> {
+  if (!hasGroupFilters(params)) return query;
+  const entries = await indicators.listCatalogue(
+    query.shortIds === undefined ? {} : { shortIds: query.shortIds },
+  );
+  const shortIds = entries
+    .filter((entry) => matchesGroups(entry, params))
+    .map(({ detail }) => detail.shortId);
+  return { ...query, shortIds };
+}
+
+/**
+ * The query parsed and checked, or undefined after sending 400. Parameters that can't be used
+ * together are refused rather than guessed at.
+ */
+async function parseDataQuery(
+  request: Request,
+  response: Response,
+  areas: Repositories['areas'],
+): Promise<{ params: DataQueryParams; query: DataQuery } | undefined> {
+  const params = parseQuery(request, response, dataQueryShape) as DataQueryParams | undefined;
+  if (params === undefined) return undefined;
+
+  const invalid: { name: string; reason: string }[] = [];
+  if (params.area !== undefined && params.areaType !== undefined) {
+    invalid.push({ name: 'areaType', reason: 'cannot be used with area' });
+  }
+  if (params.latest !== undefined && params.from !== undefined) {
+    invalid.push({ name: 'from', reason: 'cannot be used with latest' });
+  }
+  for (const name of ['parent', 'boundaries'] as const) {
+    if (params[name] !== undefined && params.areaType === undefined) {
+      invalid.push({ name, reason: 'needs area_type' });
+    }
+  }
+  if (params.include !== undefined && params.area === undefined) {
+    invalid.push({ name: 'include', reason: 'needs area' });
+  }
+  // Requests that can't match anything are refused rather than answered with nothing.
+  if (params.from !== undefined && params.to !== undefined && startsAfter(params.from, params.to)) {
+    invalid.push({ name: 'from', reason: 'must not be later than to' });
+  }
+  if (
+    params.ageFrom !== undefined &&
+    params.ageUnder !== undefined &&
+    !isLonger(params.ageUnder, params.ageFrom)
+  ) {
+    invalid.push({ name: 'ageUnder', reason: 'must be longer than age_from' });
+  }
+  const groups = params.deprivationGroups === undefined ? 10 : Number(params.deprivationGroups);
+  if (listItems(params.deprivation)?.some((group) => Number(group) > groups)) {
+    invalid.push({ name: 'deprivation', reason: `must be groups from 1 to ${groups}` });
+  }
+  const levels = await areas.listLevels();
+  const levelSlugs = new Set(levels.map(({ slug }) => slug));
+  if (params.areaType !== undefined && !levelSlugs.has(params.areaType)) {
+    invalid.push({ name: 'areaType', reason: 'no area type has that slug' });
+  }
+  const benchmark = params.benchmark ?? 'england';
+  if (benchmark !== 'england' && !levelSlugs.has(benchmark)) {
+    invalid.push({ name: 'benchmark', reason: 'must be england or an area type' });
+  }
+  if (invalid.length > 0) {
+    sendInvalid(response, invalid);
+    return undefined;
+  }
+
+  const codes = listItems(params.area);
+  const query: DataQuery = {
+    areas:
+      codes !== undefined
+        ? {
+            kind: 'codes',
+            codes: await withIncluded(areas, codes, listItems(params.include) ?? []),
+          }
+        : params.areaType !== undefined
+          ? {
+              kind: 'level',
+              level: params.areaType,
+              ...(params.parent === undefined ? {} : { parent: params.parent }),
+              ...(params.boundaries === undefined
+                ? {}
+                : { boundaries: startOf(params.boundaries) }),
+            }
+          : { kind: 'all' },
+    benchmark,
+    filters: Object.fromEntries(
+      FILTER_PARAMS.flatMap((name) => {
+        const value = params[name];
+        return value === undefined ? [] : [[name, filterOf(value)]];
+      }),
+    ),
+  };
+  const shortIds = listItems(params.indicator);
+  if (shortIds !== undefined) query.shortIds = shortIds.map(Number);
+  if (params.from !== undefined) query.from = startOf(params.from);
+  if (params.to !== undefined) query.to = endOf(params.to);
+  if (params.latest !== undefined) query.latest = Number(params.latest);
+  if (params.deprivationGroups !== undefined)
+    query.deprivationGroups = Number(params.deprivationGroups);
+  if (params.ageFrom !== undefined || params.ageUnder !== undefined) {
+    query.ageRange = {
+      ...(params.ageFrom === undefined ? {} : { from: params.ageFrom }),
+      ...(params.ageUnder === undefined ? {} : { under: params.ageUnder }),
+    };
+  }
+  return { params, query };
+}
+
+/** The codes asked for, with the parents or siblings `include` adds. */
+async function withIncluded(
+  areas: Repositories['areas'],
+  codes: readonly string[],
+  include: readonly string[],
+): Promise<string[]> {
+  const all = new Set(codes);
+  if (include.length === 0) return [...all];
+
+  const levels = await areas.listLevels();
+  for (const area of await areas.find({ codes })) {
+    const parentLevels = levels.find(({ slug }) => slug === area.level)?.parentLevels ?? [];
+    const ancestors = await areas.listAncestors(area.code);
+    const parents = ancestors.filter(({ level }) => parentLevels.includes(level));
+    if (include.includes('parents')) {
+      for (const parent of parents) all.add(parent.code);
+      if (parentLevels.includes('england')) all.add(ENGLAND_CODE);
+    }
+    if (include.includes('statistical-neighbours')) {
+      for (const neighbour of (await statisticalNeighbours(areas, area.code)).areas) {
+        all.add(neighbour.code);
+      }
+    }
+    const defaultParent = parents.find(({ level }) => level === parentLevels[0]);
+    if (include.includes('siblings') && defaultParent !== undefined) {
+      const siblings = await areas.find({
+        level: area.level,
+        parent: defaultParent.code,
+        on: new Date().toISOString().slice(0, 10),
+      });
+      for (const sibling of siblings) all.add(sibling.code);
+    }
+  }
+  return [...all];
+}
+
+async function streamRows(
+  response: Response,
+  format: Format,
+  batches: AsyncIterable<DataRowRecord[]>,
+): Promise<void> {
+  let first = true;
+  try {
+    if (format === 'csv') {
+      response.type('text/csv; charset=utf-8');
+      response.write(csvLines(DATA_COLUMNS, [], true));
+      for await (const batch of batches) {
+        response.write(csvLines(DATA_COLUMNS, batch.map(toDataRow), false));
+      }
+    } else {
+      response.type('application/json');
+      response.write('{"data":[');
+      for await (const batch of batches) {
+        for (const row of batch) {
+          response.write(`${first ? '' : ','}${JSON.stringify(snakeKeys(toDataRow(row)))}`);
+          first = false;
+        }
+      }
+      response.write(']}');
+    }
+    response.end();
+  } catch (error) {
+    // The status line is already sent, so the only way to say the response is incomplete is
+    // to cut it off. The error still reaches the request's log line.
+    (response as Response & { err?: Error }).err =
+      error instanceof Error ? error : new Error(String(error));
+    response.destroy(error instanceof Error ? error : undefined);
+  }
+}
+
+export function dataRouter(repositories: Repositories): Router {
+  const router = Router();
+
+  router.get('/v0/data', async (request, response) => {
+    const parsed = await parseDataQuery(request, response, repositories.areas);
+    if (parsed === undefined) return;
+    const format = negotiate(request, response, ['csv', 'json']);
+    if (format === undefined) return;
+    if (notModified(request, response, await repositories.reference.dataVersion(), format)) return;
+
+    response.set('Link', describedBy(request, parsed.params));
+    const query = await withGroups(repositories.indicators, parsed.params, parsed.query);
+    await streamRows(response, format, repositories.data.stream(query));
+  });
+
+  router.get('/v0/data/metadata', async (request, response) => {
+    const parsed = await parseDataQuery(request, response, repositories.areas);
+    if (parsed === undefined) return;
+    if (notModified(request, response, await repositories.reference.dataVersion(), 'json')) return;
+
+    response.type('application/csvm+json').json({
+      '@context': 'http://www.w3.org/ns/csvw',
+      url: `/v0/data${queryString(request)}`,
+      'dc:title': 'Find Public Health Data',
+      'dc:license': 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
+      'rdfs:seeAlso': catalogueLink(parsed.params),
+      tableSchema: {
+        columns: DATA_COLUMNS.map((column) => ({
+          name: snakeCase(column),
+          titles: snakeCase(column),
+          datatype: datatypeOf(column),
+        })),
+      },
+    });
+  });
+
+  return router;
+}
+
+const NUMBER_COLUMNS = new Set([
+  'indicator.shortId',
+  'deprivation',
+  'deprivationGroups',
+  'value',
+  'lowerCi95',
+  'upperCi95',
+  'lowerCi998',
+  'upperCi998',
+  'count',
+  'numerator',
+  'denominator',
+]);
+const DATE_COLUMNS = new Set(['area.validFrom', 'area.validTo', 'fromDate', 'toDate']);
+
+function datatypeOf(column: string): string {
+  if (NUMBER_COLUMNS.has(column)) return 'number';
+  if (DATE_COLUMNS.has(column)) return 'date';
+  if (column === 'ageFrom' || column === 'ageUnder') return 'duration';
+  if (column === 'cumulative') return 'boolean';
+  return 'string';
+}

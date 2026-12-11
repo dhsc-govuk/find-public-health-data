@@ -827,6 +827,41 @@
       "when": 1796754227662,
       "tag": "0117_series-batch-latest-period",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1796920138390,
+      "tag": "0118_public-dimension-names",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1796920258162,
+      "tag": "0119_area-levels",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1796920272600,
+      "tag": "0120_note-codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1796920391104,
+      "tag": "0121_public-names-follow-their-rows",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1797006706769,
+      "tag": "0122_core-data-version",
+      "breakpoints": true
     }
   ]
 }
