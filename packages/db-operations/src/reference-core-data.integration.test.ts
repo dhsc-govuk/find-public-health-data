@@ -42,6 +42,16 @@ describe('fresh core-data setup', () => {
     await expect(assertCoreDataPresent(database.sql)).resolves.toBeUndefined();
   });
 
+  it('records a digest of the core data, unchanged by a repeat import', async () => {
+    const [first] = await database.sql`SELECT digest, imported_at FROM core_data_version`;
+    await importCoreData(database.sql);
+    const versions = await database.sql`SELECT digest, imported_at FROM published.core_data_version
+      JOIN core_data_version USING (digest)`;
+
+    expect(first?.digest).toMatch(/^[a-f0-9]{64}$/);
+    expect(versions).toEqual([first]);
+  });
+
   it('leaves reference rows unchanged on a repeat import', async () => {
     const again = await importCoreData(database.sql);
     for (const key of Object.keys(records) as (keyof typeof records)[]) {

@@ -59,6 +59,19 @@ describe('indicator groups', () => {
 
     expect(second.status).toBe(304);
   });
+
+  it('changes its ETag when a deployment imports different core data', async () => {
+    const first = await request(app).get('/v0/topics');
+    await testDb.sql`
+      INSERT INTO core_data_version (digest) VALUES (${'0'.repeat(64)})
+      ON CONFLICT (id) DO UPDATE SET digest = excluded.digest
+    `;
+    const second = await request(app)
+      .get('/v0/topics')
+      .set('If-None-Match', String(first.headers.etag));
+
+    expect(second.status).toBe(200);
+  });
 });
 
 describe('GET /v0/dimensions', () => {
