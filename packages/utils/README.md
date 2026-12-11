@@ -49,14 +49,16 @@ of those values. Most also export a `*_LABELS` record of the words the pages sho
 - `./indicator-step`: the workflow steps a draft version can take, in the order the workflow allows
   them.
 - `./indicator-submission-status`: where a submission of a version for review stands.
+- `./indicator-version-status`: where a version stands: draft, scheduled or published.
 - `./indicator-task-key`: the tasks on an indicator's draft, and `isFlaggable` and
   `FLAGGABLE_TASK_KEYS`, the tasks a reviewer may flag.
 - `./polarity`: which way an indicator's values are better, and which way a goal is met.
 - `./policy-goal`: the comparisons, such as "Less than", by which a policy goal's values bound its
   bands. `goalVerdict` says whether a value meets the goal, and `goalBandsText` describes the bands
   in a few words.
-- `./review-response-kind`: what a reviewer's response to a submission says, and
-  `IMRG_DECISION_KINDS`, the responses that record a meeting's decision.
+- `./review-response-kind`: what a reviewer's response to a submission says, `IMRG_DECISION_KINDS`,
+  the responses that record a meeting's decision, and `REVIEW_RESPONSE_STEPS`, the workflow step
+  each response takes.
 - `./sex-gender-and-ethnicity`: what can be said to be collected for an indicator (sex, gender,
   ethnicity), and the sexes, genders and ethnic groups it can cover.
 - `./source-part`: the numerator and the denominator, each of which names where its data comes from.

@@ -176,6 +176,25 @@ describe('PublisherGuidancePage', () => {
     expect(general?.textContent).toMatch(/^\[General\]A confidence interval is a range of values/);
   });
 
+  it.each([
+    ['new indicator', 'a new indicator', 'indicator-workflow-new.svg'],
+    ['update', 'an update', 'indicator-workflow-update.svg'],
+  ])('shows the %s workflow diagram and links to it at full size', (linked, described, file) => {
+    renderPage();
+    const src = screen
+      .getByRole('img', {
+        name: `Diagram of each status ${described} moves through and who moves it on.`,
+      })
+      .getAttribute('src');
+
+    expect(src?.endsWith(`/${file}`)).toBe(true);
+    expect(
+      screen
+        .getByRole('link', { name: `Open the ${linked} diagram at full size` })
+        .getAttribute('href'),
+    ).toBe(src);
+  });
+
   it('links to no technical guidance, which the public site does not have yet', () => {
     renderPage();
 

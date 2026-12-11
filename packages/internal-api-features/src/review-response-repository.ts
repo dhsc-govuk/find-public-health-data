@@ -6,10 +6,9 @@ import {
   takeIndicatorStep,
 } from '@fphd/internal-workflow';
 import { type FlaggableTaskKey, isFlaggableOn } from '@fphd/utils/indicator-task-key';
-import type { ReviewResponseKind } from '@fphd/utils/review-response-kind';
+import { REVIEW_RESPONSE_STEPS, type ReviewResponseKind } from '@fphd/utils/review-response-kind';
 import { and, eq, sql } from 'drizzle-orm';
 
-import type { IndicatorStep } from './contract.ts';
 import type { Transaction } from './indicator-repository-sql.ts';
 import { assignedReviewerIds } from './reviewer-repository.ts';
 
@@ -32,13 +31,6 @@ export interface ReviewResponse {
 export type RespondToReviewResult = IndicatorStepResult<
   'changed' | 'not_a_reviewer' | 'reviewed_before_submission' | 'no_publication_date'
 >;
-
-const RESPONSE_STEPS: Readonly<Record<ReviewResponseKind, IndicatorStep>> = {
-  pre_imrg_feedback: 'give_feedback',
-  minor_revisions: 'request_changes',
-  major_revisions: 'request_changes',
-  approved: 'approve',
-};
 
 /** The UK date of the version's first submission, `YYYY-MM-DD`. */
 async function firstSubmittedOn(tx: Transaction, versionId: string): Promise<string | undefined> {
@@ -133,7 +125,7 @@ export function respondToReview(
   response: ReviewResponse,
   actor: Actor,
 ): Promise<RespondToReviewResult> {
-  const step = RESPONSE_STEPS[response.kind];
+  const step = REVIEW_RESPONSE_STEPS[response.kind];
 
   return takeIndicatorStep(db, indicatorId, step, actor, {
     precondition: async (tx, { draft, latest, indicatorStatus }) => {
