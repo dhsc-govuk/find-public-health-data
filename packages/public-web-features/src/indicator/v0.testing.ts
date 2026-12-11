@@ -252,3 +252,26 @@ export function v0Stubs(
     ),
   };
 }
+
+/** Stubs for each area's v0 detail, naming its statistical neighbours by code. */
+export function v0AreaDetailStubs(
+  neighbours: Readonly<Record<string, readonly string[]>>,
+): FakeApiStubs {
+  const ref = (code: string) => ({
+    code,
+    name: `Area ${code}`,
+    type: 'counties-and-unitary-authorities',
+    validFrom: null,
+    validTo: null,
+  });
+  return Object.fromEntries(
+    Object.entries(neighbours).map(([code, codes]) => [
+      `GET /v0/areas/${code}`,
+      {
+        ...ref(code),
+        parents: [],
+        statisticalNeighbours: { model: 'NHS England peer groups (2024)', areas: codes.map(ref) },
+      },
+    ]),
+  );
+}

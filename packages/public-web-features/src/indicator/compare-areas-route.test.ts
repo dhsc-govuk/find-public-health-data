@@ -3,7 +3,7 @@ import { createFakeApiClient, fails } from '@fphd/web-server/testing';
 import { type LoaderFunctionArgs, RouterContextProvider } from 'react-router';
 import { expect, it } from 'vitest';
 import { loader } from './compare-areas-route.ts';
-import { v0Stubs } from './v0.testing.ts';
+import { v0AreaDetailStubs, v0Stubs } from './v0.testing.ts';
 
 it.each(['parents', 'neighbours'])(
   'keeps the successful response when %s fail',
@@ -25,8 +25,9 @@ it.each(['parents', 'neighbours'])(
       ...(failure === 'parents'
         ? { 'GET /v0/areas': fails(new Response(null, { status: 503 })) }
         : {}),
-      'GET /api/areas/neighbours':
-        failure === 'neighbours' ? fails(new Response(null, { status: 503 })) : neighbours,
+      ...(failure === 'neighbours'
+        ? { 'GET /v0/areas/E06000001': fails(new Response(null, { status: 503 })) }
+        : v0AreaDetailStubs({ E06000001: ['E06000006'] })),
     });
     const context = new RouterContextProvider();
     context.set(apiContext, api);

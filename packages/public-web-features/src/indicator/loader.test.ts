@@ -22,7 +22,7 @@ import { loadIndicator } from './loader.ts';
 import { indicatorPageContext } from './page-context.ts';
 import { loadIndicatorPage } from './single-loader.ts';
 
-import { type AreaDataFor, type AreaGroups, v0Stubs } from './v0.testing.ts';
+import { type AreaDataFor, type AreaGroups, v0AreaDetailStubs, v0Stubs } from './v0.testing.ts';
 import { indicatorDetail, observation, sex } from './view.testing.ts';
 
 /** The page with its data, for an indicator whose data the page shows. */
@@ -116,7 +116,6 @@ function api(
         displayGroup: 'Local authorities',
       })),
     'GET /api/areas/parents': [],
-    'GET /api/areas/neighbours': [],
     ...stubs,
   });
 }
@@ -202,7 +201,7 @@ describe('loadIndicator', () => {
     async (query, detailed) => {
       const client = api(
         {
-          'GET /api/areas/neighbours': [{ code: 'E06000001', neighbours: ['E06000006'] }],
+          ...v0AreaDetailStubs({ E06000001: ['E06000006'] }),
         },
         {},
         {
@@ -227,23 +226,20 @@ describe('loadIndicator', () => {
         { code: 'E06000047', neighbours: undefined },
         { code: 'E06000001', neighbours: detailed ? ['E06000006'] : undefined },
       ]);
-      expect(paths(client).filter((path) => path.startsWith('/api/areas/neighbours?'))).toEqual(
-        detailed ? ['/api/areas/neighbours?areaCode=E06000001'] : [],
+      expect(paths(client).filter((path) => path.startsWith('/v0/areas/'))).toEqual(
+        detailed ? ['/v0/areas/E06000001'] : [],
       );
     },
   );
 
-  it('loads neighbours for every SSR highlight in capped requests', async () => {
+  it('loads neighbours for every SSR highlight', async () => {
     const areas = Array.from({ length: MAX_NEIGHBOUR_AREAS_PER_REQUEST + 1 }, (_, index) => ({
       code: `E06${String(index).padStart(6, '0')}`,
       name: `Area ${index}`,
     }));
     const client = api(
       {
-        'GET /api/areas/neighbours': (call) =>
-          areaCodes(call.path)
-            .slice(0, MAX_NEIGHBOUR_AREAS_PER_REQUEST)
-            .map((code) => ({ code, neighbours: ['E06000006'] })),
+        ...v0AreaDetailStubs(Object.fromEntries(areas.map(({ code }) => [code, ['E06000006']]))),
       },
       {},
       { 108: [{ displayGroup: 'Local authorities', areas }] },
@@ -258,16 +254,14 @@ describe('loadIndicator', () => {
     expect(result.compareAreaOptions.every(({ neighbours }) => neighbours?.length === 1)).toBe(
       true,
     );
-    const requested = paths(client)
-      .filter((path) => path.startsWith('/api/areas/neighbours?'))
-      .map(areaCodes);
-    expect(requested.map((codes) => codes.length)).toEqual([MAX_NEIGHBOUR_AREAS_PER_REQUEST, 1]);
-    expect(requested.flat()).toEqual(areas.map(({ code }) => code));
+    expect(paths(client).filter((path) => path.startsWith('/v0/areas/'))).toEqual(
+      areas.map(({ code }) => `/v0/areas/${code}`),
+    );
   });
 
   it('keeps SSR indicator data and comparisons available when neighbours fail', async () => {
     const client = api({
-      'GET /api/areas/neighbours': fails(new Response('Bad Gateway', { status: 502 })),
+      'GET /v0/areas/E00000000': fails(new Response('Bad Gateway', { status: 502 })),
     });
     const result = await loadIndicator(
       args(

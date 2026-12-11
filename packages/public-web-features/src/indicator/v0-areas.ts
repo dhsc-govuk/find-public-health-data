@@ -1,10 +1,13 @@
 import type { AreaWithParent } from '@fphd/public-api-features/contract';
 import {
   type V0AreaRef,
+  v0AreaDetailSchema,
   v0AreaListSchema,
   v0IndicatorSchema,
 } from '@fphd/public-api-features/v0/contract';
 import { type ApiClient, apiPath } from '@fphd/web-server/api-client';
+
+import { loadInBatches } from './batches.ts';
 
 /**
  * The v0 area types behind each display group the page offers, in the order the page lists them.
@@ -119,4 +122,24 @@ export async function loadIndicatorAreas(
     }),
   );
   return answers.filter(({ areas }) => areas.length > 0);
+}
+
+/**
+ * Each area's statistical neighbours, most similar first, from its own v0 detail. An area v0
+ * doesn't know has none.
+ */
+export async function loadNeighbours(
+  api: ApiClient,
+  codes: readonly string[],
+): Promise<{ code: string; neighbours: string[] }[]> {
+  return loadInBatches(codes, async (code) => ({
+    code,
+    neighbours: await api
+      .get(apiPath`/v0/areas/${code}`, v0AreaDetailSchema)
+      .then(({ statisticalNeighbours }) => statisticalNeighbours.areas.map((area) => area.code))
+      .catch((error: unknown) => {
+        if (error instanceof Response && error.status === 404) return [];
+        throw error;
+      }),
+  }));
 }

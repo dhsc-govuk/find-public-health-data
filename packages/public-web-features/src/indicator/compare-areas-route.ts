@@ -1,14 +1,10 @@
-import {
-  areaNeighbourListSchema,
-  MAX_NEIGHBOUR_AREAS_PER_REQUEST,
-  pickAreaCodes,
-} from '@fphd/public-api-features/contract';
+import { MAX_NEIGHBOUR_AREAS_PER_REQUEST, pickAreaCodes } from '@fphd/public-api-features/contract';
 import { isShortId } from '@fphd/utils/short-id';
 import { apiContext } from '@fphd/web-server/api-context';
 import type { LoaderFunctionArgs } from 'react-router';
 
 import { AREA_COMPARISON_PARENT_TYPES } from './area-comparison.ts';
-import { loadIndicatorAreas } from './v0-areas.ts';
+import { loadIndicatorAreas, loadNeighbours } from './v0-areas.ts';
 
 /**
  * The compare areas tab's regions (`parents`) and the statistical neighbours of the given
@@ -32,12 +28,7 @@ export async function loadCompareAreaDetail({ context, request }: LoaderFunction
     parentType
       ? loadIndicatorAreas(api, Number(indicator), { displayGroup, parentType })
       : undefined,
-    codes.length
-      ? api.get(
-          `/api/areas/neighbours?${codes.map((code) => `areaCode=${encodeURIComponent(code)}`).join('&')}`,
-          areaNeighbourListSchema,
-        )
-      : [],
+    loadNeighbours(api, codes),
   ]);
   return Response.json({
     parents:
