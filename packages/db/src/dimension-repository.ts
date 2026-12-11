@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 
 import { isoDurationSql } from './age-span-sql.ts';
 import type { DatabaseReader } from './client.ts';
+import type { ViewSet } from './schema/index.ts';
 
 /** A dimension type as the public API names it, with whether any published data uses it. */
 export type PublicDimensionTypeRow = {
@@ -33,6 +34,7 @@ export type PublicDimensionValueRow = {
  */
 export async function listPublicDimensions(
   db: DatabaseReader,
+  views: ViewSet,
 ): Promise<{ types: PublicDimensionTypeRow[]; values: PublicDimensionValueRow[] }> {
   const types = await db.execute<PublicDimensionTypeRow>(sql`
     SELECT
@@ -51,7 +53,7 @@ export async function listPublicDimensions(
     WHERE EXISTS (
       SELECT 1
       FROM published.dimension_value v
-      JOIN published.observation_dimension od ON od.dimension_value_id = v.id
+      JOIN ${views.observationDimension} od ON od.dimension_value_id = v.id
       WHERE v.dimension_type_id = dt.id
     )
     ORDER BY dt.name

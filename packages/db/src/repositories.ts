@@ -1,3 +1,4 @@
+import type postgres from 'postgres';
 import {
   type AreaFilters,
   type AreaLevelRow,
@@ -182,13 +183,20 @@ export interface Repositories {
 export type RunRead = <T>(read: (db: DatabaseReader) => Promise<T>) => Promise<T>;
 
 /**
+ * Runs a read that streams its rows through a cursor, which outlives any one read. The public apps
+ * run it on the database's own client, and the preview inside a transaction of its own that first
+ * chooses the version its views show.
+ */
+export type RunStream = <T>(stream: (sql: postgres.Sql) => AsyncIterable<T>) => AsyncIterable<T>;
+
+/**
  * The repositories over `views`, each method running its reads through `run`. They share no
  * reads, so a caller whose reads depend on more than their arguments can use them as they are.
  */
 export function createRepositoriesOn(
   run: RunRead,
   views: ViewSet,
-  streamFrom?: Database,
+  runStream: RunStream,
 ): Repositories {
   return {
     areas: {
@@ -204,10 +212,10 @@ export function createRepositoriesOn(
       listParents: (childCodes, parentTypeName) =>
         run((db) => listAreaParents(db, views, childCodes, parentTypeName)),
       listNeighbours: (codes) => run((db) => listAreaNeighbours(db, views, codes)),
-      listLevels: () => run((db) => listAreaLevels(db)),
-      find: (filters) => run((db) => findAreas(db, filters)),
+      listLevels: () => run((db) => listAreaLevels(db, views)),
+      find: (filters) => run((db) => findAreas(db, views, filters)),
       findLatestBoundaries: (level, shortIds) =>
-        run((db) => findLatestBoundaries(db, level, shortIds)),
+        run((db) => findLatestBoundaries(db, views, level, shortIds)),
       listAncestors: (code) => run((db) => listAreaAncestors(db, code)),
     },
     indicators: {
@@ -236,20 +244,15 @@ export function createRepositoriesOn(
         run((db) => getObservationRangeByTier(db, views, indicatorId, tier, parentCode)),
       searchWithFilters: (filters) => run((db) => searchIndicators(db, views, filters)),
       listFacets: (topicSlugs) => run((db) => listIndicatorFacets(db, views, topicSlugs)),
-      listCatalogue: (selection) => run((db) => listCatalogue(db, selection)),
+      listCatalogue: (selection) => run((db) => listCatalogue(db, views, selection)),
     },
     data: {
-      // A stream reads through a cursor that outlives any one read, so it needs the database
-      // itself rather than `run`. The preview, which reads in short transactions, has none.
-      stream: (query) => {
-        if (!streamFrom) throw new Error('These repositories cannot stream data');
-        return streamData(streamFrom, query);
-      },
+      stream: (query) => runStream((sql) => streamData(sql, views, query)),
     },
     reference: {
-      listGroups: () => run((db) => listGroups(db)),
-      listDimensions: () => run((db) => listPublicDimensions(db)),
-      dataVersion: () => run((db) => getDataVersion(db)),
+      listGroups: () => run((db) => listGroups(db, views)),
+      listDimensions: () => run((db) => listPublicDimensions(db, views)),
+      dataVersion: () => run((db) => getDataVersion(db, views)),
     },
     topics: {
       list: () => run((db) => listTopics(db, views)),
@@ -262,7 +265,11 @@ export function createRepositoriesOn(
 }
 
 export function createRepositories(db: Database): Repositories {
-  const repositories = createRepositoriesOn((read) => read(db), publishedViews, db);
+  const repositories = createRepositoriesOn(
+    (read) => read(db),
+    publishedViews,
+    (stream) => stream(db.$client),
+  );
   // Resolving a short id or slug is a one-row index lookup, so it is never shared between
   // requests. Sharing it would make the number of statements a page costs depend on whether
   // its API requests happen to overlap.
