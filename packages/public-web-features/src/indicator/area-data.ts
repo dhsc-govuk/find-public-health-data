@@ -37,9 +37,7 @@ export async function loadAreaData(
         api.get(apiPath`/v0/dimensions/${slug}`, v0DimensionSchema),
       ),
     ),
-    unnamed.length === 0
-      ? []
-      : api.get(`/v0/areas?area=${codeList(unnamed)}`, v0AreaListSchema),
+    unnamed.length === 0 ? [] : api.get(`/v0/areas?area=${codeList(unnamed)}`, v0AreaListSchema),
     // The notes' text is in the indicator's metadata, which is only worth reading for a note.
     rows.some(({ note }) => note !== null)
       ? api

@@ -1,5 +1,4 @@
 import {
-  areaDisplayGroupListSchema,
   areaNeighbourListSchema,
   DEFAULT_INDICATOR_SEARCH_RESULTS,
   displayGroupListSchema,
@@ -41,6 +40,7 @@ import { isIndicatorSegment, redirectStatus } from './paths.ts';
 import { dataPlaceholder } from './placeholders.ts';
 import { createSharedGetsClient } from './shared-gets.ts';
 import { loadIndicatorTableEntries } from './table-loader.ts';
+import { indicatorDisplayGroups, loadIndicatorAreas } from './v0-areas.ts';
 
 async function loadIndicatorPageData(args: LoaderFunctionArgs, compactPage = false) {
   const { context, params, request } = args;
@@ -91,10 +91,7 @@ async function loadIndicatorPageData(args: LoaderFunctionArgs, compactPage = fal
   const placeholder = dataPlaceholder(routeDetail);
   if (placeholder !== null) return { detail: routeDetail, dataPlaceholder: placeholder };
 
-  const groups = api.get(
-    `${apiPath`/api/indicators/${routeDetail.slug}/areas`}?limit=${MAX_AREA_PREVIEW}`,
-    areaDisplayGroupListSchema,
-  );
+  const groups = loadIndicatorAreas(api, routeDetail.shortId, { limit: MAX_AREA_PREVIEW });
   // The page says when the indicator lacks some of these area types, which the CSV views don't. A
   // failed request only leaves that message out, so the page still loads.
   const catalogueGroups = compactPage
@@ -194,15 +191,10 @@ async function loadIndicatorComparison(
 ) {
   const catalogueGroups = indicatorGroups.map(({ displayGroup }) => displayGroup);
   const comparisonGroups = comparedDetail
-    ? await api.get(
-        `${apiPath`/api/indicators/${comparedDetail.slug}/areas`}?limit=1`,
-        areaDisplayGroupListSchema,
-      )
+    ? await indicatorDisplayGroups(api, comparedDetail.shortId)
     : undefined;
   const sharedGroups = comparisonGroups
-    ? catalogueGroups.filter((group) =>
-        comparisonGroups.some(({ displayGroup }) => displayGroup === group),
-      )
+    ? catalogueGroups.filter((group) => comparisonGroups.includes(group))
     : catalogueGroups;
   const comparisonDisplayGroups = sharedGroups.filter((group) => AREA_COMPARISON_GROUPS.has(group));
   const requestedAreaGroup = url.searchParams.get('areaType');
@@ -218,18 +210,18 @@ async function loadIndicatorComparison(
   let compareAreaOptions: CompareAreaOption[] = [];
   const detailed = wantsCompareAreaDetail(url.searchParams);
   if (compareAreaGroup) {
-    const groupsFor = (slug: string, parentType?: string) =>
-      api.get(
-        `${apiPath`/api/indicators/${slug}/areas`}?displayGroup=${encodeURIComponent(compareAreaGroup)}${parentType ? `&parentType=${encodeURIComponent(parentType)}` : ''}`,
-        areaDisplayGroupListSchema,
-      );
+    const groupsFor = (shortId: number, parentType?: string) =>
+      loadIndicatorAreas(api, shortId, {
+        displayGroup: compareAreaGroup,
+        ...(parentType === undefined ? {} : { parentType }),
+      });
     const [groups, otherGroups] = await Promise.all([
       // Elsewhere this is the same request as the table's own, so the two are shared.
       groupsFor(
-        routeDetail.slug,
+        routeDetail.shortId,
         detailed ? AREA_COMPARISON_PARENT_TYPES[compareAreaGroup] : undefined,
       ),
-      comparedDetail ? groupsFor(comparedDetail.slug) : Promise.resolve(undefined),
+      comparedDetail ? groupsFor(comparedDetail.shortId) : Promise.resolve(undefined),
     ]);
     const otherCodes = otherGroups
       ? new Set(otherGroups.flatMap(({ areas }) => areas.map(({ code }) => code)))

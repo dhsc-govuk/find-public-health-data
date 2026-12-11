@@ -36,6 +36,7 @@ import { indicatorPageContext } from './page-context.ts';
 import { ENGLAND_CODE, isIndicatorSegment, redirectStatus, requestedAreaCodes } from './paths.ts';
 import { dataPlaceholder } from './placeholders.ts';
 import { selectedTrendColumns, trendTableModel } from './trend.ts';
+import { indicatorDisplayGroups, loadIndicatorAreas } from './v0-areas.ts';
 import { loadIndicatorViewCsv } from './view-csv.ts';
 
 /**
@@ -110,13 +111,7 @@ export async function loadIndicatorCsv(
   let areaData = await dataFor(codesToLoad);
   // With nothing chosen, an indicator with no England value has the page's default level.
   if (kind === 'table' && pickedCodes.length === 0) {
-    const defaultCodes = await noEnglandAreaCodes(
-      api,
-      segment,
-      areaData,
-      url.searchParams,
-      detail.shortId,
-    );
+    const defaultCodes = await noEnglandAreaCodes(api, detail.shortId, areaData, url.searchParams);
     if (defaultCodes.length > 0) {
       pickedCodes = defaultCodes;
       areaData = await dataFor([...defaultCodes, ENGLAND_CODE]);
@@ -268,10 +263,9 @@ export async function loadIndicatorCsv(
 /** The areas of the level the page opens on when the indicator has no England value, if any. */
 async function noEnglandAreaCodes(
   api: ApiClient,
-  segment: string,
+  shortId: number,
   areaData: IndicatorAreaData[],
   params: URLSearchParams,
-  shortId: number,
 ): Promise<string[]> {
   const england = areaData.find(({ areaCode }) => areaCode === ENGLAND_CODE);
   const requestedPeriod = params.get(`pt-${shortId}`);
@@ -285,20 +279,12 @@ async function noEnglandAreaCodes(
     )
   )
     return [];
-  const levels = (
-    await api.get(
-      `${apiPath`/api/indicators/${segment}/areas`}?limit=1`,
-      areaDisplayGroupListSchema,
-    )
-  ).map(({ displayGroup }) => displayGroup);
+  const levels = await indicatorDisplayGroups(api, shortId);
   const level = choosesNothing(params, levels)
     ? noEnglandLevel(england, levels, periodType)
     : undefined;
   if (!level) return [];
-  const groups = await api.get(
-    `${apiPath`/api/indicators/${segment}/areas`}?displayGroup=${encodeURIComponent(level)}`,
-    areaDisplayGroupListSchema,
-  );
+  const groups = await loadIndicatorAreas(api, shortId, { displayGroup: level });
   return groups.flatMap(({ areas }) => areas.map(({ code }) => code)).slice(0, MAX_SELECTED_AREAS);
 }
 
