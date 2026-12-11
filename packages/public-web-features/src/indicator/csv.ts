@@ -56,11 +56,11 @@ export async function loadIndicatorCsv(
   let pickedCodes = requestedAreaCodes(url.searchParams).slice(0, MAX_SELECTED_AREAS);
   const codesToLoad = [...pickedCodes, ENGLAND_CODE];
   const api = context.get(apiContext);
-  const dataFor = (codes: string[]) => loadAreaData(api, segment, codes);
   // The download shares the page's address, so it shares the page's one canonical form:
   // an old address is answered with the redirect before any data is asked for.
   const { detailSchema, links } = context.get(indicatorPageContext);
   const detail = await api.get(apiPath`/api/indicators/${segment}`, detailSchema);
+  const dataFor = (codes: string[]) => loadAreaData(api, detail.shortId, codes);
   const csvPath = links.csv(detail.slug, kind);
   if (detail.slug !== segment && csvPath !== links.csv(segment, kind)) {
     throw redirect(`${csvPath}${pageSearch(url)}`, redirectStatus(segment, detail.slug));

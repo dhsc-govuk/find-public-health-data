@@ -110,8 +110,18 @@ export const v0DimensionListSchema = listOf(
   z.object({ slug: z.string(), name: z.string(), standard: z.boolean(), hasSchemes: z.boolean() }),
 );
 
+export const v0IndicatorSchema = v0Response(
+  z.object({
+    shortId: z.number().int(),
+    slug: z.string(),
+    name: z.string(),
+    valueNotes: z.array(z.object({ code: z.string(), text: z.string() })),
+  }),
+);
+
 export type V0AreaRef = z.infer<typeof v0AreaRefSchema>;
 export type V0DataRow = z.infer<typeof v0DataRowSchema>;
 export type V0AreaDetail = z.output<typeof v0AreaDetailSchema>;
 export type V0AreaType = z.output<typeof v0AreaTypeListSchema>[number];
 export type V0Dimension = z.output<typeof v0DimensionSchema>;
+export type V0Indicator = z.output<typeof v0IndicatorSchema>;

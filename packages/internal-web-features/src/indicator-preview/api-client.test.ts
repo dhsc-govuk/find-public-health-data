@@ -23,6 +23,10 @@ describe('createPreviewApiClient', () => {
     '/api/areas/neighbours?areaCode=E06000001',
     '/api/areas/parents?areaCode=E06000001&parentType=Regions',
     '/api/areas/search?q=Leeds',
+    '/v0/data?indicator=108&area=E92000001',
+    '/v0/areas?area=E06000001',
+    '/v0/dimensions/sex',
+    '/v0/indicators/108',
   ])('asks the preview API for %s', async (path) => {
     const api = createFakeApiClient({ [`GET ${PREVIEW}${path.split('?')[0]}`]: [] });
 
@@ -35,6 +39,8 @@ describe('createPreviewApiClient', () => {
     '/api/topics',
     '/api/topics/diabetes/trends',
     '/api/indicators/108/unknown',
+    '/v0/topics',
+    '/v0/dimensions/sex/schemes/x',
     `/api/internal/indicators/${ID}`,
   ])('refuses %s, a path the preview has none for, without asking the API', async (path) => {
     const api = createFakeApiClient();
