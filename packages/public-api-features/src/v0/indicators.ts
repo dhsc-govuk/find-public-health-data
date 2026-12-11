@@ -21,6 +21,7 @@ import {
   parseQuery,
   searchParam,
   sendInvalid,
+  sendJson,
   sendProblem,
   sendTable,
 } from './http.ts';
@@ -348,7 +349,7 @@ export function indicatorsRouter(
       sendProblem(response, 404, 'not_found', `No indicator has the identifier '${identifier}'.`);
       return;
     }
-    response.json(toIndicatorDetail(entry));
+    sendJson(response, toIndicatorDetail(entry));
   });
 
   return router;

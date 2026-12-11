@@ -5,6 +5,7 @@ import express, { type Express } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
 import { comparedToBenchmark, DATA_COLUMNS, dataRouter } from './data.ts';
+import { snakeCase } from './names.ts';
 import { expectToMatchSpec, specColumns } from './openapi.testing.ts';
 
 const row: DataRowRecord = {
@@ -147,9 +148,9 @@ describe('GET /v0/data', () => {
   it("writes the spec's columns in CSV, in order", async () => {
     const response = await request(createTestApp()).get('/v0/data');
 
-    expect(DATA_COLUMNS).toEqual(specColumns('DataRow'));
+    expect(DATA_COLUMNS.map(snakeCase)).toEqual(specColumns('DataRow'));
     const [header, first] = response.text.split('\r\n');
-    expect(header).toBe(DATA_COLUMNS.join(','));
+    expect(header).toBe(specColumns('DataRow').join(','));
     expect(first).toBe(
       '90366,life-expectancy-at-birth,Life expectancy at birth,E06000047,County Durham,counties-and-unitary-authorities,2009-04-01,,2021-01-01,2023-12-31,false,f,0-4,P0Y,P5Y,,,,,,,,,,,,,,81.2,80.9,81.5,80.7,81.7,,,,n101,E92000001,worse',
     );
@@ -168,14 +169,14 @@ describe('GET /v0/data', () => {
     const response = await request(createTestApp()).get('/v0/data?indicator=90366');
 
     expect(response.headers.link).toBe(
-      '</v0/data/metadata?indicator=90366>; rel="describedby"; type="application/csvm+json", </v0/indicators?shortId=90366>; rel="describedby"; type="application/json"',
+      '</v0/data/metadata?indicator=90366>; rel="describedby"; type="application/csvm+json", </v0/indicators?short_id=90366>; rel="describedby"; type="application/json"',
     );
   });
 
   it('turns parameters into a query, with an empty item asking for rows not broken down', async () => {
     const stream = vi.fn((_query: DataQuery) => batches());
     await request(createTestApp(stream)).get(
-      '/v0/data?indicator=90366,108&areaType=regions&boundaries=2021&to=2022-03&latest=5&sex=m,&ageFrom=P50Y&ageUnder=P70Y&benchmark=england',
+      '/v0/data?indicator=90366,108&area_type=regions&boundaries=2021&to=2022-03&latest=5&sex=m,&age_from=P50Y&age_under=P70Y&benchmark=england',
     );
 
     expect(stream).toHaveBeenCalledWith({
@@ -200,24 +201,24 @@ describe('GET /v0/data', () => {
   });
 
   it.each([
-    ['area=E06000047&areaType=regions', 'areaType'],
+    ['area=E06000047&area_type=regions', 'area_type'],
     ['latest=1&from=2020', 'from'],
     ['from=2023&to=2022', 'from'],
     ['parent=E12000001', 'parent'],
     ['include=parents', 'include'],
-    ['areaType=counties', 'areaType'],
+    ['area_type=counties', 'area_type'],
     ['benchmark=ccgs', 'benchmark'],
     ['sex=M', 'sex'],
-    ['ageFrom=50', 'ageFrom'],
-    ['ageFrom=P70Y&ageUnder=P50Y', 'ageUnder'],
-    ['ageFrom=P1M&ageUnder=P30D', 'ageUnder'],
+    ['age_from=50', 'age_from'],
+    ['age_from=P70Y&age_under=P50Y', 'age_under'],
+    ['age_from=P1M&age_under=P30D', 'age_under'],
     ['deprivation=11', 'deprivation'],
-    ['deprivation=6&deprivationGroups=5', 'deprivation'],
+    ['deprivation=6&deprivation_groups=5', 'deprivation'],
   ])('refuses %s', async (query, name) => {
     const response = await request(createTestApp()).get(`/v0/data?${query}`);
 
     expect(response.status).toBe(400);
-    expect(response.body.invalidParams.map((param: { name: string }) => param.name)).toContain(
+    expect(response.body.invalid_params.map((param: { name: string }) => param.name)).toContain(
       name,
     );
   });
@@ -231,7 +232,7 @@ describe('GET /v0/data/metadata', () => {
     expect(response.headers['content-type']).toMatch(/^application\/csvm\+json/);
     expectToMatchSpec('/v0/data/metadata', 200, response.body, 'application/csvm+json');
     expect(response.body.url).toBe('/v0/data?indicator=90366');
-    expect(response.body['rdfs:seeAlso']).toBe('/v0/indicators?shortId=90366');
+    expect(response.body['rdfs:seeAlso']).toBe('/v0/indicators?short_id=90366');
     expect(response.body.tableSchema.columns).toHaveLength(DATA_COLUMNS.length);
   });
 });

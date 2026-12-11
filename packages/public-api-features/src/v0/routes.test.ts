@@ -73,9 +73,18 @@ describe('v0 parameters', () => {
     expect(response.status).toBe(400);
     expect(response.body).toMatchObject({
       error: 'unknown_parameter',
-      invalidParams: [{ name: 'typ', reason: 'unknown parameter' }],
+      invalid_params: [{ name: 'typ', reason: 'unknown parameter' }],
     });
     expectToMatchSpec('/v0/topics', 400, response.body, 'application/problem+json');
+  });
+
+  it('rejects a parameter sent in camelCase', async () => {
+    const response = await request(createTestApp()).get('/v0/indicators?shortId=108');
+
+    expect(response.status).toBe(400);
+    expect(response.body.invalid_params).toEqual([
+      { name: 'shortId', reason: 'unknown parameter' },
+    ]);
   });
 
   it('rejects a parameter given more than once', async () => {
@@ -84,7 +93,7 @@ describe('v0 parameters', () => {
     expect(response.status).toBe(400);
     expect(response.body).toMatchObject({
       error: 'invalid_parameter',
-      invalidParams: [{ name: 'q', reason: 'given more than once' }],
+      invalid_params: [{ name: 'q', reason: 'given more than once' }],
     });
   });
 
@@ -94,7 +103,7 @@ describe('v0 parameters', () => {
     expect(response.status).toBe(400);
     expect(response.body).toMatchObject({
       error: 'invalid_parameter',
-      invalidParams: [{ name: 'q' }],
+      invalid_params: [{ name: 'q' }],
     });
   });
 });

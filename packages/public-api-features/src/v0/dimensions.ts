@@ -7,7 +7,7 @@ import {
 } from '@fphd/utils/standard-dimension';
 import { Router } from 'express';
 
-import { negotiate, notModified, parseQuery, sendProblem, sendTable } from './http.ts';
+import { negotiate, notModified, parseQuery, sendJson, sendProblem, sendTable } from './http.ts';
 
 interface DimensionValue {
   slug: string;
@@ -191,7 +191,7 @@ export function dimensionsRouter(reference: Repositories['reference']): Router {
       );
       return;
     }
-    response.json(dimension);
+    sendJson(response, dimension);
   });
 
   router.get('/v0/dimensions/:dimension/schemes/:scheme', async (request, response) => {
@@ -214,7 +214,7 @@ export function dimensionsRouter(reference: Repositories['reference']): Router {
       );
       return;
     }
-    response.json(scheme);
+    sendJson(response, scheme);
   });
 
   return router;

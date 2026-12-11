@@ -5,7 +5,9 @@ import { z } from '@fphd/config/zod';
 import { stringify } from 'csv-stringify/sync';
 import type { ErrorRequestHandler, Request, RequestHandler, Response } from 'express';
 
-/** A parameter the API refused, and why, as problem details list them. */
+import { snakeCase, snakeKeys } from './names.ts';
+
+/** A parameter the API refused, and why, as problem details list them, named as it was sent. */
 export interface InvalidParam {
   name: string;
   reason: string;
@@ -28,7 +30,7 @@ export function sendProblem(
       status,
       error,
       ...(detail === undefined ? {} : { detail }),
-      ...(invalidParams === undefined ? {} : { invalidParams }),
+      ...(invalidParams === undefined ? {} : { invalid_params: invalidParams }),
     });
 }
 
@@ -64,22 +66,24 @@ export function negotiate<F extends Format>(
 export type QueryShape = Record<string, z.ZodType<string | undefined>>;
 
 /**
- * The query parsed against a route's parameters, or undefined after sending 400. A parameter
- * the route doesn't take is an error rather than ignored, so a typo can't silently widen the
- * result. A parameter given twice is an error too: lists are comma-separated.
+ * The query parsed against a route's parameters, or undefined after sending 400. Parameters are
+ * sent in snake_case and read into the shape's camelCase keys. A parameter the route doesn't take
+ * is an error rather than ignored, so a typo can't silently widen the result. A parameter given
+ * twice is an error too: lists are comma-separated.
  */
 export function parseQuery<S extends QueryShape>(
   request: Request,
   response: Response,
   shape: S,
 ): z.infer<z.ZodObject<S>> | undefined {
-  const result = z.strictObject(shape).safeParse(request.query);
-
-  if (result.success) return result.data;
-
-  const unknown = result.error.issues.flatMap((issue) =>
-    issue.code === 'unrecognized_keys' ? issue.keys : [],
-  );
+  const keys = new Map(Object.keys(shape).map((key) => [snakeCase(key), key]));
+  const query: Record<string, unknown> = {};
+  const unknown: string[] = [];
+  for (const [name, value] of Object.entries(request.query)) {
+    const key = keys.get(name);
+    if (key === undefined) unknown.push(name);
+    else query[key] = value;
+  }
 
   if (unknown.length > 0) {
     sendProblem(
@@ -92,26 +96,31 @@ export function parseQuery<S extends QueryShape>(
     return undefined;
   }
 
+  const result = z.strictObject(shape).safeParse(query);
+  if (result.success) return result.data;
+
   sendInvalid(
     response,
     result.error.issues.map((issue) => ({
       name: String(issue.path[0]),
-      reason: Array.isArray(request.query[String(issue.path[0])])
-        ? 'given more than once'
-        : issue.message,
+      reason: Array.isArray(query[String(issue.path[0])]) ? 'given more than once' : issue.message,
     })),
   );
   return undefined;
 }
 
-/** 400 for parameters that are each valid but can't be used as given. */
+/**
+ * 400 for parameters that are each valid but can't be used as given. The names are the camelCase
+ * keys of the route's query, and are sent in snake_case.
+ */
 export function sendInvalid(response: Response, invalidParams: readonly InvalidParam[]): void {
+  const named = invalidParams.map(({ name, reason }) => ({ name: snakeCase(name), reason }));
   sendProblem(
     response,
     400,
     'invalid_parameter',
-    invalidParams.map(({ name, reason }) => `\`${name}\`: ${reason}.`).join(' '),
-    invalidParams,
+    named.map(({ name, reason }) => `\`${name}\`: ${reason}.`).join(' '),
+    named,
   );
 }
 
@@ -193,7 +202,7 @@ function cell(row: object, column: string): string {
   return String(value);
 }
 
-/** Rows as CSV lines, with each column a JSON field path joined by dots. */
+/** Rows as CSV lines, with each column a JSON field path joined by dots, in snake_case. */
 export function csvLines(
   columns: readonly string[],
   rows: readonly object[],
@@ -201,13 +210,18 @@ export function csvLines(
 ): string {
   return stringify(
     rows.map((row) => columns.map((column) => cell(row, column))),
-    { header, columns: [...columns], record_delimiter: '\r\n' },
+    { header, columns: columns.map(snakeCase), record_delimiter: '\r\n' },
   );
 }
 
+/** A JSON response, with its fields in snake_case. */
+export function sendJson(response: Response, body: object): void {
+  response.json(snakeKeys(body));
+}
+
 /**
- * A table in the negotiated format. In JSON, rows go in `data` as they are. In CSV, the columns
- * are the JSON field paths joined with dots, in the order given.
+ * A table in the negotiated format. In JSON, rows go in `data`. In CSV, the columns are the JSON
+ * field paths joined with dots, in the order given. Either way, names are in snake_case.
  */
 export function sendTable(
   response: Response,
@@ -216,7 +230,7 @@ export function sendTable(
   rows: readonly object[],
 ): void {
   if (format === 'json') {
-    response.json({ data: rows });
+    sendJson(response, { data: rows });
     return;
   }
 

@@ -5,6 +5,7 @@ import express, { type Express } from 'express';
 import { describe, expect, it } from 'vitest';
 
 import { DIMENSION_COLUMNS, dimensionsRouter } from './dimensions.ts';
+import { snakeCase } from './names.ts';
 import { expectToMatchSpec, specColumns } from './openapi.testing.ts';
 
 const noScheme = { release: null, ranked: null, within: null, boundaries: null, groups: null };
@@ -90,17 +91,17 @@ describe('GET /v0/dimensions', () => {
     expect(response.status).toBe(200);
     expectToMatchSpec('/v0/dimensions', 200, response.body);
     expect(response.body.data).toEqual([
-      { slug: 'sex', name: 'Sex', standard: true, hasSchemes: false },
-      { slug: 'age', name: 'Age', standard: true, hasSchemes: false },
-      { slug: 'deprivation', name: 'Deprivation', standard: true, hasSchemes: true },
-      { slug: 'tenure-4', name: 'Tenure', standard: false, hasSchemes: false },
+      { slug: 'sex', name: 'Sex', standard: true, has_schemes: false },
+      { slug: 'age', name: 'Age', standard: true, has_schemes: false },
+      { slug: 'deprivation', name: 'Deprivation', standard: true, has_schemes: true },
+      { slug: 'tenure-4', name: 'Tenure', standard: false, has_schemes: false },
     ]);
   });
 
   it("writes the spec's columns in CSV", async () => {
     const response = await request(createTestApp()).get('/v0/dimensions');
 
-    expect(DIMENSION_COLUMNS).toEqual(specColumns('Dimension'));
+    expect(DIMENSION_COLUMNS.map(snakeCase)).toEqual(specColumns('Dimension'));
     expect(response.text.split('\r\n')[1]).toBe('sex,Sex,true,false');
   });
 });
@@ -112,8 +113,8 @@ describe('GET /v0/dimensions/{dimension}', () => {
     expect(response.status).toBe(200);
     expectToMatchSpec('/v0/dimensions/{dimension}', 200, response.body);
     expect(response.body.values).toEqual([
-      { slug: '0-4', name: '0-4 yrs', ageFrom: 'P0Y', ageUnder: 'P5Y' },
-      { slug: '85-plus', name: '85+ yrs', ageFrom: 'P85Y', ageUnder: null },
+      { slug: '0-4', name: '0-4 yrs', age_from: 'P0Y', age_under: 'P5Y' },
+      { slug: '85-plus', name: '85+ yrs', age_from: 'P85Y', age_under: null },
       { slug: 'newborn', name: 'Newborn' },
     ]);
   });
