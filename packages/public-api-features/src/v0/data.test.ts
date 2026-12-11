@@ -202,6 +202,7 @@ describe('GET /v0/data', () => {
   it.each([
     ['area=E06000047&areaType=regions', 'areaType'],
     ['latest=1&from=2020', 'from'],
+    ['from=2023&to=2022', 'from'],
     ['parent=E12000001', 'parent'],
     ['include=parents', 'include'],
     ['areaType=counties', 'areaType'],

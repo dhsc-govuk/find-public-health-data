@@ -37,6 +37,11 @@ export function endOf(partialDate: string): string {
   return `${year}-${month}-${String(last).padStart(2, '0')}`;
 }
 
+/** Whether a range's start is later than its end, so no period can end within it. */
+export function startsAfter(from: string, to: string): boolean {
+  return startOf(from) > endOf(to);
+}
+
 /** Today in UTC, as the date boundaries are taken at when none is asked for. */
 export function today(): string {
   return new Date().toISOString().slice(0, 10);

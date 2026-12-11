@@ -12,7 +12,7 @@ import type { Request, Response } from 'express';
 import { Router } from 'express';
 
 import { areaQuery, statisticalNeighbours, toAreaRef } from './areas.ts';
-import { endOf, partialDateParam, startOf } from './dates.ts';
+import { endOf, partialDateParam, startOf, startsAfter } from './dates.ts';
 import { isLonger } from './durations.ts';
 import { GROUP_PARAMS, type GroupParam, groupQueryShape } from './groups.ts';
 import {
@@ -278,6 +278,9 @@ async function parseDataQuery(
     invalid.push({ name: 'include', reason: 'needs area' });
   }
   // Requests that can't match anything are refused rather than answered with nothing.
+  if (params.from !== undefined && params.to !== undefined && startsAfter(params.from, params.to)) {
+    invalid.push({ name: 'from', reason: 'must not be later than to' });
+  }
   if (
     params.ageFrom !== undefined &&
     params.ageUnder !== undefined &&

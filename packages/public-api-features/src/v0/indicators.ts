@@ -4,7 +4,7 @@ import { SLUG_PATTERN, slugify } from '@fphd/utils/slug';
 import { SCHEMELESS_DIMENSIONS } from '@fphd/utils/standard-dimension';
 import { Router } from 'express';
 import { AREA_CODE_PATTERN } from './areas.ts';
-import { endOf, partialDateParam, startOf } from './dates.ts';
+import { endOf, partialDateParam, startOf, startsAfter } from './dates.ts';
 import {
   CLASSIFICATION_GROUPS,
   classificationSlug,
@@ -20,6 +20,7 @@ import {
   notModified,
   parseQuery,
   searchParam,
+  sendInvalid,
   sendProblem,
   sendTable,
 } from './http.ts';
@@ -277,6 +278,10 @@ export function indicatorsRouter(
       updatedSince: partialDateParam('2026-01'),
     });
     if (query === undefined) return;
+    if (query.from !== undefined && query.to !== undefined && startsAfter(query.from, query.to)) {
+      sendInvalid(response, [{ name: 'from', reason: 'must not be later than to' }]);
+      return;
+    }
     const format = negotiate(request, response, ['csv', 'json']);
     if (format === undefined) return;
     if (notModified(request, response, await reference.dataVersion(), format)) return;
