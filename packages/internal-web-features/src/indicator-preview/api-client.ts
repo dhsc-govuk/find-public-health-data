@@ -14,7 +14,7 @@ const PREVIEWED_PATHS = [
   /^\/api\/areas$/,
   /^\/api\/areas\/(display-groups|lookup|neighbours|parents|search)$/,
   /^\/v0\/(data|areas)$/,
-  /^\/v0\/(dimensions|indicators)\/[^/]+$/,
+  /^\/v0\/(areas|dimensions|indicators)\/[^/]+$/,
 ];
 
 /** Thrown for a request the preview has no path for, so it never quietly reads published data. */

@@ -1,5 +1,4 @@
 import {
-  areaNeighbourListSchema,
   DEFAULT_INDICATOR_SEARCH_RESULTS,
   displayGroupListSchema,
   type IndicatorAreaData,
@@ -9,7 +8,6 @@ import {
   indicatorScatterSchema,
   MAX_AREA_PREVIEW,
   MAX_INDICATOR_QUERY_LENGTH,
-  MAX_NEIGHBOUR_AREAS_PER_REQUEST,
 } from '@fphd/public-api-features/contract';
 import { isOneOf } from '@fphd/utils/is-one-of';
 import { type ApiClient, apiPath } from '@fphd/web-server/api-client';
@@ -40,7 +38,7 @@ import { isIndicatorSegment, redirectStatus } from './paths.ts';
 import { dataPlaceholder } from './placeholders.ts';
 import { createSharedGetsClient } from './shared-gets.ts';
 import { loadIndicatorTableEntries } from './table-loader.ts';
-import { indicatorDisplayGroups, loadIndicatorAreas } from './v0-areas.ts';
+import { indicatorDisplayGroups, loadIndicatorAreas, loadNeighbours } from './v0-areas.ts';
 
 async function loadIndicatorPageData(args: LoaderFunctionArgs, compactPage = false) {
   const { context, params, request } = args;
@@ -236,18 +234,10 @@ async function loadIndicatorComparison(
       (detailed || Boolean(comparedDetail)) && AREA_NEIGHBOUR_GROUPS.has(compareAreaGroup)
         ? highlightedAreaCodes(url.searchParams, compareAreaOptions)
         : [];
-    for (let offset = 0; offset < anchors.length; offset += MAX_NEIGHBOUR_AREAS_PER_REQUEST) {
-      const codes = anchors.slice(offset, offset + MAX_NEIGHBOUR_AREAS_PER_REQUEST);
-      compareAreaOptions = withNeighbours(
-        compareAreaOptions,
-        await api
-          .get(
-            `/api/areas/neighbours?${codes.map((code) => `areaCode=${encodeURIComponent(code)}`).join('&')}`,
-            areaNeighbourListSchema,
-          )
-          .catch(() => []),
-      );
-    }
+    compareAreaOptions = withNeighbours(
+      compareAreaOptions,
+      await loadNeighbours(api, anchors).catch(() => []),
+    );
     const codes = [...compareAreaOptions.map(({ code }) => code), 'E92000001'];
     const loadRanking = (detail: IndicatorPageDetail): Promise<IndicatorAreaData[]> =>
       codes.length

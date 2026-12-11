@@ -209,7 +209,7 @@ describe('loadIndicatorCsv', () => {
     expect(paths(client).filter((path) => path.startsWith('/api/areas/parents?'))).toEqual([
       '/api/areas/parents?areaCode=E08000003&areaCode=E06000052&parentType=Regions%20(statistical)',
     ]);
-    expect(paths(client).some((path) => path.startsWith('/api/areas/neighbours?'))).toBe(false);
+    expect(paths(client).some((path) => path.startsWith('/v0/areas/'))).toBe(false);
     expect(
       paths(client).some((path) =>
         path.includes('/v0/data?indicator=108&area=E08000001,E08000002,E47000002,E47000001'),

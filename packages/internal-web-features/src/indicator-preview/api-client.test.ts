@@ -26,6 +26,7 @@ describe('createPreviewApiClient', () => {
     '/v0/data?indicator=108&area=E92000001',
     '/v0/areas?area=E06000001',
     '/v0/dimensions/sex',
+    '/v0/areas/E06000001',
     '/v0/indicators/108',
   ])('asks the preview API for %s', async (path) => {
     const api = createFakeApiClient({ [`GET ${PREVIEW}${path.split('?')[0]}`]: [] });
