@@ -352,14 +352,20 @@ export function createApiClient({
 
   return {
     get(path, schema) {
-      return call('GET', path, { headers }, async (response) => {
-        if (response.status === 404) notFound();
-        if (response.status === 409) {
-          throw new ApiConflictError(path, await readJson(path, response));
-        }
-        if (!response.ok) unexpectedStatus();
-        return readParsed(path, schema, response);
-      });
+      // The public API answers in CSV unless asked for JSON.
+      return call(
+        'GET',
+        path,
+        { headers: { ...headers, accept: 'application/json' } },
+        async (response) => {
+          if (response.status === 404) notFound();
+          if (response.status === 409) {
+            throw new ApiConflictError(path, await readJson(path, response));
+          }
+          if (!response.ok) unexpectedStatus();
+          return readParsed(path, schema, response);
+        },
+      );
     },
 
     put(path, body, schema, errorSchema) {

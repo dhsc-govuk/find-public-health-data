@@ -142,6 +142,14 @@ describe('createApiClient', () => {
     });
   });
 
+  it('asks for JSON', async () => {
+    const fetchMock = respondWith([]);
+
+    await createApiClient(baseOptions()).get('/api/topics', schema);
+
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ headers: { accept: 'application/json' } });
+  });
+
   it('gives up on a request that never answers', async () => {
     vi.stubGlobal(
       'fetch',
