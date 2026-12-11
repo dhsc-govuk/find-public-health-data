@@ -17,7 +17,7 @@ import {
   getIndicatorDetailsByIds,
   type IndicatorDetail,
 } from './indicator-repository.ts';
-import { publishedViews } from './schema/index.ts';
+import type { ViewSet } from './schema/index.ts';
 
 /**
  * The publisher's answers about counts, values and time periods, as the published view holds them.
@@ -121,6 +121,7 @@ function textArray(values: readonly string[]): string {
 /** The selected published indicators' ids, in short id order. */
 async function selectIndicators(
   db: DatabaseReader,
+  views: ViewSet,
   selection: CatalogueSelection,
 ): Promise<{ id: string; shortId: number }[]> {
   const conditions = [sql`true`];
@@ -131,7 +132,7 @@ async function selectIndicators(
   }
   if (selection.areaCodes !== undefined) {
     conditions.push(sql`EXISTS (
-      SELECT 1 FROM published.observation o
+      SELECT 1 FROM ${views.observation} o
       JOIN published.area a ON a.id = o.area_id
       WHERE o.indicator_id = i.id AND a.code = ANY(${textArray(selection.areaCodes)}::text[])
     )`);
@@ -139,7 +140,7 @@ async function selectIndicators(
   const { from, to } = selection.periodsEnding ?? {};
   if (from !== undefined || to !== undefined) {
     conditions.push(sql`EXISTS (
-      SELECT 1 FROM published.observation o
+      SELECT 1 FROM ${views.observation} o
       WHERE o.indicator_id = i.id
         ${from === undefined ? sql`` : sql`AND o.to_date >= ${from}::date`}
         ${to === undefined ? sql`` : sql`AND o.to_date <= ${to}::date`}
@@ -149,15 +150,15 @@ async function selectIndicators(
     const { topics, subtopics } = selection.topics;
     conditions.push(sql`(
       EXISTS (
-        SELECT 1 FROM published.indicator_topic it
-        JOIN published.topic t ON t.id = it.topic_id
+        SELECT 1 FROM ${views.indicatorTopic} it
+        JOIN ${views.topic} t ON t.id = it.topic_id
         WHERE it.indicator_id = i.id AND t.slug = ANY(${textArray(topics)}::text[])
       ) OR EXISTS (
-        SELECT 1 FROM published.indicator_topic it
-        JOIN published.topic t ON t.id = it.topic_id
-        JOIN published.indicator_subtopic isub
+        SELECT 1 FROM ${views.indicatorTopic} it
+        JOIN ${views.topic} t ON t.id = it.topic_id
+        JOIN ${views.indicatorSubtopic} isub
           ON isub.indicator_id = it.indicator_id AND isub.topic_id = it.topic_id
-        JOIN published.subtopic s ON s.id = isub.subtopic_id
+        JOIN ${views.subtopic} s ON s.id = isub.subtopic_id
         WHERE it.indicator_id = i.id
           AND (t.slug, s.slug) IN (
             SELECT * FROM unnest(
@@ -170,8 +171,8 @@ async function selectIndicators(
   }
   for (const [dimension, slugs] of Object.entries(selection.classifications ?? {})) {
     conditions.push(sql`EXISTS (
-      SELECT 1 FROM published.indicator_classification ic
-      JOIN published.classification c ON c.id = ic.classification_id
+      SELECT 1 FROM ${views.indicatorClassification} ic
+      JOIN ${views.classification} c ON c.id = ic.classification_id
       WHERE ic.indicator_id = i.id
         AND c.dimension = ${dimension}
         AND c.slug = ANY(${textArray(slugs)}::text[])
@@ -179,19 +180,19 @@ async function selectIndicators(
   }
   if (selection.valueTypes !== undefined) {
     conditions.push(sql`EXISTS (
-      SELECT 1 FROM published.value_type vt
+      SELECT 1 FROM ${views.valueType} vt
       WHERE vt.id = i.value_type_id AND vt.name = ANY(${textArray(selection.valueTypes)}::text[])
     )`);
   }
   if (selection.sources !== undefined) {
     conditions.push(sql`EXISTS (
-      SELECT 1 FROM published.data_source ds
+      SELECT 1 FROM ${views.dataSource} ds
       WHERE ds.id = i.data_source_id AND ds.name = ANY(${textArray(selection.sources)}::text[])
     )`);
   }
   if (selection.areaLevels !== undefined) {
     conditions.push(sql`EXISTS (
-      SELECT 1 FROM published.available_data d
+      SELECT 1 FROM ${views.availableData} d
       JOIN published.area_level l ON d.area_type_id = ANY(l.area_type_ids)
       WHERE d.indicator_id = i.id AND l.slug = ANY(${textArray(selection.areaLevels)}::text[])
     )`);
@@ -203,8 +204,8 @@ async function selectIndicators(
   }
   if (selection.breakdowns !== undefined) {
     conditions.push(sql`EXISTS (
-      SELECT 1 FROM published.observation o
-      JOIN published.observation_dimension od ON od.observation_id = o.id
+      SELECT 1 FROM ${views.observation} o
+      JOIN ${views.observationDimension} od ON od.observation_id = o.id
       JOIN published.dimension_type_public tp ON tp.id = od.dimension_type_id
       JOIN published.dimension_value_public vp ON vp.id = od.dimension_value_id
       WHERE o.indicator_id = i.id
@@ -213,7 +214,7 @@ async function selectIndicators(
   }
   return [
     ...(await db.execute<{ id: string; shortId: number }>(sql`
-      SELECT i.id, i.short_id AS "shortId" FROM published.indicator i
+      SELECT i.id, i.short_id AS "shortId" FROM ${views.indicator} i
       WHERE ${sql.join(conditions, sql` AND `)}
       ORDER BY i.short_id
     `)),
@@ -223,9 +224,10 @@ async function selectIndicators(
 /** The selected published indicators' short ids, in order. */
 export async function findCatalogueShortIds(
   db: DatabaseReader,
+  views: ViewSet,
   selection: CatalogueSelection,
 ): Promise<number[]> {
-  return (await selectIndicators(db, selection)).map(({ shortId }) => shortId);
+  return (await selectIndicators(db, views, selection)).map(({ shortId }) => shortId);
 }
 
 /**
@@ -234,10 +236,11 @@ export async function findCatalogueShortIds(
  */
 export async function listCatalogueSummaries(
   db: DatabaseReader,
+  views: ViewSet,
   selection: CatalogueSelection = {},
 ): Promise<IndicatorDetail[]> {
-  const ids = (await selectIndicators(db, selection)).map(({ id }) => id);
-  const details = await getIndicatorDetailsByIds(db, publishedViews, ids);
+  const ids = (await selectIndicators(db, views, selection)).map(({ id }) => id);
+  const details = await getIndicatorDetailsByIds(db, views, ids);
   return ids.flatMap((id) => {
     const found = details.get(id);
     const detail = found && completeIndicatorDetail(found);
@@ -251,14 +254,15 @@ export async function listCatalogueSummaries(
  */
 export async function listCatalogue(
   db: DatabaseReader,
+  views: ViewSet,
   selection: CatalogueSelection = {},
 ): Promise<CatalogueEntry[]> {
-  const ids = (await selectIndicators(db, selection)).map(({ id }) => id);
+  const ids = (await selectIndicators(db, views, selection)).map(({ id }) => id);
   if (ids.length === 0) return [];
   const idArray = uuidArray(ids);
 
   const [details, answers, goals, levels, periods, dimensions, notes] = await Promise.all([
-    getIndicatorDetailsByIds(db, publishedViews, ids),
+    getIndicatorDetailsByIds(db, views, ids),
     db.execute<IndicatorAnswers & { indicatorId: string }>(sql`
       SELECT
         id AS "indicatorId",
@@ -289,7 +293,7 @@ export async function listCatalogue(
         date_range_end_month AS "dateRangeEndMonth",
         rolling_frequency AS "rollingFrequency",
         values_cumulative AS "valuesCumulative"
-      FROM published.indicator
+      FROM ${views.indicator}
       WHERE id = ANY(${idArray}::uuid[])
     `),
     db.execute<CatalogueGoal & { indicatorId: string }>(sql`
@@ -301,13 +305,13 @@ export async function listCatalogue(
         upper_value AS "upperValue",
         polarity,
         policy_detail AS "policyDetail"
-      FROM published.indicator_goal
+      FROM ${views.indicatorGoal}
       WHERE indicator_id = ANY(${idArray}::uuid[])
       ORDER BY indicator_id, position
     `),
     db.execute<{ indicatorId: string; slug: string; name: string; areaCount: number }>(sql`
       SELECT d.indicator_id AS "indicatorId", l.slug, l.name, sum(d.area_count)::int AS "areaCount"
-      FROM published.available_data d
+      FROM ${views.availableData} d
       JOIN published.area_level l ON d.area_type_id = ANY(l.area_type_ids)
       WHERE d.indicator_id = ANY(${idArray}::uuid[])
       GROUP BY d.indicator_id, l.slug, l.name, l.display_order
@@ -328,7 +332,7 @@ export async function listCatalogue(
         ((array_agg(to_date ORDER BY to_date, from_date))[1])::text AS "earliestTo",
         ((array_agg(from_date ORDER BY to_date DESC, from_date DESC))[1])::text AS "latestFrom",
         ((array_agg(to_date ORDER BY to_date DESC, from_date DESC))[1])::text AS "latestTo"
-      FROM published.observation
+      FROM ${views.observation}
       WHERE indicator_id = ANY(${idArray}::uuid[])
       GROUP BY indicator_id
     `),
@@ -343,16 +347,16 @@ export async function listCatalogue(
         tp.standard_dimension AS "standardDimension",
         tp.slug AS "typeSlug",
         vp.slug AS "valueSlug"
-      FROM published.observation o
-      JOIN published.observation_dimension od ON od.observation_id = o.id
+      FROM ${views.observation} o
+      JOIN ${views.observationDimension} od ON od.observation_id = o.id
       JOIN published.dimension_type_public tp ON tp.id = od.dimension_type_id
       JOIN published.dimension_value_public vp ON vp.id = od.dimension_value_id
       WHERE o.indicator_id = ANY(${idArray}::uuid[])
     `),
     db.execute<{ indicatorId: string; code: string; text: string }>(sql`
       SELECT DISTINCT o.indicator_id AS "indicatorId", np.code, nt.text
-      FROM published.observation o
-      JOIN published.observation_note n ON n.observation_id = o.id
+      FROM ${views.observation} o
+      JOIN ${views.observationNote} n ON n.observation_id = o.id
       JOIN published.note_type nt ON nt.id = n.note_type_id
       JOIN published.note_type_public np ON np.id = nt.id
       WHERE o.indicator_id = ANY(${idArray}::uuid[])

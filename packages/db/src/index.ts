@@ -87,6 +87,7 @@ export {
   type ReferenceRepository,
   type Repositories,
   type RunRead,
+  type RunStream,
   type TopicRepository,
 } from './repositories.ts';
 export { createVersionedViews, publishedViews, type ViewSet } from './schema/published.ts';
