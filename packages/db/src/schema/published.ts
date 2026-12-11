@@ -185,6 +185,12 @@ export const publishedAreaType = publishedSchema
   })
   .existing();
 
+export const publishedCoreDataVersion = publishedSchema
+  .view('core_data_version', {
+    digest: text('digest').notNull(),
+  })
+  .existing();
+
 export const publishedAreaLevel = publishedSchema
   .view('area_level', {
     id: uuid('id').notNull(),
