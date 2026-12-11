@@ -301,6 +301,15 @@ describe('indicators', () => {
     ]);
   });
 
+  it('refuses a range that starts after it ends', async () => {
+    const response = await getJson('/v0/indicators?from=2023&to=2022-12');
+
+    expect(response.status).toBe(400);
+    expect(response.body.invalidParams).toEqual([
+      { name: 'from', reason: 'must not be later than to' },
+    ]);
+  });
+
   it('finds indicators by search text', async () => {
     const all = await getJson('/v0/indicators?shortId=108');
     const name: string = all.body.data[0].name;

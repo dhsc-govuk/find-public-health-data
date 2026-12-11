@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { endOf, isPartialDate, startOf } from './dates.ts';
+import { endOf, isPartialDate, startOf, startsAfter } from './dates.ts';
 
 describe('isPartialDate', () => {
   it.each(['2024', '2024-02', '2024-02-29'])('takes %s', (value) => {
@@ -33,5 +33,16 @@ describe('endOf', () => {
     ['2022-03-15', '2022-03-15'],
   ])('takes %s as ending %s', (partial, date) => {
     expect(endOf(partial)).toBe(date);
+  });
+});
+
+describe('startsAfter', () => {
+  it.each([
+    ['2023', '2022', true],
+    ['2022-04', '2022-03-31', true],
+    ['2022', '2022', false],
+    ['2022-12-31', '2022', false],
+  ])('takes a range from %s to %s as starting after it ends: %s', (from, to, after) => {
+    expect(startsAfter(from, to)).toBe(after);
   });
 });

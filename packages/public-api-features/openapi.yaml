@@ -73,9 +73,9 @@ info:
 
     The API rejects a request it would otherwise have to guess at, with `400`. That includes unknown
     parameters, so a misspelt parameter doesn't silently return everything. It also rejects a
-    request that can't match anything whatever the data holds, such as a date that doesn't exist,
-    an `ageUnder` that isn't above `ageFrom`, a `deprivation` group above `deprivationGroups`, or a
-    `benchmark` that names no area type.
+    request that can't match anything whatever the data holds, such as a date that doesn't exist, a
+    `from` later than `to`, an `ageUnder` that isn't above `ageFrom`, a `deprivation` group above
+    `deprivationGroups`, or a `benchmark` that names no area type.
 
     A filter value that is well formed but matches nothing, such as a short id, area code or slug
     that nothing has, gives an empty result rather than an error. A path that names something that
@@ -389,7 +389,7 @@ paths:
           in: query
           description: |
             Only indicators with data for a period that ends on or after this date. `2020` means 1
-            January 2020.
+            January 2020. Can't be later than `to`.
           schema:
             $ref: "#/components/schemas/PartialDate"
           example: "2020"
@@ -1270,7 +1270,7 @@ components:
       in: query
       description: |
         The start of the range, as an ISO 8601 date at any precision. `2020` means 1 January 2020.
-        Periods that end before it are left out. Can't be used with `latest`.
+        Periods that end before it are left out. Can't be used with `latest`, or be later than `to`.
       schema:
         $ref: "#/components/schemas/PartialDate"
       example: "2020"
@@ -2472,7 +2472,7 @@ components:
       type: string
       description: A topic's slug, or a subtopic's, which is its topic's slug, `--` and its own.
       pattern: "^[a-z0-9]+(-[a-z0-9]+)*(--[a-z0-9]+(-[a-z0-9]+)*)?$"
-      maxLength: 202
+      maxLength: 402
 
     Topic:
       type: object
@@ -2657,7 +2657,7 @@ components:
       required: [slug, name]
       properties:
         slug:
-          type: string
+          $ref: "#/components/schemas/Slug"
           description: The value as it appears in `/v0/data`.
           example: 0-4
         name:
