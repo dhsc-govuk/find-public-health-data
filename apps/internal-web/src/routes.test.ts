@@ -19,4 +19,10 @@ describe('routes', () => {
       expect(id).not.toMatch(/(?:^|\/)src(?:\/|$)/);
     }
   });
+
+  // An error caught at the root remounts the whole document, stylesheets included, so every page
+  // must sit under the shell layout, whose error boundary catches it first.
+  it('puts every page under the shell layout', () => {
+    expect(routes.map((entry) => entry.file)).toEqual(['./shell.tsx']);
+  });
 });

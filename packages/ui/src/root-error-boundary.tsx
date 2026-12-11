@@ -65,9 +65,14 @@ interface RootErrorBoundaryProps {
 }
 
 /**
- * Renders inside AppShell because it replaces the app's default export (which is where
- * AppShell normally comes from) whenever a route error bubbles up with nothing closer to
- * catch it — the root's `Layout` export still wraps it in the HTML document shell.
+ * The error page, inside AppShell because it replaces the layout that normally renders AppShell.
+ *
+ * Each app renders this from two error boundaries. The shell layout, a pathless route around every
+ * page, catches every error below the root. Only an error from the root's own loader or middleware
+ * reaches the root's boundary. That boundary still works, but React Router replaces the root's
+ * whole element tree when it catches an error, so React remounts the document inside the root's
+ * `Layout`: the stylesheet links are inserted afresh, and the page shows unstyled until the
+ * browser has loaded them again.
  */
 export function RootErrorBoundary({
   audience,

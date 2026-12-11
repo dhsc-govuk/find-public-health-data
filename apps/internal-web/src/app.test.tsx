@@ -7,8 +7,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createRoutesStub, Meta } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import InternalApp, { ErrorBoundary, meta } from './root.tsx';
+import { meta } from './root.tsx';
 import routes from './routes.ts';
+import InternalShell, { ErrorBoundary } from './shell.tsx';
 
 afterEach(() => {
   cleanup();
@@ -27,8 +28,9 @@ describe('internal application routes', () => {
   it('includes the shared public routes', async () => {
     const Routes = createRoutesStub([
       {
+        id: 'root',
         path: '/',
-        Component: InternalApp,
+        Component: InternalShell,
         loader: () => publisher,
         children: [{ path: 'topics', Component: TopicsRoute, loader: () => topics }],
       },
@@ -42,8 +44,9 @@ describe('internal application routes', () => {
   it('includes internal-only routes', async () => {
     const Routes = createRoutesStub([
       {
+        id: 'root',
         path: '/',
-        Component: InternalApp,
+        Component: InternalShell,
         loader: () => admin,
         children: [{ path: 'manage', Component: ManageDataPage }],
       },
@@ -58,8 +61,9 @@ describe('internal application routes', () => {
   it('asks for feedback at the mailbox from the root loader', async () => {
     const Routes = createRoutesStub([
       {
+        id: 'root',
         path: '/',
-        Component: InternalApp,
+        Component: InternalShell,
         loader: () => ({ ...publisher, feedbackMailbox: 'feedback@example.com' }),
         children: [{ path: 'topics', Component: TopicsRoute, loader: () => topics }],
       },
@@ -75,8 +79,9 @@ describe('internal application routes', () => {
   it('hides data management from publishers', async () => {
     const Routes = createRoutesStub([
       {
+        id: 'root',
         path: '/',
-        Component: InternalApp,
+        Component: InternalShell,
         loader: () => publisher,
         children: [{ path: 'topics', Component: TopicsRoute, loader: () => topics }],
       },
@@ -92,8 +97,9 @@ describe('internal application routes', () => {
   it('shows data management to admins', async () => {
     const Routes = createRoutesStub([
       {
+        id: 'root',
         path: '/',
-        Component: InternalApp,
+        Component: InternalShell,
         loader: () => admin,
         children: [{ path: 'topics', Component: TopicsRoute, loader: () => topics }],
       },
@@ -107,8 +113,9 @@ describe('internal application routes', () => {
   it('links publishers to the publisher guidance from the navigation', async () => {
     const Routes = createRoutesStub([
       {
+        id: 'root',
         path: '/',
-        Component: InternalApp,
+        Component: InternalShell,
         loader: () => publisher,
         children: [{ path: 'topics', Component: TopicsRoute, loader: () => topics }],
       },
@@ -134,8 +141,9 @@ describe('internal application routes', () => {
   ])('offers no guidance link to %s', async (_case, user) => {
     const Routes = createRoutesStub([
       {
+        id: 'root',
         path: '/',
-        Component: InternalApp,
+        Component: InternalShell,
         loader: () => user,
         children: [{ path: 'topics', Component: TopicsRoute, loader: () => topics }],
       },
@@ -150,8 +158,9 @@ describe('internal application routes', () => {
   it('places a route-declared back link above the main content', async () => {
     const Routes = createRoutesStub([
       {
+        id: 'root',
         path: '/',
-        Component: InternalApp,
+        Component: InternalShell,
         loader: () => publisher,
         children: [
           {
@@ -174,8 +183,9 @@ describe('internal application routes', () => {
   it('shows a not-found page with no back link when the route declaring one is a 404', async () => {
     const Routes = createRoutesStub([
       {
+        id: 'root',
         path: '/',
-        Component: InternalApp,
+        Component: InternalShell,
         ErrorBoundary,
         loader: () => publisher,
         children: [
@@ -202,7 +212,7 @@ describe('internal application routes', () => {
       {
         id: 'root',
         path: '/',
-        Component: InternalApp,
+        Component: InternalShell,
         ErrorBoundary,
         loader: () => publisher,
         children: [
@@ -229,7 +239,7 @@ describe('internal application routes', () => {
       {
         id: 'root',
         path: '/',
-        Component: InternalApp,
+        Component: InternalShell,
         loader: () => ({ ...publisher, environmentName: 'Test' }),
         children: [{ path: 'topics', Component: TopicsRoute, loader: () => topics }],
       },
@@ -245,8 +255,9 @@ describe('internal application routes', () => {
   it('offers a signed-out visitor sign in rather than an account', async () => {
     const Routes = createRoutesStub([
       {
+        id: 'root',
         path: '/',
-        Component: InternalApp,
+        Component: InternalShell,
         loader: () => signedOut,
         children: [{ path: '/', Component: () => <SignInLandingPage signInHref="/sign-in" /> }],
       },
@@ -269,8 +280,9 @@ describe('internal application routes', () => {
     vi.stubGlobal('location', { ...window.location, href: PAGE, replace });
     const Routes = createRoutesStub([
       {
+        id: 'root',
         path: '/',
-        Component: InternalApp,
+        Component: InternalShell,
         loader: () => publisher,
         children: [{ path: 'manage', Component: ManageDataPage }],
       },
@@ -379,7 +391,7 @@ describe('error page titles', () => {
         Component: () => (
           <>
             <Meta />
-            <InternalApp />
+            <InternalShell />
           </>
         ),
         ErrorBoundary: () => (
