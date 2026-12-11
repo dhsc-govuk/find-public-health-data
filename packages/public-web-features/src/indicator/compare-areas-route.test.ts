@@ -3,6 +3,7 @@ import { createFakeApiClient, fails } from '@fphd/web-server/testing';
 import { type LoaderFunctionArgs, RouterContextProvider } from 'react-router';
 import { expect, it } from 'vitest';
 import { loader } from './compare-areas-route.ts';
+import { v0Stubs } from './v0.testing.ts';
 
 it.each(['parents', 'neighbours'])(
   'keeps the successful response when %s fail',
@@ -10,15 +11,20 @@ it.each(['parents', 'neighbours'])(
     const neighbours = [{ code: 'E06000001', neighbours: ['E06000006'] }];
     const parent = { code: 'E12000001', name: 'North East' };
     const api = createFakeApiClient({
-      'GET /api/indicators/indicator-108/areas':
-        failure === 'parents'
-          ? fails(new Response(null, { status: 503 }))
-          : [
-              {
-                displayGroup: 'Local authorities',
-                areas: [{ code: 'E06000001', name: 'Hartlepool', parent }],
-              },
-            ],
+      ...v0Stubs(
+        {},
+        {
+          108: [
+            {
+              displayGroup: 'Local authorities',
+              areas: [{ code: 'E06000001', name: 'Hartlepool', parent }],
+            },
+          ],
+        },
+      ),
+      ...(failure === 'parents'
+        ? { 'GET /v0/areas': fails(new Response(null, { status: 503 })) }
+        : {}),
       'GET /api/areas/neighbours':
         failure === 'neighbours' ? fails(new Response(null, { status: 503 })) : neighbours,
     });
@@ -28,7 +34,7 @@ it.each(['parents', 'neighbours'])(
       context,
       params: {},
       request: new Request(
-        'http://localhost/compare-areas?indicator=indicator-108&displayGroup=Local+authorities&parents=1&areaCode=E06000001',
+        'http://localhost/compare-areas?indicator=108&displayGroup=Local+authorities&parents=1&areaCode=E06000001',
       ),
     } as unknown as LoaderFunctionArgs);
     expect(await response.json()).toEqual({

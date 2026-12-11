@@ -38,6 +38,7 @@ import { periodTypeChoice } from './data.ts';
 import { choosesNothing, noEnglandLevel } from './no-england.ts';
 import { ENGLAND_CODE, requestedAreaCodes, requestedAreaLevels } from './paths.ts';
 import { loadIndicatorTableEntries } from './table-loader.ts';
+import { loadIndicatorAreas } from './v0-areas.ts';
 
 export type {
   AreaSummary,
@@ -184,10 +185,7 @@ export async function loadIndicatorData(
       indicatorGroups && routeDetail
         ? (
             await loadInBatches(sources, (source) =>
-              api.get(
-                `${apiPath`/api/indicators/${routeDetail.slug}/areas`}?displayGroup=${encodeURIComponent(source)}`,
-                areaDisplayGroupListSchema,
-              ),
+              loadIndicatorAreas(api, routeDetail.shortId, { displayGroup: source }),
             )
           ).flat()
         : await api.get(

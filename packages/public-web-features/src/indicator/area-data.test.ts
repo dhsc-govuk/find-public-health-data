@@ -2,7 +2,7 @@ import { createFakeApiClient } from '@fphd/web-server/testing';
 import { expect, it } from 'vitest';
 
 import { loadAreaData } from './area-data.ts';
-import { v0DataStubs } from './v0-data.testing.ts';
+import { v0Stubs } from './v0.testing.ts';
 import { observation } from './view.testing.ts';
 
 const hartlepool = { areaCode: 'E06000001', areaName: 'Hartlepool', observations: [observation()] };
@@ -10,7 +10,7 @@ const darlington = { areaCode: 'E06000005', areaName: 'Darlington', observations
 
 it('asks v0 for the accepted codes, keeping an area with no data in the order given', async () => {
   const client = createFakeApiClient(
-    v0DataStubs({
+    v0Stubs({
       108: (codes) => [hartlepool, darlington].filter(({ areaCode }) => codes.includes(areaCode)),
     }),
   );
@@ -29,7 +29,7 @@ it('reads the text of a value note from the indicator', async () => {
     ...hartlepool,
     observations: [{ ...observation(), notes: [{ text: 'Value is provisional', category: 'p' }] }],
   };
-  const client = createFakeApiClient(v0DataStubs({ 108: () => [noted] }));
+  const client = createFakeApiClient(v0Stubs({ 108: () => [noted] }));
 
   const [area] = await loadAreaData(client, 108, ['E06000001']);
 

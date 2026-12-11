@@ -18,7 +18,7 @@ import { benchmarkFixture } from './benchmark.testing.ts';
 import { loadIndicatorCsv } from './csv.ts';
 import { indicatorPageContext } from './page-context.ts';
 import { publishedSexFixture } from './published-sex.testing.ts';
-import { v0DataStubs } from './v0-data.testing.ts';
+import { type AreaGroups, v0Stubs } from './v0.testing.ts';
 import { indicatorDetail, sex } from './view.testing.ts';
 
 const SLUG = 'mortality-all-causes';
@@ -75,21 +75,25 @@ type AreaDataAnswer = FakeApiAnswer | undefined;
 function v0Data(
   areaData: AreaDataAnswer[] | AreaDataAnswer | ((call: FakeApiCall) => AreaDataAnswer),
   shortId = 108,
+  areas: AreaGroups = [],
 ) {
-  return v0DataStubs({
-    [shortId]: (_codes: string[], call: FakeApiCall) => {
-      const answer = typeof areaData === 'function' ? areaData(call) : areaData;
-      if (Array.isArray(answer)) {
-        return answer.filter(
-          (area): area is IndicatorAreaData => typeof area === 'object' && area !== null,
-        );
-      }
-      if (answer === undefined || answer === null) return [];
-      return typeof answer === 'object' && 'areaCode' in answer
-        ? [answer as IndicatorAreaData]
-        : (answer as Exclude<FakeApiAnswer, unknown[]>);
+  return v0Stubs(
+    {
+      [shortId]: (_codes: string[], call: FakeApiCall) => {
+        const answer = typeof areaData === 'function' ? areaData(call) : areaData;
+        if (Array.isArray(answer)) {
+          return answer.filter(
+            (area): area is IndicatorAreaData => typeof area === 'object' && area !== null,
+          );
+        }
+        if (answer === undefined || answer === null) return [];
+        return typeof answer === 'object' && 'areaCode' in answer
+          ? [answer as IndicatorAreaData]
+          : (answer as Exclude<FakeApiAnswer, unknown[]>);
+      },
     },
-  });
+    { [shortId]: areas },
+  );
 }
 
 /** Answers the indicator, by slug or number, and the data of indicator `shortId` with `areaData`. */
@@ -97,11 +101,14 @@ function api(
   areaData: AreaDataAnswer[] | AreaDataAnswer | ((call: FakeApiCall) => AreaDataAnswer),
   stubs: FakeApiStubs = {},
   shortId = 108,
+  areas: AreaGroups = [],
 ) {
   return createFakeApiClient({
     [`GET ${DETAIL}`]: detail,
     'GET /api/indicators/108': detail,
-    ...v0Data(areaData, shortId),
+    ...v0Data(areaData, shortId, areas),
+    // The all-areas download still lists its areas through the interim route.
+    [`GET ${DETAIL}/areas`]: areas,
     ...stubs,
   });
 }
@@ -470,7 +477,9 @@ describe('loadIndicatorCsv', () => {
           areaName: areas.find((area) => area.code === code)?.name ?? '',
           observations: [observation()],
         })),
-      { [`GET ${DETAIL}/areas`]: [{ displayGroup: 'Statistical regions', areas }] },
+      {},
+      108,
+      [{ displayGroup: 'Statistical regions', areas }],
     );
     const response = await loadIndicatorCsv(
       args(client, `http://localhost/indicator/${SLUG}/all-data.csv?allAreas=yes`),
@@ -506,7 +515,9 @@ describe('loadIndicatorCsv', () => {
         // The API answers a single area with the bare object.
         return data.length === 1 ? data[0] : data;
       },
-      { [`GET ${DETAIL}/areas`]: [{ displayGroup: 'Statistical regions', areas }] },
+      {},
+      108,
+      [{ displayGroup: 'Statistical regions', areas }],
     );
     const response = await loadIndicatorCsv(
       args(client, `http://localhost/indicator/${SLUG}/all-data.csv?allAreas=yes`),
@@ -543,7 +554,9 @@ describe('loadIndicatorCsv', () => {
           areaName: names.get(code) ?? '',
           observations: [observation()],
         })),
-      { [`GET ${DETAIL}/areas`]: groups },
+      {},
+      108,
+      groups,
     );
     const response = await loadIndicatorCsv(
       args(client, `http://localhost/indicator/${SLUG}/all-data.csv?allAreas=yes`),
@@ -599,12 +612,12 @@ describe('loadIndicatorCsv', () => {
   it('labels a code listed under two groups by the first group', async () => {
     const client = api(
       [{ areaCode: 'Y00001', areaName: 'Practice', observations: [observation()] }],
-      {
-        [`GET ${DETAIL}/areas`]: [
-          { displayGroup: 'GP practices', areas: [{ code: 'Y00001', name: 'Practice' }] },
-          { displayGroup: 'PCNs (v. 26/06/25)', areas: [{ code: 'Y00001', name: 'Practice' }] },
-        ],
-      },
+      {},
+      108,
+      [
+        { displayGroup: 'GP practices', areas: [{ code: 'Y00001', name: 'Practice' }] },
+        { displayGroup: 'PCNs (v. 26/06/25)', areas: [{ code: 'Y00001', name: 'Practice' }] },
+      ],
     );
     const response = await loadIndicatorCsv(
       args(client, `http://localhost/indicator/${SLUG}/all-data.csv?allAreas=yes`),
@@ -850,7 +863,9 @@ it('rejects an all-areas download body if a later data batch fails', async () =>
       batches += 1;
       return batches === 2 ? fails(failure) : [];
     },
-    { [`GET ${DETAIL}/areas`]: [{ displayGroup: 'Local authorities', areas }] },
+    {},
+    108,
+    [{ displayGroup: 'Local authorities', areas }],
   );
   const response = await loadIndicatorCsv(
     args(client, `http://localhost/indicator/${SLUG}/all-data.csv?allAreas=yes`),
@@ -861,11 +876,9 @@ it('rejects an all-areas download body if a later data batch fails', async () =>
 
 it('propagates an initial all-areas API failure before returning an attachment', async () => {
   const failure = new Response(null, { status: 502 });
-  const client = api(fails(failure), {
-    [`GET ${DETAIL}/areas`]: [
-      { displayGroup: 'NHS regions', areas: [{ code: 'E40000001', name: 'Region' }] },
-    ],
-  });
+  const client = api(fails(failure), {}, 108, [
+    { displayGroup: 'NHS regions', areas: [{ code: 'E40000001', name: 'Region' }] },
+  ]);
   await expect(
     loadIndicatorCsv(
       args(client, `http://localhost/indicator/${SLUG}/all-data.csv?allAreas=yes`),
@@ -888,18 +901,19 @@ describe('the table download of an indicator with no England value', () => {
     );
     return answers.length === 1 ? answers[0] : answers;
   };
-  const areas = (levels: string[]) => (call: FakeApiCall) => {
-    const group = new URL(call.path, 'http://api').searchParams.get('displayGroup');
-    const regions = {
-      displayGroup: 'Statistical regions',
-      areas: [
-        { code: 'E12000001', name: 'North East' },
-        { code: 'E12000002', name: 'North West' },
-      ],
-    };
-    if (group) return group === 'Statistical regions' ? [regions] : [];
-    return levels.map((displayGroup) => ({ displayGroup, areas: [] }));
-  };
+  /** The indicator's levels, where only the statistical regions have areas. */
+  const areas = (levels: string[]) =>
+    levels.map((displayGroup) =>
+      displayGroup === 'Statistical regions'
+        ? {
+            displayGroup,
+            areas: [
+              { code: 'E12000001', name: 'North East' },
+              { code: 'E12000002', name: 'North West' },
+            ],
+          }
+        : { displayGroup, areas: [] },
+    );
 
   const annual = observation({ value: null });
   const rolling = observation({ fromDate: '2021-01-01', value: 3 });
@@ -925,7 +939,9 @@ describe('the table download of an indicator with no England value', () => {
           );
           return answers.length === 1 ? answers[0] : answers;
         },
-        { [`GET ${DETAIL}/areas`]: areas(['Statistical regions']) },
+        {},
+        108,
+        areas(['Statistical regions']),
       );
 
       const response = await loadIndicatorCsv(
@@ -960,9 +976,9 @@ describe('the table download of an indicator with no England value', () => {
           );
           return answers.length === 1 ? answers[0] : answers;
         },
-        {
-          [`GET ${DETAIL}/areas`]: areas(['Local authorities', 'Statistical regions']),
-        },
+        {},
+        108,
+        areas(['Local authorities', 'Statistical regions']),
       );
       const response = await loadIndicatorCsv(
         args(client, `http://localhost/indicator/${SLUG}/table.csv`),
@@ -979,9 +995,7 @@ describe('the table download of an indicator with no England value', () => {
   it.each(['als=Foo', 'als='])(
     "holds the page's default regions when %s chooses no level the indicator has",
     async (query) => {
-      const client = api(data, {
-        [`GET ${DETAIL}/areas`]: areas(['Local authorities', 'Statistical regions']),
-      });
+      const client = api(data, {}, 108, areas(['Local authorities', 'Statistical regions']));
 
       const response = await loadIndicatorCsv(
         args(client, `http://localhost/indicator/${SLUG}/table.csv?${query}`),
@@ -1024,7 +1038,7 @@ describe('the table download of an indicator with no England value', () => {
   });
 
   it('holds only its header when the indicator has data for neither kind of region', async () => {
-    const client = api(data, { [`GET ${DETAIL}/areas`]: areas(['Local authorities']) });
+    const client = api(data, {}, 108, areas(['Local authorities']));
 
     const response = await loadIndicatorCsv(
       args(client, `http://localhost/indicator/${SLUG}/table.csv`),
@@ -1080,7 +1094,6 @@ describe('a route that shows the page at one address, as the preview does', () =
     const api = createFakeApiClient({
       'GET /api/indicators/108': { ...detail, dataState: 'ready', unanswered: [] },
       ...v0Data([{ areaCode: 'E92000001', areaName: 'England', observations: [] }]),
-      'GET /api/indicators/108/areas': [],
     });
 
     const response = await loadIndicatorCsv(

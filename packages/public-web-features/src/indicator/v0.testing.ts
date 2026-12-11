@@ -3,6 +3,8 @@ import type { V0DataRow, V0Dimension } from '@fphd/public-api-features/v0/contra
 import { slugify } from '@fphd/utils/slug';
 import type { FakeApiAnswer, FakeApiCall, FakeApiStubs } from '@fphd/web-server/testing';
 
+import { DISPLAY_GROUP_AREA_TYPES } from './v0-areas.ts';
+
 type Breakdown = IndicatorObservation['dimensions'][number];
 
 /** Each indicator's data for the areas a call names, in the shape the page reads. */
@@ -10,6 +12,13 @@ export type AreaDataFor = (
   codes: string[],
   call: FakeApiCall,
 ) => IndicatorAreaData[] | Exclude<FakeApiAnswer, unknown[]>;
+
+// The display group of each v0 area type, for answering a list of one type's areas.
+const DISPLAY_GROUP_OF: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(DISPLAY_GROUP_AREA_TYPES).flatMap(([group, types]) =>
+    types.map((type) => [type, group]),
+  ),
+);
 
 // A test's breakdowns other than sex and age, which the stubs give v0 as custom dimensions.
 const CUSTOM_TYPES = ['Deprivation decile', 'Disability', 'Ethnic groups'];
@@ -32,12 +41,22 @@ function valueSlug({ type, value }: Breakdown): string {
   return slugify(value);
 }
 
+/** An indicator's areas by display group, as the page lists them. */
+export type AreaGroups = readonly {
+  displayGroup: string;
+  areas: readonly { code: string; name: string; parent?: { code: string; name: string } | null }[];
+}[];
+
 /**
- * Stubs for the v0 reads behind `loadAreaData`, answering each indicator's `/v0/data` from
- * observations in the shape the page reads, so a test can state its data as the page sees it.
- * The dimensions, areas and value notes those observations need are stubbed too.
+ * Stubs for the v0 reads the indicator page makes, so a test can state an indicator's data and
+ * areas in the shapes the page reads:
+ * - each indicator's `/v0/data`, from observations, with the dimensions and value notes they need
+ * - each indicator's area types and `/v0/areas` lists, from its areas by display group
  */
-export function v0DataStubs(byIndicator: Readonly<Record<number, AreaDataFor>>): FakeApiStubs {
+export function v0Stubs(
+  byIndicator: Readonly<Record<number, AreaDataFor>>,
+  areaGroups: Readonly<Record<number, AreaGroups>> = {},
+): FakeApiStubs {
   const values = new Map<string, Map<string, Breakdown>>();
   const notes = new Map<string, string>();
   // Each deprivation scheme's deciles by number, named as the scheme's type.
@@ -152,14 +171,45 @@ export function v0DataStubs(byIndicator: Readonly<Record<number, AreaDataFor>>):
       const { shortId, areas, failure } = areasFor(call);
       return failure ?? { data: areas.flatMap((area) => rowsOf(shortId, area)) };
     },
-    'GET /v0/areas': (call) => ({
-      data: listParam(call, 'area').flatMap((code) => {
-        const name = areaNames.get(code);
-        return name === undefined
-          ? []
-          : [{ code, name, type: 'regions', validFrom: null, validTo: null }];
-      }),
-    }),
+    'GET /v0/areas': (call) => {
+      const params = query(call);
+      const areaType = params.get('area_type');
+      const ref = ({ code, name }: { code: string; name: string }) => ({
+        code,
+        name,
+        type: areaType ?? 'regions',
+        validFrom: null,
+        validTo: null,
+      });
+      if (areaType === null) {
+        return {
+          data: listParam(call, 'area').flatMap((code) => {
+            const name = areaNames.get(code);
+            return name === undefined ? [] : [ref({ code, name })];
+          }),
+        };
+      }
+      const groups = Object.values(areaGroups).flat();
+      const indicator = params.get('indicator');
+      if (indicator === null) {
+        // A parent type's areas: every parent a test's areas name.
+        const parents = new Map(
+          groups.flatMap(({ areas }) =>
+            areas.flatMap(({ parent }) => (parent ? [[parent.code, parent]] : [])),
+          ),
+        );
+        return { data: [...parents.values()].map(ref) };
+      }
+      const parent = params.get('parent');
+      const group = DISPLAY_GROUP_OF[areaType];
+      return {
+        data: (areaGroups[Number(indicator)] ?? [])
+          .filter(({ displayGroup }) => displayGroup === group)
+          .flatMap(({ areas }) => areas)
+          .filter((area) => parent === null || area.parent?.code === parent)
+          .map(ref),
+      };
+    },
     'GET /v0/dimensions/deprivation': () => ({
       slug: 'deprivation',
       name: 'Deprivation',
@@ -183,12 +233,19 @@ export function v0DataStubs(byIndicator: Readonly<Record<number, AreaDataFor>>):
       ]),
     ),
     ...Object.fromEntries(
-      Object.keys(byIndicator).map((shortId) => [
+      [...new Set([...Object.keys(byIndicator), ...Object.keys(areaGroups)])].map((shortId) => [
         `GET /v0/indicators/${shortId}`,
         () => ({
           shortId: Number(shortId),
           slug: `indicator-${shortId}`,
           name: `Indicator ${shortId}`,
+          areaTypes: (areaGroups[Number(shortId)] ?? []).flatMap(({ displayGroup, areas }) =>
+            (DISPLAY_GROUP_AREA_TYPES[displayGroup] ?? []).map((slug) => ({
+              slug,
+              name: slug,
+              areaCount: areas.length,
+            })),
+          ),
           valueNotes: [...notes].map(([code, text]) => ({ code, text })),
         }),
       ]),
