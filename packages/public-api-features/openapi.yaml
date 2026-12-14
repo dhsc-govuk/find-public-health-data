@@ -143,7 +143,7 @@ paths:
       summary: Get indicator values
       description: |
         Returns indicator values, one row per observation. Every parameter is optional, and with
-        none the response holds every published value.
+        none the response holds every published value, for the area types `/v0/area-types` lists.
 
         Every response has the same columns, whatever the request. A column that doesn't apply to a
         row is empty.
@@ -161,9 +161,11 @@ paths:
           `area_type=districts-and-unitary-authorities&parent=E12000001` is every district and
           unitary authority in the North East.
         - `boundaries` selects areas as they stood on a date instead.
-        - `area` and `area_type` can't be combined.
+        - `area` and `area_type` can't be combined, `parent` and `boundaries` need `area_type`,
+          and `include` needs `area`. A request that breaks these is refused with `400`.
         - `include` adds areas related to the ones selected.
-        - With no area parameters, the response covers every area.
+        - With no area parameters, the response covers every area of the area types
+          `/v0/area-types` lists.
 
         ## Periods
 
@@ -253,7 +255,7 @@ paths:
                   properties in order, with nested objects joined by dots.
               example: |
                 indicator.short_id,indicator.slug,indicator.name,area.code,area.name,area.type,area.valid_from,area.valid_to,from_date,to_date,cumulative,sex,age,age_from,age_under,deprivation,deprivation_groups,deprivation_scheme,ethnicity,ethnicity_scheme,socioeconomic_group,socioeconomic_group_scheme,religion,religion_scheme,sexuality,sexuality_scheme,category1_type,category1,value,lower_ci95,upper_ci95,lower_ci998,upper_ci998,count,numerator,denominator,note,benchmark.code,compared_to_benchmark
-                90366,life-expectancy-at-birth,Life expectancy at birth,E06000047,County Durham,counties-and-unitary-authorities,2009-04-01,,2021-01-01,2023-12-31,false,f,,,,,,,,,,,,,,,,,81.2,80.9,81.5,80.7,81.7,,,,E92000001,worse
+                90366,life-expectancy-at-birth,Life expectancy at birth,E06000047,County Durham,counties-and-unitary-authorities,2009-04-01,,2021-01-01,2023-12-31,false,f,,,,,,,,,,,,,,,,,81.2,80.9,81.5,80.7,81.7,,,,,E92000001,worse
             application/json:
               schema:
                 type: object
@@ -826,7 +828,8 @@ paths:
       summary: List area types
       description: |
         Returns every area type that has published data. An area type is a level of geography,
-        without a boundary vintage.
+        without a boundary vintage, made of one or more Fingertips area types. A Fingertips area
+        type that none of them covers is left out of the API.
       parameters:
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
@@ -871,9 +874,10 @@ paths:
       tags: [areas]
       summary: Find areas
       description: |
-        Returns areas, one row per area. With no parameters it returns every current area.
-        `area_type` returns the most recent boundaries there are data for. `area` and `area_type`
-        can't be combined.
+        Returns areas, one row per area. With no parameters it returns every current area of the
+        area types `/v0/area-types` lists. `area_type` returns the most recent boundaries there
+        are data for. `area` and `area_type` can't be combined, and `parent` and `boundaries`
+        need `area_type`. A request that breaks these is refused with `400`.
 
         With `q`, the best matches come first. Otherwise areas are in name order.
       parameters:
@@ -1239,7 +1243,8 @@ components:
       name: parent
       in: query
       description: |
-        Only areas within this area. Use it with `area_type`.
+        Only areas within this area. Needs `area_type`: without it, the request is refused with
+        `400`.
       schema:
         $ref: "#/components/schemas/AreaCode"
       example: E12000001
@@ -1248,8 +1253,9 @@ components:
       name: boundaries
       in: query
       description: |
-        Areas as they stood on this date, rather than at the most recent boundaries. Use it with
-        `area_type`. A year or month means its first day: `2021` is 1 January 2021.
+        Areas as they stood on this date, rather than at the most recent boundaries. Needs
+        `area_type`: without it, the request is refused with `400`. A year or month means its
+        first day: `2021` is 1 January 2021.
       schema:
         $ref: "#/components/schemas/PartialDate"
       example: "2021"
@@ -1258,8 +1264,9 @@ components:
       name: include
       in: query
       description: |
-        Adds areas related to the ones selected with `area`. Can't be used with `area_type`, which
-        already selects every area of the level:
+        Adds areas related to the ones selected with `area`, so it needs `area` and can't be used
+        with `area_type`, which already selects every area of the level. Without `area`, the
+        request is refused with `400`. It takes any of:
 
         - `parents`: each area's parents, of the types its area type lists in `parent_types`.
         - `siblings`: the other areas of the same type that share a parent of the type's default
