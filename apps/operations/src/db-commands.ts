@@ -27,10 +27,8 @@ import {
   rebuildReadModels as rebuildReadModelsFromCanonical,
   rebuildReadModelTables,
   resetDatabase,
-  SEED_TABLES,
   SEEDED_TABLES,
   seedDummyTables,
-  seedPublishedTables,
   TableLockedError,
   terminateSession,
 } from '@fphd/db-operations';
@@ -40,7 +38,6 @@ import type { Logger } from '@fphd/logger';
 import type { CommandContext } from './commands.ts';
 import { downloadDataMigration } from './data-migration-package.ts';
 import type { Config } from './load-config.ts';
-import { downloadPublishedSnapshot } from './published-snapshot.ts';
 
 const IMPORTED_TABLES = [
   ...SEEDED_TABLES,
@@ -245,66 +242,6 @@ export async function seedDummyData({ sql, config, logger }: CommandContext): Pr
 
   for (const [table, rows] of Object.entries(tables)) {
     logger.info({ table, rows }, 'Dummy table seeded');
-  }
-}
-
-/** Replaces dev seed data with the approved-only published benchmark snapshot. */
-export async function importPublishedSnapshot({
-  sql,
-  config,
-  logger,
-}: CommandContext): Promise<void> {
-  assertSeedingAllowed(config.appEnv, 'import published snapshot');
-  await assertCoreDataPresent(sql);
-  const { url, sha256 } = config.publishedSnapshot;
-  if (!url || !sha256) {
-    throw new Error(
-      'db import-published-snapshot needs PUBLISHED_SNAPSHOT_URL and PUBLISHED_SNAPSHOT_SHA256',
-    );
-  }
-
-  const snapshot = await downloadPublishedSnapshot(url, sha256, ({ bytes, error }) =>
-    logger.warn({ bytes, err: error }, 'Published snapshot download retrying'),
-  );
-  try {
-    const seeded = await sql.begin(async (tx) => {
-      const result = await seedPublishedTables(tx, snapshot.directory);
-      for (const table of SEED_TABLES) {
-        if (result.tables[table] !== snapshot.manifest.tables[table]?.rows) {
-          throw new Error(`Published snapshot row count failed for ${table}`);
-        }
-      }
-      // Recheck the version status after COPY. The exporter only reads approved
-      // indicators, but this makes the import itself fail closed if an archive is
-      // ever mislabeled or replaced before the transaction commits.
-      const [drafts] = await tx.unsafe(
-        "SELECT count(*)::int AS count FROM indicator_version WHERE status IS DISTINCT FROM 'published'",
-      );
-      if (Number(drafts?.count) !== 0) {
-        throw new Error('Published snapshot contains an unpublished indicator version');
-      }
-      // Matching row counts do not prove the versions are spread one per indicator.
-      const [uneven] = await tx.unsafe(
-        `SELECT count(*)::int AS count FROM indicator i
-         WHERE (SELECT count(*) FROM indicator_version v
-                WHERE v.indicator_id = i.id AND v.status = 'published') <> 1`,
-      );
-      if (Number(uneven?.count) !== 0) {
-        throw new Error('Published snapshot does not hold one published version per indicator');
-      }
-      // The dummy seed's planner statistics would give the full-data
-      // read-model rebuild a misleading plan. Analyze before those large queries.
-      for (const table of IMPORTED_TABLES) await tx.unsafe(`ANALYZE "${table}"`);
-      await rebuildReadModelTables(tx, logRebuildProgress(logger));
-      return result;
-    });
-    await analyzeReadModels(sql);
-    logger.info(
-      { tables: seeded.tables, topicLinks: seeded.relationships.links },
-      'Published snapshot imported',
-    );
-  } finally {
-    await snapshot.cleanup();
   }
 }
 

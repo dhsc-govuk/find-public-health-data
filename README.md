@@ -491,7 +491,6 @@ pnpm --filter @fphd/operations cli db migrate               # apply pending migr
 pnpm --filter @fphd/operations cli db status                # report migration state; non-zero if blocked
 pnpm --filter @fphd/operations cli db import-core-data      # load required core data (topics)
 pnpm --filter @fphd/operations cli db seed-dummy-data       # replace all dummy data with the seed
-pnpm --filter @fphd/operations cli db import-published-snapshot # dev only: load a verified published benchmark archive
 pnpm --filter @fphd/operations cli db migrate-live-data       # apply a live baseline or increment
 pnpm --filter @fphd/operations cli db rebuild-read-models
 pnpm --filter @fphd/operations cli db reset                 # dev-class and preview only: drop all schema objects
@@ -528,14 +527,6 @@ These commands are worth noting:
   classification, value type, unit or comparator method whose id its file holds missing from the
   database. Dummy data may depend on core data, never the reverse. The core-data tables are left
   alone.
-- `db import-published-snapshot` replaces the dev seed with the `PHOLIO_LIVE_B` development snapshot
-  built by `export-dev-snapshot` in [the migration tool](tools/data-migration/README.md). Set
-  `PUBLISHED_SNAPSHOT_URL` to its private HTTPS archive and `PUBLISHED_SNAPSHOT_SHA256` to its
-  checksum. The command verifies source lineage, recorded counts, tidied reference names and every
-  table checksum, applies provisional demo topic links and rebuilds the read models in one
-  transaction. It has the same dev-only gate as seeding. It locks canonical tables during loading,
-  so run it when a beta interruption is acceptable. This development corpus is separate from the
-  approved production indicator list.
 - `db migrate-live-data` applies a checksum-verified approved-live baseline to empty canonical
   tables, or the next incremental package in its recorded predecessor chain. It applies reviewed
   topic and classification relationships, rebuilds the read models and records the package in
@@ -580,7 +571,6 @@ db migrate
 db status
 db import-core-data
 db seed-dummy-data
-db import-published-snapshot # dev only; requires the two PUBLISHED_SNAPSHOT_* values
 db migrate-live-data       # requires DATA_MIGRATION_URL and DATA_MIGRATION_SHA256
 db rebuild-read-models
 db reset

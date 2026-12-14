@@ -33,11 +33,6 @@ const envSchema = z
     INTERNAL_API_OBJECT_ID: z.guid().optional(),
     INTERNAL_WORKER_DB_USER: z.string().min(1).optional(),
     INTERNAL_WORKER_OBJECT_ID: z.guid().optional(),
-    PUBLISHED_SNAPSHOT_URL: z.url().optional(),
-    PUBLISHED_SNAPSHOT_SHA256: z
-      .string()
-      .regex(/^[a-f0-9]{64}$/)
-      .optional(),
     // `db seed-dummy-data` links the fake users to this issuer, the mock OIDC server's, so that
     // signing in as one finds their existing user rather than adding another.
     OIDC_ISSUER: z.url().optional(),
@@ -91,10 +86,6 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
         parsed.INTERNAL_WORKER_DB_USER,
         parsed.INTERNAL_WORKER_OBJECT_ID,
       ),
-    },
-    publishedSnapshot: {
-      url: parsed.PUBLISHED_SNAPSHOT_URL,
-      sha256: parsed.PUBLISHED_SNAPSHOT_SHA256,
     },
     dataMigration: {
       url: parsed.DATA_MIGRATION_URL,

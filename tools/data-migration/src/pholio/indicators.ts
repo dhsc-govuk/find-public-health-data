@@ -171,9 +171,7 @@ export async function exportIndicators(context: PholioExportOptions) {
   const groupingBaselineExclusions: GroupingBaselineExclusion[] = [];
 
   const selectedRows = metaRows.filter(
-    (row) =>
-      !excluded.has(row.IndicatorID) &&
-      (context.indicatorSelection.kind === 'development-snapshot' || selected.has(row.IndicatorID)),
+    (row) => !excluded.has(row.IndicatorID) && selected.has(row.IndicatorID),
   );
   for (const row of selectedRows)
     indicatorNames.set(

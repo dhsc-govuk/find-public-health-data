@@ -7,7 +7,6 @@ import { createGunzip } from 'node:zlib';
 
 import { fakeUsers } from '@fphd/auth';
 import { DEV_CLASS_APP_ENVS, isDevClassEnv } from '@fphd/config';
-import { createDbFromTransaction, schema } from '@fphd/db';
 import { READ_MODEL_TABLES } from '@fphd/internal-read-models';
 import { isOneOf } from '@fphd/utils/is-one-of';
 import type postgres from 'postgres';
@@ -21,28 +20,16 @@ import {
   FINGERTIPS_GOAL_COLUMN_DEFINITIONS,
   FINGERTIPS_GOAL_COLUMNS,
 } from './fingertips-goals.ts';
-import { parseIndicatorTopicFile } from './indicator-topic-file.ts';
-import {
-  applyIndicatorTopics,
-  type IndicatorTopicImportSummary,
-} from './indicator-topic-import.ts';
 import {
   applyLegacyFormatAndSources,
   LEGACY_STAGED_COLUMN_DEFINITIONS,
   LEGACY_STAGED_COLUMNS,
 } from './legacy-format-and-sources.ts';
 import { type LegacySourceMap, mapLegacySources, readLegacySourceMap } from './legacy-sources.ts';
-import {
-  needsReferenceMapping,
-  remapReferenceColumns,
-  stageReferenceMaps,
-} from './reference-data-maps.ts';
 import { CORE_REFERENCE_TABLES, GEOGRAPHY_CORE_TABLES, SEED_TABLES } from './seed-tables.ts';
 import { sha256 } from './sha256.ts';
 
 export { SEED_TABLES } from './seed-tables.ts';
-
-const { IMPORTED_INDICATOR_TEAM_ID, UNPUBLISHED_STATUS_LITERALS } = schema;
 
 // Staged from the files but never loaded: the service keeps no table of that name.
 const STAGED_ONLY_TABLES: readonly string[] = ['numerator_denominator_source'];
@@ -68,8 +55,6 @@ export const SEEDED_TABLES = [
 
 const seedDir = fileURLToPath(new URL('../data/seed/', import.meta.url));
 const COPY_IDLE_TIMEOUT_MS = 300_000;
-// Matches the deployed beta operations job's outer execution limit.
-const PUBLISHED_COPY_TIMEOUT_MS = 6 * 60 * 60 * 1_000;
 
 /** The COPY takes its column list from the file, so callers can check one before importing. */
 export async function readCsvHeader(file: string): Promise<string[]> {
@@ -200,16 +185,6 @@ export function assertResetAllowed(
   assertDevClassEnv('reset', appEnv);
 }
 
-const publishedTopicFile = fileURLToPath(
-  new URL('../data/published-indicator-topics.json', import.meta.url),
-);
-
-export interface SeedSummary {
-  /** Rows loaded per seed table, in load order. */
-  tables: Record<string, number>;
-  relationships: IndicatorTopicImportSummary;
-}
-
 /** Rows the seed package applied per table. */
 export interface DummySeedSummary {
   tables: Record<string, number>;
@@ -260,40 +235,6 @@ async function linkFakeUsers(tx: postgres.TransactionSql, oidcIssuer: string): P
   }
 }
 
-/** Loads the snapshot CSVs and the workbook's explicit taxonomy assignments. */
-export async function seedPublishedTables(
-  tx: postgres.TransactionSql,
-  directory: string,
-): Promise<SeedSummary> {
-  const topicFile = parseIndicatorTopicFile(JSON.parse(readFileSync(publishedTopicFile, 'utf-8')));
-  const tables = await seedTables(
-    tx,
-    directory,
-    PUBLISHED_COPY_TIMEOUT_MS,
-    PUBLISHED_COPY_TIMEOUT_MS,
-  );
-  const relationships = await applyIndicatorTopics(createDbFromTransaction(tx), topicFile);
-  assertPublishedRelationships(relationships);
-  return { tables, relationships };
-}
-
-export function assertPublishedRelationships(relationships: IndicatorTopicImportSummary): void {
-  if (
-    relationships.links === 0 ||
-    relationships.unknownIndicators.length > 0 ||
-    relationships.unknownTopics.length > 0 ||
-    relationships.unknownSubtopics.length > 0 ||
-    relationships.unknownClassifications.length > 0
-  ) {
-    const missing = relationships.unknownIndicators.length
-      ? `; missing indicator IDs: ${relationships.unknownIndicators.join(', ')}`
-      : '';
-    throw new Error(
-      `Published topic mapping did not match the imported indicators and topics${missing}`,
-    );
-  }
-}
-
 function analyzableTables(): string {
   return [
     ...SEEDED_TABLES,
@@ -308,226 +249,6 @@ function analyzableTables(): string {
 /** The tables a seed erases and refills: the dummy tables and the read models built from them. */
 function replacedTables(): string[] {
   return [...SEEDED_TABLES.filter((t) => !CORE_DATA_TABLES.includes(t)), ...READ_MODEL_TABLES];
-}
-
-async function seedTables(
-  tx: postgres.TransactionSql,
-  directory: string,
-  idleTimeoutMs = COPY_IDLE_TIMEOUT_MS,
-  completionTimeoutMs = idleTimeoutMs,
-): Promise<Record<string, number>> {
-  await tx.unsafe(
-    `TRUNCATE ${replacedTables()
-      .map((t) => `"${t}"`)
-      .join(', ')} CASCADE`,
-  );
-  const counts = await stageReferenceMaps(tx, directory);
-  for (const table of SEED_TABLES) {
-    if (CORE_DATA_TABLES.includes(table) || STAGED_ONLY_TABLES.includes(table)) continue;
-
-    if (table === 'indicator') {
-      counts.indicator = await loadIndicators(tx, directory, idleTimeoutMs, completionTimeoutMs);
-    } else if (table === 'indicator_version') {
-      const loaded = await loadIndicatorVersions(tx, directory, idleTimeoutMs, completionTimeoutMs);
-      counts.ci_method = loaded.ciMethods;
-      counts.comparator_method = loaded.comparatorMethods;
-      counts.indicator_version = loaded.versions;
-      counts.numerator_denominator_source = loaded.legacySources;
-      counts.indicator_version_source = loaded.sources;
-      counts.indicator_version_goal = loaded.goals;
-    } else if (table === 'upload_batch') {
-      counts.upload_batch = await loadUploadBatches(
-        tx,
-        directory,
-        idleTimeoutMs,
-        completionTimeoutMs,
-      );
-    } else if (table === 'observation') {
-      const loaded = await loadObservations(tx, directory, idleTimeoutMs, completionTimeoutMs);
-      counts.observation = loaded.observations;
-      counts.observation_dimension = loaded.dimensions;
-    } else if (table !== 'observation_dimension') {
-      if (needsReferenceMapping(table)) {
-        const stage = `source_${table}`;
-        await tx.unsafe(
-          `CREATE TEMP TABLE "${stage}" (LIKE "${table}" INCLUDING DEFAULTS) ON COMMIT DROP`,
-        );
-        counts[table] = await loadTable(
-          tx,
-          table,
-          directory,
-          idleTimeoutMs,
-          completionTimeoutMs,
-          stage,
-        );
-        await remapReferenceColumns(tx, table, stage);
-        await tx.unsafe(`INSERT INTO "${table}" SELECT * FROM "${stage}"`);
-      } else {
-        counts[table] = await loadTable(tx, table, directory, idleTimeoutMs, completionTimeoutMs);
-      }
-    }
-  }
-  await pointVersionsAtBatches(tx);
-  return counts;
-}
-
-/**
- * Loads the indicators through a staging table whose team_id defaults to the Fingertips team.
- * The files carry no team, so every imported indicator joins Fingertips as it is inserted.
- */
-async function loadIndicators(
-  tx: postgres.TransactionSql,
-  directory: string,
-  idleTimeoutMs: number,
-  completionTimeoutMs: number,
-): Promise<number> {
-  await tx`CREATE TEMP TABLE source_indicator (LIKE indicator INCLUDING DEFAULTS) ON COMMIT DROP`;
-  await tx.unsafe(
-    `ALTER TABLE source_indicator ALTER COLUMN team_id SET DEFAULT '${IMPORTED_INDICATOR_TEAM_ID}'`,
-  );
-  await loadTable(
-    tx,
-    'indicator',
-    directory,
-    idleTimeoutMs,
-    completionTimeoutMs,
-    'source_indicator',
-  );
-  const inserted = await tx`INSERT INTO indicator SELECT * FROM source_indicator`;
-  return inserted.count;
-}
-
-/**
- * Loads the batches through a staging table, crediting each to a version: the files predate
- * versions, so each batch goes to its indicator's current published version, or to its draft
- * when nothing is published.
- */
-async function loadUploadBatches(
-  tx: postgres.TransactionSql,
-  directory: string,
-  idleTimeoutMs: number,
-  completionTimeoutMs: number,
-): Promise<number> {
-  await tx`CREATE TEMP TABLE source_upload_batch (LIKE upload_batch INCLUDING DEFAULTS) ON COMMIT DROP`;
-  await tx`ALTER TABLE source_upload_batch ALTER COLUMN indicator_version_id DROP NOT NULL`;
-  await loadTable(
-    tx,
-    'upload_batch',
-    directory,
-    idleTimeoutMs,
-    completionTimeoutMs,
-    'source_upload_batch',
-  );
-  await tx`
-    UPDATE source_upload_batch b
-    SET indicator_version_id = coalesce(
-      (SELECT cpv.id FROM current_published_version cpv WHERE cpv.indicator_id = b.indicator_id),
-      (SELECT v.id FROM indicator_version v WHERE v.indicator_id = b.indicator_id AND v.status IN (${tx.unsafe(UNPUBLISHED_STATUS_LITERALS)}))
-    )
-    WHERE indicator_version_id IS NULL
-  `;
-  const inserted = await tx`INSERT INTO upload_batch SELECT * FROM source_upload_batch`;
-  return inserted.count;
-}
-
-/**
- * Loads the observations and their dimension values through staging tables, so each
- * observation is inserted with the dimension_key its dimension values make, as `dimensionKey`
- * builds it; the files predate the column.
- */
-async function loadObservations(
-  tx: postgres.TransactionSql,
-  directory: string,
-  idleTimeoutMs: number,
-  completionTimeoutMs: number,
-): Promise<{ observations: number; dimensions: number }> {
-  await tx`CREATE TEMP TABLE source_observation (LIKE observation INCLUDING DEFAULTS) ON COMMIT DROP`;
-  await tx`ALTER TABLE source_observation ALTER COLUMN dimension_key DROP NOT NULL`;
-  // The files give each observation a writer, which its batch's uploader stands for; it is dropped.
-  await tx`ALTER TABLE source_observation ADD COLUMN created_by text`;
-  await tx`CREATE TEMP TABLE source_observation_dimension (LIKE observation_dimension INCLUDING DEFAULTS) ON COMMIT DROP`;
-  await loadTable(
-    tx,
-    'observation',
-    directory,
-    idleTimeoutMs,
-    completionTimeoutMs,
-    'source_observation',
-  );
-  await loadTable(
-    tx,
-    'observation_dimension',
-    directory,
-    idleTimeoutMs,
-    completionTimeoutMs,
-    'source_observation_dimension',
-  );
-  await remapReferenceColumns(tx, 'observation_dimension', 'source_observation_dimension');
-  await remapReferenceColumns(tx, 'observation', 'source_observation');
-
-  const columns = await tx<{ name: string }[]>`
-    SELECT attname AS name FROM pg_attribute
-    WHERE attrelid = 'observation'::regclass AND attnum > 0 AND NOT attisdropped
-    ORDER BY attnum
-  `;
-  const columnList = columns.map(({ name }) => `"${name}"`).join(', ');
-  const selectList = columns
-    .map(({ name }) =>
-      name === 'dimension_key' ? `coalesce(o.dimension_key, k.dimension_key, '')` : `o."${name}"`,
-    )
-    .join(', ');
-  const observations = await tx.unsafe(`
-    INSERT INTO observation (${columnList})
-    SELECT ${selectList}
-    FROM source_observation o
-    LEFT JOIN (
-      SELECT observation_id,
-             string_agg(dimension_value_id::text, ',' ORDER BY dimension_value_id) AS dimension_key
-      FROM source_observation_dimension
-      GROUP BY observation_id
-    ) k ON k.observation_id = o.id
-  `);
-  const dimensions =
-    await tx`INSERT INTO observation_dimension SELECT * FROM source_observation_dimension`;
-  return { observations: observations.count, dimensions: dimensions.count };
-}
-
-/**
- * Restores explicit batch pointers after loading batches; legacy files without pointers use
- * the latest processed batch. Stops where the pointers would hide a published observation.
- */
-async function pointVersionsAtBatches(tx: postgres.TransactionSql): Promise<void> {
-  await tx`
-    UPDATE indicator_version v
-    SET upload_batch_id = s.upload_batch_id,
-        data_table_confirmed_at = s.data_table_confirmed_at
-    FROM source_indicator_version s
-    WHERE s.id = v.id
-      AND (s.upload_batch_id IS NOT NULL OR s.data_table_confirmed_at IS NOT NULL)
-  `;
-  await tx`
-    UPDATE indicator_version v
-    SET upload_batch_id = b.id, data_table_confirmed_at = b.uploaded_at
-    FROM (
-      SELECT DISTINCT ON (indicator_id) id, indicator_id, uploaded_at
-      FROM upload_batch
-      WHERE status = 'processed'
-      ORDER BY indicator_id, uploaded_at DESC, id DESC
-    ) b
-    WHERE b.indicator_id = v.indicator_id AND v.upload_batch_id IS NULL
-  `;
-  const [hidden] = await tx<{ count: number }[]>`
-    SELECT count(*)::int AS count
-    FROM observation o
-    JOIN current_published_version cpv ON cpv.indicator_id = o.indicator_id
-    JOIN indicator_version v ON v.id = cpv.id
-    WHERE o.upload_batch_id IS DISTINCT FROM v.upload_batch_id
-  `;
-  if (hidden?.count) {
-    throw new Error(
-      `${hidden.count} seeded observations lie outside the batch their published version points at`,
-    );
-  }
 }
 
 /** Pholio's names for the CI methods the service names differently; the rest match as they are. */

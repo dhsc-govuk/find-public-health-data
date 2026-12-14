@@ -4,9 +4,7 @@ import type { fileRecord } from '../files.ts';
 type ExportedFile = Awaited<ReturnType<typeof fileRecord>>;
 export type StageResult = Partial<Record<string, ExportedFile>>;
 
-export type IndicatorSelection =
-  | { kind: 'approved'; indicators: readonly number[] }
-  | { kind: 'development-snapshot' };
+export type IndicatorSelection = { kind: 'approved'; indicators: readonly number[] };
 
 export interface PholioSource {
   pool: mssql.ConnectionPool;

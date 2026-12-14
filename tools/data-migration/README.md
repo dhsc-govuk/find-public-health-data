@@ -450,13 +450,11 @@ indicator before directing traffic to the database.
 Run `pnpm vitest run --project @fphd/data-migration` and
 `pnpm --filter @fphd/data-migration typecheck` from the repository root.
 
-- `export-pholio.ts` reads Pholio (SQL Server) and writes the source export that both
-  `prepare-baseline` and `export-dev-snapshot` take as input.
+- `export-pholio.ts` reads Pholio (SQL Server) and writes the source export that `prepare-baseline`
+  takes as input.
 - `prepare-baseline.ts` verifies, normalises and deterministically rekeys that cut.
 - `diff.ts` creates an ordered incremental package from two prepared full snapshots.
 - `archive.ts` verifies package files before creating the private transport archive.
-- `export-dev-snapshot.ts` produces a `verifyPublishedSnapshot`-compatible archive from Pholio for
-  developer imports (see below).
 - `create-seed.ts` cuts the development seed from a prepared baseline (see below), with the
   indicators and years in `seed-selection.ts`.
 - `area-neighbours.ts` and `area-categories.ts` build the geography peer groups and deprivation
@@ -487,25 +485,3 @@ the seed holds and compares it with the live migration.
 
 A database that holds the seed has a `data_migration` ledger row, so `db migrate-live-data` refuses
 a live baseline there. Run `db reset` first.
-
-## Build a dev snapshot from Pholio
-
-`export-dev-snapshot` reads Pholio directly (currently via the benchmark VM's copy; production via
-DHSC's SQL Managed Instance) and writes a `snapshot.tar` compatible with
-`db import-published-snapshot`. It translates polarity, frequency and notes-and-caveats into their
-service forms and rekeys every integer id to a deterministic UUIDv7. After export, it checks the B
-fingerprint: 1,329 indicators and 29,656,329 eligible source observations before intentional
-indicator, publication-format and duplicate exclusions. These counts omit test indicator 94204. The
-source count is recorded during pre-flight; the archive records the total excluded observations and
-their individual reasons, along with the source label `PHOLIO_LIVE_B export` and source database
-`pholio_live_b`.
-
-```sh
-export PHOLIO_CONNECTION_STRING='Server=…;Database=pholio_live_b;…'
-pnpm --filter @fphd/data-migration data-migration export-dev-snapshot \
-  --out-dir /secure/fphd-dev-snapshot
-```
-
-Four source indicators (90366, 90776, 92774, 93280) are excluded because they share a name with a
-newer indicator; the importer refuses an archive built with a different list. The snapshot is not
-for production use; update it from Pholio when more recent content is required.

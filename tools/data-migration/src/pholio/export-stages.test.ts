@@ -1097,31 +1097,20 @@ it.each([
   await exportIndicators(options);
   expect((await rows('indicator_version'))[0]?.update_frequency).toBe(expected);
 });
-it.each(['approved', 'development-snapshot'] as const)(
-  'ignores unknown frequency lookups outside the %s export selection',
-  async (kind) => {
-    indicatorQueries('No unit', undefined, [], {
-      frequencies: [{ IndicatorID: 109, FrequencyID: 999, Name: null }],
-    });
-    if (kind === 'development-snapshot') {
-      options.indicatorSelection = { kind };
-      options.excludedIndicators = [109];
-    }
-    const result = await exportIndicators(options);
-    expect(result.indicatorIds).toEqual(new Set([108]));
-  },
-);
-it.each(['approved', 'development-snapshot'] as const)(
-  'rejects unknown frequency lookups in the %s export selection before writing',
-  async (kind) => {
-    indicatorQueries('No unit', undefined, [], {
-      frequencies: [{ IndicatorID: 108, FrequencyID: 999, Name: null }],
-    });
-    if (kind === 'development-snapshot') options.indicatorSelection = { kind };
-    await expect(exportIndicators(options)).rejects.toThrow('Indicator 108: unknown frequency 999');
-    expect(await readdir(directory)).toEqual([]);
-  },
-);
+it('ignores unknown frequency lookups outside the export selection', async () => {
+  indicatorQueries('No unit', undefined, [], {
+    frequencies: [{ IndicatorID: 109, FrequencyID: 999, Name: null }],
+  });
+  const result = await exportIndicators(options);
+  expect(result.indicatorIds).toEqual(new Set([108]));
+});
+it('rejects unknown frequency lookups in the export selection before writing', async () => {
+  indicatorQueries('No unit', undefined, [], {
+    frequencies: [{ IndicatorID: 108, FrequencyID: 999, Name: null }],
+  });
+  await expect(exportIndicators(options)).rejects.toThrow('Indicator 108: unknown frequency 999');
+  expect(await readdir(directory)).toEqual([]);
+});
 it.each(['Monthly', 'The data will be updated monthly.'])(
   'refuses contradictory source frequency %s before writing indicator tables',
   async (frequencyProse) => {
@@ -1213,22 +1202,19 @@ it('preserves profile references and raw frequency text in source provenance', a
     update_frequency_years: '3',
   });
 });
-it.each(['approved', 'development-snapshot'] as const)(
-  'exports the source upload date independently of creation time for %s',
-  async (kind) => {
-    const uploadedAt = '2026-04-29T12:05:00.000Z';
-    indicatorQueries('No unit', undefined, [
-      { IndicatorID: 108, LastUploadedAt: new Date(uploadedAt) },
-      { IndicatorID: 109, LastUploadedAt: new Date('2026-05-01T09:30:00Z') },
-    ]);
-    options.indicatorSelection = kind === 'approved' ? { kind, indicators: [108] } : { kind };
-    await exportIndicators(options);
-    expect((await rows('indicator')).find(({ id }) => id === '108')).toMatchObject({
-      created_at: '2020-01-01T00:00:00.000Z',
-      data_updated_at: uploadedAt,
-    });
-  },
-);
+it('exports the source upload date independently of creation time', async () => {
+  const uploadedAt = '2026-04-29T12:05:00.000Z';
+  indicatorQueries('No unit', undefined, [
+    { IndicatorID: 108, LastUploadedAt: new Date(uploadedAt) },
+    { IndicatorID: 109, LastUploadedAt: new Date('2026-05-01T09:30:00Z') },
+  ]);
+  options.indicatorSelection = { kind: 'approved', indicators: [108] };
+  await exportIndicators(options);
+  expect((await rows('indicator')).find(({ id }) => id === '108')).toMatchObject({
+    created_at: '2020-01-01T00:00:00.000Z',
+    data_updated_at: uploadedAt,
+  });
+});
 
 it('leaves the update date unknown when the source has no successful upload', async () => {
   indicatorQueries();
@@ -1481,12 +1467,6 @@ it('streams the period shapes of the selected indicators alone', async () => {
   await exportIndicators(options);
   expect(periodQueries).toHaveLength(1);
   expect(periodQueries[0]).toContain('WHERE c.IndicatorID IN (108)');
-});
-
-it('streams the period shapes of every indicator for a development snapshot', async () => {
-  indicatorQueries();
-  await exportIndicators({ ...options, indicatorSelection: { kind: 'development-snapshot' } });
-  expect(periodQueries[0]).not.toContain('WHERE c.IndicatorID IN');
 });
 
 it('judges overlap within each sex and age series', async () => {
