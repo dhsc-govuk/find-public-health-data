@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { readSeedTable } from './seed-csv.testing.ts';
 
 /**
- * The seed arrives by COPY, so its slugs are derived in the Python export rather than by
- * the application. Checking the committed CSV against the TypeScript rule here is what
- * stops the two implementations drifting apart.
+ * The seed arrives by COPY, so its slugs are the ones the data migration derived, not the
+ * application's. Checking the committed CSV against the application's rule here is what stops
+ * the two drifting apart.
  */
 const shortIdByIndicator = new Map(
   readSeedTable('indicator').map((row) => [row.id ?? '', Number(row.short_id)]),

@@ -71,6 +71,7 @@ export { resetDatabase } from './reset.ts';
 export {
   assertResetAllowed,
   assertSeedingAllowed,
+  type DummySeedSummary,
   type ResetOptions,
   readCsvHeader,
   SEED_TABLES,

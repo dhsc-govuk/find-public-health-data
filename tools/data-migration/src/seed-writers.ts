@@ -7,14 +7,14 @@ import { transformGzipCsv } from './csv.ts';
 import { fileRecord } from './files.ts';
 
 // Seed files name their writers by user id. A package names them as text, which the receiver
-// maps itself, so only the exports that write seed files use these.
+// maps itself, so only the export that writes seed files uses these.
 
 // The writer an export names, as the system user it is.
 const ACTOR_USER_IDS: Record<string, string> = {
   'pholio-migration': schema.SYSTEM_USER_IDS.pholioMigration,
 };
 // The columns naming a row's writer. observation.created_by is not one: the loader ignores it.
-export const ACTOR_COLUMNS: Record<string, readonly string[]> = {
+const ACTOR_COLUMNS: Record<string, readonly string[]> = {
   indicator_version: ['created_by', 'updated_by'],
   upload_batch: ['uploaded_by'],
 };

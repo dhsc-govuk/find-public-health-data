@@ -6,10 +6,8 @@ import { describe, expect, it } from 'vitest';
 import {
   type CountsAndValuesColumns,
   countsAndValuesColumns,
-  UNIT_NAMES_BY_LABEL,
   UNIT_PLACEHOLDERS,
   UNIT_READINGS,
-  unitNameForLabel,
   unitReading,
   unknownValueTypes,
   unreadableUnits,
@@ -218,53 +216,5 @@ describe('unreadableUnits', () => {
       '1,000',
       'mean dmft per child',
     ]);
-  });
-});
-
-describe('unitNameForLabel', () => {
-  it('maps the Fingertips API labels to Pholio names', () => {
-    expect(unitNameForLabel('%')).toBe('Percent');
-    expect(unitNameForLabel('min')).toBe('Minutes');
-    expect(unitNameForLabel('per 100,000')).toBe('per 100,000');
-  });
-
-  it('maps every unit label the approved indicators have in the Fingertips API to a readable unit', () => {
-    for (const label of [
-      '',
-      'Count',
-      'population',
-      'admissions',
-      'per 100,000',
-      'per 1,000',
-      'per 10,000',
-      '%',
-      'per 100',
-      '£',
-      'per 1,000,000',
-      'per re-offender',
-      'per billion vehicle miles',
-      'persons/km2',
-      '£ per capita',
-      'Percentage points',
-      'per STAR-PU',
-      'Years',
-      'cm',
-      'Score',
-      'Days',
-      'min',
-      'µg/m3',
-    ]) {
-      expect(unitReading(unitNameForLabel(label)), label).toBeDefined();
-    }
-  });
-
-  it('throws for an unrecognised label', () => {
-    expect(() => unitNameForLabel('kg/m2')).toThrow('kg/m2');
-  });
-
-  it('maps only names the export can read', () => {
-    for (const name of Object.values(UNIT_NAMES_BY_LABEL)) {
-      expect(unitReading(name)).toBeDefined();
-    }
   });
 });

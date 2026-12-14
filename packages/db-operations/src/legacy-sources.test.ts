@@ -1,27 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { gunzipSync } from 'node:zlib';
 
 import { describe, expect, it } from 'vitest';
 
 import { parseDataProvidersFile } from './data-provider-core-data.ts';
 import { parseLegacySourceMap, readLegacySourceMap } from './legacy-sources.ts';
+import { readSeedTable } from './seed-csv.testing.ts';
 
 const read = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 /** The names in the seed's Fingertips source list, as the loader matches them. */
 function seedSourceNames(): string[] {
-  const csv = gunzipSync(readFileSync(read('../data/seed/numerator_denominator_source.csv.gz')))
-    .toString('utf-8')
-    .trim()
-    .split('\n')
-    .slice(1);
-
-  // id,name,url, where a name holding a comma is quoted.
-  return csv.map((line) => {
-    const name = line.slice(line.indexOf(',') + 1, line.lastIndexOf(','));
-    return (name.startsWith('"') ? name.slice(1, -1).replaceAll('""', '"') : name).trim();
-  });
+  return readSeedTable('numerator_denominator_source').map(({ name = '' }) => name.trim());
 }
 
 describe('parseLegacySourceMap', () => {

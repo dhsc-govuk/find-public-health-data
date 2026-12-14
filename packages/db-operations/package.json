@@ -28,8 +28,7 @@
     "!dist/testing.js",
     "drizzle/*.sql",
     "drizzle/meta/_journal.json",
-    "data",
-    "!data/seed/export"
+    "data"
   ],
   "scripts": {
     "build": "tsc --project tsconfig.build.json",

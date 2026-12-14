@@ -20,9 +20,9 @@ const MONTHLY = 93995;
 // Seeded as financial years, given years that roll on by the quarter.
 const ROLLING_QUARTERLY = 94194;
 const MARCH_YEARS = 40501;
-const LEAP_MARCH_YEARS = 90851;
+const LEAP_MARCH_YEARS = 93279;
 // Seeded as financial years, and as academic periods of 5 years that roll on by the year.
-const FINANCIAL_YEARS = [93622];
+const FINANCIAL_YEARS = [30309, 93622];
 const ACADEMIC_YEARS = [92026, 92033];
 // Seeded as calendar years, given the end dates of the named year types.
 const ENDING_31_MARCH = 92443;
@@ -183,7 +183,9 @@ describe('the public year type', () => {
   });
 
   it('finds a named year type and the years ending on its last day by its name', async () => {
-    expect(await shortIdsFound(['Financial'])).toEqual([ENDING_31_MARCH, ...FINANCIAL_YEARS]);
+    expect(await shortIdsFound(['Financial'])).toEqual(
+      [ENDING_31_MARCH, ...FINANCIAL_YEARS].sort((a, b) => a - b),
+    );
     expect(await shortIdsFound(['Academic'])).toEqual([...ACADEMIC_YEARS, ENDING_31_AUGUST]);
     expect(await shortIdsFound(['Calendar'])).toContain(ENDING_31_DECEMBER);
   });

@@ -1,4 +1,5 @@
-import { createTestDb, type TestDb } from '@fphd/db/testing';
+import type { TestDb } from '@fphd/db/testing';
+import { createLightTestDb } from '@fphd/internal-read-models/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -13,6 +14,7 @@ import { rebuildReadModelTables } from './read-models.ts';
 
 let database: TestDb;
 let indicatorId: string;
+let shortId: string;
 
 async function readModelRowCounts(): Promise<Record<string, number>> {
   const [counts] = await database.sql<Record<string, number>[]>`
@@ -51,14 +53,17 @@ async function withTableLocked(table: string, check: () => Promise<void>): Promi
   }
 }
 
+// A whole rebuild over the full seed takes close to a minute on CI, against a 60 s timeout, so the
+// tests use a copy that keeps one indicator published, the smallest in every read model.
 beforeAll(async () => {
-  database = await createTestDb({ template: 'seeded' });
-  const [indicator] = await database.sql<{ id: string }[]>`
-    SELECT c.indicator_id AS id FROM current_published_version c
-    JOIN indicator i ON i.id = c.indicator_id WHERE i.short_id = 108
+  database = await createLightTestDb(1);
+  const [indicator] = await database.sql<{ id: string; shortId: number }[]>`
+    SELECT c.indicator_id AS id, i.short_id AS "shortId" FROM current_published_version c
+    JOIN indicator i ON i.id = c.indicator_id
   `;
-  if (!indicator) throw new Error('Expected indicator 108 to be published');
+  if (!indicator) throw new Error('Expected one published indicator');
   indicatorId = indicator.id;
+  shortId = String(indicator.shortId);
 });
 
 afterAll(async () => {
@@ -165,7 +170,7 @@ describe('readTableStats', () => {
 describe('findIndicatorId', () => {
   it('finds an indicator by its UUID or its short id, and nothing for an unknown one', async () => {
     expect(await findIndicatorId(database.sql, indicatorId)).toBe(indicatorId);
-    expect(await findIndicatorId(database.sql, '108')).toBe(indicatorId);
+    expect(await findIndicatorId(database.sql, shortId)).toBe(indicatorId);
     expect(await findIndicatorId(database.sql, '0b6f5c1e-3a52-4c8e-9d1f-6f2a7b8c9d0e')).toBe(
       undefined,
     );
@@ -174,7 +179,7 @@ describe('findIndicatorId', () => {
   it('gives up quickly while another session holds the indicator table locked', async () => {
     await withTableLocked('indicator', async () => {
       await expect(
-        findIndicatorId(database.sql, '108', { lockTimeout: '200ms' }),
+        findIndicatorId(database.sql, shortId, { lockTimeout: '200ms' }),
       ).rejects.toBeInstanceOf(TableLockedError);
     });
   });

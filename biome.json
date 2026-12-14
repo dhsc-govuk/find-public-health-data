@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/drizzle"]
+    "includes": ["**", "!**/drizzle", "!packages/db-operations/data/seed/*.json"]
   },
   "formatter": {
     "enabled": true,

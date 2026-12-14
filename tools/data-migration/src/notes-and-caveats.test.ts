@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -117,6 +119,24 @@ describe('notesAndCaveats', () => {
     for (const [, prose] of VOCABULARY) {
       expect(normalise(prose)).toBe(prose);
     }
+  });
+
+  it('holds the same vocabulary as migration 0022, which answered the existing rows', () => {
+    const migration = readFileSync(
+      new URL(
+        '../../../packages/db-operations/drizzle/0022_other-notes-and-caveats.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const from = migration.indexOf('WITH vocabulary');
+    const section = migration.slice(from, migration.indexOf('answers AS', from));
+    const entries = [...section.matchAll(/\(\s*'(\w+)',\s*'([^']+)',\s*'([\w-]+)'\s*\)/g)].map(
+      ([, question, prose, answer]) => [question, prose, answer],
+    );
+
+    expect(entries).toHaveLength(16);
+    expect(entries).toEqual(VOCABULARY);
   });
 });
 

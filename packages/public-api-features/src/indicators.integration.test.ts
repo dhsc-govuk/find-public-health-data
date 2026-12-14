@@ -167,7 +167,7 @@ describe('public routers against the seeded database', () => {
     const response = await request(app).get('/api/indicators');
 
     expect(response.status).toBe(200);
-    expect(response.body.indicators).toHaveLength(12);
+    expect(response.body.indicators).toHaveLength(14);
     expect(response.body.indicators[0]).toEqual({
       shortId: expect.any(Number),
       slug: expect.stringMatching(SLUG_PATTERN),
@@ -185,7 +185,7 @@ describe('public routers against the seeded database', () => {
     );
     const response = await request(app).get('/api/indicators');
     expect(response.status).toBe(200);
-    expect(response.body.indicators).toHaveLength(12);
+    expect(response.body.indicators).toHaveLength(14);
     const shortIds = response.body.indicators.map((i: { shortId: number }) => i.shortId);
     expect(shortIds).not.toContain(inserted);
   });
@@ -286,7 +286,7 @@ describe('public routers against the seeded database', () => {
     const singleDimension = response.body.observations.filter(
       (o: { dimensions: unknown[] }) => o.dimensions.length === 1,
     );
-    expect(singleDimension).toHaveLength(18);
+    expect(singleDimension).toHaveLength(20);
     expect(singleDimension[0].dimensions[0]).toMatchObject({ type: 'Age', value: '<75 yrs' });
   });
 

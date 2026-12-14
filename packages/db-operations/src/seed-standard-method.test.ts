@@ -5,8 +5,8 @@ import { readSeedTable } from './seed-csv.testing.ts';
 
 /**
  * The seed arrives by COPY, so its answer to whether the standard calculation method was used is
- * given by the Python export's `standard_method.py`. Checking the committed CSV against the rule
- * here is what stops the export and the service drifting apart.
+ * the one the data migration's `standard-method.ts` gave. Checking the committed CSV against the
+ * rule here is what stops the migration and the service drifting apart.
  */
 describe('the committed seed', () => {
   it('keeps each methodology under No, unless its value type has no standard method', () => {

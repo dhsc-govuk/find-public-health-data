@@ -7,7 +7,7 @@ export const MORTALITY_NAME = 'Under 75 mortality rate from all causes';
 /** The seeded indicator's short id, which names it in a query such as `compareWith`. */
 export const MORTALITY_SHORT_ID = 108;
 /** The seed fixes indicator ids, so the publisher's pages for it have a stable address. */
-export const MORTALITY_ID = '019fa38f-1346-7094-b773-79dcd43ae4b4';
+export const MORTALITY_ID = '019de0d5-c800-700f-8000-0000000000d8';
 
 /**
  * An accordion card, by the title its toggle button carries. Without JavaScript the button is
