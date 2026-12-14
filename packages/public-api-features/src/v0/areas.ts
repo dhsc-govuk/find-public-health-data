@@ -116,8 +116,14 @@ export function areasRouter(
       sendInvalid(response, [{ name: 'areaType', reason: 'cannot be used with area' }]);
       return;
     }
-    if (query.boundaries !== undefined && query.areaType === undefined) {
-      sendInvalid(response, [{ name: 'boundaries', reason: 'needs area_type' }]);
+    const needAreaType = (['parent', 'boundaries'] as const).filter(
+      (name) => query[name] !== undefined && query.areaType === undefined,
+    );
+    if (needAreaType.length > 0) {
+      sendInvalid(
+        response,
+        needAreaType.map((name) => ({ name, reason: 'needs area_type' })),
+      );
       return;
     }
     const format = negotiate(request, response, ['csv', 'json']);

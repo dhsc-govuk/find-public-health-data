@@ -162,6 +162,16 @@ describe('GET /v0/areas', () => {
     ]);
   });
 
+  it('refuses parent and boundaries without areaType', async () => {
+    const response = await getJson(createTestApp(), '/v0/areas?parent=E12000001&boundaries=2021');
+
+    expect(response.status).toBe(400);
+    expect(response.body.invalid_params).toEqual([
+      { name: 'parent', reason: 'needs area_type' },
+      { name: 'boundaries', reason: 'needs area_type' },
+    ]);
+  });
+
   it('refuses an area type that does not exist', async () => {
     const response = await getJson(createTestApp(), '/v0/areas?area_type=counties');
 
