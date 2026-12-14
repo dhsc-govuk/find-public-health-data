@@ -227,16 +227,16 @@ export interface DummySeedSummary {
  */
 export async function seedDummyTables(
   tx: postgres.TransactionSql,
-  { directory = seedDir, oidcIssuer }: { directory?: string; oidcIssuer?: string | undefined } = {},
+  { oidcIssuer }: { oidcIssuer?: string | undefined } = {},
 ): Promise<DummySeedSummary> {
   // Read before any database work, so a bad manifest fails while the transaction has done nothing.
-  const manifestPath = join(directory, 'manifest.json');
+  const manifestPath = join(seedDir, 'manifest.json');
   const manifest = baselineManifestSchema.parse(JSON.parse(readFileSync(manifestPath, 'utf-8')));
   const packageSha256 = await sha256(manifestPath);
   await tx.unsafe(
     `TRUNCATE ${[...replacedTables(), 'data_migration'].map((t) => `"${t}"`).join(', ')} CASCADE`,
   );
-  const { changes } = await applyDataMigration(tx, directory, manifest, packageSha256);
+  const { changes } = await applyDataMigration(tx, seedDir, manifest, packageSha256);
   if (oidcIssuer !== undefined) await linkFakeUsers(tx, oidcIssuer);
   // Freshly loaded tables have no statistics, and the planner's guesses are wrong by enough
   // to turn an indexed observation lookup into a sequential scan over the whole table.
