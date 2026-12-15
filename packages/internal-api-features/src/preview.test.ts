@@ -35,10 +35,10 @@ function previewRepositories(): PreviewRepositories {
  */
 function createTestApp(preview: Partial<InternalPreviewRepository> = {}) {
   const given: PreviewRepositories[] = [];
-  const cacheControls: string[] = [];
+  const v0Options: Parameters<PublicApiRoutes>[1]['v0'][] = [];
   const publicRoutes: PublicApiRoutes = (repositories, { detailBody, v0 }) => {
     given.push(repositories as PreviewRepositories);
-    cacheControls.push(v0.cacheControl);
+    v0Options.push(v0);
     return Router().get('/api/indicators/:indicator', async (_request, response) => {
       response.json(await detailBody(found, INDICATOR_ID));
     });
@@ -59,7 +59,7 @@ function createTestApp(preview: Partial<InternalPreviewRepository> = {}) {
       publicRoutes,
     ),
   );
-  return { app, given, cacheControls };
+  return { app, given, v0Options };
 }
 
 describe('the indicator preview API', () => {
@@ -72,14 +72,14 @@ describe('the indicator preview API', () => {
     expect(response.body).toEqual({ ...found, dataState: 'no-upload' });
   });
 
-  it('stops any cache keeping the public API answers about the draft', async () => {
-    const { app, cacheControls } = createTestApp();
+  it('stops caches keeping, and other websites reading, the public API answers about the draft', async () => {
+    const { app, v0Options } = createTestApp();
 
     await request(app)
       .get(PATH)
       .set('Authorization', await testAuthorization(['data-publisher']));
 
-    expect(cacheControls).toEqual(['private, no-store']);
+    expect(v0Options).toEqual([{ cacheControl: 'private, no-store', crossOrigin: false }]);
   });
 
   it("gives the public routes repositories made for the indicator's draft, each request", async () => {

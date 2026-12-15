@@ -180,6 +180,17 @@ describe('v0 cross-origin requests', () => {
     expect(notFound.headers['access-control-allow-origin']).toBe('*');
   });
 
+  it('allows no other origin when the mount turns cross-origin access off', async () => {
+    const app = express().use(
+      v0Routes(createFakeRepositories({ reference: stubs }), { crossOrigin: false }),
+    );
+
+    const response = await request(app).get('/v0/topics');
+
+    expect(response.status).toBe(200);
+    expect(response.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
   it('answers a preflight request', async () => {
     const response = await request(createTestApp()).options('/v0/topics');
 

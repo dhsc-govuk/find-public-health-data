@@ -15,6 +15,11 @@ export interface V0RoutesOptions {
    * `private, no-store`, because it shows a draft only its viewer may see.
    */
   cacheControl?: string;
+  /**
+   * Whether other websites may read the responses. The preview turns this off, because its
+   * responses describe a draft and need the viewer's session.
+   */
+  crossOrigin?: boolean;
 }
 
 /**
@@ -24,7 +29,8 @@ export interface V0RoutesOptions {
 export function v0Routes(repositories: Repositories, options: V0RoutesOptions = {}): Router {
   const router = Router();
 
-  router.use('/v0', cors, cacheControl(options.cacheControl ?? PUBLIC_CACHE_CONTROL));
+  if (options.crossOrigin ?? true) router.use('/v0', cors);
+  router.use('/v0', cacheControl(options.cacheControl ?? PUBLIC_CACHE_CONTROL));
   router.use(openApiRouter());
   router.use(groupsRouter(repositories.reference));
   router.use(dimensionsRouter(repositories.reference));
