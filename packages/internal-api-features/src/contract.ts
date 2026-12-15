@@ -181,7 +181,11 @@ export const topicIndicatorHighlightSchema = z.object({ highlighted: z.boolean()
 /** Whether the highlight changed: false when it already stood as asked. */
 export const topicIndicatorHighlightedSchema = z.object({ changed: z.boolean() });
 
-/** Only an indicator the topic has can be highlighted. */
+/**
+ * Only an indicator the topic has can be highlighted. Unhighlighting one the topic doesn't have is
+ * not refused: it removes any highlight left from before an update dropped the topic, or changes
+ * nothing.
+ */
 export const topicIndicatorHighlightErrorSchema = z.object({
   error: z.enum(['invalid_id', 'validation_failed', 'not_tagged']),
 });

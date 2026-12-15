@@ -28,4 +28,5 @@ FROM indicator i
 JOIN current_published_version cpv ON cpv.indicator_id = i.id
 JOIN indicator_version_topic it
   ON it.indicator_version_id = cpv.id AND it.topic_id = '019f93b8-2b47-75d0-b03a-edb8e3fdd4b8'
-WHERE i.short_id IN (241, 93995, 94262, 94273);
+WHERE i.short_id IN (241, 93995, 94262, 94273)
+ON CONFLICT DO NOTHING;

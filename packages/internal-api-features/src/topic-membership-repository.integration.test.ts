@@ -722,6 +722,20 @@ describe('setIndicatorHighlighted', () => {
     );
   });
 
+  repositoryTest(
+    'unhighlights an indicator the topic no longer has, clearing the hidden highlight',
+    async ({ db }) => {
+      const topicId = await newTopic(db, 'unhighlight-untagged');
+      const indicator = await publishedIndicator(db, 'Unhighlight untagged');
+      await db.insert(topicHighlight).values({ topicId, indicatorId: indicator.indicatorId });
+
+      expect(
+        await setIndicatorHighlighted(db, topicId, indicator.indicatorId, false, AS_ACTOR),
+      ).toEqual({ ok: true, changed: true });
+      expect(await highlightedIn(db, topicId)).toEqual([]);
+    },
+  );
+
   repositoryTest('answers not_found for a topic that does not exist', async ({ db }) => {
     const indicator = await publishedIndicator(db, 'Highlight nowhere');
 
