@@ -341,11 +341,15 @@ describe('the QA check section', () => {
     return request(createRouterTestApp(indicatorSectionsRouter(repositories, testAuthenticator)));
   }
 
-  async function save(app: ReturnType<typeof qaApp>, qaConfirmed: '' | 'yes') {
+  /** Saves the answer against the version of the draft's current answer, as the form does. */
+  async function save(app: ReturnType<typeof qaApp>, qaConfirmed: '' | 'yes', ticked = false) {
     return app
       .put(path)
       .set('Authorization', await testAuthorization(['data-publisher']))
-      .send({ answers: { qaConfirmed }, version: editVersion({ qaConfirmed: null }) });
+      .send({
+        answers: { qaConfirmed },
+        version: editVersion({ qaConfirmed: ticked ? 'yes' : null }),
+      });
   }
 
   it('saves a tick from a team member who did not create the draft', async () => {
@@ -389,6 +393,7 @@ describe('the QA check section', () => {
     const response = await save(
       qaApp({ createdBy: TEST_USER_ID, qaConfirmed: true }, 'new', updateDraft),
       'yes',
+      true,
     );
 
     expect(response.status).toBe(200);
@@ -400,6 +405,7 @@ describe('the QA check section', () => {
     const response = await save(
       qaApp({ createdBy: TEST_USER_ID, qaConfirmed: true }, 'new', updateDraft),
       '',
+      true,
     );
 
     expect(response.status).toBe(200);
