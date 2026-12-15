@@ -23,9 +23,9 @@ CREATE TABLE "dimension_value_public" (
 	CONSTRAINT "dimension_value_public_deprivation_group_check" CHECK ("dimension_value_public"."deprivation_group" BETWEEN 1 AND 10)
 );
 --> statement-breakpoint
-ALTER TABLE "deprivation_scheme" ADD CONSTRAINT "deprivation_scheme_id_dimension_type_id_fk" FOREIGN KEY ("id") REFERENCES "public"."dimension_type"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "dimension_type_public" ADD CONSTRAINT "dimension_type_public_id_dimension_type_id_fk" FOREIGN KEY ("id") REFERENCES "public"."dimension_type"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "dimension_value_public" ADD CONSTRAINT "dimension_value_public_id_dimension_value_id_fk" FOREIGN KEY ("id") REFERENCES "public"."dimension_value"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "deprivation_scheme" ADD CONSTRAINT "deprivation_scheme_id_dimension_type_id_fk" FOREIGN KEY ("id") REFERENCES "public"."dimension_type"("id") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
+ALTER TABLE "dimension_type_public" ADD CONSTRAINT "dimension_type_public_id_dimension_type_id_fk" FOREIGN KEY ("id") REFERENCES "public"."dimension_type"("id") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
+ALTER TABLE "dimension_value_public" ADD CONSTRAINT "dimension_value_public_id_dimension_value_id_fk" FOREIGN KEY ("id") REFERENCES "public"."dimension_value"("id") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
 CREATE VIEW published.dimension_type_public AS SELECT * FROM dimension_type_public;--> statement-breakpoint
 GRANT SELECT ON published.dimension_type_public TO public_api, internal_api;--> statement-breakpoint
 CREATE VIEW published.dimension_value_public AS SELECT * FROM dimension_value_public;--> statement-breakpoint

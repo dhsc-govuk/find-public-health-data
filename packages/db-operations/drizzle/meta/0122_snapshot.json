@@ -1,5 +1,5 @@
 {
-  "id": "6ddc22c4-0a5b-4c95-a6b4-277e09678892",
+  "id": "c89b4436-ffa7-45c0-b103-212c9a9e6740",
   "prevId": "db614b3c-0ebe-4cd1-9c4d-30b920469b13",
   "version": "7",
   "dialect": "postgresql",
@@ -595,6 +595,48 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.core_data_version": {
+      "name": "core_data_version",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "boolean",
+          "primaryKey": true,
+          "notNull": true,
+          "default": true
+        },
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "imported_at": {
+          "name": "imported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "core_data_version_one_row": {
+          "name": "core_data_version_one_row",
+          "value": "\"core_data_version\".\"id\""
+        },
+        "core_data_version_sha256_check": {
+          "name": "core_data_version_sha256_check",
+          "value": "\"core_data_version\".\"digest\" ~ '^[a-f0-9]{64}$'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.data_migration": {
@@ -6073,6 +6115,20 @@
         }
       },
       "name": "comparator_method",
+      "schema": "published",
+      "isExisting": true,
+      "materialized": false
+    },
+    "published.core_data_version": {
+      "columns": {
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "name": "core_data_version",
       "schema": "published",
       "isExisting": true,
       "materialized": false

@@ -860,14 +860,7 @@
       "idx": 122,
       "version": "7",
       "when": 1797353187377,
-      "tag": "0122_public-names-follow-their-rows",
-      "breakpoints": true
-    },
-    {
-      "idx": 123,
-      "version": "7",
-      "when": 1797353188377,
-      "tag": "0123_core-data-version",
+      "tag": "0122_core-data-version",
       "breakpoints": true
     }
   ]
