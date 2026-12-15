@@ -127,8 +127,8 @@ export function TopicOverviewPage({
           {topicOverviewHeading({ topic })}
         </h1>
         <p className="govuk-body govuk-!-margin-bottom-6">
-          Last edited <time dateTime={topic.updatedAt}>{formatDate(topic.updatedAt)}</time> by{' '}
-          {topic.lastEditedBy}
+          Last edited <time dateTime={topic.updatedAt}>{formatDate(topic.updatedAt, 'long')}</time>{' '}
+          by {topic.lastEditedBy}
         </p>
         <Tabs
           items={[{ id: 'actions', label: 'Actions', content: <ActionsTab topic={topic} /> }]}

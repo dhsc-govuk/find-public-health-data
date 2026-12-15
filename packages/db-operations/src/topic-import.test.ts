@@ -1,7 +1,7 @@
 import type { schema } from '@fphd/db';
 import { describe, expect, it } from 'vitest';
 
-import { findOrphanedTopics, summarizeUpsert } from './topic-import.ts';
+import { findKeptTopics, findOrphanedTopics, summarizeUpsert } from './topic-import.ts';
 
 const validTopic: schema.TopicRecord = {
   id: '019f93b8-2b47-75d0-b03a-edb28d2d43c6',
@@ -20,6 +20,24 @@ describe('findOrphanedTopics', () => {
 
   it('reports nothing when every database row is present in the file', () => {
     expect(findOrphanedTopics([validTopic], [validTopic])).toEqual([]);
+  });
+});
+
+describe('findKeptTopics', () => {
+  it.each([
+    ['name', { title: 'Alcohol use' }],
+    ['slug', { slug: 'alcohol-use' }],
+    ['description', { description: '' }],
+  ])('reports a topic whose %s differs from the file', (_field, change) => {
+    const inDatabase = { ...validTopic, ...change };
+
+    expect(findKeptTopics([validTopic], [inDatabase])).toEqual([inDatabase]);
+  });
+
+  it('reports nothing for a topic that matches the file, or that the file does not list', () => {
+    const unlisted = { id: 'other-id', slug: 'other', title: 'Other', description: 'Other.' };
+
+    expect(findKeptTopics([validTopic], [validTopic, unlisted])).toEqual([]);
   });
 });
 

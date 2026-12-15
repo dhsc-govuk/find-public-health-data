@@ -169,6 +169,12 @@ export async function importCoreData({ sql, logger }: CommandContext): Promise<v
     }
   }
   logger.info({ ...topics.summary }, 'Topics imported');
+  for (const topic of topics.kept) {
+    logger.warn(
+      { id: topic.id, slug: topic.slug },
+      'Topic differs from the core file, as an admin left it; kept',
+    );
+  }
   logger.info({ ...subtopics.summary }, 'Subtopics imported');
   for (const row of subtopics.orphaned)
     logger.warn(

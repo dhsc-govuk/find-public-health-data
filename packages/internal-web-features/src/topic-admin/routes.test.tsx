@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { SHOWN_VERSION } from '../testing.ts';
 import { handle as deleteHandle } from './delete-route.tsx';
 import type { TopicAdminDetailWithLinkCount } from './loader.ts';
-import { handle as overviewHandle } from './overview-route.tsx';
+import { handle as overviewHandle, meta as overviewMeta } from './overview-route.tsx';
 import { handle as renameHandle } from './rename-route.tsx';
 
 const topic: TopicAdminDetailWithLinkCount = {
@@ -19,6 +19,13 @@ const topic: TopicAdminDetailWithLinkCount = {
 };
 
 describe('the topic admin routes', () => {
+  it('titles the overview after the topic, or plainly when it could not load', () => {
+    const meta = overviewMeta as (args: { loaderData: unknown }) => { title: string }[];
+
+    expect(meta({ loaderData: { topic } })[0]?.title).toMatch(/^Smoking - /);
+    expect(meta({ loaderData: undefined })[0]?.title).toMatch(/^Topic - /);
+  });
+
   it('links back to the topics from above the overview', () => {
     expect(overviewHandle).toEqual({ backHref: '/manage/topics', backText: 'Back to topics' });
   });

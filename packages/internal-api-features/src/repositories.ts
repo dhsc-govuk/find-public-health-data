@@ -137,7 +137,7 @@ import {
 } from './user-repository.ts';
 import { listValueTypeAndUnitOptions } from './value-type-and-unit-repository.ts';
 
-/** The publisher's topic surface: the public listing plus the writes only `internal_api` makes. */
+/** The topic admin's reads, with who last changed each topic, and the writes only `internal_api` makes. */
 export interface InternalTopicRepository {
   list(): Promise<TopicWithEditor[]>;
   findById(id: string): Promise<TopicWithEditor | undefined>;

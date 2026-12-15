@@ -89,7 +89,7 @@ export async function loadAdminTopicToEdit({ context, params }: LoaderFunctionAr
 
 /** Shown when a save is rejected because someone changed the topic after the page loaded. */
 export const TOPIC_CHANGED =
-  'Someone else has changed this topic since you opened this page. Your changes have not been saved. Select Save to save them and replace their changes.';
+  'Someone else has changed this topic since you opened this page. Your changes have not been saved. Select Continue to save them and replace their changes.';
 
 export interface SaveTopicFailure extends FormRefusal<TopicField> {
   values: TopicFormValues;

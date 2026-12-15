@@ -79,7 +79,7 @@ describe('TopicOverviewPage', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Smoking' })).toBeTruthy();
     expect(screen.getByText(/^Last edited/).textContent).toBe(
-      'Last edited 5 Aug 2026 by Alex Morgan',
+      'Last edited 5 August 2026 by Alex Morgan',
     );
   });
 

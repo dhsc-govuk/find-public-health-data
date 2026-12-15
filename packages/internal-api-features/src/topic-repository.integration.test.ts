@@ -43,6 +43,14 @@ async function givenTopic() {
   return record;
 }
 
+async function displayNameOf(userId: string): Promise<string | undefined> {
+  const [user] = await db
+    .select({ name: schema.appUser.displayName })
+    .from(schema.appUser)
+    .where(eq(schema.appUser.id, userId));
+  return user?.name;
+}
+
 /** The topic renamed, with the slug the new name gives. */
 function renamed(topic: { title: string; slug: string }) {
   return { ...topic, title: `${topic.title} renamed`, slug: `${topic.slug}-renamed` };
@@ -79,14 +87,17 @@ describe('getTopicById', () => {
     expect(await getTopicById(db, topic.id)).toMatchObject(topic);
   });
 
-  it('names whoever last changed the topic', async () => {
+  it('names whoever last changed the topic, not whoever created it', async () => {
     const topic = await givenTopic();
-    const [editor] = await db
-      .select({ name: schema.appUser.displayName })
-      .from(schema.appUser)
-      .where(eq(schema.appUser.id, OTHER_ACTOR));
+    const changed = await updateTopic(db, topic.id, renamed(topic), AS_ACTOR);
+    if (!changed.ok) throw new Error('Rename refused');
 
-    expect(await getTopicById(db, topic.id)).toMatchObject({ lastEditedBy: editor?.name });
+    const lastEditedBy = await displayNameOf(ACTOR);
+    expect(lastEditedBy).not.toBe(await displayNameOf(OTHER_ACTOR));
+    expect(await getTopicById(db, topic.id)).toMatchObject({ lastEditedBy });
+    expect((await listTopicsWithEditor(db)).find(({ id }) => id === topic.id)).toMatchObject({
+      lastEditedBy,
+    });
   });
 
   it('returns undefined for an unknown id', async () => {

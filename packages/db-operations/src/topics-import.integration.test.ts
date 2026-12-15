@@ -107,11 +107,12 @@ describe('topics import (integration)', () => {
       .where(eq(topic.id, topicA.id));
     const before = await requireRow(topicA.id);
 
-    const { summary } = await insertTopics(db, [
+    const { summary, kept } = await insertTopics(db, [
       { ...topicA, title: 'Topic A Imported', slug: 'topic-a-imported' },
       topicB,
     ]);
 
+    expect(kept).toMatchObject([{ id: topicA.id, title: 'Topic A Renamed' }]);
     expect(summary).toEqual({ inserted: 0, updated: 0, unchanged: 2 });
 
     const after = await requireRow(topicA.id);

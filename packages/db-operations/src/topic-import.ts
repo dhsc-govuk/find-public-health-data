@@ -22,6 +22,27 @@ export function findOrphanedTopics(
   return existingTopics.filter((topic) => !recordIds.has(topic.id));
 }
 
+/**
+ * Topics in both the file and the database whose name, slug or description differ: an admin's
+ * edit, which the import keeps. Reported so a fix to the file that does not land is seen.
+ */
+export function findKeptTopics(
+  records: schema.TopicRecord[],
+  existingTopics: ExistingTopic[],
+): ExistingTopic[] {
+  const recordsById = new Map(records.map((record) => [record.id, record]));
+
+  return existingTopics.filter((topic) => {
+    const record = recordsById.get(topic.id);
+    return (
+      record !== undefined &&
+      (record.slug !== topic.slug ||
+        record.title !== topic.title ||
+        record.description !== topic.description)
+    );
+  });
+}
+
 export interface UpsertOutcome {
   id: string;
   /** True for a fresh insert (`xmax = 0`), false for a row the conflict clause updated. */
@@ -49,6 +70,8 @@ export function summarizeUpsert(recordCount: number, outcomes: UpsertOutcome[]):
 export interface UpsertResult {
   summary: UpsertSummary;
   orphaned: ExistingTopic[];
+  /** Topics the file lists that differ in the database, left as they are. */
+  kept: ExistingTopic[];
 }
 
 /**
@@ -72,6 +95,7 @@ export async function insertTopics(
       .from(topic);
 
     const orphaned = findOrphanedTopics(records, existingTopics);
+    const kept = findKeptTopics(records, existingTopics);
 
     const inserted = records.length
       ? await tx
@@ -99,6 +123,7 @@ export async function insertTopics(
         inserted.map(({ id }) => ({ id, wasInsert: true })),
       ),
       orphaned,
+      kept,
     };
   });
 }
