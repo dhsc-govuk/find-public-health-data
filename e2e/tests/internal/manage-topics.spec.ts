@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { expectNoAccessibilityViolations } from '../support/accessibility.ts';
 import { expectErrorSummaryReady } from '../support/govuk-frontend.ts';
+import { chooseOption } from '../support/select-autocomplete.ts';
 import { ADMIN } from '../support/sign-in.ts';
 
 // Every write here creates its own topic under a name, and so a slug, no other spec or run can
@@ -562,6 +563,129 @@ test.describe("a topic's sub-topics", () => {
   });
 });
 
+// The one published seed indicator no other spec reads. Tagging it writes to its published version,
+// so each test tags it to a topic of its own, left unpublished so no public page shows the link,
+// and untags it before it ends.
+const TAGGED = 'Population vaccination coverage: MMR for one dose (2 years old)';
+const TAG_QUESTION = (title: string) => `Select indicators to tag to '${title}'`;
+const UNTAG_QUESTION = `Do you want to untag '${TAGGED}' from this topic?`;
+const INDICATORS_TAB_URL = /\/manage\/topics\/[0-9a-f-]{36}\?tab=indicators$/;
+
+function indicatorsTable(page: Page) {
+  return page.getByRole('table', { name: 'Indicators tagged to this topic, by name' });
+}
+
+/** Untags `TAGGED` from the topic whose Indicators tab is open, and checks the tab is empty. */
+async function untag(page: Page) {
+  await page.getByRole('link', { name: `Untag ${TAGGED}` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: UNTAG_QUESTION })).toBeVisible();
+  await page.getByLabel('Yes', { exact: true }).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(INDICATORS_TAB_URL);
+  await expect(page.getByText('Indicator untagged')).toBeVisible();
+  await expect(page.getByText('No indicators tagged to this topic yet')).toBeVisible();
+}
+
+test.describe("a topic's indicators", () => {
+  test('says a new topic has none yet', async ({ page }) => {
+    await createTopic(page, `No indicators ${uniqueSlug()}`);
+
+    await page.getByRole('tab', { name: 'Indicators' }).click();
+
+    await expect(page.getByText('No indicators tagged to this topic yet')).toBeVisible();
+    await expect(indicatorsTable(page)).toHaveCount(0);
+  });
+
+  test('tags an indicator under a sub-topic, finds it by search, and untags it', async ({
+    page,
+  }) => {
+    const title = `Tagging ${uniqueSlug()}`;
+    await createTopic(page, title);
+    await addSubtopic(page, 'Vaccination');
+    await page.getByRole('tab', { name: 'Indicators' }).click();
+    await page.getByRole('link', { name: 'Tag indicators' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: TAG_QUESTION(title) })).toBeVisible();
+
+    await chooseOption(page, 'Add an indicator', TAGGED);
+    await page.getByLabel('Select a sub-topic').selectOption({ label: 'Vaccination' });
+    await page.getByRole('button', { name: 'Add indicator' }).click();
+    const added = page.getByRole('table', { name: 'Indicators to tag' });
+    await expect(added).toContainText(TAGGED);
+    await expect(added).toContainText('Vaccination');
+    await page.getByRole('button', { name: 'Continue', exact: true }).last().click();
+
+    await expect(page).toHaveURL(INDICATORS_TAB_URL);
+    await expect(page.getByText('Indicator tagged')).toBeVisible();
+    await expect(indicatorsTable(page)).toContainText(TAGGED);
+
+    const search = page.getByRole('searchbox', { name: 'Search indicators by name' });
+    await search.fill('vaccination mmr');
+    await page.getByRole('button', { name: 'Search' }).click();
+    await expect(indicatorsTable(page)).toContainText(TAGGED);
+    await search.fill('no indicator is called this');
+    await page.getByRole('button', { name: 'Search' }).click();
+    await expect(page.getByText('No indicators match your search')).toBeVisible();
+    await search.fill('');
+    await page.getByRole('button', { name: 'Search' }).click();
+
+    await untag(page);
+  });
+
+  test('keeps the indicator tagged on No', async ({ page }) => {
+    await createTopic(page, `Keep tagged ${uniqueSlug()}`);
+    await page.getByRole('tab', { name: 'Indicators' }).click();
+    await page.getByRole('link', { name: 'Tag indicators' }).click();
+    await chooseOption(page, 'Add an indicator', TAGGED);
+    await page.getByRole('button', { name: 'Continue', exact: true }).last().click();
+    await expect(page.getByText('Indicator tagged')).toBeVisible();
+
+    await page.getByRole('link', { name: `Untag ${TAGGED}` }).click();
+    await page.getByLabel('No', { exact: true }).check();
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(page).toHaveURL(INDICATORS_TAB_URL);
+    await expect(indicatorsTable(page)).toContainText(TAGGED);
+
+    await untag(page);
+  });
+
+  test('has no WCAG 2.2 AA violations on the tab, tag and untag pages', async ({
+    page,
+  }, testInfo) => {
+    const title = `Scan indicators ${uniqueSlug()}`;
+    await createTopic(page, title);
+    await addSubtopic(page, 'Scanned');
+    await page.getByRole('tab', { name: 'Indicators' }).click();
+    await page.getByRole('link', { name: 'Tag indicators' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: TAG_QUESTION(title) })).toBeVisible();
+    await expectNoAccessibilityViolations(page, testInfo);
+
+    await chooseOption(page, 'Add an indicator', TAGGED);
+    await page.getByRole('button', { name: 'Add indicator' }).click();
+    await expect(page.getByRole('alert')).toContainText('Select a sub-topic, or No sub-topic');
+    await expectErrorSummaryReady(page);
+    await expectNoAccessibilityViolations(page, testInfo);
+
+    await page.getByLabel('Select a sub-topic').selectOption({ label: 'No sub-topic' });
+    await page.getByRole('button', { name: 'Add indicator' }).click();
+    await expect(page.getByRole('table', { name: 'Indicators to tag' })).toContainText(TAGGED);
+    await expectNoAccessibilityViolations(page, testInfo);
+
+    await page.getByRole('button', { name: 'Continue', exact: true }).last().click();
+    await expect(indicatorsTable(page)).toContainText(TAGGED);
+    await expectNoAccessibilityViolations(page, testInfo);
+
+    await page.getByRole('link', { name: `Untag ${TAGGED}` }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('alert')).toContainText('Select yes or no');
+    await expectErrorSummaryReady(page);
+    await expectNoAccessibilityViolations(page, testInfo);
+
+    await page.getByRole('link', { name: 'Back', exact: true }).click();
+    await untag(page);
+  });
+});
+
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
@@ -603,5 +727,20 @@ test.describe('without JavaScript', () => {
     await page.getByRole('button', { name: 'Continue' }).click();
     await expect(page.getByText('Sub-topic removed')).toBeVisible();
     await expect(page.getByText('This topic has no sub-topics yet.')).toBeVisible();
+  });
+
+  test('tags and untags an indicator', async ({ page }) => {
+    await createTopic(page, `No script tagging ${uniqueSlug()}`);
+
+    await page.getByRole('link', { name: 'Tag indicators' }).click();
+    await page.getByLabel('Add an indicator').selectOption({ label: TAGGED });
+    await page.getByRole('button', { name: 'Add indicator' }).click();
+    await expect(page.getByRole('table', { name: 'Indicators to tag' })).toContainText(TAGGED);
+    await page.getByRole('button', { name: 'Continue', exact: true }).last().click();
+
+    await expect(page.getByText('Indicator tagged')).toBeVisible();
+    await expect(indicatorsTable(page)).toContainText(TAGGED);
+
+    await untag(page);
   });
 });

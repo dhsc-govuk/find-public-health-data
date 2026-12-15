@@ -841,6 +841,13 @@
       "when": 1797366666613,
       "tag": "0119_topic-status",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1797369992218,
+      "tag": "0120_topic-membership-audit-actions",
+      "breakpoints": true
     }
   ]
 }

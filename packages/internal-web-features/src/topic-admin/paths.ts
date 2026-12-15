@@ -39,6 +39,19 @@ export function removeSubtopicPath(id: string, subtopicId: string): string {
   return `${subtopicPath(id, subtopicId)}/remove`;
 }
 
+/** The overview with its Indicators tab selected, where the tag and untag pages return to. */
+export function indicatorsTabPath(id: string): string {
+  return `${topicOverviewPath(id)}?tab=indicators`;
+}
+
+export function tagIndicatorsPath(id: string): string {
+  return `${topicOverviewPath(id)}/indicators/tag`;
+}
+
+export function untagIndicatorPath(id: string, indicatorId: string): string {
+  return `${topicOverviewPath(id)}/indicators/${encodeURIComponent(indicatorId)}/untag`;
+}
+
 /** The topic's page on the public site, which the internal app also serves. */
 export function liveTopicPath(slug: string): string {
   return `/topics/${encodeURIComponent(slug)}`;
