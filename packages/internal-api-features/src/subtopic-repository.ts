@@ -55,6 +55,21 @@ async function touchTopic(tx: Transaction, topicId: string, actor: Actor): Promi
   if (touched === undefined) throw new TopicNotFound();
 }
 
+/**
+ * Locks the topic row before any of its sub-topics, as `touchTopic` does for a create, so every
+ * write to a topic's sub-topics takes its locks in the same order and two at once cannot
+ * deadlock. False when there is no such topic.
+ */
+async function lockTopic(tx: Transaction, topicId: string): Promise<boolean> {
+  const [locked] = await tx
+    .select({ id: topic.id })
+    .from(topic)
+    .where(eq(topic.id, topicId))
+    .for('update');
+
+  return locked !== undefined;
+}
+
 export async function createSubtopic(
   db: Database,
   topicId: string,
@@ -100,6 +115,8 @@ export async function updateSubtopic(
 ): Promise<UpdateSubtopicResult> {
   try {
     return await db.transaction(async (tx) => {
+      if (!(await lockTopic(tx, topicId))) return { ok: false, reason: 'not_found' };
+
       const [current] = await tx
         .select()
         .from(subtopic)
@@ -159,6 +176,8 @@ export async function deleteSubtopic(
   actor: Actor,
 ): Promise<DeleteSubtopicResult> {
   return db.transaction(async (tx) => {
+    if (!(await lockTopic(tx, topicId))) return { ok: false, reason: 'not_found' };
+
     const [current] = await tx
       .select()
       .from(subtopic)
