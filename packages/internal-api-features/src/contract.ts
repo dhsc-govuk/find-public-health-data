@@ -55,23 +55,60 @@ export const topicAdminDetailWithLinkCountSchema = topicAdminDetailSchema.extend
   linkedIndicatorCount: z.number().int().nonnegative(),
 });
 
+export const subtopicIdSchema = z.uuid();
+
+/** A sub-topic as the topic's overview lists it, with the version its rename form sends back. */
+export const subtopicAdminSchema = z.object({
+  id: subtopicIdSchema,
+  slug: z.string().min(1),
+  title: z.string().min(1),
+  version: editVersionSchema,
+});
+
+/** The topic's overview: the topic, the count that decides a delete, and its sub-topics by name. */
+export const topicOverviewSchema = topicAdminDetailWithLinkCountSchema.extend({
+  subtopics: z.array(subtopicAdminSchema),
+});
+
 /**
- * What the add and rename forms ask for, with the messages they show. The name is trimmed before
- * it is measured. The topic's slug comes from its name, so the name is held to the slug rule here.
- * Whether another topic has used the slug is left to the database, which reports it on the name.
+ * A name the slug is made from: trimmed before it is measured, and held to the slug rule. Whether
+ * another row has used the slug is left to the database, which reports it on the name.
  */
-export const topicUpdateSchema = z.object({
-  title: z
+function sluggedName(emptyMessage: string) {
+  return z
     .string()
     .trim()
-    .min(1, 'Enter the name of the topic')
+    .min(1, emptyMessage)
     .superRefine((title, ctx) => {
       const problem = slugProblem(title);
 
       if (problem !== undefined) {
         ctx.addIssue({ code: 'custom', message: SLUG_PROBLEM_MESSAGES[problem] });
       }
-    }),
+    });
+}
+
+/** What the add and rename topic forms ask for, with the messages they show. */
+export const topicUpdateSchema = z.object({
+  title: sluggedName('Enter the name of the topic'),
+});
+
+/** What the add and rename sub-topic forms ask for, with the messages they show. */
+export const subtopicUpdateSchema = z.object({
+  title: sluggedName('Enter the name of the sub-topic'),
+});
+
+/** The message for a name another sub-topic of the same topic has. */
+export const SUBTOPIC_NAME_TAKEN = 'Enter a different name, this topic has a sub-topic called that';
+
+export const subtopicWrittenSchema = subtopicAdminSchema;
+
+export const subtopicCreateResponseSchema = z.object({ subtopic: subtopicWrittenSchema });
+
+export const subtopicUpdateResponseSchema = z.object({
+  /** False when the submission matched the stored sub-topic, so nothing was written. */
+  changed: z.boolean(),
+  subtopic: subtopicWrittenSchema,
 });
 
 /** The message for a name whose slug another topic carries, or carried before a rename. */
@@ -123,6 +160,11 @@ export type TopicCreateResponse = z.infer<typeof topicCreateResponseSchema>;
 export type TopicUpdateResponse = z.infer<typeof topicUpdateResponseSchema>;
 export type TopicUpdateError = z.infer<typeof topicUpdateErrorSchema>;
 export type TopicDeleteError = z.infer<typeof topicDeleteErrorSchema>;
+export type TopicOverview = z.infer<typeof topicOverviewSchema>;
+export type SubtopicAdmin = z.infer<typeof subtopicAdminSchema>;
+export type SubtopicUpdate = z.infer<typeof subtopicUpdateSchema>;
+export type SubtopicCreateResponse = z.infer<typeof subtopicCreateResponseSchema>;
+export type SubtopicUpdateResponse = z.infer<typeof subtopicUpdateResponseSchema>;
 
 export { INDICATOR_STEPS, type IndicatorStatus, type IndicatorStep };
 

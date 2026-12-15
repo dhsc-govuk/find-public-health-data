@@ -1,6 +1,6 @@
 import { z } from '@fphd/config';
 import { type Database, schema } from '@fphd/db';
-import { asc, sql } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
 
 import { findDuplicates } from './parse-topics-file.ts';
 import { summarizeUpsert, type UpsertSummary } from './topic-import.ts';
@@ -23,28 +23,24 @@ export function parseSubtopicsFile(data: unknown): schema.SubtopicRecord[] {
   return result.data;
 }
 
-export async function upsertSubtopics(
+/**
+ * Inserts the sub-topics the database does not hold yet, matched on id. A sub-topic already there
+ * is left as it is, so an admin's rename survives a re-import. Never deletes: a database row absent
+ * from the records is reported back via `orphaned`, not removed.
+ */
+export async function insertSubtopics(
   db: Database,
   records: schema.SubtopicRecord[],
 ): Promise<SubtopicUpsertResult> {
   return db.transaction(async (tx) => {
-    const outcomes =
+    const inserted =
       records.length === 0
         ? []
         : await tx
             .insert(subtopic)
             .values(records)
-            .onConflictDoUpdate({
-              target: subtopic.id,
-              set: {
-                topicId: sql`excluded.topic_id`,
-                slug: sql`excluded.slug`,
-                title: sql`excluded.title`,
-                updatedAt: sql`now()`,
-              },
-              setWhere: sql`(${subtopic.topicId}, ${subtopic.slug}, ${subtopic.title}) IS DISTINCT FROM (excluded.topic_id, excluded.slug, excluded.title)`,
-            })
-            .returning({ id: subtopic.id, wasInsert: sql<boolean>`xmax = 0` });
+            .onConflictDoNothing({ target: subtopic.id })
+            .returning({ id: subtopic.id });
     const ids = new Set(records.map(({ id }) => id));
     const existing = await tx
       .select({
@@ -56,7 +52,10 @@ export async function upsertSubtopics(
       .from(subtopic)
       .orderBy(asc(subtopic.title));
     return {
-      summary: summarizeUpsert(records.length, outcomes),
+      summary: summarizeUpsert(
+        records.length,
+        inserted.map(({ id }) => ({ id, wasInsert: true })),
+      ),
       orphaned: existing.filter(({ id }) => !ids.has(id)),
     };
   });

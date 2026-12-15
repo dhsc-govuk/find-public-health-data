@@ -112,6 +112,17 @@ import {
   type SaveRevisionResponseResult,
   saveRevisionResponse,
 } from './revision-response-repository.ts';
+import {
+  type CreateSubtopicResult,
+  createSubtopic,
+  type DeleteSubtopicResult,
+  deleteSubtopic,
+  listSubtopics,
+  type SubtopicRow,
+  type SubtopicUpdate,
+  type UpdateSubtopicResult,
+  updateSubtopic,
+} from './subtopic-repository.ts';
 import { listTagOptions } from './tag-repository.ts';
 import {
   type CreateTopicResult,
@@ -151,6 +162,23 @@ export interface InternalTopicRepository {
     precondition: EditPrecondition<TopicRow>,
   ): Promise<UpdateTopicResult>;
   delete(id: string, actor: Actor): Promise<DeleteTopicResult>;
+  /** The topic's sub-topics, ordered by name. */
+  listSubtopics(topicId: string): Promise<SubtopicRow[]>;
+  createSubtopic(
+    topicId: string,
+    values: SubtopicUpdate,
+    actor: Actor,
+  ): Promise<CreateSubtopicResult>;
+  /** Renames the sub-topic, unless it has changed since the form was shown. */
+  updateSubtopic(
+    topicId: string,
+    subtopicId: string,
+    values: SubtopicUpdate,
+    actor: Actor,
+    precondition: EditPrecondition<SubtopicRow>,
+  ): Promise<UpdateSubtopicResult>;
+  /** Removes the sub-topic and its placements on every indicator version. */
+  deleteSubtopic(topicId: string, subtopicId: string, actor: Actor): Promise<DeleteSubtopicResult>;
 }
 
 /** The publisher's view of indicators: every status, unlike the public repository. */
@@ -442,6 +470,12 @@ export function createInternalRepositories(db: Database): InternalRepositories {
       create: (values, actor) => createTopic(db, values, actor),
       update: (id, values, actor, precondition) => updateTopic(db, id, values, actor, precondition),
       delete: (id, actor) => deleteTopic(db, id, actor),
+      listSubtopics: (topicId) => listSubtopics(db, topicId),
+      createSubtopic: (topicId, values, actor) => createSubtopic(db, topicId, values, actor),
+      updateSubtopic: (topicId, subtopicId, values, actor, precondition) =>
+        updateSubtopic(db, topicId, subtopicId, values, actor, precondition),
+      deleteSubtopic: (topicId, subtopicId, actor) =>
+        deleteSubtopic(db, topicId, subtopicId, actor),
     },
     users: {
       recordSignIn: (signIn) => recordSignIn(db, signIn),

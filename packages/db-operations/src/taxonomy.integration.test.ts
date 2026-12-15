@@ -78,6 +78,21 @@ describe('the V2 taxonomy import', () => {
     expect(imported.topics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 19 });
   });
 
+  it("keeps an admin's rename of a subtopic the file still lists", async () => {
+    const [child] = await sql<
+      { id: string; slug: string; title: string }[]
+    >`SELECT id, slug, title FROM subtopic WHERE slug = 'dementia'`;
+    await sql`UPDATE subtopic SET slug = 'dementias', title = 'Dementias' WHERE id = ${child?.id ?? ''}`;
+
+    const imported = await importCoreData(sql);
+
+    expect(imported.subtopics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 87 });
+    expect(await sql`SELECT slug, title FROM subtopic WHERE id = ${child?.id ?? ''}`).toEqual([
+      { slug: 'dementias', title: 'Dementias' },
+    ]);
+    await sql`UPDATE subtopic SET slug = ${child?.slug ?? ''}, title = ${child?.title ?? ''} WHERE id = ${child?.id ?? ''}`;
+  });
+
   it('reports subtopics missing from the file without deleting them', async () => {
     const [parent] = await sql<{ id: string }[]>`SELECT id FROM topic ORDER BY id LIMIT 1`;
     const [extra] = await sql<

@@ -37,7 +37,7 @@ import {
   type ReferenceCoreDataImport,
   readReferenceData,
 } from './reference-core-data.ts';
-import { parseSubtopicsFile, upsertSubtopics } from './subtopic-core-data.ts';
+import { insertSubtopics, parseSubtopicsFile } from './subtopic-core-data.ts';
 import { insertTopics, type UpsertResult } from './topic-import.ts';
 
 const { valueType } = schema;
@@ -58,7 +58,7 @@ export interface CoreDataImport {
   references: ReferenceCoreDataImport;
   geography: GeographyCoreDataImport;
   topics: UpsertResult;
-  subtopics: Awaited<ReturnType<typeof upsertSubtopics>>;
+  subtopics: Awaited<ReturnType<typeof insertSubtopics>>;
   ciMethods: CiMethodUpsertResult;
   classifications: ClassificationUpsertResult;
   dataProviders: DataProviderUpsertResult;
@@ -98,7 +98,7 @@ export async function importCoreData(sql: postgres.Sql): Promise<CoreDataImport>
     references: await importReferenceCoreData(sql, referenceRecords),
     geography: await importGeographyCoreData(sql, geographyManifest),
     topics: await insertTopics(db, topicRecords),
-    subtopics: await upsertSubtopics(db, subtopicRecords),
+    subtopics: await insertSubtopics(db, subtopicRecords),
     ciMethods: await upsertCiMethods(db, ciMethodRecords),
     classifications: await upsertClassifications(db, classificationRecords),
     dataProviders: await upsertDataProviders(db, dataProviderRecords),
