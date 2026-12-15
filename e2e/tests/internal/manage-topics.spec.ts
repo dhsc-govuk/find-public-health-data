@@ -240,6 +240,8 @@ test.describe('renaming a topic', () => {
     const slug = uniqueSlug();
     await createTopic(page, `Shared ${slug}`);
     await page.getByRole('link', { name: 'Rename topic' }).click();
+    // The URL is read once the rename page has loaded, not while the click is still navigating.
+    await expect(page.getByRole('heading', { level: 1, name: RENAME_QUESTION })).toBeVisible();
     const renameUrl = page.url();
 
     const other = await page.context().newPage();
