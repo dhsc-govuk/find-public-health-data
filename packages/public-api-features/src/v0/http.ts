@@ -192,13 +192,25 @@ export function notModified(
 }
 
 /** A row's value at a dotted column path, as a CSV cell. */
+/** The rows a `slug` filter asks for, in their own order. Without the filter, every row. */
+export function withSlugs<T extends { slug: string }>(rows: readonly T[], slugs?: string): T[] {
+  const wanted = listItems(slugs);
+  return wanted === undefined ? [...rows] : rows.filter(({ slug }) => wanted.includes(slug));
+}
+
+/** A list item in a CSV cell. A thing in a list is its code or slug. */
+function listItemCell(item: unknown): string {
+  if (typeof item !== 'object' || item === null) return String(item);
+  return String(Reflect.get(item, 'code') ?? Reflect.get(item, 'slug'));
+}
+
 function cell(row: object, column: string): string {
   let value: unknown = row;
   for (const key of column.split('.')) {
     value = typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
   }
   if (value === null || value === undefined) return '';
-  if (Array.isArray(value)) return value.join(' ');
+  if (Array.isArray(value)) return value.map(listItemCell).join(' ');
   return String(value);
 }
 

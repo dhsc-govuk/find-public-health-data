@@ -1,17 +1,16 @@
 import { z } from '@fphd/config/zod';
-import {
-  type DataFilter,
-  type DataFilterColumn,
-  type DataQuery,
-  type DataRowRecord,
-  ENGLAND_CODE,
-  type Repositories,
+import type {
+  DataFilter,
+  DataFilterColumn,
+  DataQuery,
+  DataRowRecord,
+  Repositories,
 } from '@fphd/db';
 import { SLUG_PATTERN } from '@fphd/utils/slug';
 import type { Request, Response } from 'express';
 import { Router } from 'express';
 
-import { areaQuery, statisticalNeighbours, toAreaRef } from './areas.ts';
+import { areaQuery, parentsOf, statisticalNeighbours, toAreaRef } from './areas.ts';
 import { endOf, partialDateParam, startOf, startsAfter } from './dates.ts';
 import { isLonger } from './durations.ts';
 import { GROUP_PARAMS, type GroupParam, groupQueryShape } from './groups.ts';
@@ -359,20 +358,20 @@ async function withIncluded(
   if (include.length === 0) return [...all];
 
   const levels = await areas.listLevels();
-  for (const area of await areas.find({ codes })) {
+  const found = await areas.find({ codes });
+  const parentsByCode = await parentsOf(areas, found);
+  for (const area of found) {
     const parentLevels = levels.find(({ slug }) => slug === area.level)?.parentLevels ?? [];
-    const ancestors = await areas.listAncestors(area.code);
-    const parents = ancestors.filter(({ level }) => parentLevels.includes(level));
+    const parents = parentsByCode.get(area.code) ?? [];
     if (include.includes('parents')) {
       for (const parent of parents) all.add(parent.code);
-      if (parentLevels.includes('england')) all.add(ENGLAND_CODE);
     }
     if (include.includes('statistical-neighbours')) {
       for (const neighbour of (await statisticalNeighbours(areas, area.code)).areas) {
         all.add(neighbour.code);
       }
     }
-    const defaultParent = parents.find(({ level }) => level === parentLevels[0]);
+    const defaultParent = parents.find(({ type }) => type === parentLevels[0]);
     if (include.includes('siblings') && defaultParent !== undefined) {
       const siblings = await areas.find({
         level: area.level,

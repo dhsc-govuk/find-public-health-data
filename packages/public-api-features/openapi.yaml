@@ -63,6 +63,17 @@ info:
 
     A parameter that takes several values separates them with commas: `area=E06000047,E06000005`.
 
+    ## Lists and items
+
+    A route that lists things returns a summary of each. A summary has some or all of the fields
+    the thing's own route returns, with the same names and shapes, so `/v0/areas` returns part of
+    what `/v0/areas/{code}` does. In CSV, a field that holds a list of things, such as an area's
+    `parents`, holds their codes or slugs separated by spaces.
+
+    Every list can be narrowed to particular items by its identifier field:
+    `/v0/topics?slug=diabetes,mental-health` or `/v0/indicators?short_id=90366,93553`. `/v0/areas`
+    takes `area`, the parameter `/v0/data` selects areas with.
+
     ## "Not broken down"
 
     An empty dimension value means the row isn't broken down by that dimension. For `sex`, an empty
@@ -516,6 +527,7 @@ paths:
           schema:
             $ref: "#/components/schemas/SearchText"
           example: mental health
+        - $ref: "#/components/parameters/topicSlugList"
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
@@ -561,6 +573,7 @@ paths:
       description: |
         Returns every indicator type. Use their slugs in `indicator_type`.
       parameters:
+        - $ref: "#/components/parameters/slugList"
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
@@ -604,6 +617,7 @@ paths:
       description: |
         Returns every life stage. Use their slugs in `life_stage`.
       parameters:
+        - $ref: "#/components/parameters/slugList"
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
@@ -647,6 +661,7 @@ paths:
       description: |
         Returns every risk factor. Use their slugs in `risk_factor`.
       parameters:
+        - $ref: "#/components/parameters/slugList"
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
@@ -690,6 +705,7 @@ paths:
       description: |
         Returns every framework. Use their slugs in `framework`.
       parameters:
+        - $ref: "#/components/parameters/slugList"
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
@@ -733,6 +749,7 @@ paths:
       description: |
         Returns every value type. Use their slugs in `value_type`.
       parameters:
+        - $ref: "#/components/parameters/slugList"
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
@@ -784,6 +801,7 @@ paths:
           schema:
             $ref: "#/components/schemas/SearchText"
           example: census
+        - $ref: "#/components/parameters/slugList"
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
@@ -831,6 +849,7 @@ paths:
         without a boundary vintage, made of one or more Fingertips area types. A Fingertips area
         type that none of them covers is left out of the API.
       parameters:
+        - $ref: "#/components/parameters/slugList"
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
@@ -920,7 +939,9 @@ paths:
             text/csv:
               schema:
                 type: string
-                description: One row per area. The columns are `AreaSummary`'s properties.
+                description: |
+                  One row per area. The columns are `AreaSummary`'s properties, with `parents` as
+                  codes separated by spaces.
             application/json:
               schema:
                 type: object
@@ -988,6 +1009,7 @@ paths:
         columns in `/v0/data`. Custom dimensions appear in `category1_type`, with their values in
         `category1`.
       parameters:
+        - $ref: "#/components/parameters/slugList"
         - $ref: "#/components/parameters/accept"
         - $ref: "#/components/parameters/ifNoneMatch"
       responses:
@@ -1006,7 +1028,9 @@ paths:
             text/csv:
               schema:
                 type: string
-                description: One row per dimension. The columns are `Dimension`'s properties.
+                description: |
+                  One row per dimension. The columns are `Dimension`'s properties, with `schemes`
+                  and `values` as slugs separated by spaces.
             application/json:
               schema:
                 type: object
@@ -1047,7 +1071,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DimensionDetail"
+                $ref: "#/components/schemas/Dimension"
         "304":
           $ref: "#/components/responses/NotModified"
         "404":
@@ -1209,6 +1233,26 @@ components:
         type: string
         pattern: '^\d+(,\d+)*$'
       example: 90366,93553
+
+    slugList:
+      name: slug
+      in: query
+      description: Only these, by slug. The name matches the `slug` field.
+      schema:
+        type: string
+        pattern: "^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$"
+      example: sex,deprivation
+
+    topicSlugList:
+      name: slug
+      in: query
+      description: |
+        Only these topics and subtopics, by slug. The name matches the `slug` field. A topic's slug
+        doesn't bring its subtopics.
+      schema:
+        type: string
+        pattern: "^[a-z0-9]+(-[a-z0-9]+)*(--[a-z0-9]+(-[a-z0-9]+)*)?(,[a-z0-9]+(-[a-z0-9]+)*(--[a-z0-9]+(-[a-z0-9]+)*)?)*$"
+      example: diabetes,heart-and-kidney-disease--stroke
 
     indicatorList:
       name: indicator
@@ -2557,21 +2601,24 @@ components:
           example: [regions, england]
 
     AreaSummary:
-      description: One area.
-      allOf:
-        - $ref: "#/components/schemas/AreaRef"
-
-    AreaDetail:
+      description: One area, with its parents.
       allOf:
         - $ref: "#/components/schemas/AreaRef"
         - type: object
-          required: [parents, statistical_neighbours]
+          required: [parents]
           properties:
             parents:
               type: array
               description: The areas of the types this area's type lists in `parent_types`, in that order.
               items:
                 $ref: "#/components/schemas/AreaRef"
+
+    AreaDetail:
+      allOf:
+        - $ref: "#/components/schemas/AreaSummary"
+        - type: object
+          required: [statistical_neighbours]
+          properties:
             statistical_neighbours:
               type: object
               required: [model, areas]
@@ -2587,7 +2634,7 @@ components:
 
     Dimension:
       type: object
-      required: [slug, name, standard, has_schemes]
+      required: [slug, name, standard, has_schemes, schemes, values]
       properties:
         slug:
           $ref: "#/components/schemas/Slug"
@@ -2602,23 +2649,16 @@ components:
         has_schemes:
           type: boolean
           description: True if rows name a scheme for this dimension.
-
-    DimensionDetail:
-      allOf:
-        - $ref: "#/components/schemas/Dimension"
-        - type: object
-          required: [schemes, values]
-          properties:
-            schemes:
-              type: array
-              description: The dimension's schemes. Empty for a dimension without schemes.
-              items:
-                $ref: "#/components/schemas/Scheme"
-            values:
-              type: array
-              description: The dimension's values. Empty for a dimension with schemes.
-              items:
-                $ref: "#/components/schemas/DimensionValue"
+        schemes:
+          type: array
+          description: The dimension's schemes. Empty for a dimension without schemes.
+          items:
+            $ref: "#/components/schemas/Scheme"
+        values:
+          type: array
+          description: The dimension's values. Empty for a dimension with schemes.
+          items:
+            $ref: "#/components/schemas/DimensionValue"
 
     Scheme:
       type: object

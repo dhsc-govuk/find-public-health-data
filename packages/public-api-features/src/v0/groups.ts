@@ -12,6 +12,7 @@ import {
   searchParam,
   searchWords,
   sendTable,
+  withSlugs,
 } from './http.ts';
 
 /** A topic's slug, or a subtopic's: its topic's slug, `--` and its own. */
@@ -57,6 +58,9 @@ export const groupQueryShape = {
 
 export type GroupParam = keyof typeof groupQueryShape;
 
+/** The filter every list takes: its own items, by slug. */
+export const slugQuery = { slug: listParam(SLUG_PATTERN, 'slugs') } as const;
+
 export const GROUP_PARAMS = Object.keys(groupQueryShape) as GroupParam[];
 
 export interface Topic {
@@ -97,13 +101,16 @@ export function groupsRouter(reference: Repositories['reference']): Router {
   const router = Router();
 
   router.get('/v0/topics', async (request, response) => {
-    const query = parseQuery(request, response, { q: searchParam() });
+    const query = parseQuery(request, response, {
+      q: searchParam(),
+      slug: listParam(TOPIC_SLUG_PATTERN, 'topic or subtopic slugs'),
+    });
     if (query === undefined) return;
     const format = negotiate(request, response, ['csv', 'json']);
     if (format === undefined) return;
     if (notModified(request, response, await reference.dataVersion(), format)) return;
 
-    const topics = (await reference.listGroups()).topics.map(toTopic);
+    const topics = withSlugs((await reference.listGroups()).topics.map(toTopic), query.slug);
     sendTable(
       response,
       format,
@@ -121,7 +128,8 @@ export function groupsRouter(reference: Repositories['reference']): Router {
 
   for (const [path, dimension] of Object.entries(classificationRoutes)) {
     router.get(path, async (request, response) => {
-      if (parseQuery(request, response, {}) === undefined) return;
+      const query = parseQuery(request, response, slugQuery);
+      if (query === undefined) return;
       const format = negotiate(request, response, ['csv', 'json']);
       if (format === undefined) return;
       if (notModified(request, response, await reference.dataVersion(), format)) return;
@@ -129,12 +137,13 @@ export function groupsRouter(reference: Repositories['reference']): Router {
       const values = (await reference.listGroups()).classifications
         .filter((row) => row.dimension === dimension)
         .map((row) => ({ slug: classificationSlug(row.dimension, row.slug), name: row.name }));
-      sendTable(response, format, GROUP_VALUE_COLUMNS, values);
+      sendTable(response, format, GROUP_VALUE_COLUMNS, withSlugs(values, query.slug));
     });
   }
 
   router.get('/v0/value-types', async (request, response) => {
-    if (parseQuery(request, response, {}) === undefined) return;
+    const query = parseQuery(request, response, slugQuery);
+    if (query === undefined) return;
     const format = negotiate(request, response, ['csv', 'json']);
     if (format === undefined) return;
     if (notModified(request, response, await reference.dataVersion(), format)) return;
@@ -143,11 +152,11 @@ export function groupsRouter(reference: Repositories['reference']): Router {
       slug: slugify(name),
       name,
     }));
-    sendTable(response, format, GROUP_VALUE_COLUMNS, values);
+    sendTable(response, format, GROUP_VALUE_COLUMNS, withSlugs(values, query.slug));
   });
 
   router.get('/v0/sources', async (request, response) => {
-    const query = parseQuery(request, response, { q: searchParam() });
+    const query = parseQuery(request, response, { q: searchParam(), ...slugQuery });
     if (query === undefined) return;
     const format = negotiate(request, response, ['csv', 'json']);
     if (format === undefined) return;
@@ -157,7 +166,7 @@ export function groupsRouter(reference: Repositories['reference']): Router {
     const sources = (await reference.listGroups()).sources
       .filter(({ name }) => matchesWords(words, name))
       .map(({ name, url }) => ({ slug: slugify(name), name, url }));
-    sendTable(response, format, SOURCE_COLUMNS, sources);
+    sendTable(response, format, SOURCE_COLUMNS, withSlugs(sources, query.slug));
   });
 
   return router;

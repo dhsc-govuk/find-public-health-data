@@ -104,6 +104,22 @@ describe('groups', () => {
     ]);
   });
 
+  it('narrows every group list to the slugs asked for', async () => {
+    const topics = await getJson('/v0/topics?slug=mental-health,heart-and-kidney-disease--stroke');
+    expect(topics.body.data.map(({ slug }: { slug: string }) => slug)).toEqual([
+      'heart-and-kidney-disease--stroke',
+      'mental-health',
+    ]);
+    expect((await getJson('/v0/life-stages?slug=adults')).body.data).toEqual([]);
+    expect((await getJson('/v0/sources?slug=nhs-england')).body.data).toEqual([
+      { slug: 'nhs-england', name: 'NHS England', url: null },
+    ]);
+  });
+
+  it('refuses a slug that no list could hold', async () => {
+    expect((await getJson('/v0/value-types?slug=Not%20a%20slug')).status).toBe(400);
+  });
+
   it('refuses blank search text', async () => {
     const response = await getJson('/v0/topics?q=%20');
 

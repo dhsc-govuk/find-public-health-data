@@ -7,7 +7,16 @@ import {
 } from '@fphd/utils/standard-dimension';
 import { Router } from 'express';
 
-import { negotiate, notModified, parseQuery, sendJson, sendProblem, sendTable } from './http.ts';
+import { slugQuery } from './groups.ts';
+import {
+  negotiate,
+  notModified,
+  parseQuery,
+  sendJson,
+  sendProblem,
+  sendTable,
+  withSlugs,
+} from './http.ts';
 
 interface DimensionValue {
   slug: string;
@@ -34,14 +43,18 @@ interface Dimension {
   name: string;
   standard: boolean;
   hasSchemes: boolean;
-}
-
-interface DimensionDetail extends Dimension {
   schemes: Scheme[];
   values: DimensionValue[];
 }
 
-export const DIMENSION_COLUMNS = ['slug', 'name', 'standard', 'hasSchemes'] as const;
+export const DIMENSION_COLUMNS = [
+  'slug',
+  'name',
+  'standard',
+  'hasSchemes',
+  'schemes',
+  'values',
+] as const;
 
 /** A type's name without the `[id]` the export adds to tell duplicate names apart. */
 function displayName(name: string): string {
@@ -73,9 +86,9 @@ function mergeValues(into: DimensionValue[], values: readonly DimensionValue[]):
 function toDimensions(
   types: readonly PublicDimensionTypeRow[],
   values: readonly PublicDimensionValueRow[],
-): Map<string, DimensionDetail> {
+): Map<string, Dimension> {
   const valuesByType = Map.groupBy(values, (value) => value.dimensionTypeId);
-  const dimensions = new Map<string, DimensionDetail>();
+  const dimensions = new Map<string, Dimension>();
 
   for (const type of types) {
     const typeValues = (valuesByType.get(type.id) ?? []).map(toValue);
@@ -148,10 +161,6 @@ function toDimensions(
   return new Map([...dimensions].sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b)));
 }
 
-function summary({ slug, name, standard, hasSchemes }: DimensionDetail): Dimension {
-  return { slug, name, standard, hasSchemes };
-}
-
 function isSlug(value: string): boolean {
   return SLUG_PATTERN.test(value) && value.length <= 100;
 }
@@ -165,12 +174,18 @@ export function dimensionsRouter(reference: Repositories['reference']): Router {
   }
 
   router.get('/v0/dimensions', async (request, response) => {
-    if (parseQuery(request, response, {}) === undefined) return;
+    const query = parseQuery(request, response, slugQuery);
+    if (query === undefined) return;
     const format = negotiate(request, response, ['csv', 'json']);
     if (format === undefined) return;
     if (notModified(request, response, await reference.dataVersion(), format)) return;
 
-    sendTable(response, format, DIMENSION_COLUMNS, [...(await load()).values()].map(summary));
+    sendTable(
+      response,
+      format,
+      DIMENSION_COLUMNS,
+      withSlugs([...(await load()).values()], query.slug),
+    );
   });
 
   router.get('/v0/dimensions/:dimension', async (request, response) => {

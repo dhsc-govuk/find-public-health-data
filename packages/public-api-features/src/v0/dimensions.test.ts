@@ -90,7 +90,14 @@ describe('GET /v0/dimensions', () => {
 
     expect(response.status).toBe(200);
     expectToMatchSpec('/v0/dimensions', 200, response.body);
-    expect(response.body.data).toEqual([
+    expect(
+      response.body.data.map(({ slug, name, standard, has_schemes }: Record<string, unknown>) => ({
+        slug,
+        name,
+        standard,
+        has_schemes,
+      })),
+    ).toEqual([
       { slug: 'sex', name: 'Sex', standard: true, has_schemes: false },
       { slug: 'age', name: 'Age', standard: true, has_schemes: false },
       { slug: 'deprivation', name: 'Deprivation', standard: true, has_schemes: true },
@@ -98,11 +105,22 @@ describe('GET /v0/dimensions', () => {
     ]);
   });
 
-  it("writes the spec's columns in CSV", async () => {
+  it('gives each dimension as its own route does, narrowed to the slugs asked for', async () => {
+    const list = await getJson('/v0/dimensions?slug=deprivation,sex');
+    const detail = await getJson('/v0/dimensions/deprivation');
+
+    expect(list.body.data.map(({ slug }: { slug: string }) => slug)).toEqual([
+      'sex',
+      'deprivation',
+    ]);
+    expect(list.body.data[1]).toEqual(detail.body);
+  });
+
+  it("writes the spec's columns in CSV, with schemes and values as slugs", async () => {
     const response = await request(createTestApp()).get('/v0/dimensions');
 
     expect(DIMENSION_COLUMNS.map(snakeCase)).toEqual(specColumns('Dimension'));
-    expect(response.text.split('\r\n')[1]).toBe('sex,Sex,true,false');
+    expect(response.text.split('\r\n')[1]).toBe('sex,Sex,true,false,,m f');
   });
 });
 

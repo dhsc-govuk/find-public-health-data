@@ -1,4 +1,4 @@
-import type { DataQuery, DataRowRecord } from '@fphd/db';
+import type { AreaFilters, DataQuery, DataRowRecord } from '@fphd/db';
 import { createFakeRepositories } from '@fphd/db/testing';
 import { request } from '@fphd/express/testing';
 import express, { type Express } from 'express';
@@ -80,14 +80,22 @@ function createTestApp(stream = vi.fn((_query: DataQuery) => batches([row]))): E
         reference: { dataVersion: async () => 'v1' },
         areas: {
           listLevels: async () => levels,
-          find: async () => [
-            {
-              code: 'E06000047',
-              name: 'County Durham',
-              level: 'counties-and-unitary-authorities',
-              validFrom: null,
-              validTo: null,
-            },
+          find: async ({ codes }: AreaFilters) => [
+            codes?.includes('E92000001')
+              ? {
+                  code: 'E92000001',
+                  name: 'England',
+                  level: 'england',
+                  validFrom: null,
+                  validTo: null,
+                }
+              : {
+                  code: 'E06000047',
+                  name: 'County Durham',
+                  level: 'counties-and-unitary-authorities',
+                  validFrom: null,
+                  validTo: null,
+                },
           ],
           listAncestors: async () => [
             {
@@ -96,6 +104,7 @@ function createTestApp(stream = vi.fn((_query: DataQuery) => batches([row]))): E
               level: 'regions',
               validFrom: null,
               validTo: null,
+              childCode: 'E06000047',
               depth: 1,
             },
           ],

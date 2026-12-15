@@ -136,38 +136,41 @@ export async function findAreas(db: DatabaseReader, filters: AreaFilters): Promi
   return [...rows];
 }
 
-export type AreaParentRow = AreaRow & { depth: number };
+export type AreaParentRow = AreaRow & { childCode: string; depth: number };
 
-/** Every area above an area, nearest first, with England last. */
+/** Every area above each of the areas, nearest first, with England last. */
 export async function listAreaAncestors(
   db: DatabaseReader,
-  code: string,
+  codes: readonly string[],
 ): Promise<AreaParentRow[]> {
   const rows = await db.execute<AreaParentRow>(sql`
-    WITH RECURSIVE ancestor(id, depth) AS (
-      SELECT r.parent_area_id, 1 FROM published.area_relationship r
+    WITH RECURSIVE ancestor(child_code, id, depth) AS (
+      SELECT c.code, r.parent_area_id, 1 FROM published.area_relationship r
       JOIN published.area c ON c.id = r.child_area_id
-      WHERE c.code = ${code} AND r.parent_area_id <> c.id
+      WHERE c.code = ANY(${codesArray(codes)}::text[]) AND r.parent_area_id <> c.id
       UNION
-      SELECT r.parent_area_id, a.depth + 1 FROM published.area_relationship r
+      SELECT a.child_code, r.parent_area_id, a.depth + 1 FROM published.area_relationship r
       JOIN ancestor a ON a.id = r.child_area_id
       WHERE a.depth < 10 AND r.parent_area_id <> r.child_area_id
     )
-    SELECT DISTINCT ON (p.code)
+    SELECT DISTINCT ON (a.child_code, p.code)
+      a.child_code AS "childCode",
       p.code,
       p.name,
       l.slug AS level,
       p.valid_from::text AS "validFrom",
       p.valid_to::text AS "validTo",
-      min(a.depth) OVER (PARTITION BY p.code) AS depth
+      min(a.depth) OVER (PARTITION BY a.child_code, p.code) AS depth
     FROM ancestor a
     JOIN published.area p ON p.id = a.id
     JOIN published.area_level l ON p.area_type_id = ANY(l.area_type_ids)
-    WHERE p.code <> ${code}
-    ORDER BY p.code, l.display_order
+    WHERE p.code <> a.child_code
+    ORDER BY a.child_code, p.code, l.display_order
   `);
   return [...rows].sort(
     (a, b) =>
-      Number(a.code === ENGLAND_CODE) - Number(b.code === ENGLAND_CODE) || a.depth - b.depth,
+      a.childCode.localeCompare(b.childCode) ||
+      Number(a.code === ENGLAND_CODE) - Number(b.code === ENGLAND_CODE) ||
+      a.depth - b.depth,
   );
 }

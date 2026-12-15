@@ -3,6 +3,7 @@ import { type AreaRow, ENGLAND_CODE, NEIGHBOUR_MODEL, type Repositories } from '
 import { SLUG_PATTERN } from '@fphd/utils/slug';
 import { Router } from 'express';
 import { partialDateParam, startOf, today } from './dates.ts';
+import { slugQuery } from './groups.ts';
 import {
   listItems,
   listParam,
@@ -14,6 +15,7 @@ import {
   sendJson,
   sendProblem,
   sendTable,
+  withSlugs,
 } from './http.ts';
 
 export interface AreaRef {
@@ -24,7 +26,7 @@ export interface AreaRef {
   validTo: string | null;
 }
 
-export const AREA_COLUMNS = ['code', 'name', 'type', 'validFrom', 'validTo'] as const;
+export const AREA_COLUMNS = ['code', 'name', 'type', 'validFrom', 'validTo', 'parents'] as const;
 export const AREA_TYPE_COLUMNS = ['slug', 'name', 'hierarchy', 'parentTypes'] as const;
 
 // GSS and NHS codes are letters and digits, but Fingertips gives some areas, such as laboratories
@@ -51,6 +53,40 @@ export function bySearchRank(rows: readonly AreaRow[], q: string): AreaRow[] {
           ? 2
           : 3;
   return byName(rows).sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * Each area's parents: the areas of the levels its own level lists, in that order. Every English
+ * area is in England, though not every one is linked to it.
+ */
+export async function parentsOf(
+  areas: Repositories['areas'],
+  rows: readonly AreaRow[],
+): Promise<Map<string, AreaRef[]>> {
+  const parentLevels = new Map(
+    (await areas.listLevels()).map(({ slug, parentLevels }) => [slug, parentLevels]),
+  );
+  const ancestors = Map.groupBy(
+    await areas.listAncestors(rows.map(({ code }) => code)),
+    ({ childCode }) => childCode,
+  );
+  const needsEngland = rows.some(
+    ({ code, level }) =>
+      parentLevels.get(level)?.includes('england') &&
+      !ancestors.get(code)?.some((parent) => parent.code === ENGLAND_CODE),
+  );
+  const [england] = needsEngland ? await areas.find({ codes: [ENGLAND_CODE] }) : [];
+
+  return new Map(
+    rows.map(({ code, level }) => {
+      const levels = parentLevels.get(level) ?? [];
+      const found = (ancestors.get(code) ?? []).map(toAreaRef);
+      if (england && levels.includes('england') && !found.some((p) => p.code === ENGLAND_CODE)) {
+        found.push(toAreaRef(england));
+      }
+      return [code, levels.flatMap((type) => found.filter((parent) => parent.type === type))];
+    }),
+  );
 }
 
 /**
@@ -86,7 +122,8 @@ export function areasRouter(
   const router = Router();
 
   router.get('/v0/area-types', async (request, response) => {
-    if (parseQuery(request, response, {}) === undefined) return;
+    const query = parseQuery(request, response, slugQuery);
+    if (query === undefined) return;
     const format = negotiate(request, response, ['csv', 'json']);
     if (format === undefined) return;
     if (notModified(request, response, await reference.dataVersion(), format)) return;
@@ -96,12 +133,15 @@ export function areasRouter(
       response,
       format,
       AREA_TYPE_COLUMNS,
-      levels.map(({ slug, name, hierarchy, parentLevels }) => ({
-        slug,
-        name,
-        hierarchy,
-        parentTypes: parentLevels,
-      })),
+      withSlugs(
+        levels.map(({ slug, name, hierarchy, parentLevels }) => ({
+          slug,
+          name,
+          hierarchy,
+          parentTypes: parentLevels,
+        })),
+        query.slug,
+      ),
     );
   });
 
@@ -158,7 +198,13 @@ export function areasRouter(
     });
 
     const ordered = query.q === undefined ? byName(rows) : bySearchRank(rows, query.q);
-    sendTable(response, format, AREA_COLUMNS, ordered.map(toAreaRef));
+    const parents = await parentsOf(areas, ordered);
+    sendTable(
+      response,
+      format,
+      AREA_COLUMNS,
+      ordered.map((row) => ({ ...toAreaRef(row), parents: parents.get(row.code) ?? [] })),
+    );
   });
 
   router.get('/v0/areas/:code', async (request, response) => {
@@ -174,20 +220,9 @@ export function areasRouter(
       return;
     }
 
-    // The parents are the areas of the levels above this one, in the order its level gives them.
-    const parentLevels =
-      (await areas.listLevels()).find(({ slug }) => slug === area.level)?.parentLevels ?? [];
-    const ancestors = (await areas.listAncestors(area.code)).map(toAreaRef);
-    // Every English area is in England, though not every one is linked to it.
-    if (parentLevels.includes('england') && !ancestors.some((p) => p.code === ENGLAND_CODE)) {
-      const [england] = await areas.find({ codes: [ENGLAND_CODE] });
-      if (england) ancestors.push(toAreaRef(england));
-    }
-    const parents = parentLevels.flatMap((level) => ancestors.filter((p) => p.type === level));
-
     sendJson(response, {
       ...toAreaRef(area),
-      parents,
+      parents: (await parentsOf(areas, [area])).get(area.code) ?? [],
       statisticalNeighbours: await statisticalNeighbours(areas, area.code),
     });
   });

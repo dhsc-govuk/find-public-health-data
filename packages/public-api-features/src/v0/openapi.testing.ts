@@ -57,15 +57,27 @@ export function expectToMatchSpec(
 
 /** The columns a CSV response has, from the spec schema of the row it describes. */
 export function specColumns(schemaName: string): string[] {
-  const columns = (name: string, prefix: string): string[] => {
-    const schema = at(['components', 'schemas', name]) as {
-      properties?: Record<string, { $ref?: string; properties?: Record<string, unknown> }>;
-    };
+  type Schema = {
+    $ref?: string;
+    allOf?: Schema[];
+    properties?: Record<string, { $ref?: string; properties?: Record<string, unknown> }>;
+  };
+  const target = (ref: string) => ref.split('/').at(-1) ?? '';
+  const columns = (name: string, prefix: string): string[] =>
+    ownColumns(at(['components', 'schemas', name]) as Schema, prefix);
+  // A schema made with allOf has the columns of each part, in order.
+  const ownColumns = (schema: Schema, prefix: string): string[] => {
+    if (schema.$ref !== undefined) return columns(target(schema.$ref), prefix);
+    const inherited = (schema.allOf ?? []).flatMap((part) => ownColumns(part, prefix));
+    return [...inherited, ...propertyColumns(schema, prefix)];
+  };
+  const propertyColumns = (schema: Schema, prefix: string): string[] => {
     return Object.entries(schema.properties ?? {}).flatMap(([key, property]) => {
       if (property.$ref !== undefined) {
-        const target = property.$ref.split('/').at(-1) ?? '';
-        const nested = at(['components', 'schemas', target]) as { type?: unknown };
-        return nested.type === 'object' ? columns(target, `${prefix}${key}.`) : [`${prefix}${key}`];
+        const nested = at(['components', 'schemas', target(property.$ref)]) as { type?: unknown };
+        return nested.type === 'object'
+          ? columns(target(property.$ref), `${prefix}${key}.`)
+          : [`${prefix}${key}`];
       }
       if (property.properties !== undefined) {
         return Object.keys(property.properties).map((inner) => `${prefix}${key}.${inner}`);

@@ -136,8 +136,8 @@ export interface AreaRepository {
   find(filters: AreaFilters): Promise<AreaRow[]>;
   /** The latest boundaries of a level's areas with data for any of the indicators. */
   findLatestBoundaries(level: string, shortIds: readonly number[]): Promise<string | null>;
-  /** Every area above an area, nearest first, with England last. */
-  listAncestors(code: string): Promise<AreaParentRow[]>;
+  /** Every area above each of the areas, nearest first, with England last. */
+  listAncestors(codes: readonly string[]): Promise<AreaParentRow[]>;
 }
 
 /** What the public API's v0 routes read besides indicators and areas. */
@@ -208,7 +208,7 @@ export function createRepositoriesOn(
       find: (filters) => run((db) => findAreas(db, filters)),
       findLatestBoundaries: (level, shortIds) =>
         run((db) => findLatestBoundaries(db, level, shortIds)),
-      listAncestors: (code) => run((db) => listAreaAncestors(db, code)),
+      listAncestors: (codes) => run((db) => listAreaAncestors(db, codes)),
     },
     indicators: {
       findTableData: (shortIds, areaCodes, points) =>

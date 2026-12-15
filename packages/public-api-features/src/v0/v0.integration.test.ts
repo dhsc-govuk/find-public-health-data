@@ -179,6 +179,17 @@ describe('areas', () => {
     expect(parents).toContain('E12000001');
     expect(parents.at(-1)).toBe('E92000001');
   });
+
+  it('lists each area as its own route returns it, without its neighbours', async () => {
+    const list = await getJson('/v0/areas?area_type=counties-and-unitary-authorities');
+
+    expectToMatchSpec('/v0/areas', 200, list.body);
+    for (const area of list.body.data.slice(0, 20)) {
+      const { statistical_neighbours: _, ...detail } = (await getJson(`/v0/areas/${area.code}`))
+        .body;
+      expect(area).toEqual(detail);
+    }
+  });
 });
 
 describe('GET /v0/data', () => {

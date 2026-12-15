@@ -30,6 +30,14 @@ const england: AreaRow = {
   validTo: null,
 };
 
+/** County Durham's region and England, as the database links them. */
+async function durhamAncestors() {
+  return [
+    { ...northEast, childCode: 'E06000047', depth: 1 },
+    { ...england, childCode: 'E06000047', depth: 2 },
+  ];
+}
+
 function createTestApp(areas: Partial<AreaRepository> = {}): Express {
   const repositories = createFakeRepositories({
     reference: { dataVersion: async () => 'v1' },
@@ -50,6 +58,7 @@ function createTestApp(areas: Partial<AreaRepository> = {}): Express {
         },
       ],
       listNeighbours: async () => [],
+      listAncestors: async () => [],
       ...areas,
     },
   });
@@ -74,6 +83,15 @@ describe('GET /v0/area-types', () => {
       hierarchy: 'administrative',
       parent_types: ['regions', 'england'],
     });
+  });
+
+  it('narrows the list to the slugs asked for', async () => {
+    const response = await getJson(createTestApp(), '/v0/area-types?slug=england,regions');
+
+    expect(response.body.data.map(({ slug }: { slug: string }) => slug)).toEqual([
+      'england',
+      'regions',
+    ]);
   });
 
   it('writes parent types separated by spaces in CSV', async () => {
@@ -112,10 +130,10 @@ describe('bySearchRank', () => {
 });
 
 describe('GET /v0/areas', () => {
-  it('finds the areas of a level as they stand today', async () => {
+  it('finds the areas of a level as they stand today, with their parents', async () => {
     const find = vi.fn(async (_filters: AreaFilters) => [durham]);
     const response = await getJson(
-      createTestApp({ find }),
+      createTestApp({ find, listAncestors: durhamAncestors }),
       '/v0/areas?area_type=counties-and-unitary-authorities',
     );
 
@@ -128,6 +146,10 @@ describe('GET /v0/areas', () => {
         type: 'counties-and-unitary-authorities',
         valid_from: '2009-04-01',
         valid_to: null,
+        parents: [
+          expect.objectContaining({ code: 'E12000001', type: 'regions' }),
+          expect.objectContaining({ code: 'E92000001', type: 'england' }),
+        ],
       },
     ]);
     expect(find).toHaveBeenCalledWith({
@@ -179,13 +201,13 @@ describe('GET /v0/areas', () => {
   });
 
   it("writes the spec's columns in CSV", async () => {
-    const response = await request(createTestApp({ find: async () => [durham] })).get(
-      '/v0/areas?area=E06000047',
-    );
+    const response = await request(
+      createTestApp({ find: async () => [durham], listAncestors: durhamAncestors }),
+    ).get('/v0/areas?area=E06000047');
 
-    expect(AREA_COLUMNS.map(snakeCase)).toEqual(specColumns('AreaRef'));
+    expect(AREA_COLUMNS.map(snakeCase)).toEqual(specColumns('AreaSummary'));
     expect(response.text.split('\r\n')[1]).toBe(
-      'E06000047,County Durham,counties-and-unitary-authorities,2009-04-01,',
+      'E06000047,County Durham,counties-and-unitary-authorities,2009-04-01,,E12000001 E92000001',
     );
   });
 });
@@ -196,8 +218,14 @@ describe('GET /v0/areas/{code}', () => {
       find: async ({ codes }: AreaFilters) =>
         codes?.[0] === 'E92000001' ? [england] : codes?.[0] === 'E06000047' ? [durham] : [],
       listAncestors: async () => [
-        { ...northEast, depth: 1 },
-        { ...northEast, code: 'Cl_L2_6ar', level: 'ons-2011-groups', depth: 1 },
+        { ...northEast, childCode: 'E06000047', depth: 1 },
+        {
+          ...northEast,
+          childCode: 'E06000047',
+          code: 'Cl_L2_6ar',
+          level: 'ons-2011-groups',
+          depth: 1,
+        },
       ],
     });
 
