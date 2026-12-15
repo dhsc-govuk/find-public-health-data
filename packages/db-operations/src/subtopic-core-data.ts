@@ -25,7 +25,9 @@ export function parseSubtopicsFile(data: unknown): schema.SubtopicRecord[] {
 
 /**
  * Inserts the sub-topics the database does not hold yet, matched on id. A sub-topic already there
- * is left as it is, so an admin's rename survives a re-import. Never deletes: a database row absent
+ * is left as it is, so an admin's rename survives a re-import. A new record whose name its topic
+ * already has, from a sub-topic an admin added, is skipped, and the admin's sub-topic is reported
+ * in `orphaned`. Never deletes: a database row absent
  * from the records is reported back via `orphaned`, not removed.
  */
 export async function insertSubtopics(
@@ -39,7 +41,7 @@ export async function insertSubtopics(
         : await tx
             .insert(subtopic)
             .values(records)
-            .onConflictDoNothing({ target: subtopic.id })
+            .onConflictDoNothing()
             .returning({ id: subtopic.id });
     const ids = new Set(records.map(({ id }) => id));
     const existing = await tx

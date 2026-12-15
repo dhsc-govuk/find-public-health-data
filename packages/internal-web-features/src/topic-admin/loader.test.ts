@@ -634,6 +634,16 @@ describe('removeSubtopic', () => {
     expect(response.headers.get('Set-Cookie')).toBeNull();
   });
 
+  it('returns to the Sub-topics tab when the sub-topic has already gone', async () => {
+    const api = createFakeApiClient({
+      [`DELETE ${SUBTOPIC}`]: fails(new Response('Not Found', { status: 404 })),
+    });
+
+    const { response } = await answer(api, { remove: 'yes' });
+
+    expect(response.headers.get('Location')).toBe(subtopicsTabPath(topic.id));
+  });
+
   it('asks again when neither answer was chosen', async () => {
     const { outcome } = await answer(createFakeApiClient(), {});
 

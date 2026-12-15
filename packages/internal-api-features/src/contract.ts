@@ -144,10 +144,10 @@ export const topicUpdateErrorSchema = z.discriminatedUnion('error', [
   }),
 ]);
 
-/** The 409 a delete answers while indicators link to the topic. */
 /** Removing a sub-topic answers 204, or 404 when it has gone. It is never refused. */
 export const subtopicDeleteErrorSchema = z.never();
 
+/** The 409 a delete answers while indicators link to the topic. */
 export const topicDeleteErrorSchema = z.object({ error: z.literal('in_use') });
 
 export type TopicAdminSummary = z.infer<typeof topicAdminSummarySchema>;

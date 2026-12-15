@@ -93,6 +93,28 @@ describe('the V2 taxonomy import', () => {
     await sql`UPDATE subtopic SET slug = ${child?.slug ?? ''}, title = ${child?.title ?? ''} WHERE id = ${child?.id ?? ''}`;
   });
 
+  it('skips a subtopic from the file whose name an admin already gave another subtopic', async () => {
+    const [child] = await sql<
+      { id: string; topic_id: string; slug: string; title: string }[]
+    >`SELECT id, topic_id, slug, title FROM subtopic WHERE slug = 'dementia'`;
+    // The admin's sub-topic stands in for one the file adds later, under the same name.
+    const placements = await sql<
+      { indicator_version_id: string; topic_id: string; subtopic_id: string }[]
+    >`DELETE FROM indicator_version_subtopic WHERE subtopic_id = ${child?.id ?? ''} RETURNING indicator_version_id, topic_id, subtopic_id`;
+    await sql`DELETE FROM subtopic WHERE id = ${child?.id ?? ''}`;
+    const [added] = await sql<
+      { id: string }[]
+    >`INSERT INTO subtopic (topic_id, slug, title) VALUES (${child?.topic_id ?? ''}, ${child?.slug ?? ''}, ${child?.title ?? ''}) RETURNING id`;
+
+    const imported = await importCoreData(sql);
+
+    expect(imported.subtopics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 87 });
+    expect(imported.subtopics.orphaned).toMatchObject([{ id: added?.id, slug: 'dementia' }]);
+    await sql`DELETE FROM subtopic WHERE id = ${added?.id ?? ''}`;
+    await sql`INSERT INTO subtopic (id, topic_id, slug, title) VALUES (${child?.id ?? ''}, ${child?.topic_id ?? ''}, ${child?.slug ?? ''}, ${child?.title ?? ''})`;
+    if (placements.length) await sql`INSERT INTO indicator_version_subtopic ${sql(placements)}`;
+  });
+
   it('reports subtopics missing from the file without deleting them', async () => {
     const [parent] = await sql<{ id: string }[]>`SELECT id FROM topic ORDER BY id LIMIT 1`;
     const [extra] = await sql<

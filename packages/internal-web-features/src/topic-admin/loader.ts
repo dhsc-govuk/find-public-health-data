@@ -351,12 +351,17 @@ export async function removeSubtopic({
   if (answer === undefined) return { fieldErrors: { remove: REMOVE_SUBTOPIC_UNANSWERED } };
 
   if (answer === 'yes') {
-    await context
-      .get(apiContext)
-      .delete(
-        apiPath`/api/internal/topics/${id}/subtopics/${subtopicId}`,
-        subtopicDeleteErrorSchema,
-      );
+    try {
+      await context
+        .get(apiContext)
+        .delete(
+          apiPath`/api/internal/topics/${id}/subtopics/${subtopicId}`,
+          subtopicDeleteErrorSchema,
+        );
+    } catch (error) {
+      // Gone already, by a second submit or another admin: the outcome asked for, so carry on.
+      if (!(error instanceof Response && error.status === 404)) throw error;
+    }
     setFlash(context, 'subtopic-removed');
   }
 
