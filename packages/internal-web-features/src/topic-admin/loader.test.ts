@@ -509,7 +509,7 @@ describe('changeTopicStatus', () => {
     expect(response.headers.get('Set-Cookie')).toBeNull();
   });
 
-  it('returns to the overview, unflashed, when the status no longer allows the change', async () => {
+  it('returns to the overview when the status no longer allows the change', async () => {
     const api = createFakeApiClient({
       [`PUT ${STATUS}`]: refused(409, { error: 'not_allowed' }),
     });
@@ -517,7 +517,6 @@ describe('changeTopicStatus', () => {
     const { response } = await answer('retire', api, { confirm: 'yes' });
 
     expect(response.headers.get('Location')).toBe(topicOverviewPath(topic.id));
-    expect(response.headers.get('Set-Cookie')).toBeNull();
   });
 
   it.each(['retire', 'unretire'] as const)(
@@ -555,6 +554,28 @@ describe('the message a status change leaves for the overview', () => {
 
     expect(await messageAfter(response)).toBe(message);
   });
+
+  it.each([
+    ['publish', publishTopic],
+    ['retire', changeTopicStatus('retire')],
+    ['unretire', changeTopicStatus('unretire')],
+  ] as const)(
+    'says nothing changed when the topic has moved before a %s',
+    async (_case, handler) => {
+      const { response } = await run(handler as (args: never) => Promise<unknown>, {
+        context: createContext(
+          createFakeApiClient({ [`PUT ${STATUS}`]: refused(409, { error: 'not_allowed' }) }),
+        ),
+        method: 'POST',
+        body: { confirm: 'yes' },
+        params: { id: topic.id },
+      });
+
+      expect(await messageAfter(response)).toBe(
+        "No changes were made because the topic's status has changed",
+      );
+    },
+  );
 });
 
 describe('loadAdminSubtopic', () => {

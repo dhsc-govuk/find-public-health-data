@@ -50,6 +50,7 @@ const FLASH_MESSAGES = {
   'topic-created': 'Topic created',
   'topic-renamed': 'Topic renamed',
   'topic-unchanged': 'No changes were made',
+  'topic-status-moved': "No changes were made because the topic's status has changed",
   'topic-published': 'Topic published',
   'topic-retired': 'Topic retired',
   'topic-unretired': 'Topic unretired',
@@ -198,7 +199,8 @@ export async function createTopic({
 
 /**
  * Publishes a draft topic from its overview's Publish button, then shows the overview again with
- * a flash. Publishing a topic that is already live, from a second submit, changes nothing.
+ * a flash. Publishing a topic that is already live, from a second submit, changes nothing. A topic
+ * retired since the page was shown is refused, and the flash says so.
  */
 export async function publishTopic({ context, params }: ActionFunctionArgs): Promise<Response> {
   const id = requireTopicId(params);
@@ -211,9 +213,21 @@ export async function publishTopic({ context, params }: ActionFunctionArgs): Pro
       topicStatusErrorSchema,
     );
 
-  if (result.ok) setFlash(context, result.data.changed ? 'topic-published' : 'topic-unchanged');
+  setFlash(context, statusFlash(result, 'topic-published'));
 
   return redirect(topicOverviewPath(id));
+}
+
+/**
+ * The flash after a status change: the change's own when it was made, "No changes were made" when
+ * the topic already had the status, and a refusal when another admin has moved the topic since.
+ */
+function statusFlash(
+  result: { ok: true; data: { changed: boolean } } | { ok: false },
+  changed: FlashKey,
+): FlashKey {
+  if (!result.ok) return 'topic-status-moved';
+  return result.data.changed ? changed : 'topic-unchanged';
 }
 
 /** The status a topic must have for each status page to ask about it, and the page's flash. */
@@ -251,7 +265,7 @@ export interface StatusChangeFailure {
 /**
  * Retires or unretires the topic on Yes, and returns to its overview on Yes or No. With neither
  * chosen, the page asks again. A topic whose status no longer allows the change returns to its
- * overview with nothing changed.
+ * overview with nothing changed and a flash that says so.
  */
 export function changeTopicStatus(change: StatusChange) {
   return async ({
@@ -274,9 +288,7 @@ export function changeTopicStatus(change: StatusChange) {
           topicStatusErrorSchema,
         );
 
-      if (result.ok) {
-        setFlash(context, result.data.changed ? STATUS_CHANGES[change].flash : 'topic-unchanged');
-      }
+      setFlash(context, statusFlash(result, STATUS_CHANGES[change].flash));
     }
 
     return redirect(topicOverviewPath(id));
