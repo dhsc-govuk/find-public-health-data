@@ -114,12 +114,13 @@ info:
 
     ## Limits
 
-    The query string can be up to 4,096 bytes. There is no pagination: every response holds the
-    whole result.
+    A query string of up to 4,096 bytes always works. The service limits the total size of a
+    request's headers, which include the URL, so it may refuse a longer query string with `431`.
+    There is no pagination: every response holds the whole result.
 
-    The service's front door, not the API, refuses a longer query string, and limits how many
-    requests each client can make. Its responses aren't problem details, and their status codes
-    and headers aren't part of this contract.
+    The service, not the API, refuses requests that are too large and limits how many requests
+    each client can make. Its responses aren't problem details, and their status codes and headers
+    aren't part of this contract.
   contact:
     name: Find Public Health Data team
   license:
@@ -284,8 +285,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "406":
           $ref: "#/components/responses/NotAcceptable"
-        "414":
-          $ref: "#/components/responses/UriTooLong"
+        "431":
+          $ref: "#/components/responses/RequestHeadersTooLarge"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -353,8 +354,8 @@ paths:
           $ref: "#/components/responses/NotModified"
         "400":
           $ref: "#/components/responses/BadRequest"
-        "414":
-          $ref: "#/components/responses/UriTooLong"
+        "431":
+          $ref: "#/components/responses/RequestHeadersTooLarge"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -459,8 +460,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "406":
           $ref: "#/components/responses/NotAcceptable"
-        "414":
-          $ref: "#/components/responses/UriTooLong"
+        "431":
+          $ref: "#/components/responses/RequestHeadersTooLarge"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -935,8 +936,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "406":
           $ref: "#/components/responses/NotAcceptable"
-        "414":
-          $ref: "#/components/responses/UriTooLong"
+        "431":
+          $ref: "#/components/responses/RequestHeadersTooLarge"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -1598,11 +1599,12 @@ components:
             error: not_acceptable
             detail: This route returns text/csv or application/json.
 
-    UriTooLong:
+    RequestHeadersTooLarge:
       description: |
-        The query string is longer than 4,096 bytes. The service's front door sends this response
-        and sets its body, which isn't a problem document. Split the request, or select areas by
-        `area_type` and `parent` rather than listing them.
+        The request's headers, which include the URL, are too large. A query string longer than
+        4,096 bytes may get this response. The service sends it before the API sees the request,
+        and its body isn't a problem document. Split the request, or select areas by `area_type`
+        and `parent` rather than listing them.
 
     TooManyRequests:
       description: |
