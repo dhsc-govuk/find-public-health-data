@@ -381,7 +381,7 @@ function run(
     ORDER BY ind.short_id, r.area_code, r.from_date, r.to_date, r.period_type NULLS FIRST,
       d.sex NULLS FIRST, d.age NULLS FIRST, d.deprivation_scheme NULLS FIRST, d.deprivation NULLS FIRST,
       d.ethnicity_scheme NULLS FIRST, d.ethnicity NULLS FIRST, d.category1_type NULLS FIRST,
-      d.category1 NULLS FIRST
+      d.category1 NULLS FIRST, r.dimension_key
   `;
 
   return statement.cursor(ROWS_PER_BATCH) as unknown as AsyncIterable<DataRowRecord[]>;

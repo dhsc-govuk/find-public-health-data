@@ -24,5 +24,5 @@ export const STANDARD_DIMENSION_LABELS: Readonly<Record<StandardDimension, strin
   sexuality: 'Sexuality',
 };
 
-/** The standard dimensions whose rows name a scheme in a column of their own. */
+/** The standard dimensions that have no schemes, so their rows name none. */
 export const SCHEMELESS_DIMENSIONS: readonly StandardDimension[] = ['sex', 'age'];

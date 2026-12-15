@@ -191,7 +191,6 @@ export function notModified(
   return true;
 }
 
-/** A row's value at a dotted column path, as a CSV cell. */
 /** The rows a `slug` filter asks for, in their own order. Without the filter, every row. */
 export function withSlugs<T extends { slug: string }>(rows: readonly T[], slugs?: string): T[] {
   const wanted = listItems(slugs);
@@ -204,6 +203,7 @@ function listItemCell(item: unknown): string {
   return String(Reflect.get(item, 'code') ?? Reflect.get(item, 'slug'));
 }
 
+/** A row's value at a dotted column path, as a CSV cell. */
 function cell(row: object, column: string): string {
   let value: unknown = row;
   for (const key of column.split('.')) {
