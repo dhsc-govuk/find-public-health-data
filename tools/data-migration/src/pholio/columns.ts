@@ -1,8 +1,8 @@
 import type { TABLES } from '../tables.ts';
 
-// The columns export-pholio writes for each table, which prepare-baseline and the dev
-// snapshot consume. For indicator_version the list includes the legacy source columns that
-// seeding.ts strips before the DB COPY, plus slug which normalise.ts injects.
+// The columns export-pholio writes for each table, which prepare-baseline consumes. For
+// indicator_version the list includes the legacy source columns that the data migration stages
+// but leaves out of the versions' insert, plus slug which normalise.ts injects.
 export const PHOLIO_EXPORT_COLUMNS: Readonly<Record<(typeof TABLES)[number], readonly string[]>> = {
   ci_method: ['id', 'name', 'description'],
   comparator_method: ['id', 'name'],

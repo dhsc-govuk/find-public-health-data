@@ -130,10 +130,11 @@ seed, as for every data migration package.
 `data-providers.json` holds the providers a numerator's or denominator's data comes from, each with
 its named sources; a publisher may also choose a provider with no specific source. It is the
 prototype's list plus the providers and sources the Fingertips data names that the prototype leaves
-out. The seed and the snapshot carry Pholio's flat `numerator_denominator_source.csv.gz`, which is
-staged but not loaded: `legacy-numerator-denominator-sources.json` maps each of its names to the
-providers and sources it stands for, or to none (for "Not applicable"), and a name the map lacks, or
-a pair the core data does not hold, stops the load.
+out. Every data migration package, the seed included, carries Pholio's flat
+`numerator_denominator_source.csv.gz`, which is staged but not loaded:
+`legacy-numerator-denominator-sources.json` maps each of its names to the providers and sources it
+stands for, or to none (for "Not applicable"), and a name the map lacks, or a pair the core data
+does not hold, stops the load.
 
 The data-loading commands (`db:import-core-data`, `db:seed-dummy-data`, `db:reset`) all run through
 `apps/operations`, so a developer machine and a deployed job use one engine — see the operations

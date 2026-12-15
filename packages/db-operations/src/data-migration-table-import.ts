@@ -42,9 +42,9 @@ const CORE_DATA_LOOKUPS: CoreDataLookup[] = [
 
 /**
  * Stages the package's rows for a core data table and builds a temp map from source IDs to the
- * live core data IDs of the same name, ready for indicator_version to join through. Mirrors
- * seeding.ts's mapToCoreData. Maps only the rows the staged versions name, so it runs after
- * applyIndicatorVersionRows has staged migration_source_indicator_version.
+ * live core data IDs of the same name, ready for indicator_version to join through. Maps only
+ * the rows the staged versions name, so it runs after applyIndicatorVersionRows has staged
+ * migration_source_indicator_version.
  */
 async function stageCoreDataMap(
   tx: postgres.TransactionSql,
@@ -107,7 +107,6 @@ async function stageCoreDataMap(
 /**
  * Stages indicator_version rows (with legacy source, goal and core data columns), builds the core
  * data maps, then inserts into indicator_version with FK references rewritten to core data IDs.
- * Mirrors seeding.ts's loadIndicatorVersions.
  */
 export async function applyIndicatorVersionRows(
   tx: postgres.TransactionSql,
