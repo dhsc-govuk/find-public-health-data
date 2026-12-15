@@ -208,8 +208,9 @@ paths:
 
         The `Link` header has two `describedby` links. The first is a CSV on the Web (CSVW) metadata
         document describing the columns. The second is the catalogue, narrowed by the request's
-        `indicator` list and indicator group filters. It holds the metadata of every indicator in the
-        response, and the text of each note code, and may hold others that matched no rows.
+        `indicator` list and indicator group filters. It summarises every indicator in the response,
+        and may list others that matched no rows. Each indicator's own route has its full metadata,
+        including the text of its note codes.
       parameters:
         - $ref: "#/components/parameters/indicatorList"
         - $ref: "#/components/parameters/topic"
@@ -367,8 +368,8 @@ paths:
       description: |
         Returns the indicator catalogue, one row per published indicator.
 
-        In JSON, each item is the indicator's full metadata, including the text of its note codes.
-        In CSV, each row is a summary.
+        Each item is a summary. The indicator's own route, `/v0/indicators/{indicator}`, has its
+        full metadata.
 
         An indicator matches a parameter if it has any of the values listed, and must match every
         parameter given.
@@ -453,7 +454,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: "#/components/schemas/IndicatorDetail"
+                      $ref: "#/components/schemas/IndicatorSummary"
         "304":
           $ref: "#/components/responses/NotModified"
         "400":

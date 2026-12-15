@@ -28,7 +28,9 @@ import {
 import {
   type CatalogueEntry,
   type CatalogueSelection,
+  findCatalogueShortIds,
   listCatalogue,
+  listCatalogueSummaries,
 } from './catalogue-repository.ts';
 import type { Database, DatabaseReader } from './client.ts';
 import { coalescedReads } from './coalesced-reads.ts';
@@ -47,6 +49,7 @@ import {
   getObservationRangeByCategory,
   getObservationRangeByTier,
   type IndicatorAreaData,
+  type IndicatorDetail,
   type IndicatorFacets,
   type IndicatorSearchFilters,
   type IndicatorSearchResult,
@@ -117,6 +120,10 @@ export interface IndicatorRepository {
   listFacets(topicSlugs?: string[]): Promise<IndicatorFacets>;
   /** Published indicators with everything the public API's catalogue gives them. */
   listCatalogue(selection?: CatalogueSelection): Promise<CatalogueEntry[]>;
+  /** Published indicators' metadata, without what the catalogue works out from their data. */
+  listCatalogueSummaries(selection?: CatalogueSelection): Promise<IndicatorDetail[]>;
+  /** The short ids of the published indicators a selection keeps. */
+  findCatalogueShortIds(selection: CatalogueSelection): Promise<number[]>;
 }
 
 export interface AreaRepository {
@@ -237,6 +244,8 @@ export function createRepositoriesOn(
       searchWithFilters: (filters) => run((db) => searchIndicators(db, views, filters)),
       listFacets: (topicSlugs) => run((db) => listIndicatorFacets(db, views, topicSlugs)),
       listCatalogue: (selection) => run((db) => listCatalogue(db, selection)),
+      listCatalogueSummaries: (selection) => run((db) => listCatalogueSummaries(db, selection)),
+      findCatalogueShortIds: (selection) => run((db) => findCatalogueShortIds(db, selection)),
     },
     data: {
       // A stream reads through a cursor that outlives any one read, so it needs the database

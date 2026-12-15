@@ -1,7 +1,7 @@
-import type { CatalogueEntry } from '@fphd/db';
+import type { CatalogueEntry, GroupRows, Repositories } from '@fphd/db';
 import { describe, expect, it } from 'vitest';
 
-import { matchesGroups, toIndicatorDetail } from './indicators.ts';
+import { groupSelection, toIndicatorDetail } from './indicators.ts';
 
 const entry = {
   detail: {
@@ -124,24 +124,64 @@ describe('toIndicatorDetail', () => {
     });
   });
 
-  it('matches any value within a group, and every group given', () => {
-    expect(matchesGroups(entry, { topic: 'diabetes,heart-and-kidney-disease--stroke' })).toBe(true);
-    expect(matchesGroups(entry, { topic: 'heart-and-kidney-disease', lifeStage: 'children' })).toBe(
-      false,
-    );
-    expect(
-      matchesGroups(entry, {
-        breakdownAvailable: 'deprivation',
-        valueType: 'directly-standardised-rate',
-      }),
-    ).toBe(true);
-  });
-
   it('lists the dimensions the data uses, with schemes only for those that have them', () => {
     expect(toIndicatorDetail(entry).dimensions).toEqual([
       { slug: 'sex', schemes: [], values: ['f', 'm'] },
       { slug: 'deprivation', schemes: ['imd2019-lsoa21-england'], values: ['1'] },
       { slug: 'tenure-4', schemes: [], values: ['owner-occupied'] },
     ]);
+  });
+});
+
+describe('groupSelection', () => {
+  const groups: GroupRows = {
+    topics: [],
+    classifications: [
+      { dimension: 'life_stage', slug: 'life-stage-adults', name: 'Adults' },
+      { dimension: 'framework', slug: 'core20plus5', name: 'Core20PLUS5' },
+    ],
+    valueTypes: [{ name: 'Directly standardised rate' }, { name: 'Proportion' }],
+    sources: [{ name: 'Office for National Statistics', url: null }],
+  };
+  const reference = { listGroups: async () => groups } as unknown as Repositories['reference'];
+
+  it('turns public slugs into the values the database stores', async () => {
+    expect(
+      await groupSelection(
+        {
+          topic: 'diabetes,heart-and-kidney-disease--stroke',
+          lifeStage: 'adults',
+          framework: 'core20plus5',
+          valueType: 'directly-standardised-rate',
+          source: 'office-for-national-statistics',
+          breakdownAvailable: 'sex',
+        },
+        reference,
+      ),
+    ).toEqual({
+      topics: {
+        topics: ['diabetes'],
+        subtopics: [{ topic: 'heart-and-kidney-disease', subtopic: 'stroke' }],
+      },
+      classifications: { life_stage: ['life-stage-adults'], framework: ['core20plus5'] },
+      valueTypes: ['Directly standardised rate'],
+      sources: ['Office for National Statistics'],
+      breakdowns: ['sex'],
+    });
+  });
+
+  it('keeps a group whose slugs name nothing, so it matches no indicator', async () => {
+    expect(
+      await groupSelection({ lifeStage: 'no-such-stage', source: 'nobody' }, reference),
+    ).toEqual({ classifications: { life_stage: [] }, sources: [] });
+  });
+
+  it('reads no reference lists for topics and breakdowns alone', async () => {
+    const unused = {} as Repositories['reference'];
+
+    expect(await groupSelection({ topic: 'diabetes', breakdownAvailable: 'sex' }, unused)).toEqual({
+      topics: { topics: ['diabetes'], subtopics: [] },
+      breakdowns: ['sex'],
+    });
   });
 });

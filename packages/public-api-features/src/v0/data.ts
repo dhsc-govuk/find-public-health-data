@@ -24,7 +24,7 @@ import {
   parseQuery,
   sendInvalid,
 } from './http.ts';
-import { hasGroupFilters, matchesGroups } from './indicators.ts';
+import { groupSelection, hasGroupFilters } from './indicators.ts';
 import { snakeCase, snakeKeys } from './names.ts';
 
 /** The CSV columns of `/v0/data`, which are `DataRow`'s properties in the spec, in order. */
@@ -236,17 +236,15 @@ function describedBy(request: Request, params: DataQueryParams): string {
  * keeps the indicators it named, or every indicator.
  */
 async function withGroups(
-  indicators: Repositories['indicators'],
+  { indicators, reference }: Repositories,
   params: DataQueryParams,
   query: DataQuery,
 ): Promise<DataQuery> {
   if (!hasGroupFilters(params)) return query;
-  const entries = await indicators.listCatalogue(
-    query.shortIds === undefined ? {} : { shortIds: query.shortIds },
-  );
-  const shortIds = entries
-    .filter((entry) => matchesGroups(entry, params))
-    .map(({ detail }) => detail.shortId);
+  const shortIds = await indicators.findCatalogueShortIds({
+    ...(await groupSelection(params, reference)),
+    ...(query.shortIds === undefined ? {} : { shortIds: query.shortIds }),
+  });
   return { ...query, shortIds };
 }
 
@@ -429,7 +427,7 @@ export function dataRouter(repositories: Repositories): Router {
     if (notModified(request, response, await repositories.reference.dataVersion(), format)) return;
 
     response.set('Link', describedBy(request, parsed.params));
-    const query = await withGroups(repositories.indicators, parsed.params, parsed.query);
+    const query = await withGroups(repositories, parsed.params, parsed.query);
     await streamRows(response, format, repositories.data.stream(query));
   });
 

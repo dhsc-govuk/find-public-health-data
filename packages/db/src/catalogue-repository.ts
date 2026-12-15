@@ -83,29 +83,46 @@ export interface CatalogueEntry {
 }
 
 /**
- * Which indicators: those with these short ids or internal ids, or (neither) every one. The
- * others keep only indicators with data for any of these areas, by code, or with a period ending
- * between two dates.
+ * Which indicators: those with these short ids or internal ids, or (neither) every one. Each other
+ * field given keeps only the indicators that match any of its values, and an empty list matches
+ * none. The groups name what the database stores, so the caller turns public slugs into these.
  */
 export type CatalogueSelection = {
   shortIds?: readonly number[];
   ids?: readonly string[];
+  /** Data for any of these areas, by code. */
   areaCodes?: readonly string[];
+  /** A period ending between two dates. */
   periodsEnding?: { from?: string; to?: string };
+  /** Any of these topics, by slug, or subtopics, by their topic's slug and their own. */
+  topics?: { topics: readonly string[]; subtopics: readonly { topic: string; subtopic: string }[] };
+  /** Any of each dimension's classifications, by stored slug, for every dimension given. */
+  classifications?: Readonly<Record<string, readonly string[]>>;
+  /** Value types, by name. */
+  valueTypes?: readonly string[];
+  /** Data sources, by name. */
+  sources?: readonly string[];
+  /** Data broken down by any of these dimensions, by public slug. */
+  breakdowns?: readonly string[];
+  /** Data for any of these area levels, by slug. */
+  areaLevels?: readonly string[];
+  /** Data updated on or after this date. */
+  updatedSince?: string;
 };
 
 function uuidArray(ids: readonly string[]): string {
   return `{${ids.join(',')}}`;
 }
 
-/**
- * Published indicators with everything the public API's catalogue gives them, in short id order.
- * It runs the same number of statements however many indicators it returns.
- */
-export async function listCatalogue(
+function textArray(values: readonly string[]): string {
+  return `{${values.map((value) => `"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`).join(',')}}`;
+}
+
+/** The selected published indicators' ids, in short id order. */
+async function selectIndicators(
   db: DatabaseReader,
-  selection: CatalogueSelection = {},
-): Promise<CatalogueEntry[]> {
+  selection: CatalogueSelection,
+): Promise<{ id: string; shortId: number }[]> {
   const conditions = [sql`true`];
   if (selection.ids !== undefined) {
     conditions.push(sql`i.id = ANY(${uuidArray(selection.ids)}::uuid[])`);
@@ -113,11 +130,10 @@ export async function listCatalogue(
     conditions.push(sql`i.short_id = ANY(${`{${selection.shortIds.join(',')}}`}::int[])`);
   }
   if (selection.areaCodes !== undefined) {
-    const codes = `{${selection.areaCodes.map((code) => `"${code.replaceAll('"', '')}"`).join(',')}}`;
     conditions.push(sql`EXISTS (
       SELECT 1 FROM published.observation o
       JOIN published.area a ON a.id = o.area_id
-      WHERE o.indicator_id = i.id AND a.code = ANY(${codes}::text[])
+      WHERE o.indicator_id = i.id AND a.code = ANY(${textArray(selection.areaCodes)}::text[])
     )`);
   }
   const { from, to } = selection.periodsEnding ?? {};
@@ -129,12 +145,115 @@ export async function listCatalogue(
         ${to === undefined ? sql`` : sql`AND o.to_date <= ${to}::date`}
     )`);
   }
-  const indicators = await db.execute<{ id: string }>(sql`
-    SELECT i.id FROM published.indicator i
-    WHERE ${sql.join(conditions, sql` AND `)}
-    ORDER BY i.short_id
-  `);
-  const ids = indicators.map(({ id }) => id);
+  if (selection.topics !== undefined) {
+    const { topics, subtopics } = selection.topics;
+    conditions.push(sql`(
+      EXISTS (
+        SELECT 1 FROM published.indicator_topic it
+        JOIN published.topic t ON t.id = it.topic_id
+        WHERE it.indicator_id = i.id AND t.slug = ANY(${textArray(topics)}::text[])
+      ) OR EXISTS (
+        SELECT 1 FROM published.indicator_topic it
+        JOIN published.topic t ON t.id = it.topic_id
+        JOIN published.indicator_subtopic isub
+          ON isub.indicator_id = it.indicator_id AND isub.topic_id = it.topic_id
+        JOIN published.subtopic s ON s.id = isub.subtopic_id
+        WHERE it.indicator_id = i.id
+          AND (t.slug, s.slug) IN (
+            SELECT * FROM unnest(
+              ${textArray(subtopics.map(({ topic }) => topic))}::text[],
+              ${textArray(subtopics.map(({ subtopic }) => subtopic))}::text[]
+            )
+          )
+      )
+    )`);
+  }
+  for (const [dimension, slugs] of Object.entries(selection.classifications ?? {})) {
+    conditions.push(sql`EXISTS (
+      SELECT 1 FROM published.indicator_classification ic
+      JOIN published.classification c ON c.id = ic.classification_id
+      WHERE ic.indicator_id = i.id
+        AND c.dimension = ${dimension}
+        AND c.slug = ANY(${textArray(slugs)}::text[])
+    )`);
+  }
+  if (selection.valueTypes !== undefined) {
+    conditions.push(sql`EXISTS (
+      SELECT 1 FROM published.value_type vt
+      WHERE vt.id = i.value_type_id AND vt.name = ANY(${textArray(selection.valueTypes)}::text[])
+    )`);
+  }
+  if (selection.sources !== undefined) {
+    conditions.push(sql`EXISTS (
+      SELECT 1 FROM published.data_source ds
+      WHERE ds.id = i.data_source_id AND ds.name = ANY(${textArray(selection.sources)}::text[])
+    )`);
+  }
+  if (selection.areaLevels !== undefined) {
+    conditions.push(sql`EXISTS (
+      SELECT 1 FROM published.available_data d
+      JOIN published.area_level l ON d.area_type_id = ANY(l.area_type_ids)
+      WHERE d.indicator_id = i.id AND l.slug = ANY(${textArray(selection.areaLevels)}::text[])
+    )`);
+  }
+  if (selection.updatedSince !== undefined) {
+    conditions.push(
+      sql`(i.data_updated_at AT TIME ZONE 'UTC')::date >= ${selection.updatedSince}::date`,
+    );
+  }
+  if (selection.breakdowns !== undefined) {
+    conditions.push(sql`EXISTS (
+      SELECT 1 FROM published.observation o
+      JOIN published.observation_dimension od ON od.observation_id = o.id
+      JOIN published.dimension_type_public tp ON tp.id = od.dimension_type_id
+      JOIN published.dimension_value_public vp ON vp.id = od.dimension_value_id
+      WHERE o.indicator_id = i.id
+        AND coalesce(tp.standard_dimension, tp.slug) = ANY(${textArray(selection.breakdowns)}::text[])
+    )`);
+  }
+  return [
+    ...(await db.execute<{ id: string; shortId: number }>(sql`
+      SELECT i.id, i.short_id AS "shortId" FROM published.indicator i
+      WHERE ${sql.join(conditions, sql` AND `)}
+      ORDER BY i.short_id
+    `)),
+  ];
+}
+
+/** The selected published indicators' short ids, in order. */
+export async function findCatalogueShortIds(
+  db: DatabaseReader,
+  selection: CatalogueSelection,
+): Promise<number[]> {
+  return (await selectIndicators(db, selection)).map(({ shortId }) => shortId);
+}
+
+/**
+ * The selected published indicators' metadata, without what the catalogue works out from their
+ * data, in short id order.
+ */
+export async function listCatalogueSummaries(
+  db: DatabaseReader,
+  selection: CatalogueSelection = {},
+): Promise<IndicatorDetail[]> {
+  const ids = (await selectIndicators(db, selection)).map(({ id }) => id);
+  const details = await getIndicatorDetailsByIds(db, publishedViews, ids);
+  return ids.flatMap((id) => {
+    const found = details.get(id);
+    const detail = found && completeIndicatorDetail(found);
+    return detail === undefined ? [] : [detail];
+  });
+}
+
+/**
+ * Published indicators with everything the public API's catalogue gives them, in short id order.
+ * It runs the same number of statements however many indicators it returns.
+ */
+export async function listCatalogue(
+  db: DatabaseReader,
+  selection: CatalogueSelection = {},
+): Promise<CatalogueEntry[]> {
+  const ids = (await selectIndicators(db, selection)).map(({ id }) => id);
   if (ids.length === 0) return [];
   const idArray = uuidArray(ids);
 

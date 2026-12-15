@@ -1,4 +1,4 @@
-import type { CatalogueEntry, CatalogueSelection, Repositories } from '@fphd/db';
+import type { CatalogueEntry, CatalogueSelection, IndicatorDetail, Repositories } from '@fphd/db';
 import type { ClassificationDimension } from '@fphd/utils/classification-dimension';
 import { SLUG_PATTERN, slugify } from '@fphd/utils/slug';
 import { SCHEMELESS_DIMENSIONS } from '@fphd/utils/standard-dimension';
@@ -81,19 +81,63 @@ function groupsOf(entry: CatalogueEntry): Record<GroupParam, string[]> {
   };
 }
 
+/** The group parameters whose public slugs are made from stored values other than slugs. */
+const STORED_NAME_PARAMS = [
+  ...(Object.keys(CLASSIFICATION_GROUPS) as (keyof typeof CLASSIFICATION_GROUPS)[]),
+  'valueType',
+  'source',
+] as const;
+
 /**
- * Whether an indicator matches the group parameters given: any of the values within each, and
- * every parameter given.
+ * The group parameters given, as the values the database stores. A classification's public slug
+ * drops its group's prefix, and value types and sources have slugs made from their names, so each
+ * is looked up in the reference lists. A slug that names nothing matches no indicator.
  */
-export function matchesGroups(
-  entry: CatalogueEntry,
+export async function groupSelection(
   params: Partial<Record<GroupParam, string | undefined>>,
-): boolean {
-  const groups = groupsOf(entry);
-  return GROUP_PARAMS.every((param) => {
-    const wanted = listItems(params[param]);
-    return wanted === undefined || wanted.some((slug) => groups[param].includes(slug));
-  });
+  reference: Repositories['reference'],
+): Promise<CatalogueSelection> {
+  const wanted = (param: GroupParam) => listItems(params[param]);
+  const groups = STORED_NAME_PARAMS.some((param) => params[param] !== undefined)
+    ? await reference.listGroups()
+    : undefined;
+  const named = (rows: readonly { name: string }[] | undefined, slugs: string[] | undefined) =>
+    slugs === undefined
+      ? undefined
+      : (rows ?? []).filter(({ name }) => slugs.includes(slugify(name))).map(({ name }) => name);
+
+  const topics = wanted('topic');
+  const classifications = Object.fromEntries(
+    Object.entries(CLASSIFICATION_GROUPS).flatMap(([param, dimension]) => {
+      const slugs = wanted(param as GroupParam);
+      if (slugs === undefined) return [];
+      const stored = (groups?.classifications ?? [])
+        .filter((row) => row.dimension === dimension)
+        .filter((row) => slugs.includes(classificationSlug(row.dimension, row.slug)))
+        .map((row) => row.slug);
+      return [[dimension, stored]];
+    }),
+  );
+  const valueTypes = named(groups?.valueTypes, wanted('valueType'));
+  const sources = named(groups?.sources, wanted('source'));
+  const breakdowns = wanted('breakdownAvailable');
+  return {
+    ...(topics === undefined
+      ? {}
+      : {
+          topics: {
+            topics: topics.filter((slug) => !slug.includes('--')),
+            subtopics: topics.flatMap((slug) => {
+              const [topic, subtopic] = slug.split('--');
+              return topic === undefined || subtopic === undefined ? [] : [{ topic, subtopic }];
+            }),
+          },
+        }),
+    ...(Object.keys(classifications).length === 0 ? {} : { classifications }),
+    ...(valueTypes === undefined ? {} : { valueTypes }),
+    ...(sources === undefined ? {} : { sources }),
+    ...(breakdowns === undefined ? {} : { breakdowns }),
+  };
 }
 
 /** Whether any group parameter was given. */
@@ -101,7 +145,7 @@ export function hasGroupFilters(params: Partial<Record<GroupParam, string | unde
   return GROUP_PARAMS.some((param) => params[param] !== undefined);
 }
 
-function summaryOf({ detail }: CatalogueEntry) {
+function summaryOf(detail: IndicatorDetail) {
   return {
     shortId: detail.shortId,
     slug: detail.slug,
@@ -191,7 +235,7 @@ export function toIndicatorDetail(entry: CatalogueEntry) {
   const { detail } = entry;
   const groups = groupsOf(entry);
   return {
-    ...summaryOf(entry),
+    ...summaryOf(detail),
     firstPublishedAt: detail.firstPublishedAt,
     lastPublishedAt: detail.lastPublishedAt,
     definition: detail.definition,
@@ -287,14 +331,20 @@ export function indicatorsRouter(
     if (format === undefined) return;
     if (notModified(request, response, await reference.dataVersion(), format)) return;
 
-    const shortIds = listItems(query.shortId)?.map(Number);
     const ranks = query.q === undefined ? undefined : await searchRanks(indicators, query.q);
-    const areaTypes = listItems(query.areaType);
+    const requested = listItems(query.shortId)?.map(Number);
+    const shortIds =
+      ranks === undefined
+        ? requested
+        : [...ranks.keys()].filter((shortId) => requested?.includes(shortId) ?? true);
+    const areaLevels = listItems(query.areaType);
     const areaCodes = listItems(query.area);
-    const updatedSince = query.updatedSince === undefined ? undefined : startOf(query.updatedSince);
     const selection: CatalogueSelection = {
+      ...(await groupSelection(query, reference)),
       ...(shortIds === undefined ? {} : { shortIds }),
       ...(areaCodes === undefined ? {} : { areaCodes }),
+      ...(areaLevels === undefined ? {} : { areaLevels }),
+      ...(query.updatedSince === undefined ? {} : { updatedSince: startOf(query.updatedSince) }),
       ...(query.from === undefined && query.to === undefined
         ? {}
         : {
@@ -304,32 +354,14 @@ export function indicatorsRouter(
             },
           }),
     };
-    const entries = (await indicators.listCatalogue(selection))
-      .filter(
-        (entry) =>
-          (ranks === undefined || ranks.has(entry.detail.shortId)) &&
-          matchesGroups(entry, query) &&
-          (areaTypes === undefined || entry.levels.some(({ slug }) => areaTypes.includes(slug))) &&
-          (updatedSince === undefined ||
-            (entry.detail.dataUpdatedAt !== null &&
-              entry.detail.dataUpdatedAt.slice(0, 10) >= updatedSince)),
-      )
-      .sort(
-        (a, b) =>
-          (ranks === undefined
-            ? 0
-            : (ranks.get(a.detail.shortId) ?? 0) - (ranks.get(b.detail.shortId) ?? 0)) ||
-          a.detail.name.localeCompare(b.detail.name) ||
-          a.detail.shortId - b.detail.shortId,
-      );
-
-    // JSON gives each indicator's whole metadata; CSV, a summary row.
-    sendTable(
-      response,
-      format,
-      INDICATOR_COLUMNS,
-      format === 'json' ? entries.map(toIndicatorDetail) : entries.map(summaryOf),
+    const summaries = (await indicators.listCatalogueSummaries(selection)).sort(
+      (a, b) =>
+        (ranks === undefined ? 0 : (ranks.get(a.shortId) ?? 0) - (ranks.get(b.shortId) ?? 0)) ||
+        a.name.localeCompare(b.name) ||
+        a.shortId - b.shortId,
     );
+
+    sendTable(response, format, INDICATOR_COLUMNS, summaries.map(summaryOf));
   });
 
   router.get('/v0/indicators/:indicator', async (request, response) => {

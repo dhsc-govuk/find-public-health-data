@@ -259,14 +259,53 @@ describe('GET /v0/data', () => {
 });
 
 describe('indicators', () => {
-  it('lists the catalogue with full metadata in JSON, matching the spec', async () => {
+  it('lists the catalogue as summaries in JSON, matching the spec', async () => {
     const response = await getJson('/v0/indicators');
 
     expect(response.status).toBe(200);
     expectToMatchSpec('/v0/indicators', 200, response.body);
-    const [first] = response.body.data;
-    expect(first.periods.count).toBeGreaterThan(0);
-    expect(first.area_types.length).toBeGreaterThan(0);
+    expect(Object.keys(response.body.data[0])).toEqual(specColumns('IndicatorSummary'));
+  });
+
+  it("keeps exactly the indicators whose metadata lists each group's value", async () => {
+    const all = await getJson('/v0/indicators');
+    const details = await Promise.all(
+      (all.body.data as { short_id: number }[]).map(
+        async ({ short_id }) => (await getJson(`/v0/indicators/${short_id}`)).body,
+      ),
+    );
+    const groups: Record<string, (detail: Record<string, unknown>) => string[]> = {
+      topic: (detail) => detail.topics as string[],
+      indicator_type: (detail) => detail.indicator_types as string[],
+      life_stage: (detail) => detail.life_stages as string[],
+      risk_factor: (detail) => detail.risk_factors as string[],
+      framework: (detail) => detail.frameworks as string[],
+      breakdown_available: (detail) => detail.breakdowns_available as string[],
+      value_type: (detail) => [detail.value_type as string],
+      source: (detail) => {
+        const source = detail.data_source as { slug: string } | null;
+        return source === null ? [] : [source.slug];
+      },
+      area_type: (detail) => (detail.area_types as { slug: string }[]).map(({ slug }) => slug),
+    };
+
+    for (const [param, slugsOf] of Object.entries(groups)) {
+      const slugs = new Set(details.flatMap(slugsOf));
+      // The seed tags no indicator with a risk factor.
+      if (param !== 'risk_factor') expect(slugs.size, param).toBeGreaterThan(0);
+      for (const slug of slugs) {
+        const expected = details
+          .filter((detail) => slugsOf(detail).includes(slug))
+          .map(({ short_id }) => short_id)
+          .sort((a, b) => a - b);
+        const response = await getJson(`/v0/indicators?${param}=${slug}`);
+        const found = (response.body.data as { short_id: number }[])
+          .map(({ short_id }) => short_id)
+          .sort((a, b) => a - b);
+
+        expect(found, `${param}=${slug}`).toEqual(expected);
+      }
+    }
   });
 
   it("writes summary rows with the spec's columns in CSV", async () => {
@@ -278,8 +317,7 @@ describe('indicators', () => {
   });
 
   it('keeps only indicators in any value of each group, and in every group asked for', async () => {
-    const all = await getJson('/v0/indicators?short_id=108');
-    const [topic] = all.body.data[0].topics as string[];
+    const [topic] = (await getJson('/v0/indicators/108')).body.topics as string[];
     if (!topic) throw new Error('Indicator 108 has no topic in the seed');
 
     const inTopic = await getJson(`/v0/indicators?topic=${topic},no-such-topic`);
@@ -290,8 +328,7 @@ describe('indicators', () => {
   });
 
   it('chooses the data of the indicators in a group', async () => {
-    const all = await getJson('/v0/indicators?short_id=108');
-    const [topic] = all.body.data[0].topics as string[];
+    const [topic] = (await getJson('/v0/indicators/108')).body.topics as string[];
 
     const response = await getJson(`/v0/data?topic=${topic}&latest=1&area_type=england`);
     const shortIds = new Set(
@@ -306,14 +343,12 @@ describe('indicators', () => {
     const all = await getJson('/v0/indicators');
     const forArea = await getJson('/v0/indicators?area=E06000047');
     const before1900 = await getJson('/v0/indicators?to=1899');
-    const forRegions = await getJson('/v0/indicators?area_type=regions,no-such-type');
+    const updatedInFuture = await getJson('/v0/indicators?updated_since=2999-01');
 
     expect(forArea.body.data.length).toBeGreaterThan(0);
     expect(forArea.body.data.length).toBeLessThanOrEqual(all.body.data.length);
     expect(before1900.body.data).toEqual([]);
-    for (const entry of forRegions.body.data as { area_types: { slug: string }[] }[]) {
-      expect(entry.area_types.map(({ slug }) => slug)).toContain('regions');
-    }
+    expect(updatedInFuture.body.data).toEqual([]);
   });
 
   it('refuses a date that does not exist', async () => {
