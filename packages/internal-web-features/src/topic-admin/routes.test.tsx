@@ -4,8 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { SHOWN_VERSION } from '../testing.ts';
 import { handle as deleteHandle } from './delete-route.tsx';
 import type { TopicAdminDetailWithLinkCount } from './loader.ts';
+import { handle as newSubtopicHandle } from './new-subtopic-route.tsx';
 import { handle as overviewHandle, meta as overviewMeta } from './overview-route.tsx';
+import { handle as removeSubtopicHandle } from './remove-subtopic-route.tsx';
 import { handle as renameHandle } from './rename-route.tsx';
+import { handle as renameSubtopicHandle } from './rename-subtopic-route.tsx';
 
 const topic: TopicAdminDetailWithLinkCount = {
   id: '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b',
@@ -15,6 +18,13 @@ const topic: TopicAdminDetailWithLinkCount = {
   lastEditedBy: 'Alex Morgan',
   linkedIndicatorCount: 0,
   updatedAt: '2026-09-01T09:30:00.000Z',
+  version: SHOWN_VERSION,
+};
+
+const subtopic = {
+  id: '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5c',
+  slug: 'quitting',
+  title: 'Quitting',
   version: SHOWN_VERSION,
 };
 
@@ -37,5 +47,17 @@ describe('the topic admin routes', () => {
     if (typeof handle.backHref !== 'function') throw new Error('back link needs the loader');
 
     expect(handle.backHref({ topic })).toBe(`/manage/topics/${topic.id}`);
+  });
+
+  it.each([
+    ['add a sub-topic form', newSubtopicHandle],
+    ['sub-topic rename form', renameSubtopicHandle],
+    ['sub-topic remove question', removeSubtopicHandle],
+  ])("links back to the topic's sub-topics from above the %s", (_page, handle) => {
+    if (typeof handle.backHref !== 'function') throw new Error('back link needs the loader');
+
+    expect(handle.backHref({ topic, subtopic } as never)).toBe(
+      `/manage/topics/${topic.id}?tab=subtopics`,
+    );
   });
 });

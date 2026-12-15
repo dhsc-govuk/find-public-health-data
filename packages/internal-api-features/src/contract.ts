@@ -101,14 +101,12 @@ export const subtopicUpdateSchema = z.object({
 /** The message for a name another sub-topic of the same topic has. */
 export const SUBTOPIC_NAME_TAKEN = 'Enter a different name, this topic has a sub-topic called that';
 
-export const subtopicWrittenSchema = subtopicAdminSchema;
-
-export const subtopicCreateResponseSchema = z.object({ subtopic: subtopicWrittenSchema });
+export const subtopicCreateResponseSchema = z.object({ subtopic: subtopicAdminSchema });
 
 export const subtopicUpdateResponseSchema = z.object({
   /** False when the submission matched the stored sub-topic, so nothing was written. */
   changed: z.boolean(),
-  subtopic: subtopicWrittenSchema,
+  subtopic: subtopicAdminSchema,
 });
 
 /** The message for a name whose slug another topic carries, or carried before a rename. */
@@ -147,6 +145,9 @@ export const topicUpdateErrorSchema = z.discriminatedUnion('error', [
 ]);
 
 /** The 409 a delete answers while indicators link to the topic. */
+/** Removing a sub-topic answers 204, or 404 when it has gone. It is never refused. */
+export const subtopicDeleteErrorSchema = z.never();
+
 export const topicDeleteErrorSchema = z.object({ error: z.literal('in_use') });
 
 export type TopicAdminSummary = z.infer<typeof topicAdminSummarySchema>;

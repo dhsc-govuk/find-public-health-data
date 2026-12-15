@@ -368,6 +368,145 @@ test.describe('a topic that indicators link to', () => {
   });
 });
 
+const NEW_SUBTOPIC_QUESTION = 'What is the name of the sub-topic?';
+const RENAME_SUBTOPIC_QUESTION = 'Change sub-topic name';
+const SUBTOPICS_TAB_URL = /\/manage\/topics\/[0-9a-f-]{36}\?tab=subtopics$/;
+
+/** Adds a sub-topic from the topic's overview and returns to its Sub-topics tab. */
+async function addSubtopic(page: Page, title: string) {
+  await page.getByRole('tab', { name: 'Sub-topics' }).click();
+  await page.getByRole('link', { name: 'Add a sub-topic' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: NEW_SUBTOPIC_QUESTION })).toBeVisible();
+  await page.getByLabel(NEW_SUBTOPIC_QUESTION).fill(title);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(SUBTOPICS_TAB_URL);
+  await expect(page.getByText('Sub-topic added')).toBeVisible();
+}
+
+function subtopicsTable(page: Page) {
+  return page.getByRole('table', { name: 'Sub-topics, by name' });
+}
+
+test.describe("a topic's sub-topics", () => {
+  test('says a new topic has none yet', async ({ page }) => {
+    await createTopic(page, `Empty ${uniqueSlug()}`);
+
+    await page.getByRole('tab', { name: 'Sub-topics' }).click();
+
+    await expect(page.getByText('This topic has no sub-topics yet.')).toBeVisible();
+    await expect(subtopicsTable(page)).toHaveCount(0);
+  });
+
+  test('adds a sub-topic and lists it on the Sub-topics tab', async ({ page }) => {
+    await createTopic(page, `Parent ${uniqueSlug()}`);
+
+    await addSubtopic(page, 'First sub-topic');
+
+    await expect(subtopicsTable(page)).toContainText('First sub-topic');
+    await expect(page.getByRole('link', { name: 'Edit First sub-topic' })).toBeVisible();
+  });
+
+  test('rejects an empty name and a name the topic already has', async ({ page }) => {
+    await createTopic(page, `Clashing ${uniqueSlug()}`);
+    await addSubtopic(page, 'Only once');
+    await page.getByRole('link', { name: 'Add a sub-topic' }).click();
+
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('alert')).toContainText('Enter the name of the sub-topic');
+    await expect(page).toHaveTitle(/^Error: /);
+
+    await page.getByLabel(NEW_SUBTOPIC_QUESTION).fill('Only once');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'Enter a different name, this topic has a sub-topic called that',
+    );
+    await expect(page.getByLabel(NEW_SUBTOPIC_QUESTION)).toHaveValue('Only once');
+  });
+
+  test('renames a sub-topic', async ({ page }) => {
+    await createTopic(page, `Renaming ${uniqueSlug()}`);
+    await addSubtopic(page, 'Old name');
+
+    await page.getByRole('link', { name: 'Edit Old name' }).click();
+    await expect(page.getByLabel(RENAME_SUBTOPIC_QUESTION)).toHaveValue('Old name');
+    await page.getByLabel(RENAME_SUBTOPIC_QUESTION).fill('New name');
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(page).toHaveURL(SUBTOPICS_TAB_URL);
+    await expect(page.getByText('Sub-topic renamed')).toBeVisible();
+    await expect(subtopicsTable(page)).toContainText('New name');
+    await expect(subtopicsTable(page)).not.toContainText('Old name');
+  });
+
+  test('asks before removing a sub-topic, and keeps it on No', async ({ page }) => {
+    await createTopic(page, `Removing ${uniqueSlug()}`);
+    await addSubtopic(page, 'Going');
+    const question = "Are you sure you want to remove the sub-topic 'Going'?";
+
+    await page.getByRole('link', { name: 'Remove Going' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: question })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'Select whether you want to remove this sub-topic',
+    );
+    await expect(page).toHaveTitle(/^Error: /);
+
+    await page.getByLabel('No, do not remove').check();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(SUBTOPICS_TAB_URL);
+    await expect(subtopicsTable(page)).toContainText('Going');
+
+    await page.getByRole('link', { name: 'Remove Going' }).click();
+    await page.getByLabel('Yes, remove').check();
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(page).toHaveURL(SUBTOPICS_TAB_URL);
+    await expect(page.getByText('Sub-topic removed')).toBeVisible();
+    await expect(page.getByText('This topic has no sub-topics yet.')).toBeVisible();
+  });
+
+  test('answers a sub-topic the topic does not have with the not-found page', async ({ page }) => {
+    await createTopic(page, `Missing ${uniqueSlug()}`);
+    const overviewUrl = page.url();
+
+    for (const path of [
+      `${overviewUrl}/subtopics/00000000-0000-7000-8000-000000000000/rename`,
+      `${overviewUrl}/subtopics/not-an-id/remove`,
+    ]) {
+      const response = await page.goto(path);
+      expect(response?.status(), path).toBe(404);
+      await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+    }
+  });
+
+  test('has no WCAG 2.2 AA violations on the tab, add, rename and remove pages', async ({
+    page,
+  }, testInfo) => {
+    await createTopic(page, `Scan subtopics ${uniqueSlug()}`);
+    await addSubtopic(page, 'Scanned');
+    await expectNoAccessibilityViolations(page, testInfo);
+
+    await page.getByRole('link', { name: 'Add a sub-topic' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('alert')).toContainText('Enter the name of the sub-topic');
+    await expectNoAccessibilityViolations(page, testInfo);
+
+    await page.getByRole('link', { name: 'Back', exact: true }).click();
+    await page.getByRole('link', { name: 'Edit Scanned' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: RENAME_SUBTOPIC_QUESTION }),
+    ).toBeVisible();
+    await expectNoAccessibilityViolations(page, testInfo);
+
+    await page.getByRole('link', { name: 'Back', exact: true }).click();
+    await page.getByRole('link', { name: 'Remove Scanned' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('alert')).toContainText('Select whether');
+    await expectNoAccessibilityViolations(page, testInfo);
+  });
+});
+
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
@@ -388,5 +527,26 @@ test.describe('without JavaScript', () => {
     await expect(page).toHaveURL('/manage/topics');
     await expect(page.getByText('Topic deleted')).toBeVisible();
     await expect(page.getByRole('link', { name: `Renamed no script ${slug}` })).toHaveCount(0);
+  });
+
+  test('adds, renames and removes a sub-topic', async ({ page }) => {
+    await createTopic(page, `No script parent ${uniqueSlug()}`);
+
+    // Without JavaScript the tabs are a list of links to sections of one page.
+    await page.getByRole('link', { name: 'Add a sub-topic' }).click();
+    await page.getByLabel(NEW_SUBTOPIC_QUESTION).fill('Plain');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByText('Sub-topic added')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Edit Plain' }).click();
+    await page.getByLabel(RENAME_SUBTOPIC_QUESTION).fill('Plainer');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByText('Sub-topic renamed')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Remove Plainer' }).click();
+    await page.getByLabel('Yes, remove').check();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByText('Sub-topic removed')).toBeVisible();
+    await expect(page.getByText('This topic has no sub-topics yet.')).toBeVisible();
   });
 });

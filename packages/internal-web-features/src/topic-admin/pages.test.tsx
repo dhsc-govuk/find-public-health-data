@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { TOPIC_NAME_TAKEN } from '@fphd/internal-api-features/contract';
+import { SUBTOPIC_NAME_TAKEN, TOPIC_NAME_TAKEN } from '@fphd/internal-api-features/contract';
 import { serviceName } from '@fphd/ui';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -8,15 +8,27 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { SHOWN_VERSION } from '../testing.ts';
+import { REMOVE_SUBTOPIC_UNANSWERED } from './form.ts';
 import {
   DeleteTopicPage,
+  NewSubtopicPage,
   NewTopicPage,
+  RemoveSubtopicPage,
+  RenameSubtopicPage,
   RenameTopicPage,
   TopicDashboardPage,
   TopicOverviewPage,
   topicOverviewHeading,
 } from './pages.tsx';
-import { deleteTopicPath, NEW_TOPIC_PATH, renameTopicPath, topicOverviewPath } from './paths.ts';
+import {
+  deleteTopicPath,
+  NEW_TOPIC_PATH,
+  newSubtopicPath,
+  removeSubtopicPath,
+  renameSubtopicPath,
+  renameTopicPath,
+  topicOverviewPath,
+} from './paths.ts';
 
 afterEach(cleanup);
 
@@ -29,6 +41,14 @@ const topic = {
   updatedAt: '2026-08-04T23:30:00.000Z',
   lastEditedBy: 'Alex Morgan',
   linkedIndicatorCount: 0,
+  version: SHOWN_VERSION,
+  subtopics: [],
+};
+
+const subtopic = {
+  id: '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5c',
+  slug: 'quitting',
+  title: 'Quitting',
   version: SHOWN_VERSION,
 };
 
@@ -125,6 +145,94 @@ describe('TopicOverviewPage', () => {
     const { container } = renderInRouter(<TopicOverviewPage topic={topic} />);
 
     expect(container.querySelector('.govuk-notification-banner')).toBeNull();
+  });
+
+  it('lists the sub-topics, each with links to edit and remove it', () => {
+    renderInRouter(<TopicOverviewPage topic={{ ...topic, subtopics: [subtopic] }} />);
+
+    expect(screen.getByRole('link', { name: 'Add a sub-topic' }).getAttribute('href')).toBe(
+      newSubtopicPath(topic.id),
+    );
+    expect(screen.getByRole('table', { name: 'Sub-topics, by name' }).textContent).toContain(
+      'Quitting',
+    );
+    expect(screen.getByRole('link', { name: 'Edit Quitting' }).getAttribute('href')).toBe(
+      renameSubtopicPath(topic.id, subtopic.id),
+    );
+    expect(screen.getByRole('link', { name: 'Remove Quitting' }).getAttribute('href')).toBe(
+      removeSubtopicPath(topic.id, subtopic.id),
+    );
+  });
+
+  it('says so, in place of an empty table, when the topic has no sub-topics', () => {
+    renderInRouter(<TopicOverviewPage topic={topic} />);
+
+    expect(screen.getByText('This topic has no sub-topics yet.')).toBeTruthy();
+    expect(screen.queryByRole('table', { name: 'Sub-topics, by name' })).toBeNull();
+  });
+});
+
+describe('NewSubtopicPage', () => {
+  it('asks for the name of the sub-topic', () => {
+    renderInRouter(<NewSubtopicPage />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'What is the name of the sub-topic?' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('textbox', { name: 'What is the name of the sub-topic?' }),
+    ).toBeTruthy();
+  });
+
+  it('keeps what was typed and links the error to the field when the name is taken', () => {
+    renderInRouter(
+      <NewSubtopicPage
+        fieldErrors={{ title: SUBTOPIC_NAME_TAKEN }}
+        values={{ title: 'Quitting' }}
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: SUBTOPIC_NAME_TAKEN }).getAttribute('href')).toBe(
+      '#title-input',
+    );
+    expect(
+      (screen.getByRole('textbox', { name: /name of the sub-topic/ }) as HTMLInputElement).value,
+    ).toBe('Quitting');
+  });
+});
+
+describe('RenameSubtopicPage', () => {
+  it("starts from the sub-topic's name and sends back the version it was shown", () => {
+    const { container } = renderInRouter(<RenameSubtopicPage subtopic={subtopic} />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Change sub-topic name' })).toBeTruthy();
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Quitting');
+    expect(
+      (container.querySelector('input[name="version"]') as HTMLInputElement | null)?.value,
+    ).toBe(SHOWN_VERSION);
+  });
+});
+
+describe('RemoveSubtopicPage', () => {
+  it('asks, as its heading, whether to remove the sub-topic', () => {
+    renderInRouter(<RemoveSubtopicPage subtopic={subtopic} />);
+
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: "Are you sure you want to remove the sub-topic 'Quitting'?",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Yes, remove' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'No, do not remove' })).toBeTruthy();
+  });
+
+  it('links the unanswered error to the first answer', () => {
+    renderInRouter(<RemoveSubtopicPage error={REMOVE_SUBTOPIC_UNANSWERED} subtopic={subtopic} />);
+
+    expect(
+      screen.getByRole('link', { name: REMOVE_SUBTOPIC_UNANSWERED }).getAttribute('href'),
+    ).toBe(`#${(screen.getByRole('radio', { name: 'Yes, remove' }) as HTMLInputElement).id}`);
   });
 });
 
