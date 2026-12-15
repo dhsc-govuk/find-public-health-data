@@ -790,8 +790,10 @@ describe('setIndicatorHighlighted', () => {
 
   repositoryTest('drops the highlight when the indicator is untagged', async ({ db }) => {
     const topicId = await newTopic(db, 'untag-highlighted');
+    const otherTopicId = await newTopic(db, 'untag-highlighted-kept');
     const indicator = await publishedIndicator(db, 'Untag highlighted');
     await link(db, indicator.publishedId, topicId);
+    await link(db, indicator.publishedId, otherTopicId);
     await db.insert(topicHighlight).values({ topicId, indicatorId: indicator.indicatorId });
 
     await untagIndicator(db, topicId, indicator.indicatorId, AS_ACTOR);
