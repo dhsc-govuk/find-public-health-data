@@ -359,7 +359,7 @@ async function withIncluded(
 
   const levels = await areas.listLevels();
   const found = await areas.find({ codes });
-  const parentsByCode = await parentsOf(areas, found);
+  const parentsByCode = await parentsOf(areas, found, levels);
   for (const area of found) {
     const parentLevels = levels.find(({ slug }) => slug === area.level)?.parentLevels ?? [];
     const parents = parentsByCode.get(area.code) ?? [];

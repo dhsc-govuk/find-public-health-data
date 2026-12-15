@@ -1,5 +1,11 @@
 import { z } from '@fphd/config/zod';
-import { type AreaRow, ENGLAND_CODE, NEIGHBOUR_MODEL, type Repositories } from '@fphd/db';
+import {
+  type AreaLevelRow,
+  type AreaRow,
+  ENGLAND_CODE,
+  NEIGHBOUR_MODEL,
+  type Repositories,
+} from '@fphd/db';
 import { SLUG_PATTERN } from '@fphd/utils/slug';
 import { Router } from 'express';
 import { partialDateParam, startOf, today } from './dates.ts';
@@ -62,9 +68,11 @@ export function bySearchRank(rows: readonly AreaRow[], q: string): AreaRow[] {
 export async function parentsOf(
   areas: Repositories['areas'],
   rows: readonly AreaRow[],
+  levels?: readonly AreaLevelRow[],
 ): Promise<Map<string, AreaRef[]>> {
+  if (rows.length === 0) return new Map();
   const parentLevels = new Map(
-    (await areas.listLevels()).map(({ slug, parentLevels }) => [slug, parentLevels]),
+    (levels ?? (await areas.listLevels())).map(({ slug, parentLevels }) => [slug, parentLevels]),
   );
   const ancestors = Map.groupBy(
     await areas.listAncestors(rows.map(({ code }) => code)),
@@ -169,8 +177,8 @@ export function areasRouter(
     const format = negotiate(request, response, ['csv', 'json']);
     if (format === undefined) return;
 
-    if (query.areaType !== undefined) {
-      const levels = await areas.listLevels();
+    const levels = query.areaType === undefined ? undefined : await areas.listLevels();
+    if (levels !== undefined) {
       if (!levels.some(({ slug }) => slug === query.areaType)) {
         sendInvalid(response, [{ name: 'areaType', reason: 'no area type has that slug' }]);
         return;
@@ -198,7 +206,7 @@ export function areasRouter(
     });
 
     const ordered = query.q === undefined ? byName(rows) : bySearchRank(rows, query.q);
-    const parents = await parentsOf(areas, ordered);
+    const parents = await parentsOf(areas, ordered, levels);
     sendTable(
       response,
       format,
