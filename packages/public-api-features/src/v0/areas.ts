@@ -101,7 +101,7 @@ export async function parentsOf(
  * An area's statistical neighbours, most similar first. An area of a type with no neighbour model
  * has none, and no model.
  */
-export async function statisticalNeighbours(
+async function statisticalNeighbours(
   areas: Repositories['areas'],
   code: string,
 ): Promise<{ model: string | null; areas: AreaRef[] }> {

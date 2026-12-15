@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { get } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { AreaFilters, DataQuery, DataRowRecord } from '@fphd/db';
+import type { AreaFilters, DataQuery, DataRowRecord, Repositories } from '@fphd/db';
 import { createFakeRepositories } from '@fphd/db/testing';
 import { request } from '@fphd/express/testing';
 import express, { type Express } from 'express';
@@ -75,7 +75,10 @@ const levels = [
   },
 ];
 
-function createTestApp(stream = vi.fn((_query: DataQuery) => batches([row]))): Express {
+function createTestApp(
+  stream = vi.fn((_query: DataQuery) => batches([row])),
+  areaStubs: Partial<Repositories['areas']> = {},
+): Express {
   const app = express();
   app.use(
     dataRouter(
@@ -111,6 +114,7 @@ function createTestApp(stream = vi.fn((_query: DataQuery) => batches([row]))): E
               depth: 1,
             },
           ],
+          ...areaStubs,
         },
         data: { stream },
       }),
@@ -257,6 +261,45 @@ describe('GET /v0/data', () => {
       kind: 'codes',
       codes: ['E06000047', 'E12000001', 'E92000001'],
     });
+  });
+
+  it("adds every area's statistical neighbours with one read", async () => {
+    const stream = vi.fn((_query: DataQuery) => batches());
+    const listNeighbours = vi.fn(async (codes: string[]) =>
+      codes.map((code) => ({ code, neighbours: [`${code}-n`] })),
+    );
+    const app = createTestApp(stream, {
+      find: async ({ codes }: AreaFilters) =>
+        (codes ?? []).map((code) => ({
+          code,
+          name: code,
+          level: 'counties-and-unitary-authorities',
+          validFrom: null,
+          validTo: null,
+        })),
+      listNeighbours,
+    });
+
+    await request(app).get('/v0/data?area=E06000047,E06000005&include=statistical-neighbours');
+
+    expect(listNeighbours).toHaveBeenCalledTimes(1);
+    expect(stream.mock.calls[0]?.[0].areas).toEqual({
+      kind: 'codes',
+      codes: ['E06000047', 'E06000005', 'E06000047-n', 'E06000005-n'],
+    });
+  });
+
+  it('answers 304 without reading the areas include adds', async () => {
+    const path = '/v0/data?area=E06000047&include=parents';
+    const { etag } = (await request(createTestApp()).get(path)).headers;
+    const find = vi.fn(async () => []);
+
+    const response = await request(createTestApp(undefined, { find }))
+      .get(path)
+      .set('If-None-Match', etag ?? '');
+
+    expect(response.status).toBe(304);
+    expect(find).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -1,5 +1,6 @@
 import { z } from '@fphd/config/zod';
 import type {
+  AreaLevelRow,
   DataFilter,
   DataFilterColumn,
   DataQuery,
@@ -10,7 +11,7 @@ import { SLUG_PATTERN } from '@fphd/utils/slug';
 import type { Request, Response } from 'express';
 import { Router } from 'express';
 
-import { areaQuery, parentsOf, statisticalNeighbours, toAreaRef } from './areas.ts';
+import { areaQuery, parentsOf, toAreaRef } from './areas.ts';
 import { endOf, partialDateParam, startOf, startsAfter } from './dates.ts';
 import { isLonger } from './durations.ts';
 import { GROUP_PARAMS, type GroupParam, groupQueryShape } from './groups.ts';
@@ -256,7 +257,7 @@ async function parseDataQuery(
   request: Request,
   response: Response,
   areas: Repositories['areas'],
-): Promise<{ params: DataQueryParams; query: DataQuery } | undefined> {
+): Promise<{ params: DataQueryParams; query: DataQuery; levels: AreaLevelRow[] } | undefined> {
   const params = parseQuery(request, response, dataQueryShape) as DataQueryParams | undefined;
   if (params === undefined) return undefined;
 
@@ -308,10 +309,7 @@ async function parseDataQuery(
   const query: DataQuery = {
     areas:
       codes !== undefined
-        ? {
-            kind: 'codes',
-            codes: await withIncluded(areas, codes, listItems(params.include) ?? []),
-          }
+        ? { kind: 'codes', codes }
         : params.areaType !== undefined
           ? {
               kind: 'level',
@@ -343,43 +341,51 @@ async function parseDataQuery(
       ...(params.ageUnder === undefined ? {} : { under: params.ageUnder }),
     };
   }
-  return { params, query };
+  return { params, query, levels };
 }
 
-/** The codes asked for, with the parents or siblings `include` adds. */
+/** The codes asked for, with the parents, neighbours or siblings `include` adds. */
 async function withIncluded(
   areas: Repositories['areas'],
-  codes: readonly string[],
-  include: readonly string[],
-): Promise<string[]> {
-  const all = new Set(codes);
-  if (include.length === 0) return [...all];
+  levels: readonly AreaLevelRow[],
+  params: DataQueryParams,
+  query: DataQuery,
+): Promise<DataQuery> {
+  const include = listItems(params.include) ?? [];
+  if (query.areas.kind !== 'codes' || include.length === 0) return query;
+  const all = new Set(query.areas.codes);
 
-  const levels = await areas.listLevels();
-  const found = await areas.find({ codes });
+  const found = await areas.find({ codes: query.areas.codes });
   const parentsByCode = await parentsOf(areas, found, levels);
-  for (const area of found) {
-    const parentLevels = levels.find(({ slug }) => slug === area.level)?.parentLevels ?? [];
-    const parents = parentsByCode.get(area.code) ?? [];
-    if (include.includes('parents')) {
+  if (include.includes('parents')) {
+    for (const parents of parentsByCode.values()) {
       for (const parent of parents) all.add(parent.code);
     }
-    if (include.includes('statistical-neighbours')) {
-      for (const neighbour of (await statisticalNeighbours(areas, area.code)).areas) {
-        all.add(neighbour.code);
-      }
-    }
-    const defaultParent = parents.find(({ type }) => type === parentLevels[0]);
-    if (include.includes('siblings') && defaultParent !== undefined) {
-      const siblings = await areas.find({
-        level: area.level,
-        parent: defaultParent.code,
-        on: new Date().toISOString().slice(0, 10),
-      });
-      for (const sibling of siblings) all.add(sibling.code);
+  }
+  if (include.includes('statistical-neighbours')) {
+    for (const { neighbours } of await areas.listNeighbours(found.map(({ code }) => code))) {
+      for (const neighbour of neighbours) all.add(neighbour);
     }
   }
-  return [...all];
+  if (include.includes('siblings')) {
+    // One read for each parent, however many of its areas were asked for.
+    const families = new Map<string, { level: string; parent: string }>();
+    for (const area of found) {
+      const parentLevels = levels.find(({ slug }) => slug === area.level)?.parentLevels ?? [];
+      const parent = (parentsByCode.get(area.code) ?? []).find(
+        ({ type }) => type === parentLevels[0],
+      );
+      if (parent !== undefined) {
+        families.set(`${area.level} ${parent.code}`, { level: area.level, parent: parent.code });
+      }
+    }
+    const on = new Date().toISOString().slice(0, 10);
+    const siblings = await Promise.all(
+      [...families.values()].map((family) => areas.find({ ...family, on })),
+    );
+    for (const sibling of siblings.flat()) all.add(sibling.code);
+  }
+  return { ...query, areas: { kind: 'codes', codes: [...all] } };
 }
 
 /** Resolves once the response can take more, or the client has gone. */
@@ -453,7 +459,12 @@ export function dataRouter(repositories: Repositories): Router {
     if (notModified(request, response, await repositories.reference.dataVersion(), format)) return;
 
     response.set('Link', describedBy(request, parsed.params));
-    const query = await withGroups(repositories, parsed.params, parsed.query);
+    const query = await withIncluded(
+      repositories.areas,
+      parsed.levels,
+      parsed.params,
+      await withGroups(repositories, parsed.params, parsed.query),
+    );
     await streamRows(response, format, repositories.data.stream(query));
   });
 
