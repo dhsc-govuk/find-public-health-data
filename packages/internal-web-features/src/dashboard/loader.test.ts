@@ -95,6 +95,7 @@ describe('loadDashboard', () => {
       awaitingDecision: null,
       list: { canCreate: true, indicators: [indicator], page: 1, totalPages: 3 },
       otherList: { canCreate: false, indicators: [otherIndicator], page: 1, totalPages: 4 },
+      teamless: false,
       notification: undefined,
     });
   });
@@ -248,6 +249,7 @@ describe('loadDashboard', () => {
       awaitingDecision: null,
       list: null,
       otherList: null,
+      teamless: false,
       notification: undefined,
     });
   });
@@ -287,6 +289,7 @@ describe('loadDashboard', () => {
       awaitingDecision: null,
       list: { canCreate: true, indicators: [indicator], page: 2, totalPages: 3 },
       otherList: { canCreate: false, indicators: [otherIndicator], page: 1, totalPages: 1 },
+      teamless: false,
       notification: undefined,
     });
   });
@@ -309,6 +312,7 @@ describe('loadDashboard', () => {
       awaitingDecision: null,
       list: null,
       otherList: null,
+      teamless: false,
       notification: undefined,
     });
   });
@@ -335,6 +339,7 @@ describe('loadDashboard', () => {
       awaitingDecision: null,
       list: null,
       otherList: null,
+      teamless: false,
       notification: undefined,
     });
   });
@@ -427,8 +432,24 @@ describe('loadDashboard', () => {
       awaitingDecision: null,
       list: { canCreate: true, indicators: [indicator], page: 2, totalPages: 3 },
       otherList: { canCreate: false, indicators: [otherIndicator], page: 1, totalPages: 1 },
+      teamless: false,
       notification: undefined,
     });
+  });
+
+  it('tells a publisher in no team that their account is not set up, offering no create action', async () => {
+    const api = apiPage(1, 0, []);
+
+    const outcome = await load('https://internal.test/dashboard', api, undefined, []);
+
+    expect(outcome.teamless).toBe(true);
+    expect(outcome.list?.canCreate).toBe(false);
+  });
+
+  it('tells no one in a team that their account is not set up', async () => {
+    const outcome = await load('https://internal.test/dashboard', apiPage(1, 23));
+
+    expect(outcome.teamless).toBe(false);
   });
 
   it('shows the message the page before left', async () => {

@@ -249,6 +249,15 @@ export function canBrowseOtherTeamsIndicators(user: SessionUser): boolean {
   return canEditIndicators(user) && !canBrowseAllIndicators(user);
 }
 
+/**
+ * Whether the user publishes but is in no team, which means their account isn't set up correctly.
+ * They can neither create an indicator nor have any of their own. Someone who browses every
+ * indicator in one list doesn't count, as their dashboard doesn't depend on a team.
+ */
+export function isPublisherWithoutTeam(user: SessionUser): boolean {
+  return holds(user, 'Indicator.Edit') && user.teams.length === 0 && !canBrowseAllIndicators(user);
+}
+
 export function canSeeTeamsAndUsers(user: SessionUser): boolean {
   return holds(user, 'Team.Read.All');
 }

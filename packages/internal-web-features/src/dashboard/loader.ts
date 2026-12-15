@@ -7,6 +7,7 @@ import {
   canDecideUpdates,
   canReviewIndicators,
   canSchedulePublication,
+  isPublisherWithoutTeam,
 } from '@fphd/auth/permissions';
 import {
   indicatorAdminPageSchema,
@@ -67,7 +68,8 @@ async function loadIndicatorList(
  * them, an admin the approved indicators waiting to be published, the submitted updates waiting
  * for their decision and a page of every indicator. A publisher sees a page of their teams'
  * indicators and, under `otherPage`, a page of every other team's. A user with several of these
- * roles sees each. A search narrows every list to its matches. An invalid page number or search,
+ * roles sees each. A publisher in no team is told their account isn't set up. A search narrows
+ * every list to its matches. An invalid page number or search,
  * or a page past the first of a list the user doesn't have, is a 404.
  */
 export async function loadDashboard({ context, request }: LoaderFunctionArgs) {
@@ -87,6 +89,7 @@ export async function loadDashboard({ context, request }: LoaderFunctionArgs) {
   const deciding = session !== undefined && canDecideUpdates(session);
   const splitting = session !== undefined && canBrowseOtherTeamsIndicators(session);
   const listing = browsing || splitting;
+  const teamless = session !== undefined && isPublisherWithoutTeam(session);
   const { page } = query.data;
   const otherPage = otherQuery.data.page;
   const { search } = searchQuery.data;
@@ -134,6 +137,7 @@ export async function loadDashboard({ context, request }: LoaderFunctionArgs) {
     awaitingDecision,
     list: list === null ? null : { canCreate, ...list },
     otherList: otherList === null ? null : { canCreate: false, ...otherList },
+    teamless,
     // Taken after the fetches, so a failed page load does not consume the message it would show.
     notification: dashboardNotification(takeFlash(context)),
   };
