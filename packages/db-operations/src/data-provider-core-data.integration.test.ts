@@ -1,17 +1,8 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
-
-import { schema } from '@fphd/db';
 import { auditEntriesFor, createTestDb, type TestDb } from '@fphd/db/testing';
 import type postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { type DataProviderRecord, upsertDataProviders } from './data-provider-core-data.ts';
-import { loadIndicatorVersions } from './seeding.ts';
-
-const { IMPORTED_INDICATOR_TEAM_ID, SYSTEM_USER_IDS } = schema;
 
 describe('the committed core data and seed', () => {
   let testDb: TestDb;
@@ -134,99 +125,5 @@ describe('upsertDataProviders', () => {
 
     expect(providerAfter?.stamp).toBe(providerBefore?.stamp);
     expect(sourceAfter?.stamp).toBeGreaterThan(sourceBefore?.stamp ?? Number.POSITIVE_INFINITY);
-  });
-});
-
-describe('loadIndicatorVersions with Fingertips sources', () => {
-  let testDb: TestDb;
-  let sql: postgres.Sql;
-  let directory: string;
-  let indicatorId: string;
-
-  const legacyId = '00000000-0000-7000-8000-00000000abcd';
-
-  beforeAll(async () => {
-    testDb = await createTestDb({ template: 'core' });
-    sql = testDb.sql;
-    const [row] = await sql<
-      { id: string }[]
-    >`INSERT INTO indicator (team_id) VALUES (${IMPORTED_INDICATOR_TEAM_ID}) RETURNING id`;
-    indicatorId = row?.id ?? '';
-    directory = await mkdtemp(join(tmpdir(), 'fphd-legacy-sources-'));
-    await writeFile(
-      join(directory, 'ci_method.csv.gz'),
-      gzipSync('id,name,description\n00000000-0000-7000-8000-00000000c1c1,Unknown,\n'),
-    );
-    await writeFile(
-      join(directory, 'comparator_method.csv.gz'),
-      gzipSync('id,name\n00000000-0000-7000-8000-00000000c0c0,No comparison\n'),
-    );
-    await writeFile(
-      join(directory, 'indicator_version.csv.gz'),
-      gzipSync(
-        'indicator_id,status,published_at,name,slug,numerator_source_id,denominator_source_id,created_by,updated_by\n' +
-          `${indicatorId},published,2026-01-01T00:00:00Z,A seeded indicator,a-seeded-indicator,${legacyId},,${SYSTEM_USER_IDS.pholioMigration},${SYSTEM_USER_IDS.pholioMigration}\n`,
-      ),
-    );
-  });
-
-  afterAll(async () => {
-    await testDb.drop();
-    await rm(directory, { recursive: true, force: true });
-  });
-
-  async function writeLegacySource(name: string) {
-    await writeFile(
-      join(directory, 'numerator_denominator_source.csv.gz'),
-      gzipSync(`id,name,url\n${legacyId},"${name}",\n`),
-    );
-  }
-
-  it('gives a version with a numerator alone the providers and sources its Fingertips source maps to, in order, as its single data value', async () => {
-    await writeLegacySource(
-      'Office for National Statistics (ONS), Mid-year population estimates and Office for National Statistics (ONS), Annual Population Survey (APS)',
-    );
-
-    const loaded = await sql.begin((tx) => loadIndicatorVersions(tx, directory));
-    const rows = await sql<{ part: string; source: string | null }[]>`
-      SELECT s.part, ps.name AS source FROM indicator_version_source s
-      JOIN indicator_version v ON v.id = s.indicator_version_id
-      LEFT JOIN data_provider_source ps ON ps.id = s.source_id
-      WHERE v.indicator_id = ${indicatorId}
-      ORDER BY s.position
-    `;
-
-    expect(loaded).toEqual({
-      ciMethods: 1,
-      comparatorMethods: 1,
-      versions: 1,
-      legacySources: 1,
-      sources: 2,
-      goals: 0,
-    });
-    expect(rows).toEqual([
-      { part: 'data-value', source: 'Mid-year population estimates' },
-      { part: 'data-value', source: 'Annual Population Survey (APS)' },
-    ]);
-    await sql`DELETE FROM indicator_version_source`;
-    await sql`DELETE FROM indicator_version_data_value`;
-    await sql`DELETE FROM indicator_version WHERE indicator_id = ${indicatorId}`;
-  });
-
-  it('stops the load at a source the map does not name', async () => {
-    await writeLegacySource('A source nobody has mapped');
-
-    await expect(sql.begin((tx) => loadIndicatorVersions(tx, directory))).rejects.toThrow(
-      /No mapping for the sources A source nobody has mapped/,
-    );
-  });
-
-  it('stops the load at a pair the core data does not hold', async () => {
-    await writeLegacySource('Mapped elsewhere');
-    const map = { 'Mapped elsewhere': [{ provider: 'A provider nobody lists', source: null }] };
-
-    await expect(
-      sql.begin((tx) => loadIndicatorVersions(tx, directory, undefined, undefined, map)),
-    ).rejects.toThrow(/names A provider nobody lists, which the core data does not hold/);
   });
 });

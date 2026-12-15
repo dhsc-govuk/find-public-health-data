@@ -1,8 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
 
 import { schema } from '@fphd/db';
 import { auditEntriesFor, createTestDb, type TestDb } from '@fphd/db/testing';
@@ -16,9 +12,8 @@ import {
   upsertComparatorMethods,
   upsertOrderedNames,
 } from './named-core-data.ts';
-import { loadIndicatorVersions } from './seeding.ts';
 
-const { IMPORTED_INDICATOR_TEAM_ID, SYSTEM_USER_IDS, valueType } = schema;
+const { valueType } = schema;
 
 function committed(list: string, file: string): NamedRecord[] {
   const path = new URL(`../data/${file}`, import.meta.url);
@@ -179,69 +174,5 @@ describe('upsertComparatorMethods', () => {
     expect(renamed.summary).toEqual({ inserted: 0, updated: 1, unchanged: 0 });
     expect(renamed.orphaned).toEqual([{ id: stray?.id, name: 'A method no file lists' }]);
     expect(await auditEntriesFor(db, method.id)).toEqual([]);
-  });
-});
-
-describe('loadIndicatorVersions with comparator methods', () => {
-  let testDb: TestDb;
-  let sql: postgres.Sql;
-  let directory: string;
-  let indicatorId: string;
-
-  const sourceId = '00000000-0000-7000-8000-00000000c0c0';
-
-  beforeAll(async () => {
-    testDb = await createTestDb({ template: 'core' });
-    sql = testDb.sql;
-    const [row] = await sql<
-      { id: string }[]
-    >`INSERT INTO indicator (team_id) VALUES (${IMPORTED_INDICATOR_TEAM_ID}) RETURNING id`;
-    indicatorId = row?.id ?? '';
-    directory = await mkdtemp(join(tmpdir(), 'fphd-comparator-methods-'));
-    await writeFile(
-      join(directory, 'ci_method.csv.gz'),
-      gzipSync('id,name,description\n00000000-0000-7000-8000-00000000c1c1,Unknown,\n'),
-    );
-    await writeFile(
-      join(directory, 'indicator_version.csv.gz'),
-      gzipSync(
-        'indicator_id,status,published_at,name,slug,comparator_method_id,created_by,updated_by\n' +
-          `${indicatorId},published,2026-01-01T00:00:00Z,A seeded indicator,a-seeded-indicator,${sourceId},${SYSTEM_USER_IDS.pholioMigration},${SYSTEM_USER_IDS.pholioMigration}\n`,
-      ),
-    );
-  });
-
-  afterAll(async () => {
-    await testDb.drop();
-    await rm(directory, { recursive: true, force: true });
-  });
-
-  async function writeComparatorMethod(name: string) {
-    await writeFile(
-      join(directory, 'comparator_method.csv.gz'),
-      gzipSync(`id,name\n${sourceId},"${name}"\n`),
-    );
-  }
-
-  it('points a version at the core comparator method of the same name', async () => {
-    await writeComparatorMethod('Quintiles');
-
-    await sql.begin((tx) => loadIndicatorVersions(tx, directory));
-    const rows = await sql<{ name: string }[]>`
-      SELECT c.name FROM indicator_version v
-      JOIN comparator_method c ON c.id = v.comparator_method_id
-      WHERE v.indicator_id = ${indicatorId}
-    `;
-
-    expect(rows).toEqual([{ name: 'Quintiles' }]);
-    await sql`DELETE FROM indicator_version WHERE indicator_id = ${indicatorId}`;
-  });
-
-  it('stops the load at a comparator method the service does not list', async () => {
-    await writeComparatorMethod('Deciles');
-
-    await expect(sql.begin((tx) => loadIndicatorVersions(tx, directory))).rejects.toThrow(
-      /No core comparator method for Deciles/,
-    );
   });
 });

@@ -128,7 +128,7 @@ function namedIds(list: string, file: string): string[] {
  * and comparator methods, so seeding an environment that has not imported them would silently
  * drop links. The classifications, value types and comparator methods are
  * checked id by id against the committed files, since a database may hold only some of them.
- * The seed and snapshot map Fingertips' sources onto the data providers.
+ * The seed also maps Fingertips' sources onto the data providers.
  */
 export async function assertCoreDataPresent(sql: postgres.Sql): Promise<void> {
   const topicIds = parseTopicsFile(readJson(topicsFile)).map(({ id }) => id);

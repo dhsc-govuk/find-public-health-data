@@ -76,9 +76,7 @@ export {
   readCsvHeader,
   SEED_TABLES,
   SEEDED_TABLES,
-  type SeedSummary,
   seedDummyTables,
-  seedPublishedTables,
 } from './seeding.ts';
 export { type OwnSession, readOwnSessions, terminateSession } from './sessions.ts';
 export { sha256 } from './sha256.ts';

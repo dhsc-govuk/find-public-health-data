@@ -7,7 +7,6 @@ import {
   bootstrap,
   diagnose,
   importCoreData,
-  importPublishedSnapshot,
   migrateLiveData,
   rebuildReadModels,
   reset,
@@ -70,10 +69,6 @@ export const commands: Record<string, Command> = {
   'db seed-dummy-data': {
     description: 'Replace all dummy data with the committed seed, then rebuild the read models',
     run: seedDummyData,
-  },
-  'db import-published-snapshot': {
-    description: 'Replace dev data with the approved-only published benchmark snapshot',
-    run: importPublishedSnapshot,
   },
   'db migrate-live-data': {
     description: 'Apply an ordered approved-live baseline or incremental migration package',

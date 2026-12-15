@@ -37,8 +37,7 @@ src/
   legacy-sources.ts   Maps Fingertips' numerator and denominator sources onto the providers
   indicator-topic-import.ts
                       applyIndicatorTopics — the indicator relationship files
-  seeding.ts          seedDummyTables — applies data/seed with applyDataMigration;
-                      seedPublishedTables — loads a published snapshot
+  seeding.ts          seedDummyTables — applies data/seed with applyDataMigration
   read-models.ts      rebuildReadModels — repopulates the cache tables from the published views,
                       through @fphd/internal-read-models
   reset.ts            resetDatabase — drops all application schema objects
@@ -122,20 +121,20 @@ database already held to the id `comparator-methods.json` gives its name, deleti
 lacks and stopping if a version names one of them. `value-types.json` lists its rows in the order
 the publisher's form shows them, which the import stores as each row's `position`; code that behaves
 differently for a row keys it on the row's fixed id, kept as a constant in
-`@fphd/utils/value-type-and-unit`. The seed and the published snapshot still carry Pholio's
-`ci_method.csv.gz` and `comparator_method.csv.gz`, but neither loads them. They are read only to
-point each version at the core row of the same name, through a short map of the CI method names
-Pholio spells differently, and a row with no core counterpart stops the load:
-`data-migration-table-import.ts` does this for the seed, as for every data migration package, and
-`seeding.ts` for the published snapshot.
+`@fphd/utils/value-type-and-unit`. The seed still carries Pholio's `ci_method.csv.gz` and
+`comparator_method.csv.gz`, but doesn't load them. They are read only to point each version at the
+core row of the same name, through a short map of the CI method names Pholio spells differently, and
+a row with no core counterpart stops the load: `data-migration-table-import.ts` does this for the
+seed, as for every data migration package.
 
 `data-providers.json` holds the providers a numerator's or denominator's data comes from, each with
 its named sources; a publisher may also choose a provider with no specific source. It is the
 prototype's list plus the providers and sources the Fingertips data names that the prototype leaves
-out. The seed and the snapshot carry Pholio's flat `numerator_denominator_source.csv.gz`, which is
-staged but not loaded: `legacy-numerator-denominator-sources.json` maps each of its names to the
-providers and sources it stands for, or to none (for "Not applicable"), and a name the map lacks, or
-a pair the core data does not hold, stops the load.
+out. Every data migration package, the seed included, carries Pholio's flat
+`numerator_denominator_source.csv.gz`, which is staged but not loaded:
+`legacy-numerator-denominator-sources.json` maps each of its names to the providers and sources it
+stands for, or to none (for "Not applicable"), and a name the map lacks, or a pair the core data
+does not hold, stops the load.
 
 The data-loading commands (`db:import-core-data`, `db:seed-dummy-data`, `db:reset`) all run through
 `apps/operations`, so a developer machine and a deployed job use one engine — see the operations
@@ -204,11 +203,11 @@ full in incremental packages.
 The observation-series migrations create empty read models. For an existing environment, run
 `db rebuild-read-models` after `db migrate` and before rolling the apps to populate them for every
 published indicator. The public API uses full-history fallbacks until the rebuild completes.
-`db import-core-data` only imports reference data; the dummy seed, published-snapshot import and
-live-data import rebuild read models themselves. Scheduled publication refreshes the published
-indicator in the publication transaction. Imported versions carry `published_from` beside their
-period metadata. After deploying its migration, re-export and import the data to populate the date,
-then rebuild read models. Existing null dates show every retained observation.
+`db import-core-data` only imports reference data; the dummy seed and the live-data import rebuild
+read models themselves. Scheduled publication refreshes the published indicator in the publication
+transaction. Imported versions carry `published_from` beside their period metadata. After deploying
+its migration, re-export and import the data to populate the date, then rebuild read models.
+Existing null dates show every retained observation.
 
 ## Integration tests
 

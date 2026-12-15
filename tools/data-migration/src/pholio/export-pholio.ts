@@ -25,7 +25,7 @@ export interface ExportPholioOptions {
 }
 
 /**
- * Reads Pholio directly and writes the source export prepare-baseline and the dev snapshot take:
+ * Reads Pholio directly and writes the source export that prepare-baseline reads:
  * the same tables and columns export-live wrote from the alpha intermediate database.
  */
 export async function exportPholio(options: ExportPholioOptions): Promise<void> {

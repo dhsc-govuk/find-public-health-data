@@ -20,12 +20,12 @@ can see a mixture of old and rebuilt indicators during a rebuild, but all four m
 indicator change together. A stopped job retains completed indicators; rerunning rebuilds them again
 rather than resuming from a saved cursor.
 
-Seeds, snapshot imports and live-data migrations still use the transaction-aware whole rebuild, with
-its table lock, because their canonical changes and read models must commit together. Both paths
-resolve the current published batch and its version's nullable `published_from` date before reading
-observations. One shared condition includes only rows on or after that start date, or the whole
-batch when it is null. Availability, ranges, elected series and England trends all use it. Queries
-constrain the batch directly to keep per-indicator rebuilds efficient.
+Seeds and live-data migrations still use the transaction-aware whole rebuild, with its table lock,
+because their canonical changes and read models must commit together. Both paths resolve the current
+published batch and its version's nullable `published_from` date before reading observations. One
+shared condition includes only rows on or after that start date, or the whole batch when it is null.
+Availability, ranges, elected series and England trends all use it. Queries constrain the batch
+directly to keep per-indicator rebuilds efficient.
 
 | Entry       | Purpose                                                                                                                                                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

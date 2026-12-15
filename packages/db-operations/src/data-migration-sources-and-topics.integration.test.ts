@@ -10,6 +10,7 @@ import {
 } from './data-migration.testing.ts';
 import { applyDataMigration, type DataMigrationProgress } from './data-migration.ts';
 import { dataMigrationTestDb, PUBLISHER, version } from './data-migration-db.testing.ts';
+import { mapLegacySources } from './legacy-sources.ts';
 
 const db = dataMigrationTestDb();
 const { apply, baseline, sourceCount, assertRolledBack } = db;
@@ -59,6 +60,64 @@ describe('applyDataMigration', () => {
       SELECT c.name FROM indicator_version v JOIN ci_method c ON c.id = v.ci_method_id WHERE v.id = ${VERSION_ID}
     `;
     expect(loaded?.name).toBe('Wald normal approximation');
+  });
+  it.each([
+    {
+      table: 'ci_method',
+      column: 8,
+      rows: [[SOURCE_ID, 'A method nobody has heard of', null]],
+      error: 'No core ci_method for: A method nobody has heard of',
+    },
+    {
+      table: 'comparator_method',
+      column: 9,
+      rows: [[SOURCE_ID, 'Deciles']],
+      error: 'No core comparator_method for: Deciles',
+    },
+  ])(
+    'refuses a $table the service does not list and rolls back',
+    async ({ table, column, rows, error }) => {
+      await baseline();
+      const row = [...VERSION_ROW];
+      row[column] = SOURCE_ID;
+      await expect(
+        apply({
+          upserts: {
+            indicator_version: { columns: VERSION_COLUMNS, rows: [row] },
+            [table]: {
+              columns: table === 'ci_method' ? ['id', 'name', 'description'] : ['id', 'name'],
+              rows,
+            },
+          },
+        }),
+      ).rejects.toThrow(error);
+      await assertRolledBack();
+    },
+  );
+  it('refuses a numerator or denominator source the legacy source map does not name', async () => {
+    await baseline();
+    await expect(
+      apply({
+        upserts: {
+          indicator_version: version([SOURCE_ID, null]),
+          numerator_denominator_source: {
+            columns: ['id', 'name', 'url'],
+            rows: [[SOURCE_ID, 'A source nobody has mapped', null]],
+          },
+        },
+      }),
+    ).rejects.toThrow('No mapping for the sources A source nobody has mapped');
+    await assertRolledBack();
+  });
+  it('refuses a legacy source mapped to a provider the core data does not hold', async () => {
+    // A migration reads the committed map, which a unit test keeps to pairs the core data
+    // holds, so this gives mapLegacySources a map of its own.
+    const map = { 'Mapped elsewhere': [{ provider: 'A provider nobody lists', source: null }] };
+    await expect(
+      db.sql.begin((tx) =>
+        mapLegacySources(tx, [{ id: SOURCE_ID, name: 'Mapped elsewhere' }], map),
+      ),
+    ).rejects.toThrow('names A provider nobody lists, which the core data does not hold');
   });
   it.each(['baseline', 'increment'] as const)(
     '%s imports reject unmapped sources before loading observations',

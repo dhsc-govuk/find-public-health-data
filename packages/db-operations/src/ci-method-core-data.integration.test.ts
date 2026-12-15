@@ -1,17 +1,8 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
-
-import { schema } from '@fphd/db';
 import { auditEntriesFor, createTestDb, type TestDb } from '@fphd/db/testing';
 import type postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { type CiMethodRecord, upsertCiMethods } from './ci-method-core-data.ts';
-import { loadIndicatorVersions } from './seeding.ts';
-
-const { IMPORTED_INDICATOR_TEAM_ID, SYSTEM_USER_IDS } = schema;
 
 // The service's list, in the order the publisher's form shows it.
 const SERVICE_CI_METHODS = [
@@ -125,84 +116,5 @@ describe('upsertCiMethods', () => {
 
     expect(unchanged).toBe(before);
     expect(await stamp()).toBeGreaterThan(before);
-  });
-});
-
-describe('loadIndicatorVersions', () => {
-  let testDb: TestDb;
-  let sql: postgres.Sql;
-  let directory: string;
-  let indicatorId: string;
-
-  beforeAll(async () => {
-    testDb = await createTestDb({ template: 'core' });
-    sql = testDb.sql;
-    const [row] = await sql<
-      { id: string }[]
-    >`INSERT INTO indicator (team_id) VALUES (${IMPORTED_INDICATOR_TEAM_ID}) RETURNING id`;
-    indicatorId = row?.id ?? '';
-    directory = await mkdtemp(join(tmpdir(), 'fphd-ci-methods-'));
-  });
-
-  afterAll(async () => {
-    await testDb.drop();
-    await rm(directory, { recursive: true, force: true });
-  });
-
-  /** A source as Pholio's export shapes it: its own method ids and names, one version. */
-  async function writeSource(methodName: string, extraColumn?: string) {
-    const methodId = '00000000-0000-7000-8000-00000000c1c1';
-    await writeFile(
-      join(directory, 'ci_method.csv.gz'),
-      gzipSync(`id,name,description\n${methodId},${methodName},\n`),
-    );
-    await writeFile(
-      join(directory, 'comparator_method.csv.gz'),
-      gzipSync('id,name\n00000000-0000-7000-8000-00000000c0c0,No comparison\n'),
-    );
-    await writeFile(
-      join(directory, 'indicator_version.csv.gz'),
-      gzipSync(
-        `indicator_id,status,published_at,name,slug,ci_method_id,created_by,updated_by${extraColumn ? `,${extraColumn}` : ''}\n` +
-          `${indicatorId},published,2026-01-01T00:00:00Z,A seeded indicator,a-seeded-indicator,${methodId},${SYSTEM_USER_IDS.pholioMigration},${SYSTEM_USER_IDS.pholioMigration}${extraColumn ? ',x' : ''}\n`,
-      ),
-    );
-  }
-
-  it("points a version at the service's method under Pholio's older name", async () => {
-    await writeSource('Normal approximation');
-
-    const loaded = await sql.begin((tx) => loadIndicatorVersions(tx, directory));
-    const rows = await sql<{ name: string }[]>`
-      SELECT c.name FROM indicator_version v JOIN ci_method c ON c.id = v.ci_method_id
-      WHERE v.indicator_id = ${indicatorId}
-    `;
-
-    expect(loaded).toEqual({
-      ciMethods: 1,
-      comparatorMethods: 1,
-      versions: 1,
-      legacySources: 0,
-      sources: 0,
-      goals: 0,
-    });
-    expect(rows).toEqual([{ name: 'Wald normal approximation' }]);
-    await sql`DELETE FROM indicator_version WHERE indicator_id = ${indicatorId}`;
-  });
-
-  it('stops the load at a method the service does not list', async () => {
-    await writeSource('A method nobody has heard of');
-
-    await expect(sql.begin((tx) => loadIndicatorVersions(tx, directory))).rejects.toThrow(
-      /No core CI method for A method nobody has heard of/,
-    );
-  });
-
-  it('names the columns of a file exported before a migration', async () => {
-    await writeSource('Normal approximation', 'caveats');
-
-    await expect(sql.begin((tx) => loadIndicatorVersions(tx, directory))).rejects.toThrow(
-      'indicator_version.csv.gz has columns indicator_version does not: caveats',
-    );
   });
 });
