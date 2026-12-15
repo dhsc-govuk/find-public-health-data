@@ -9,7 +9,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { type AreaDisplayGroup, loadIndicatorAreas } from './v0-areas.ts';
 
-const SHORT_IDS = [108, 241, 40501, 90851, 92026, 92033, 92443, 92708, 93622, 93861, 93995, 94194];
+const SHORT_IDS = [
+  108, 241, 30309, 40501, 92026, 92031, 92033, 92443, 92708, 93279, 93622, 93861, 93995, 94194,
+];
 
 let database: TestDb;
 let app: express.Express;

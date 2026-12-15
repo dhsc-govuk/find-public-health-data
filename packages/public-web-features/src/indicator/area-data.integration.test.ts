@@ -13,7 +13,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadAreaData } from './area-data.ts';
 
 // Every seeded indicator, with England, a region, unitary authorities and a code no area has.
-const SHORT_IDS = [108, 241, 40501, 90851, 92026, 92033, 92443, 92708, 93622, 93861, 93995, 94194];
+const SHORT_IDS = [
+  108, 241, 30309, 40501, 92026, 92031, 92033, 92443, 92708, 93279, 93622, 93861, 93995, 94194,
+];
 const AREAS = ['E92000001', 'E12000001', 'E06000001', 'E06000047', 'E10000003', 'X99999999'];
 
 let database: TestDb;
