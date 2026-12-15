@@ -162,16 +162,11 @@ describe('topics import (integration)', () => {
   });
 
   it('reports a row missing from the file without deleting it', async () => {
+    const { id, slug, title, description } = await requireRow(topicA.id);
+
     const { orphaned } = await insertTopics(db, [topicB]);
 
-    expect(orphaned).toEqual([
-      {
-        id: topicA.id,
-        slug: 'topic-a-renamed',
-        title: 'Topic A Renamed',
-        description: topicA.description,
-      },
-    ]);
+    expect(orphaned).toEqual([{ id, slug, title, description }]);
 
     // Left in place, not deleted.
     await expect(requireRow(topicA.id)).resolves.toBeDefined();
