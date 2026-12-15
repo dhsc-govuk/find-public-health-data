@@ -1,3 +1,6 @@
+import { once } from 'node:events';
+import { get } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { AreaFilters, DataQuery, DataRowRecord } from '@fphd/db';
 import { createFakeRepositories } from '@fphd/db/testing';
 import { request } from '@fphd/express/testing';
@@ -172,6 +175,53 @@ describe('GET /v0/data', () => {
     expect(response.status).toBe(200);
     expectToMatchSpec('/v0/data', 200, response.body);
     expect(response.body.data.map((data: { sex: string }) => data.sex)).toEqual(['f', 'm']);
+  });
+
+  it('answers 500 without starting the response when the query fails', async () => {
+    const failing = vi.fn(
+      (): AsyncIterable<DataRowRecord[]> => ({
+        [Symbol.asyncIterator]: () => ({
+          next: async () => {
+            throw new Error('canceling statement due to statement timeout');
+          },
+        }),
+      }),
+    );
+
+    const response = await request(createTestApp(failing)).get('/v0/data');
+
+    expect(response.status).toBe(500);
+    expect(response.text).not.toContain('indicator.short_id');
+  });
+
+  it('stops reading rows when the client goes away', async () => {
+    let read = 0;
+    let closed = false;
+    const endless = vi.fn(async function* (): AsyncGenerator<DataRowRecord[]> {
+      try {
+        while (true) {
+          read += 1;
+          yield Array.from({ length: 1000 }, () => row);
+          await new Promise((resolve) => setTimeout(resolve, 1));
+        }
+      } finally {
+        closed = true;
+      }
+    });
+    const server = createTestApp(endless).listen(0);
+    await once(server, 'listening');
+    const { port } = server.address() as AddressInfo;
+
+    const client = get(`http://localhost:${port}/v0/data`);
+    const [response] = (await once(client, 'response')) as [NodeJS.ReadableStream];
+    await once(response, 'data');
+    client.destroy();
+    await vi.waitFor(() => expect(closed).toBe(true));
+    const readWhenClosed = read;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    server.close();
+
+    expect(read).toBe(readWhenClosed);
   });
 
   it('links to the metadata document and the indicators in the request', async () => {

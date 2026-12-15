@@ -382,37 +382,63 @@ async function withIncluded(
   return [...all];
 }
 
+/** Resolves once the response can take more, or the client has gone. */
+function drainedOrClosed(response: Response): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      response.off('drain', done);
+      response.off('close', done);
+      resolve();
+    };
+    response.on('drain', done);
+    response.on('close', done);
+  });
+}
+
+/**
+ * Writes the rows as they arrive. The query sorts every matching row before it returns the first
+ * batch, so the status is sent only once that batch is in, and a failed or timed-out query still
+ * gets a problem response. After that, a slow client holds back the reads, and a client that goes
+ * away stops them, which closes the cursor.
+ */
 async function streamRows(
   response: Response,
   format: Format,
   batches: AsyncIterable<DataRowRecord[]>,
 ): Promise<void> {
-  let first = true;
+  const iterator = batches[Symbol.asyncIterator]();
+  let next = await iterator.next();
+  let closed = false;
+  response.on('close', () => {
+    closed = true;
+  });
+  const write = async (chunk: string) => {
+    if (!response.write(chunk)) await drainedOrClosed(response);
+  };
+  let rows = 0;
+  const chunkOf = (batch: DataRowRecord[]) =>
+    format === 'csv'
+      ? csvLines(DATA_COLUMNS, batch.map(toDataRow), false)
+      : batch
+          .map((row) => `${rows++ === 0 ? '' : ','}${JSON.stringify(snakeKeys(toDataRow(row)))}`)
+          .join('');
   try {
-    if (format === 'csv') {
-      response.type('text/csv; charset=utf-8');
-      response.write(csvLines(DATA_COLUMNS, [], true));
-      for await (const batch of batches) {
-        response.write(csvLines(DATA_COLUMNS, batch.map(toDataRow), false));
-      }
-    } else {
-      response.type('application/json');
-      response.write('{"data":[');
-      for await (const batch of batches) {
-        for (const row of batch) {
-          response.write(`${first ? '' : ','}${JSON.stringify(snakeKeys(toDataRow(row)))}`);
-          first = false;
-        }
-      }
-      response.write(']}');
+    response.type(format === 'csv' ? 'text/csv; charset=utf-8' : 'application/json');
+    await write(format === 'csv' ? csvLines(DATA_COLUMNS, [], true) : '{"data":[');
+    while (!next.done && !closed) {
+      await write(chunkOf(next.value));
+      if (!closed) next = await iterator.next();
     }
-    response.end();
+    if (closed) return;
+    response.end(format === 'csv' ? '' : ']}');
   } catch (error) {
     // The status line is already sent, so the only way to say the response is incomplete is
     // to cut it off. The error still reaches the request's log line.
     (response as Response & { err?: Error }).err =
       error instanceof Error ? error : new Error(String(error));
     response.destroy(error instanceof Error ? error : undefined);
+  } finally {
+    if (!next.done) await iterator.return?.();
   }
 }
 
