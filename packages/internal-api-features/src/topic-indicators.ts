@@ -6,6 +6,7 @@ import {
   indicatorIdSchema,
   type TopicIndicatorHighlightError,
   type TopicIndicatorTagError,
+  type TopicIndicatorUntagError,
   topicIdSchema,
   topicIndicatorHighlightSchema,
   topicIndicatorTagsSchema,
@@ -123,12 +124,16 @@ export function internalTopicIndicatorsRouter(
       );
 
       if (!result.ok) {
-        response.status(404).json({ error: 'not_found' });
+        if (result.reason === 'not_found') {
+          response.status(404).json({ error: 'not_found' });
+        } else {
+          response.status(409).json({ error: result.reason } satisfies TopicIndicatorUntagError);
+        }
         return;
       }
 
       if (!result.changed) {
-        response.status(409).json({ error: 'not_tagged' });
+        response.status(409).json({ error: 'not_tagged' } satisfies TopicIndicatorUntagError);
         return;
       }
 

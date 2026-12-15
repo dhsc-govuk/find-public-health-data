@@ -35,7 +35,7 @@ export type TagIndicatorsResult =
 
 export type UntagIndicatorResult =
   | { ok: true; changed: boolean }
-  | { ok: false; reason: 'not_found' };
+  | { ok: false; reason: 'not_found' | 'last_topic' };
 
 /** An indicator on the topic's Indicators tab, and whether the topic highlights it. */
 export interface TopicTaggedIndicatorRow extends TopicIndicatorRow {
@@ -335,10 +335,28 @@ export async function tagIndicators(
   });
 }
 
+/** Whether any of the versions has the topic and no other, so untagging would leave it with none. */
+async function topicIsOnlyOneOf(
+  tx: Transaction,
+  topicId: string,
+  versionIds: readonly string[],
+): Promise<boolean> {
+  const alone = await tx
+    .select({ versionId: indicatorVersionTopic.indicatorVersionId })
+    .from(indicatorVersionTopic)
+    .where(inArray(indicatorVersionTopic.indicatorVersionId, [...versionIds]))
+    .groupBy(indicatorVersionTopic.indicatorVersionId)
+    .having(sql`bool_and(${indicatorVersionTopic.topicId} = ${topicId})`);
+  return alone.length > 0;
+}
+
 /**
  * Untags the indicator from the topic on its current published version and on its unpublished
  * version if it has one, with its placements under the topic's sub-topics, which cascade from the
  * topic link. Untagging an indicator the topic does not have changes nothing.
+ *
+ * Refuses when the topic is the only one either version has: an indicator is published under at
+ * least one topic, and an update left with none could not be submitted.
  */
 export async function untagIndicator(
   db: Database,
@@ -353,6 +371,7 @@ export async function untagIndicator(
 
     const versionIds = versionIdsOf(await lockVersions(tx, indicatorId));
     if (versionIds.length === 0) return { ok: true, changed: false };
+    if (await topicIsOnlyOneOf(tx, topicId, versionIds)) return { ok: false, reason: 'last_topic' };
 
     const placements = await tx
       .selectDistinct({ subtopicId: indicatorVersionSubtopic.subtopicId })
