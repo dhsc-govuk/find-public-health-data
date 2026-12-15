@@ -195,11 +195,31 @@ async function subtopicsInTopic(
   return found.length === subtopicIds.length;
 }
 
+/** Which of the versions already have the topic. */
+async function versionsLinkedTo(
+  tx: Transaction,
+  topicId: string,
+  versionIds: readonly string[],
+): Promise<string[]> {
+  const rows = await tx
+    .select({ versionId: indicatorVersionTopic.indicatorVersionId })
+    .from(indicatorVersionTopic)
+    .where(
+      and(
+        eq(indicatorVersionTopic.topicId, topicId),
+        inArray(indicatorVersionTopic.indicatorVersionId, [...versionIds]),
+      ),
+    );
+  return rows.map(({ versionId }) => versionId);
+}
+
 /**
  * Tags each indicator to the topic, and places it under the sub-topic it names, on its current
  * published version and on its unpublished version if it has one. Both versions get the same
  * change, so an open update's changes against the published version stay as they were, and the tag
- * survives the update's publication. A link a version already has is left as it is.
+ * survives the update's publication. An indicator whose published version already has the topic
+is already tagged and is left as it is, and so is an unpublished version that already has it,
+with the sub-topics its publisher chose.
  *
  * Refuses the whole list when the topic does not exist, when a sub-topic is not one of the
  * topic's, or when an indicator has never been published.
@@ -239,28 +259,21 @@ export async function tagIndicators(
     const entries: AuditEntry[] = [];
     const tagged: string[] = [];
     for (const [index, { indicatorId, subtopicId }] of ordered.entries()) {
-      const versionIds = versionIdsOf(versions[index] as IndicatorVersions);
-      const linked = await tx
-        .insert(indicatorVersionTopic)
-        .values(versionIds.map((indicatorVersionId) => ({ indicatorVersionId, topicId })))
-        .onConflictDoNothing()
-        .returning({ versionId: indicatorVersionTopic.indicatorVersionId });
-      const placed =
-        subtopicId === null
-          ? []
-          : await tx
-              .insert(indicatorVersionSubtopic)
-              .values(
-                versionIds.map((indicatorVersionId) => ({
-                  indicatorVersionId,
-                  topicId,
-                  subtopicId,
-                })),
-              )
-              .onConflictDoNothing()
-              .returning({ versionId: indicatorVersionSubtopic.indicatorVersionId });
+      const indicatorVersions = versions[index] as IndicatorVersions;
+      const linked = await versionsLinkedTo(tx, topicId, versionIdsOf(indicatorVersions));
+      if (linked.includes(indicatorVersions.publishedId as string)) continue;
 
-      if (linked.length === 0 && placed.length === 0) continue;
+      const versionIds = versionIdsOf(indicatorVersions).filter((id) => !linked.includes(id));
+      await tx
+        .insert(indicatorVersionTopic)
+        .values(versionIds.map((indicatorVersionId) => ({ indicatorVersionId, topicId })));
+      if (subtopicId !== null) {
+        await tx
+          .insert(indicatorVersionSubtopic)
+          .values(
+            versionIds.map((indicatorVersionId) => ({ indicatorVersionId, topicId, subtopicId })),
+          );
+      }
 
       tagged.push(indicatorId);
       entries.push({

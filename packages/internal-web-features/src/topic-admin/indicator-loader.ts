@@ -69,8 +69,8 @@ export interface TagIndicatorsFailure extends TagIndicatorsState {
  * without saving: the list travels in the form until Continue saves it, taking in an indicator
  * chosen but not yet added. Continue with an empty list returns to the Indicators tab with nothing
  * changed. When a row in the list is no longer offered, because another admin has tagged its
- * indicator or removed its sub-topic, Continue saves nothing and shows the list without it, as it
- * does when the API refuses the tags, so no row is dropped unseen.
+ * indicator or removed its sub-topic, the page shows the list without it and says why, and
+ * Continue saves nothing, as when the API refuses the tags, so no row is dropped unseen.
  */
 export async function submitTagIndicators(
   args: ActionFunctionArgs,
@@ -85,7 +85,11 @@ export async function submitTagIndicators(
       intent.to === 'add'
         ? withIndicatorAdded(values, choices)
         : withIndicatorRemoved(values, intent.index, choices);
-    return { ...withListFocus(changed, intent, 'picker', changed.values.tags.length), choices };
+    const kept =
+      intent.to === 'add' ? values.tags : values.tags.filter((_, at) => at !== intent.index);
+    const dropped = tagsOffered(kept, choices).length < kept.length;
+    const state = dropped ? { ...changed, formError: TAG_CHOICES_CHANGED } : changed;
+    return { ...withListFocus(state, intent, 'picker', state.values.tags.length), choices };
   }
 
   const offered = tagsOffered(values.tags, choices);
@@ -177,8 +181,8 @@ export interface UntagIndicatorFailure {
 }
 
 /**
- * Untags the indicator on Yes, and returns to the topic's Indicators tab on Yes or No. With
- * neither chosen, the page asks again.
+ * Untags the indicator on Yes, and returns to the topic's Indicators tab on Yes or No, saying
+ * whether anything changed. With neither chosen, the page asks again.
  */
 export async function untagIndicator({
   context: ctx,
@@ -192,13 +196,14 @@ export async function untagIndicator({
   if (answer !== 'yes' && answer !== 'no') return { fieldErrors: { untag: UNTAG_UNANSWERED } };
 
   if (answer === 'yes') {
-    await ctx
+    const result = await ctx
       .get(apiContext)
       .delete(
         apiPath`/api/internal/topics/${id}/indicators/${indicatorId}`,
         topicIndicatorUntagErrorSchema,
       );
-    setFlash(ctx, 'indicator-untagged');
+    // Refused when another admin has untagged it first, so this untag changed nothing.
+    setFlash(ctx, result.ok ? 'indicator-untagged' : 'topic-unchanged');
   }
 
   return redirect(indicatorsTabPath(id));

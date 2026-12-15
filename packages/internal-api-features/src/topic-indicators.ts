@@ -124,8 +124,13 @@ export function internalTopicIndicatorsRouter(
         return;
       }
 
+      if (!result.changed) {
+        response.status(409).json({ error: 'not_tagged' });
+        return;
+      }
+
       request.log.info(
-        { topicId: id.data, indicatorId: indicatorId.data, changed: result.changed },
+        { topicId: id.data, indicatorId: indicatorId.data },
         'Indicator untagged from topic',
       );
       response.status(204).end();

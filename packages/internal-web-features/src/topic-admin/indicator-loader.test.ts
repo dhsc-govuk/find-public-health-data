@@ -151,6 +151,19 @@ describe('submitTagIndicators', () => {
     expect(outcome).toMatchObject({ values: { tags: [] }, focus: { on: 'picker' } });
   });
 
+  it('says so when an Add leaves out a row whose sub-topic has been removed', async () => {
+    const { outcome } = await respond(
+      submitTagIndicators,
+      tagApi({ [`GET ${TOPIC}`]: { ...overview, subtopics: [] } }),
+      post(PAGE, [['intent', addIntent()], ['addIndicator', pollution.id], ...listed]),
+    );
+
+    expect(outcome).toMatchObject({
+      values: { tags: [{ indicatorId: pollution.id, subtopicId: null }] },
+      formError: TAG_CHOICES_CHANGED,
+    });
+  });
+
   it('saves nothing and shows the list without a row whose sub-topic has been removed', async () => {
     const api = tagApi({ [`GET ${TOPIC}`]: { ...overview, subtopics: [] } });
     const { outcome } = await respond(
@@ -301,6 +314,21 @@ describe('the untag page', () => {
       status: 302,
       location: TAB,
       flash: 'indicator-untagged',
+    });
+  });
+
+  it('says nothing changed when another admin untagged it first', async () => {
+    const { response } = await respond(
+      untagIndicator,
+      untagApi({ [`DELETE ${INDICATOR}`]: refused(409, { error: 'not_tagged' }) }),
+      post(UNTAG, [['untag', 'yes']]),
+      params,
+    );
+
+    expect(await redirectWithFlash(response)).toEqual({
+      status: 302,
+      location: TAB,
+      flash: 'topic-unchanged',
     });
   });
 

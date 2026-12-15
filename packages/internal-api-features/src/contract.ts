@@ -196,8 +196,8 @@ export const topicIndicatorTagErrorSchema = z.discriminatedUnion('error', [
   z.object({ error: z.literal('not_published'), indicatorIds: z.array(z.uuid()) }),
 ]);
 
-/** Untagging answers 204, also when the topic did not have the indicator. It is never refused. */
-export const topicIndicatorUntagErrorSchema = z.never();
+/** Untagging is refused when the topic does not have the indicator, so nothing would change. */
+export const topicIndicatorUntagErrorSchema = z.object({ error: z.literal('not_tagged') });
 
 export type TopicAdminSummary = z.infer<typeof topicAdminSummarySchema>;
 export type TopicAdminDetail = z.infer<typeof topicAdminDetailSchema>;

@@ -256,24 +256,26 @@ describe('tagIndicators', () => {
     expect(await topicIdsOf(db, indicator.draftId)).toEqual([topicId]);
   });
 
-  repositoryTest('gives the topic back to an update that had dropped it', async ({ db }) => {
-    const topicId = await newTopic(db, 'tag-dropped');
-    const indicator = await indicatorWithUpdate(db, 'Tag dropped');
-    await link(db, indicator.publishedId, topicId);
-    // Opening the update copied no link, as the published version had none then; the update
-    // dropping the topic leaves the same rows.
+  repositoryTest(
+    'leaves an update that dropped a topic its published version still has',
+    async ({ db }) => {
+      const topicId = await newTopic(db, 'tag-dropped');
+      const indicator = await indicatorWithUpdate(db, 'Tag dropped');
+      await link(db, indicator.publishedId, topicId);
+      // Opening the update copied no link, as the published version had none then; the update
+      // dropping the topic leaves the same rows.
 
-    const result = await tagIndicators(
-      db,
-      topicId,
-      [{ indicatorId: indicator.indicatorId, subtopicId: null }],
-      AS_ACTOR,
-    );
+      const result = await tagIndicators(
+        db,
+        topicId,
+        [{ indicatorId: indicator.indicatorId, subtopicId: null }],
+        AS_ACTOR,
+      );
 
-    expect(result).toEqual({ ok: true, tagged: 1 });
-    expect(await topicIdsOf(db, indicator.publishedId)).toEqual([topicId]);
-    expect(await topicIdsOf(db, indicator.draftId)).toEqual([topicId]);
-  });
+      expect(result).toEqual({ ok: true, tagged: 0 });
+      expect(await topicIdsOf(db, indicator.draftId)).toEqual([]);
+    },
+  );
 
   repositoryTest(
     'changes nothing, and records nothing, for an indicator already tagged',
@@ -294,6 +296,65 @@ describe('tagIndicators', () => {
         expect.objectContaining({ action: 'indicator.tagged_from_topic' }),
       );
       expect(await lastEditorOf(db, topicId)).toBe(FAKE_USER_IDS.imrgManager);
+    },
+  );
+
+  repositoryTest(
+    'adds no sub-topic placement to an indicator already tagged under another',
+    async ({ db }) => {
+      const topicId = await newTopic(db, 'tag-again-elsewhere');
+      const first = await newSubtopic(db, topicId, 'First child');
+      const second = await newSubtopic(db, topicId, 'Second child');
+      const indicator = await publishedIndicator(db, 'Tag again elsewhere');
+      await tagIndicators(
+        db,
+        topicId,
+        [{ indicatorId: indicator.indicatorId, subtopicId: first.id }],
+        AS_ACTOR,
+      );
+
+      const result = await tagIndicators(
+        db,
+        topicId,
+        [{ indicatorId: indicator.indicatorId, subtopicId: second.id }],
+        AS_ACTOR,
+      );
+
+      expect(result).toEqual({ ok: true, tagged: 0 });
+      expect(await subtopicIdsOf(db, indicator.publishedId)).toEqual([first.id]);
+    },
+  );
+
+  repositoryTest(
+    'leaves an update that already has the topic with the sub-topics its publisher chose',
+    async ({ db }) => {
+      const topicId = await newTopic(db, 'tag-update-has-it');
+      const chosen = await newSubtopic(db, topicId, 'Chosen child');
+      const asked = await newSubtopic(db, topicId, 'Asked child');
+      const indicator = await indicatorWithUpdate(db, 'Tag update has it');
+      await link(db, indicator.draftId, topicId);
+      await db
+        .insert(indicatorVersionSubtopic)
+        .values({ indicatorVersionId: indicator.draftId, topicId, subtopicId: chosen.id });
+
+      const result = await tagIndicators(
+        db,
+        topicId,
+        [{ indicatorId: indicator.indicatorId, subtopicId: asked.id }],
+        AS_ACTOR,
+      );
+
+      expect(result).toEqual({ ok: true, tagged: 1 });
+      expect(await subtopicIdsOf(db, indicator.publishedId)).toEqual([asked.id]);
+      expect(await subtopicIdsOf(db, indicator.draftId)).toEqual([chosen.id]);
+      expect(await auditEntriesFor(db, indicator.indicatorId)).toContainEqual(
+        expect.objectContaining({
+          action: 'indicator.tagged_from_topic',
+          changes: expect.objectContaining({
+            versionIds: { before: null, after: [indicator.publishedId] },
+          }),
+        }),
+      );
     },
   );
 

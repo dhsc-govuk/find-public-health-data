@@ -238,10 +238,10 @@ describe('DELETE /api/internal/topics/:id/indicators/:indicatorId', () => {
     });
   });
 
-  it('logs the untag with whether it changed anything', async () => {
+  it('logs the untag', async () => {
     const { logger, lines } = createCapturingLogger('internal-api');
     const app = createTestApp(
-      { untagIndicator: async () => ({ ok: true, changed: false }) },
+      { untagIndicator: async () => ({ ok: true, changed: true }) },
       logger,
     );
 
@@ -252,9 +252,22 @@ describe('DELETE /api/internal/topics/:id/indicators/:indicatorId', () => {
         msg: 'Indicator untagged from topic',
         topicId: TOPIC_ID,
         indicatorId: INDICATOR_ID,
-        changed: false,
       }),
     ]);
+  });
+
+  it('refuses, logging nothing, when the topic does not have the indicator', async () => {
+    const { logger, lines } = createCapturingLogger('internal-api');
+    const app = createTestApp(
+      { untagIndicator: async () => ({ ok: true, changed: false }) },
+      logger,
+    );
+
+    const response = await del(app);
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: 'not_tagged' });
+    expect(await handlerLogLines(lines)).toEqual([]);
   });
 
   it('answers a 404 for a topic that does not exist', async () => {
