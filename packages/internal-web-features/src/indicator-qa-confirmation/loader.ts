@@ -18,7 +18,10 @@ export async function loadQaConfirmation(args: LoaderFunctionArgs) {
   return { id, values: qaConfirmationSection.formValues(answers), version, isUpdate };
 }
 
-/** Saves the answer. The API refuses a tick from the publisher who created the draft. */
+/**
+ * Saves the answer. The API refuses a tick from outside the indicator's team, or from the
+ * publisher who created the draft.
+ */
 export function saveQaConfirmation(args: ActionFunctionArgs) {
   return saveIndicatorSection(args, qaConfirmationSection);
 }

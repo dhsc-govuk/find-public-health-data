@@ -1,3 +1,4 @@
+import { canConfirmQaCheck, type IndicatorAccess, type SessionUser } from '@fphd/auth/permissions';
 import { z } from '@fphd/config/zod';
 import { ukDaysUntil, ukInstant } from '@fphd/utils/uk-time';
 
@@ -19,6 +20,7 @@ import {
   type PublishingDateField,
   publishingDateSection,
   publishingNoticeWeeks,
+  QA_BY_OUTSIDER_MESSAGE,
   type QaConfirmation,
   type QaConfirmationField,
   qaByCreatorMessage,
@@ -40,6 +42,7 @@ import {
   type ValueTypeAndUnitsField,
   valueTypeAndUnitsSection,
 } from './contract.ts';
+import type { IndicatorDraft, IndicatorDraftStateRow } from './indicator-draft-repository.ts';
 import type { IndicatorSectionDraftContext } from './indicator-section.ts';
 import type {
   ConfidenceIntervalsWithKind,
@@ -287,18 +290,35 @@ export function formatAndSourcesServerSection(
   };
 }
 
-/** What decides whether the QA check may be ticked, and the wording of a refusal. */
+/** Whether the draft is an update, and why the signed-in user may not tick the QA check. */
 interface QaConfirmationContext {
   isUpdate: boolean;
   /**
-   * False when the signed-in publisher created the draft and the box is not already ticked. The
-   * check must be done by someone other than the draft's creator, but the creator may save the
-   * page again once a colleague has ticked it.
+   * The refusal of a tick, or null when the user may tick. The check must be done by a member of
+   * the indicator's team other than the draft's creator. Once someone has ticked it, anyone who
+   * edits the draft may save the page again.
    */
-  mayTick: boolean;
+  tickRefusal: string | null;
 }
 
-/** The QA check, refusing a tick from the publisher who created the draft. */
+/** Why the user may not tick the box, or null when they may. */
+function qaTickRefusal(
+  {
+    draft,
+    indicatorStatus,
+  }: Pick<IndicatorDraftStateRow, 'indicatorStatus'> & {
+    draft: Pick<IndicatorDraft, 'createdBy' | 'qaConfirmed'>;
+  },
+  user: SessionUser,
+  indicator: IndicatorAccess,
+): string | null {
+  if (draft.qaConfirmed) return null;
+  if (!canConfirmQaCheck(user, indicator)) return QA_BY_OUTSIDER_MESSAGE;
+  if (draft.createdBy === user.sub) return qaByCreatorMessage(indicatorStatus === 'live');
+  return null;
+}
+
+/** The QA check, refusing a tick from outside the indicator's team or from the draft's creator. */
 export const qaConfirmationDraftContext: IndicatorSectionDraftContext<
   QaConfirmationContext,
   QaConfirmationField,
@@ -307,18 +327,18 @@ export const qaConfirmationDraftContext: IndicatorSectionDraftContext<
   QaConfirmationField,
   Record<QaConfirmationField, string | null>
 > = {
-  contextOf: ({ draft, indicatorStatus }, actor) => ({
-    isUpdate: indicatorStatus === 'live',
-    mayTick: draft.qaConfirmed || draft.createdBy !== actor.userId,
+  contextOf: (state, user, indicator) => ({
+    isUpdate: state.indicatorStatus === 'live',
+    tickRefusal: qaTickRefusal(state, user, indicator),
   }),
-  sectionFor: ({ isUpdate, mayTick }) =>
-    mayTick
+  sectionFor: ({ tickRefusal }) =>
+    tickRefusal === null
       ? qaConfirmationSection
       : {
           ...qaConfirmationSection,
           schema: qaConfirmationSection.schema.refine(({ qaConfirmed }) => qaConfirmed !== 'yes', {
             path: ['qaConfirmed'],
-            message: qaByCreatorMessage(isUpdate),
+            message: tickRefusal,
           }),
         },
 };

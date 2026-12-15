@@ -15,6 +15,7 @@ import {
   periodTypeSection,
   polaritySection,
   publishingDateSection,
+  qaConfirmationResponseSchema,
   qaConfirmationSection,
   sexGenderAndEthnicitySection,
   taggingSection,
@@ -342,10 +343,15 @@ describe('the QA check section', () => {
   }
 
   /** Saves the answer against the version of the draft's current answer, as the form does. */
-  async function save(app: ReturnType<typeof qaApp>, qaConfirmed: '' | 'yes', ticked = false) {
+  async function save(
+    app: ReturnType<typeof qaApp>,
+    qaConfirmed: '' | 'yes',
+    ticked = false,
+    authorization = testAuthorization(['data-publisher']),
+  ) {
     return app
       .put(path)
-      .set('Authorization', await testAuthorization(['data-publisher']))
+      .set('Authorization', await authorization)
       .send({
         answers: { qaConfirmed },
         version: editVersion({ qaConfirmed: ticked ? 'yes' : null }),
@@ -388,6 +394,25 @@ describe('the QA check section', () => {
     expect(updateDraft).not.toHaveBeenCalled();
   });
 
+  it('refuses a tick from an editor of every indicator who is not in its team', async () => {
+    const updateDraft = vi.fn();
+    const response = await save(
+      qaApp({ createdBy: colleague, qaConfirmed: false }, 'new', updateDraft),
+      'yes',
+      false,
+      testAuthorization(['developers'], []),
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: 'validation_failed',
+      fieldErrors: {
+        qaConfirmed: 'Only a member of the team that owns this indicator can do the QA check',
+      },
+    });
+    expect(updateDraft).not.toHaveBeenCalled();
+  });
+
   it('saves the page again for the creator once a colleague has ticked it', async () => {
     const updateDraft = vi.fn().mockResolvedValue({ ok: true });
     const response = await save(
@@ -418,6 +443,20 @@ describe('the QA check section', () => {
       .set('Authorization', await testAuthorization(['data-publisher']));
 
     expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({ answers: { qaConfirmed: 'yes' }, isUpdate: true });
+    expect(qaConfirmationResponseSchema.strict().parse(response.body)).toMatchObject({
+      answers: { qaConfirmed: 'yes' },
+      isUpdate: true,
+      tickRefusal: null,
+    });
+  });
+
+  it("returns the creator's refusal, as the contract declares it", async () => {
+    const response = await qaApp({ createdBy: TEST_USER_ID, qaConfirmed: false })
+      .get(path)
+      .set('Authorization', await testAuthorization(['data-publisher']));
+
+    expect(qaConfirmationResponseSchema.strict().parse(response.body).tickRefusal).toBe(
+      'You created this indicator, so a different team member must do the QA check',
+    );
   });
 });
