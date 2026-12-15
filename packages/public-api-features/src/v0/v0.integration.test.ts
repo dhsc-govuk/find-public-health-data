@@ -72,6 +72,21 @@ describe('indicator groups', () => {
 
     expect(second.status).toBe(200);
   });
+
+  it('changes its ETag when a live-data package is applied', async () => {
+    const first = await request(app).get('/v0/topics');
+    await testDb.sql`
+      INSERT INTO data_migration (id, kind, package_sha256, source_snapshot_at, source_cutoff_at,
+        applied_at, table_changes)
+      VALUES ('test-increment', 'incremental', ${'0'.repeat(64)}, now(), now(),
+        now() + interval '1 day', '{}')
+    `;
+    const second = await request(app)
+      .get('/v0/topics')
+      .set('If-None-Match', String(first.headers.etag));
+
+    expect(second.status).toBe(200);
+  });
 });
 
 describe('GET /v0/dimensions', () => {

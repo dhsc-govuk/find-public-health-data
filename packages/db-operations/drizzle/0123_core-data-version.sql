@@ -7,4 +7,6 @@ CREATE TABLE "core_data_version" (
 );
 --> statement-breakpoint
 CREATE VIEW published.core_data_version AS SELECT digest FROM core_data_version;--> statement-breakpoint
-GRANT SELECT ON published.core_data_version TO public_api, internal_api;
+GRANT SELECT ON published.core_data_version TO public_api, internal_api;--> statement-breakpoint
+CREATE VIEW published.data_migration_version AS SELECT max(applied_at) AS applied_at FROM data_migration;--> statement-breakpoint
+GRANT SELECT ON published.data_migration_version TO public_api, internal_api;

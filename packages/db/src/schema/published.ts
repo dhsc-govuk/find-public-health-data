@@ -191,6 +191,13 @@ export const publishedCoreDataVersion = publishedSchema
   })
   .existing();
 
+/** When the latest live-data package was applied, or null before the first. */
+export const publishedDataMigrationVersion = publishedSchema
+  .view('data_migration_version', {
+    appliedAt: timestamp('applied_at', { withTimezone: true }),
+  })
+  .existing();
+
 export const publishedAreaLevel = publishedSchema
   .view('area_level', {
     id: uuid('id').notNull(),

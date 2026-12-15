@@ -51,7 +51,9 @@ export async function listGroups(db: DatabaseReader): Promise<GroupRows> {
 
 /**
  * Changes whenever anything the public API serves changes: an indicator is published, a topic,
- * subtopic or classification is edited, or a deployment imports different core data.
+ * subtopic or classification is edited, a live-data package is applied, or a deployment imports
+ * different core data. A package sets publication times from the source, so a change to its
+ * observations can leave the latest publication time as it was.
  */
 export async function getDataVersion(db: DatabaseReader): Promise<string> {
   const [row] = await db.execute<{ version: string | null }>(sql`
@@ -60,7 +62,8 @@ export async function getDataVersion(db: DatabaseReader): Promise<string> {
       (SELECT max(updated_at) FROM published.topic),
       (SELECT max(updated_at) FROM published.subtopic),
       (SELECT max(updated_at) FROM published.classification),
-      (SELECT digest FROM published.core_data_version)
+      (SELECT digest FROM published.core_data_version),
+      (SELECT applied_at FROM published.data_migration_version)
     ) AS version
   `);
 
