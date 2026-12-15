@@ -196,8 +196,15 @@ export const topicIndicatorTagErrorSchema = z.discriminatedUnion('error', [
   z.object({ error: z.literal('not_published'), indicatorIds: z.array(z.uuid()) }),
 ]);
 
-/** Untagging is refused when the topic does not have the indicator, so nothing would change. */
-export const topicIndicatorUntagErrorSchema = z.object({ error: z.literal('not_tagged') });
+/**
+ * Untagging is refused when the topic does not have the indicator, so nothing would change, and
+ * when the topic is the indicator's only one, in its published version or its open update.
+ */
+export const topicIndicatorUntagErrorSchema = z.object({
+  error: z.enum(['not_tagged', 'last_topic']),
+});
+
+export type TopicIndicatorUntagError = z.infer<typeof topicIndicatorUntagErrorSchema>;
 
 export type TopicAdminSummary = z.infer<typeof topicAdminSummarySchema>;
 export type TopicAdminDetail = z.infer<typeof topicAdminDetailSchema>;

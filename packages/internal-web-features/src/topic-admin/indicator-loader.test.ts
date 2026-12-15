@@ -16,6 +16,7 @@ import {
   loadUntagIndicator,
   submitTagIndicators,
   TAG_CHOICES_CHANGED,
+  UNTAG_LAST_TOPIC,
   UNTAG_UNANSWERED,
   untagIndicator,
 } from './indicator-loader.ts';
@@ -330,6 +331,17 @@ describe('the untag page', () => {
       location: TAB,
       flash: 'topic-unchanged',
     });
+  });
+
+  it("asks again, saying why, when the topic is the indicator's only one", async () => {
+    const { outcome } = await respond(
+      untagIndicator,
+      untagApi({ [`DELETE ${INDICATOR}`]: refused(409, { error: 'last_topic' }) }),
+      post(UNTAG, [['untag', 'yes']]),
+      params,
+    );
+
+    expect(outcome).toEqual({ fieldErrors: { untag: UNTAG_LAST_TOPIC } });
   });
 
   it('returns to the tab on No without calling the API', async () => {

@@ -270,6 +270,20 @@ describe('DELETE /api/internal/topics/:id/indicators/:indicatorId', () => {
     expect(await handlerLogLines(lines)).toEqual([]);
   });
 
+  it("refuses, logging nothing, to untag the indicator's only topic", async () => {
+    const { logger, lines } = createCapturingLogger('internal-api');
+    const app = createTestApp(
+      { untagIndicator: async () => ({ ok: false, reason: 'last_topic' }) },
+      logger,
+    );
+
+    const response = await del(app);
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: 'last_topic' });
+    expect(await handlerLogLines(lines)).toEqual([]);
+  });
+
   it('answers a 404 for a topic that does not exist', async () => {
     const app = createTestApp({
       untagIndicator: async () => ({ ok: false, reason: 'not_found' }),

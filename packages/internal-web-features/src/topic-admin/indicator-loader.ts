@@ -172,9 +172,14 @@ export async function loadUntagIndicator({
   return { topic: { id: topic.id, title: topic.title }, indicator };
 }
 
-/** The untag page's radios, and its message when Continue is pressed with neither chosen. */
+/**
+ * The untag page's radios, its message when Continue is pressed with neither chosen, and its
+ * message when the topic is the indicator's only one.
+ */
 export const UNTAG_FIELD = 'untag';
 export const UNTAG_UNANSWERED = 'Select yes or no';
+export const UNTAG_LAST_TOPIC =
+  "This is the indicator's only topic. Tag it to another topic before untagging it from this one";
 
 export interface UntagIndicatorFailure {
   fieldErrors: { untag: string };
@@ -182,7 +187,8 @@ export interface UntagIndicatorFailure {
 
 /**
  * Untags the indicator on Yes, and returns to the topic's Indicators tab on Yes or No, saying
- * whether anything changed. With neither chosen, the page asks again.
+ * whether anything changed. With neither chosen, or when the topic is the indicator's only one,
+ * the page asks again with an error.
  */
 export async function untagIndicator({
   context: ctx,
@@ -202,7 +208,10 @@ export async function untagIndicator({
         apiPath`/api/internal/topics/${id}/indicators/${indicatorId}`,
         topicIndicatorUntagErrorSchema,
       );
-    // Refused when another admin has untagged it first, so this untag changed nothing.
+    if (!result.ok && result.error.error === 'last_topic') {
+      return { fieldErrors: { untag: UNTAG_LAST_TOPIC } };
+    }
+    // Otherwise refused when another admin has untagged it first, so this untag changed nothing.
     setFlash(ctx, result.ok ? 'indicator-untagged' : 'topic-unchanged');
   }
 

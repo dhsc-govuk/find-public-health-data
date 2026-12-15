@@ -480,6 +480,7 @@ describe('untagIndicator', () => {
         AS_ACTOR,
       );
       await link(db, indicator.publishedId, otherTopicId);
+      await link(db, indicator.draftId, otherTopicId);
       await db
         .update(topic)
         .set({ updatedBy: FAKE_USER_IDS.imrgManager })
@@ -489,7 +490,7 @@ describe('untagIndicator', () => {
 
       expect(result).toEqual({ ok: true, changed: true });
       expect(await topicIdsOf(db, indicator.publishedId)).toEqual([otherTopicId]);
-      expect(await topicIdsOf(db, indicator.draftId)).toEqual([]);
+      expect(await topicIdsOf(db, indicator.draftId)).toEqual([otherTopicId]);
       expect(await subtopicIdsOf(db, indicator.publishedId)).toEqual([]);
       expect(await subtopicIdsOf(db, indicator.draftId)).toEqual([]);
       const [entry] = (await auditEntriesFor(db, indicator.indicatorId)).filter(
@@ -514,15 +515,55 @@ describe('untagIndicator', () => {
 
   repositoryTest('leaves a superseded version as it was published', async ({ db }) => {
     const topicId = await newTopic(db, 'untag-history');
+    const otherTopicId = await newTopic(db, 'untag-history-kept');
     const indicator = await indicatorWithTwoPublications(db, 'Untag history');
     await link(db, indicator.currentId, topicId);
+    await link(db, indicator.currentId, otherTopicId);
     await link(db, indicator.supersededId, topicId);
 
     await untagIndicator(db, topicId, indicator.indicatorId, AS_ACTOR);
 
-    expect(await topicIdsOf(db, indicator.currentId)).toEqual([]);
+    expect(await topicIdsOf(db, indicator.currentId)).toEqual([otherTopicId]);
     expect(await topicIdsOf(db, indicator.supersededId)).toEqual([topicId]);
   });
+
+  repositoryTest(
+    "refuses to untag the indicator's only topic, and changes nothing",
+    async ({ db }) => {
+      const topicId = await newTopic(db, 'untag-only');
+      const indicator = await publishedIndicator(db, 'Untag only');
+      await link(db, indicator.publishedId, topicId);
+
+      expect(await untagIndicator(db, topicId, indicator.indicatorId, AS_ACTOR)).toEqual({
+        ok: false,
+        reason: 'last_topic',
+      });
+      expect(await topicIdsOf(db, indicator.publishedId)).toEqual([topicId]);
+      expect(await auditEntriesFor(db, topicId)).not.toContainEqual(
+        expect.objectContaining({ action: 'topic.indicator_untagged' }),
+      );
+      expect(await lastEditorOf(db, topicId)).toBe(FAKE_USER_IDS.imrgManager);
+    },
+  );
+
+  repositoryTest(
+    'refuses to untag the only topic an open update has, though the published version has another',
+    async ({ db }) => {
+      const topicId = await newTopic(db, 'untag-update-only');
+      const otherTopicId = await newTopic(db, 'untag-published-other');
+      const indicator = await indicatorWithUpdate(db, 'Untag update only');
+      await link(db, indicator.publishedId, topicId);
+      await link(db, indicator.publishedId, otherTopicId);
+      await link(db, indicator.draftId, topicId);
+
+      expect(await untagIndicator(db, topicId, indicator.indicatorId, AS_ACTOR)).toEqual({
+        ok: false,
+        reason: 'last_topic',
+      });
+      expect(await topicIdsOf(db, indicator.publishedId)).toEqual([topicId, otherTopicId].sort());
+      expect(await topicIdsOf(db, indicator.draftId)).toEqual([topicId]);
+    },
+  );
 
   repositoryTest(
     'changes nothing, and records nothing, for an indicator the topic does not have',
@@ -563,7 +604,10 @@ describe('connected as internal_api', () => {
     try {
       const topicId = await newTopic(testDb.db, 'api-tagging');
       const child = await newSubtopic(testDb.db, topicId, 'API child');
+      const otherTopicId = await newTopic(testDb.db, 'api-tagging-kept');
       const indicator = await indicatorWithUpdate(testDb.db, 'API tagging');
+      await link(testDb.db, indicator.publishedId, otherTopicId);
+      await link(testDb.db, indicator.draftId, otherTopicId);
 
       expect(await listTaggableIndicators(apiDb, topicId)).toContainEqual({
         id: indicator.indicatorId,
