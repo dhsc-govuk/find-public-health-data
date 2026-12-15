@@ -2,7 +2,7 @@ import { type IndicatorAreaData, pickAreaCodes } from '@fphd/public-api-features
 import {
   v0AreaListSchema,
   v0DataSchema,
-  v0DimensionSchema,
+  v0DimensionListSchema,
   v0IndicatorSchema,
 } from '@fphd/public-api-features/v0/contract';
 import { type ApiClient, apiPath } from '@fphd/web-server/api-client';
@@ -31,12 +31,11 @@ export async function loadAreaData(
   );
   const names = new Map(rows.map(({ area }) => [area.code, area.name]));
   const unnamed = accepted.filter((code) => !names.has(code));
+  const slugs = dimensionSlugsOf(rows);
   const [dimensions, areas, valueNotes] = await Promise.all([
-    Promise.all(
-      dimensionSlugsOf(rows).map((slug) =>
-        api.get(apiPath`/v0/dimensions/${slug}`, v0DimensionSchema),
-      ),
-    ),
+    slugs.length === 0
+      ? []
+      : api.get(`/v0/dimensions?slug=${slugs.join(',')}`, v0DimensionListSchema),
     unnamed.length === 0 ? [] : api.get(`/v0/areas?area=${codeList(unnamed)}`, v0AreaListSchema),
     // The notes' text is in the indicator's metadata, which is only worth reading for a note.
     rows.some(({ note }) => note !== null)

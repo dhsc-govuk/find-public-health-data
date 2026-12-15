@@ -1,6 +1,7 @@
 import type { AreaWithParent } from '@fphd/public-api-features/contract';
 import {
   type V0AreaRef,
+  type V0AreaSummary,
   v0AreaDetailSchema,
   v0AreaListSchema,
   v0IndicatorSchema,
@@ -79,45 +80,24 @@ export async function loadIndicatorAreas(
         ? [displayGroup]
         : [];
   const parentSlug = parentType === undefined ? undefined : PARENT_AREA_TYPES[parentType];
-  const parents =
-    parentSlug === undefined
-      ? []
-      : await api.get(`/v0/areas?area_type=${parentSlug}`, v0AreaListSchema);
 
   const answers = await Promise.all(
     groups.map(async (group) => {
-      const types = DISPLAY_GROUP_AREA_TYPES[group] ?? [];
-      const areasOf = (type: string, parent?: string) =>
-        api.get(
-          `/v0/areas?indicator=${shortId}&area_type=${type}${parent === undefined ? '' : `&parent=${encodeURIComponent(parent)}`}`,
-          v0AreaListSchema,
-        );
-      const found = new Map<string, V0AreaRef>();
-      for (const areas of await Promise.all(types.map((type) => areasOf(type)))) {
-        for (const area of areas) found.set(area.code, area);
-      }
-      // v0 lists no parents, so each parent's areas are asked for. An area in two parents takes
-      // the one with the first code.
-      const children = await Promise.all(
-        [...parents]
-          .sort((a, b) => a.code.localeCompare(b.code))
-          .map(async (parent) => ({
-            parent: { code: parent.code, name: parent.name },
-            areas: (await Promise.all(types.map((type) => areasOf(type, parent.code)))).flat(),
-          })),
+      const found = new Map<string, V0AreaSummary>();
+      const lists = await Promise.all(
+        (DISPLAY_GROUP_AREA_TYPES[group] ?? []).map((type) =>
+          api.get(`/v0/areas?indicator=${shortId}&area_type=${type}`, v0AreaListSchema),
+        ),
       );
-      const parentOf = new Map<string, { code: string; name: string }>();
-      for (const { parent, areas } of children) {
-        for (const { code } of areas) if (!parentOf.has(code)) parentOf.set(code, parent);
-      }
+      for (const area of lists.flat()) found.set(area.code, area);
       const areas = [...found.values()]
         .sort(byName)
         .slice(0, limit)
-        .map(({ code, name }) => ({
-          code,
-          name,
-          ...(parentType === undefined ? {} : { parent: parentOf.get(code) ?? null }),
-        }));
+        .map(({ code, name, parents }) => {
+          if (parentType === undefined) return { code, name };
+          const parent = parents.find(({ type }) => type === parentSlug);
+          return { code, name, parent: parent ? { code: parent.code, name: parent.name } : null };
+        });
       return { displayGroup: group, areas };
     }),
   );

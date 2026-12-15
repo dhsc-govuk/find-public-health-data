@@ -65,11 +65,12 @@ export const v0DataRowSchema = z.object({
 
 export const v0DataSchema = listOf(v0DataRowSchema);
 
-export const v0AreaListSchema = listOf(v0AreaRefSchema);
+const v0AreaSummarySchema = v0AreaRefSchema.extend({ parents: z.array(v0AreaRefSchema) });
+
+export const v0AreaListSchema = listOf(v0AreaSummarySchema);
 
 export const v0AreaDetailSchema = v0Response(
-  v0AreaRefSchema.extend({
-    parents: z.array(v0AreaRefSchema),
+  v0AreaSummarySchema.extend({
     statisticalNeighbours: z.object({
       model: z.string().nullable(),
       areas: z.array(v0AreaRefSchema),
@@ -93,22 +94,20 @@ const v0DimensionValueSchema = z.object({
   ageUnder: z.string().nullable().optional(),
 });
 
-export const v0DimensionSchema = v0Response(
-  z.object({
-    slug: z.string(),
-    name: z.string(),
-    standard: z.boolean(),
-    hasSchemes: z.boolean(),
-    schemes: z.array(
-      z.object({ slug: z.string(), name: z.string(), values: z.array(v0DimensionValueSchema) }),
-    ),
-    values: z.array(v0DimensionValueSchema),
-  }),
-);
+const v0DimensionObjectSchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  standard: z.boolean(),
+  hasSchemes: z.boolean(),
+  schemes: z.array(
+    z.object({ slug: z.string(), name: z.string(), values: z.array(v0DimensionValueSchema) }),
+  ),
+  values: z.array(v0DimensionValueSchema),
+});
 
-export const v0DimensionListSchema = listOf(
-  z.object({ slug: z.string(), name: z.string(), standard: z.boolean(), hasSchemes: z.boolean() }),
-);
+export const v0DimensionSchema = v0Response(v0DimensionObjectSchema);
+
+export const v0DimensionListSchema = listOf(v0DimensionObjectSchema);
 
 export const v0IndicatorSchema = v0Response(
   z.object({
@@ -121,6 +120,7 @@ export const v0IndicatorSchema = v0Response(
 );
 
 export type V0AreaRef = z.infer<typeof v0AreaRefSchema>;
+export type V0AreaSummary = z.infer<typeof v0AreaSummarySchema>;
 export type V0DataRow = z.infer<typeof v0DataRowSchema>;
 export type V0AreaDetail = z.output<typeof v0AreaDetailSchema>;
 export type V0AreaType = z.output<typeof v0AreaTypeListSchema>[number];

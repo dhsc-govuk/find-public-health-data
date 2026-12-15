@@ -174,64 +174,59 @@ export function v0Stubs(
     'GET /v0/areas': (call) => {
       const params = query(call);
       const areaType = params.get('area_type');
-      const ref = ({ code, name }: { code: string; name: string }) => ({
+      const ref = ({ code, name }: { code: string; name: string }, type = 'regions') => ({
         code,
         name,
-        type: areaType ?? 'regions',
+        type,
         validFrom: null,
         validTo: null,
+      });
+      const summary = (area: AreaGroups[number]['areas'][number]) => ({
+        ...ref(area, areaType ?? 'regions'),
+        parents: area.parent ? [ref(area.parent)] : [],
       });
       if (areaType === null) {
         return {
           data: listParam(call, 'area').flatMap((code) => {
             const name = areaNames.get(code);
-            return name === undefined ? [] : [ref({ code, name })];
+            return name === undefined ? [] : [summary({ code, name })];
           }),
         };
       }
-      const groups = Object.values(areaGroups).flat();
-      const indicator = params.get('indicator');
-      if (indicator === null) {
-        // A parent type's areas: every parent a test's areas name.
-        const parents = new Map(
-          groups.flatMap(({ areas }) =>
-            areas.flatMap(({ parent }) => (parent ? [[parent.code, parent]] : [])),
-          ),
-        );
-        return { data: [...parents.values()].map(ref) };
-      }
-      const parent = params.get('parent');
       const group = DISPLAY_GROUP_OF[areaType];
       return {
-        data: (areaGroups[Number(indicator)] ?? [])
+        data: (areaGroups[Number(params.get('indicator'))] ?? [])
           .filter(({ displayGroup }) => displayGroup === group)
           .flatMap(({ areas }) => areas)
-          .filter((area) => parent === null || area.parent?.code === parent)
-          .map(ref),
+          .map(summary),
       };
     },
-    'GET /v0/dimensions/deprivation': () => ({
-      slug: 'deprivation',
-      name: 'Deprivation',
-      standard: true,
-      hasSchemes: true,
-      schemes: [...deprivationSchemes].map(([type, deciles]) => ({
-        slug: slugify(type),
-        name: type,
-        values: [...deciles]
-          .sort(([a], [b]) => a - b)
-          .map(([decile, name]) => ({ slug: String(decile), name })),
-      })),
-      values: [],
-    }),
-    'GET /v0/dimensions/sex': () => dimension('Sex', 'Sex'),
-    'GET /v0/dimensions/age': () => dimension('Age', 'Age'),
-    ...Object.fromEntries(
-      CUSTOM_TYPES.map((type) => [
-        `GET /v0/dimensions/${slugify(type)}`,
-        () => dimension(slugify(type), type),
-      ]),
-    ),
+    'GET /v0/dimensions': (call) => {
+      const dimensions: Record<string, () => FakeApiAnswer> = {
+        deprivation: () => ({
+          slug: 'deprivation',
+          name: 'Deprivation',
+          standard: true,
+          hasSchemes: true,
+          schemes: [...deprivationSchemes].map(([type, deciles]) => ({
+            slug: slugify(type),
+            name: type,
+            values: [...deciles]
+              .sort(([a], [b]) => a - b)
+              .map(([decile, name]) => ({ slug: String(decile), name })),
+          })),
+          values: [],
+        }),
+        sex: () => dimension('Sex', 'Sex'),
+        age: () => dimension('Age', 'Age'),
+        ...Object.fromEntries(
+          CUSTOM_TYPES.map((type) => [slugify(type), () => dimension(slugify(type), type)]),
+        ),
+      };
+      return {
+        data: listParam(call, 'slug').flatMap((slug) => dimensions[slug]?.() ?? []),
+      };
+    },
     ...Object.fromEntries(
       [...new Set([...Object.keys(byIndicator), ...Object.keys(areaGroups)])].map((shortId) => [
         `GET /v0/indicators/${shortId}`,
