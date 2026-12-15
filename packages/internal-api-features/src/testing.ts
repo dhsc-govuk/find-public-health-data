@@ -141,6 +141,7 @@ export function sectionFieldErrors<Field extends string, Values, Input, ErrorFie
 /** A draft as the name page leaves it: every column unanswered and every list empty. */
 export const unansweredDraft: IndicatorSectionDraft = {
   ...nullColumns(schema.indicatorVersion),
+  qaConfirmed: false,
   ageRanges: [],
   goals: [],
   topicIds: [],

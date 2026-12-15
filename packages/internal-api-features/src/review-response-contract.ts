@@ -34,6 +34,7 @@ export const INDICATOR_TASK_TITLES: Readonly<Record<IndicatorTaskKey, string>> =
   justifications: 'Justifications',
   'other-comments': 'Other comments',
   'update-summary': 'Update summary',
+  'qa-confirmation': 'QA confirmation',
 };
 
 const IMRG_DATE = 'Date reviewed by IMRG';

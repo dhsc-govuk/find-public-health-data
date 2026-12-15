@@ -55,7 +55,8 @@ function SampleAnswersForm({ id }: { id: string }) {
     <form action={indicatorSampleAnswersPath(id)} method="post">
       <InsetText>
         This button is only in development environments. It replaces any answers to tasks not yet
-        completed, and any data table not yet confirmed.
+        completed, and any data table not yet confirmed. It leaves the QA check, which someone other
+        than the creator of the draft must do.
       </InsetText>
       <Button classModifiers="secondary" type="submit">
         Fill in the remaining tasks with sample answers

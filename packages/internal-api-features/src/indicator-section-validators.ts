@@ -19,6 +19,10 @@ import {
   type PublishingDateField,
   publishingDateSection,
   publishingNoticeWeeks,
+  type QaConfirmation,
+  type QaConfirmationField,
+  qaByCreatorMessage,
+  qaConfirmationSection,
   REAL_PUBLISHING_TIME,
   SELECT_VALUE_TYPE,
   SOURCE_NO_LONGER_OFFERED,
@@ -282,3 +286,39 @@ export function formatAndSourcesServerSection(
     }),
   };
 }
+
+/** What decides whether the QA check may be ticked, and the wording of a refusal. */
+interface QaConfirmationContext {
+  isUpdate: boolean;
+  /**
+   * False when the signed-in publisher created the draft and the box is not already ticked. The
+   * check must be done by someone other than the draft's creator, but the creator may save the
+   * page again once a colleague has ticked it.
+   */
+  mayTick: boolean;
+}
+
+/** The QA check, refusing a tick from the publisher who created the draft. */
+export const qaConfirmationDraftContext: IndicatorSectionDraftContext<
+  QaConfirmationContext,
+  QaConfirmationField,
+  QaConfirmation,
+  Record<QaConfirmationField, string>,
+  QaConfirmationField,
+  Record<QaConfirmationField, string | null>
+> = {
+  contextOf: ({ draft, indicatorStatus }, actor) => ({
+    isUpdate: indicatorStatus === 'live',
+    mayTick: draft.qaConfirmed || draft.createdBy !== actor.userId,
+  }),
+  sectionFor: ({ isUpdate, mayTick }) =>
+    mayTick
+      ? qaConfirmationSection
+      : {
+          ...qaConfirmationSection,
+          schema: qaConfirmationSection.schema.refine(({ qaConfirmed }) => qaConfirmed !== 'yes', {
+            path: ['qaConfirmed'],
+            message: qaByCreatorMessage(isUpdate),
+          }),
+        },
+};

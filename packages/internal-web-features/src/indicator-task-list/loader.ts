@@ -64,8 +64,14 @@ function reviewerRequestsOf(review: IndicatorTaskListReview | null): ReviewerReq
   };
 }
 
+/**
+ * Whether a task the sample answers can fill is left to do. They never fill the QA check, which
+ * someone other than the creator of the draft must do.
+ */
 function hasTasksLeft({ isUpdate, tasks }: IndicatorTaskList): boolean {
-  return draftTaskKeys(isUpdate).some((key) => tasks[key] !== 'completed');
+  return draftTaskKeys(isUpdate).some(
+    (key) => key !== 'qa-confirmation' && tasks[key] !== 'completed',
+  );
 }
 
 /**

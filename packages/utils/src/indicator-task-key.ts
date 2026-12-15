@@ -22,6 +22,7 @@ export const INDICATOR_TASK_KEYS = [
   'ages',
   'tagging',
   'update-summary',
+  'qa-confirmation',
 ] as const;
 
 export type IndicatorTaskKey = (typeof INDICATOR_TASK_KEYS)[number];
@@ -36,23 +37,27 @@ export function draftTaskKeys(isUpdate: boolean): readonly IndicatorTaskKey[] {
     : INDICATOR_TASK_KEYS.filter((key) => !isOneOf(UPDATE_TASK_KEYS, key));
 }
 
-/** The notes for reviewers' sections, which a reviewer reads rather than flags. */
-const NOTES_FOR_REVIEWERS_TASK_KEYS = [
+/**
+ * The tasks a reviewer reads rather than flags: the notes for reviewers' sections, and the team's
+ * QA check, which only the publisher's team can answer.
+ */
+const UNFLAGGABLE_TASK_KEYS = [
   'variance-and-quality',
   'justifications',
   'other-comments',
+  'qa-confirmation',
 ] as const satisfies readonly IndicatorTaskKey[];
 
-type NotesForReviewersTaskKey = (typeof NOTES_FOR_REVIEWERS_TASK_KEYS)[number];
+type UnflaggableTaskKey = (typeof UNFLAGGABLE_TASK_KEYS)[number];
 
-export type FlaggableTaskKey = Exclude<IndicatorTaskKey, NotesForReviewersTaskKey>;
+export type FlaggableTaskKey = Exclude<IndicatorTaskKey, UnflaggableTaskKey>;
 
 /**
- * Whether a reviewer may flag the task: any but the notes for reviewers. The update summary is
- * flaggable only on an update, which alone has that task.
+ * Whether a reviewer may flag the task: any but the notes for reviewers and the QA check. The
+ * update summary is flaggable only on an update, which alone has that task.
  */
 export function isFlaggable(key: IndicatorTaskKey): key is FlaggableTaskKey {
-  return !isOneOf(NOTES_FOR_REVIEWERS_TASK_KEYS, key);
+  return !isOneOf(UNFLAGGABLE_TASK_KEYS, key);
 }
 
 /** The tasks a reviewer may flag for revision, as `isFlaggable` decides. */

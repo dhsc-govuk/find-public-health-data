@@ -52,6 +52,18 @@ describe('loadIndicatorTaskList', () => {
     expect(outcome.offersSampleAnswers).toBe(true);
   });
 
+  it('offers no sample answers when only the QA check is left, which they never fill', async () => {
+    const api = answering({
+      ...taskList,
+      canSubmit: false,
+      tasks: { ...taskStatuses('completed'), 'qa-confirmation': 'not_started' },
+    });
+
+    const outcome = await load(taskList.indicator.id, api, true);
+
+    expect(outcome.offersSampleAnswers).toBe(false);
+  });
+
   it.each([
     ['off', false],
     ['unset', undefined],
