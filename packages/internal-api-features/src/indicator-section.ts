@@ -161,9 +161,10 @@ type DraftState = IndicatorDraftStateRow & { draft: IndicatorDraft };
 /**
  * For a section whose questions depend on the draft's answer to another section, as the
  * calculation's depend on the value type, or on who is answering, as the QA check's do. The GET
- * returns `contextOf` beside the answers, so the page can ask the right questions. The PUT judges
- * the answers with `sectionFor` that context and the draft, read from the draft as it is saved, the signed-in
- * user and the indicator's access as its guard read it, never from the form.
+ * returns `contextOf` beside the answers, so the page can ask the right questions. The PUT reads
+ * the draft as it is saved, works out the context from it, the signed-in user and the indicator's
+ * access as its guard read it, and judges the answers with `sectionFor` that context and draft.
+ * Nothing in the context comes from the form.
  */
 export interface IndicatorSectionDraftContext<
   Context extends object,
