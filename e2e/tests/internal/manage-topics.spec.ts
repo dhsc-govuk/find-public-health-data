@@ -661,7 +661,7 @@ test.describe("a topic's indicators", () => {
     const row = indicatorsTable(page).getByRole('row').filter({ hasText: TAGGED });
     await expect(row.getByRole('cell', { name: 'No', exact: true })).toBeVisible();
 
-    await page.getByRole('link', { name: `Highlight ${TAGGED}` }).click();
+    await page.getByRole('link', { name: `Highlight ${TAGGED}`, exact: true }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: `Do you want to highlight '${TAGGED}'?` }),
     ).toBeVisible();
@@ -676,7 +676,7 @@ test.describe("a topic's indicators", () => {
     await expect(page.getByText('Indicator highlighted')).toBeVisible();
     await expect(row.getByRole('cell', { name: 'Yes', exact: true })).toBeVisible();
 
-    await page.getByRole('link', { name: `Unhighlight ${TAGGED}` }).click();
+    await page.getByRole('link', { name: `Unhighlight ${TAGGED}`, exact: true }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: `Do you want to unhighlight '${TAGGED}'?` }),
     ).toBeVisible();
@@ -685,7 +685,10 @@ test.describe("a topic's indicators", () => {
     await page.getByRole('button', { name: 'Continue' }).click();
 
     await expect(page.getByText('Indicator unhighlighted')).toBeVisible();
-    await expect(page.getByRole('link', { name: `Highlight ${TAGGED}` })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: `Highlight ${TAGGED}`, exact: true }),
+    ).toBeVisible();
+    await expect(row.getByRole('cell', { name: 'No', exact: true })).toBeVisible();
 
     await untag(page);
   });

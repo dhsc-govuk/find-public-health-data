@@ -748,7 +748,7 @@ describe('setIndicatorHighlighted', () => {
   });
 
   repositoryTest(
-    'does not bring back a highlight left from before an update dropped the topic',
+    'brings back a highlight left from before an update dropped the topic, as a publisher re-adding the topic would',
     async ({ db }) => {
       const topicId = await newTopic(db, 'tag-stale-highlight');
       const indicator = await publishedIndicator(db, 'Stale highlight');
@@ -761,7 +761,9 @@ describe('setIndicatorHighlighted', () => {
         AS_ACTOR,
       );
 
-      expect(await highlightedIn(db, topicId)).toEqual([]);
+      expect(await listTopicIndicators(db, topicId)).toEqual([
+        expect.objectContaining({ id: indicator.indicatorId, highlighted: true }),
+      ]);
     },
   );
 });

@@ -96,7 +96,7 @@ describe('the seed', () => {
     await testDb?.drop();
   });
 
-  it('highlights the Diabetes indicators it holds, as prd does', async () => {
+  it('highlights the Diabetes indicators it holds, as any baseline it loads does', async () => {
     expect(await highlightedShortIds(testDb.sql)).toEqual([241, 93995]);
   });
 });

@@ -1,5 +1,6 @@
 import type postgres from 'postgres';
 
+import { applyBaselineHighlights } from './baseline-highlights.ts';
 import type { DataMigrationProgressReporter } from './data-migration-copy.ts';
 import { applyDeletes, prepareVersionDeletes, stageDeletes } from './data-migration-deletes.ts';
 import type { DataMigrationManifest } from './data-migration-manifest.ts';
@@ -220,6 +221,7 @@ export async function applyDataMigration(
       ? await applyBaseline(tx, directory, manifest, report)
       : await applyIncremental(tx, directory, manifest, report);
   await applyRelationships(tx, manifest, relationships, report);
+  if (manifest.kind === 'baseline') await applyBaselineHighlights(tx);
   await tx.unsafe(
     "SELECT setval('indicator_short_id_seq', GREATEST(99999, (SELECT CASE WHEN is_called THEN last_value ELSE last_value - 1 END FROM indicator_short_id_seq), COALESCE((SELECT max(short_id) FROM indicator), 99999)), true)",
   );

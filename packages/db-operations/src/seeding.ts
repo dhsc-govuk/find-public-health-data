@@ -122,7 +122,6 @@ export async function seedDummyTables(
     `TRUNCATE ${[...replacedTables(), 'data_migration'].map((t) => `"${t}"`).join(', ')} CASCADE`,
   );
   const { changes } = await applyDataMigration(tx, seedDir, manifest, packageSha256);
-  await highlightSeededIndicators(tx);
   if (oidcIssuer !== undefined) await linkFakeUsers(tx, oidcIssuer);
   // Freshly loaded tables have no statistics, and the planner's guesses are wrong by enough
   // to turn an indexed observation lookup into a sequential scan over the whole table.
@@ -134,29 +133,6 @@ export async function seedDummyTables(
         .map(([table, { upserts }]) => [table, upserts]),
     ),
   };
-}
-
-/**
- * The indicators Diabetes highlights on prd, by short id, as migration 0121 set them there. The
- * seed holds 241 and 93995 of them.
- */
-const DIABETES_TOPIC_ID = '019f93b8-2b47-75d0-b03a-edb8e3fdd4b8';
-const DIABETES_HIGHLIGHTS = [241, 93995, 94262, 94273];
-
-/**
- * Highlights Diabetes's indicators as prd does, each the seed tags to it. Emptying the indicators
- * emptied the highlights, so the seed sets them again.
- */
-async function highlightSeededIndicators(tx: postgres.TransactionSql): Promise<void> {
-  await tx`
-    INSERT INTO topic_highlight (topic_id, indicator_id)
-    SELECT it.topic_id, i.id
-    FROM indicator i
-    JOIN current_published_version cpv ON cpv.indicator_id = i.id
-    JOIN indicator_version_topic it
-      ON it.indicator_version_id = cpv.id AND it.topic_id = ${DIABETES_TOPIC_ID}
-    WHERE i.short_id = ANY(${DIABETES_HIGHLIGHTS})
-  `;
 }
 
 /** Gives each fake user the identity the mock OIDC server signs them in with. */

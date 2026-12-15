@@ -309,13 +309,6 @@ export async function tagIndicators(
             versionIds.map((indicatorVersionId) => ({ indicatorVersionId, topicId, subtopicId })),
           );
       }
-      // A highlight left from before an update dropped the topic doesn't come back with the tag.
-      await tx
-        .delete(topicHighlight)
-        .where(
-          and(eq(topicHighlight.topicId, topicId), eq(topicHighlight.indicatorId, indicatorId)),
-        );
-
       tagged.push(indicatorId);
       entries.push({
         action: 'indicator.tagged_from_topic',
