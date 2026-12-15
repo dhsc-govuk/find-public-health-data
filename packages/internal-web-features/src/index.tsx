@@ -19,15 +19,12 @@ export { createFakeUsersDirectory } from './sign-in/fake-directory.ts';
 export { SignInLandingPage } from './sign-in/page.tsx';
 export { createSignInRecorder } from './sign-in/record-sign-in.ts';
 export { createSignInRoute } from './sign-in/route.tsx';
-export { DeleteTopicRoute } from './topic-admin/delete-route.tsx';
 export { parseTopicForm, readTopicForm, type TopicFormValues } from './topic-admin/form.ts';
 export { TopicDashboardRoute } from './topic-admin/list-route.tsx';
 export {
   createTopic,
-  deleteTopic,
   loadAdminTopic,
   loadAdminTopics,
-  loadAdminTopicToDelete,
   loadAdminTopicToEdit,
   type SaveTopicFailure,
   saveTopic,
@@ -37,14 +34,12 @@ export {
 export { NewTopicRoute } from './topic-admin/new-route.tsx';
 export { TopicOverviewRoute } from './topic-admin/overview-route.tsx';
 export {
-  DeleteTopicPage,
   NewTopicPage,
   RenameTopicPage,
   TopicDashboardPage,
   TopicOverviewPage,
 } from './topic-admin/pages.tsx';
 export {
-  deleteTopicPath,
   NEW_TOPIC_PATH,
   renameTopicPath,
   TOPICS_ADMIN_PATH,

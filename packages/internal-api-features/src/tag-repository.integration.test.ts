@@ -52,9 +52,22 @@ beforeAll(async () => {
   const topics = await db
     .insert(schema.topic)
     .values(
+      // Smoking is live, Alcohol a draft not yet published, and Cannabis retired.
       [
-        { slug: 'smoking', title: 'Smoking', description: 'About smoking.' },
+        {
+          slug: 'smoking',
+          title: 'Smoking',
+          description: 'About smoking.',
+          publishedAt: new Date(),
+        },
         { slug: 'alcohol', title: 'Alcohol', description: 'About alcohol.' },
+        {
+          slug: 'cannabis',
+          title: 'Cannabis',
+          description: 'About cannabis.',
+          publishedAt: new Date(),
+          retiredAt: new Date(),
+        },
       ].map((record) => ({ ...record, createdBy: ACTOR, updatedBy: ACTOR })),
     )
     .returning({ id: schema.topic.id, name: schema.topic.title });
@@ -79,11 +92,15 @@ afterAll(async () => {
 });
 
 describe('listTagOptions', () => {
-  it('lists the topics by name and each tagged dimension in order, leaving the others out', async () => {
+  it('lists the topics by name, each saying whether it is live, and each tagged dimension in order, leaving the others out', async () => {
     const option = (name: string) => ({ id: idOf(name), name });
 
     await expect(listTagOptions(db)).resolves.toEqual({
-      topics: [option('Alcohol'), option('Smoking')],
+      topics: [
+        { ...option('Alcohol'), live: false },
+        { ...option('Cannabis'), live: false },
+        { ...option('Smoking'), live: true },
+      ],
       subtopics: [
         { ...option('Prevention'), topicId: idOf('Smoking') },
         { ...option('Treatment'), topicId: idOf('Alcohol') },

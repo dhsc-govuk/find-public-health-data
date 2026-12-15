@@ -150,7 +150,9 @@ export function withTagAdded(
   const { article, noun, question } = TAG_LIST_DETAILS[list];
 
   if (TOPIC_LISTS.includes(list)) {
-    if (values.addTopic === '') return { values, fieldErrors: { addTopic: 'Select a topic' } };
+    // Only a live topic is offered, so anything else is as if none were chosen.
+    const offered = options.topics.some(({ id, live }) => live && id === values.addTopic);
+    if (!offered) return { values, fieldErrors: { addTopic: 'Select a topic' } };
 
     const added = withChosenTopic(values, options, list === 'subtopicIds');
     return 'fieldErrors' in added ? added : { values: added, fieldErrors: {} };

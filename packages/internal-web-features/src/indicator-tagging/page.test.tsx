@@ -27,8 +27,8 @@ const phof = CLASSIFICATION_IDS.publicHealthOutcomesFramework;
 
 const options: TagOptions = {
   topics: [
-    { id: cancer, name: 'Cancer' },
-    { id: dental, name: 'Dental and oral health' },
+    { id: cancer, name: 'Cancer', live: true },
+    { id: dental, name: 'Dental and oral health', live: true },
   ],
   subtopics: [
     { id: allCancers, name: 'All cancers', topicId: cancer },
@@ -210,7 +210,7 @@ describe('TaggingPage', () => {
     renderPage({
       options: {
         ...options,
-        topics: [...options.topics, { id: other, name: 'Diabetes' }],
+        topics: [...options.topics, { id: other, name: 'Diabetes', live: true }],
         subtopics: [
           ...options.subtopics,
           { id: complications, name: 'Complications', topicId: other },
@@ -247,6 +247,25 @@ describe('TaggingPage', () => {
     expect(removeButton('Remove topic Cancer: All cancers').value).toBe(
       removeIntent(1, 'subtopicIds'),
     );
+  });
+
+  it('offers only live topics to add, and still lists one added before it was retired', () => {
+    const retired = '019fa38f-073f-764e-9ac6-1c4d03b10998';
+    renderPage({
+      options: {
+        ...options,
+        topics: [...options.topics, { id: retired, name: 'Retired topic', live: false }],
+      },
+      values: { ...empty, topicIds: [retired] },
+    });
+
+    expect([...select('Select a topic').options].map((option) => option.text)).toEqual([
+      'Select',
+      'Cancer',
+      'Dental and oral health',
+    ]);
+    expect(hidden('topicIds').map((input) => input.value)).toEqual([retired]);
+    expect(removeButton('Remove topic Retired topic').value).toBe(removeIntent(0, 'topicIds'));
   });
 
   it('leaves out a tag the page no longer offers', () => {

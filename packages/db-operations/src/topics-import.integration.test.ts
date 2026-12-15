@@ -85,6 +85,17 @@ describe('topics import (integration)', () => {
     ]);
   });
 
+  it('publishes the topics it inserts, which are live on the public site at once', async () => {
+    const rows = await db
+      .select({ publishedAt: topic.publishedAt, retiredAt: topic.retiredAt })
+      .from(topic);
+
+    expect(rows).toEqual([
+      { publishedAt: expect.any(Date), retiredAt: null },
+      { publishedAt: expect.any(Date), retiredAt: null },
+    ]);
+  });
+
   it('is idempotent on a re-run, leaving updated_at untouched', async () => {
     const before = await requireRow(topicA.id);
 

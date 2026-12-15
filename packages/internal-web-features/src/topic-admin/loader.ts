@@ -5,15 +5,16 @@ import {
   subtopicDeleteErrorSchema,
   subtopicIdSchema,
   subtopicUpdateResponseSchema,
+  type TopicAdminDetail,
   type TopicField,
   type TopicOverview,
+  type TopicStatus,
   topicAdminDetailSchema,
-  topicAdminDetailWithLinkCountSchema,
   topicAdminSummaryListSchema,
   topicCreateResponseSchema,
-  topicDeleteErrorSchema,
   topicIdSchema,
   topicOverviewSchema,
+  topicStatusErrorSchema,
   topicUpdateErrorSchema,
   topicUpdateResponseSchema,
 } from '@fphd/internal-api-features/contract';
@@ -29,20 +30,17 @@ import {
   parseTopicForm,
   REMOVE_SUBTOPIC_UNANSWERED,
   readRemoveSubtopicForm,
+  readStatusChangeForm,
   readTopicForm,
+  type StatusChange,
+  statusChangeUnanswered,
   type TopicFormValues,
 } from './form.ts';
-import {
-  deleteTopicPath,
-  subtopicsTabPath,
-  TOPICS_ADMIN_PATH,
-  topicOverviewPath,
-} from './paths.ts';
+import { subtopicsTabPath, topicOverviewPath } from './paths.ts';
 
 export type {
   SubtopicAdmin,
   TopicAdminDetail,
-  TopicAdminDetailWithLinkCount,
   TopicAdminSummary,
   TopicOverview,
 } from '@fphd/internal-api-features/contract';
@@ -52,7 +50,9 @@ const FLASH_MESSAGES = {
   'topic-created': 'Topic created',
   'topic-renamed': 'Topic renamed',
   'topic-unchanged': 'No changes were made',
-  'topic-deleted': 'Topic deleted',
+  'topic-published': 'Topic published',
+  'topic-retired': 'Topic retired',
+  'topic-unretired': 'Topic unretired',
   'subtopic-added': 'Sub-topic added',
   'subtopic-renamed': 'Sub-topic renamed',
   'subtopic-removed': 'Sub-topic removed',
@@ -94,9 +94,7 @@ function requireSubtopicId(params: LoaderFunctionArgs['params']): string {
   return id.data;
 }
 
-/**
- * The topic's overview: its sub-topics, and the count that decides whether it can be deleted.
- */
+/** The topic's overview: its status, its last editor and its sub-topics. */
 export async function loadAdminTopic({ context, params }: LoaderFunctionArgs) {
   const id = requireTopicId(params);
   const topic = await context
@@ -198,29 +196,91 @@ export async function createTopic({
   return redirect(topicOverviewPath(result.data.topic.id));
 }
 
-export async function loadAdminTopicToDelete({ context, params }: LoaderFunctionArgs) {
+/**
+ * Publishes a draft topic from its overview's Publish button, then shows the overview again with
+ * a flash. Publishing a topic that is already live, from a second submit, changes nothing.
+ */
+export async function publishTopic({ context, params }: ActionFunctionArgs): Promise<Response> {
   const id = requireTopicId(params);
+  const result = await context
+    .get(apiContext)
+    .put(
+      apiPath`/api/internal/topics/${id}/status`,
+      { change: 'publish' },
+      topicUpdateResponseSchema,
+      topicStatusErrorSchema,
+    );
 
-  return {
-    topic: await context
+  if (result.ok) setFlash(context, result.data.changed ? 'topic-published' : 'topic-unchanged');
+
+  return redirect(topicOverviewPath(id));
+}
+
+/** The status a topic must have for each status page to ask about it, and the page's flash. */
+const STATUS_CHANGES: Record<StatusChange, { from: TopicStatus; flash: FlashKey }> = {
+  retire: { from: 'live', flash: 'topic-retired' },
+  unretire: { from: 'retired', flash: 'topic-unretired' },
+};
+
+export interface StatusChangePageData {
+  topic: Pick<TopicAdminDetail, 'id' | 'title'>;
+}
+
+/**
+ * The loader for the retire or unretire page. A topic whose status no longer allows the change,
+ * because another admin has made it since, goes back to its overview, which shows where it now
+ * stands.
+ */
+export function loadTopicStatusChange(change: StatusChange) {
+  return async ({ context, params }: LoaderFunctionArgs): Promise<StatusChangePageData> => {
+    const id = requireTopicId(params);
+    const topic = await context
       .get(apiContext)
-      .get(apiPath`/api/internal/topics/${id}`, topicAdminDetailWithLinkCountSchema),
+      .get(apiPath`/api/internal/topics/${id}`, topicAdminDetailSchema);
+
+    if (topic.status !== STATUS_CHANGES[change].from) throw redirect(topicOverviewPath(id));
+
+    return { topic: { id: topic.id, title: topic.title } };
   };
 }
 
-/** Runs only from the confirmation page's POST; a topic linked since it loaded goes back there. */
-export async function deleteTopic({ context, params }: ActionFunctionArgs): Promise<Response> {
-  const id = requireTopicId(params);
+export interface StatusChangeFailure {
+  fieldErrors: { confirm: string };
+}
 
-  const result = await context
-    .get(apiContext)
-    .delete(apiPath`/api/internal/topics/${id}`, topicDeleteErrorSchema);
+/**
+ * Retires or unretires the topic on Yes, and returns to its overview on Yes or No. With neither
+ * chosen, the page asks again. A topic whose status no longer allows the change returns to its
+ * overview with nothing changed.
+ */
+export function changeTopicStatus(change: StatusChange) {
+  return async ({
+    context,
+    params,
+    request,
+  }: ActionFunctionArgs): Promise<StatusChangeFailure | Response> => {
+    const id = requireTopicId(params);
+    const answer = readStatusChangeForm(await request.formData());
 
-  if (!result.ok) return redirect(deleteTopicPath(id));
+    if (answer === undefined) return { fieldErrors: { confirm: statusChangeUnanswered(change) } };
 
-  setFlash(context, 'topic-deleted');
+    if (answer === 'yes') {
+      const result = await context
+        .get(apiContext)
+        .put(
+          apiPath`/api/internal/topics/${id}/status`,
+          { change },
+          topicUpdateResponseSchema,
+          topicStatusErrorSchema,
+        );
 
-  return redirect(TOPICS_ADMIN_PATH);
+      if (result.ok) {
+        setFlash(context, result.data.changed ? STATUS_CHANGES[change].flash : 'topic-unchanged');
+      }
+    }
+
+    return redirect(topicOverviewPath(id));
+  };
 }
 
 export interface SubtopicPageData {

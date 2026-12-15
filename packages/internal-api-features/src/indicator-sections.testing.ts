@@ -37,8 +37,8 @@ export const TAGS = {
 
 export const tagOptions: TagOptions = {
   topics: [
-    { id: TAGS.topic, name: 'Alcohol' },
-    { id: TAGS.otherTopic, name: 'Cancer' },
+    { id: TAGS.topic, name: 'Alcohol', live: true },
+    { id: TAGS.otherTopic, name: 'Cancer', live: true },
   ],
   subtopics: [],
   indicatorTypes: [{ id: TAGS.type, name: 'Outcome' }],

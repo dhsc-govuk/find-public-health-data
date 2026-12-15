@@ -26,6 +26,8 @@ const topic: TopicWithEditor = {
   description: '',
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
   updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+  publishedAt: new Date('2026-01-01T00:00:00.000Z'),
+  retiredAt: null,
   createdBy: TEST_USER_ID,
   updatedBy: TEST_USER_ID,
   lastEditedBy: 'Alex Morgan',
@@ -55,7 +57,7 @@ describe('the internal topics surface', () => {
     ['post', '/api/internal/topics'],
     ['get', `/api/internal/topics/${topic.id}`],
     ['put', `/api/internal/topics/${topic.id}`],
-    ['delete', `/api/internal/topics/${topic.id}`],
+    ['put', `/api/internal/topics/${topic.id}/status`],
   ] as const;
 
   it.each(paths)('rejects an anonymous %s %s', async (method, path) => {
@@ -87,6 +89,7 @@ describe('GET /api/internal/topics', () => {
         id: topic.id,
         slug: 'topic-a',
         title: 'Topic A',
+        status: 'live',
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-02T00:00:00.000Z',
         lastEditedBy: 'Alex Morgan',
@@ -114,6 +117,7 @@ describe('POST /api/internal/topics', () => {
         id: topic.id,
         slug: 'topic-a',
         title: 'Topic A',
+        status: 'live',
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-02T00:00:00.000Z',
         version: topicVersion,
@@ -212,15 +216,10 @@ describe('POST /api/internal/topics', () => {
 });
 
 describe('GET /api/internal/topics/:id', () => {
-  it('returns the topic with its last editor, sub-topics and how many indicators link to it', async () => {
-    let counted: string | undefined;
+  it('returns the topic with its status, last editor and sub-topics', async () => {
     const app = createTestApp({
       findById: async () => topic,
       listSubtopics: async () => [],
-      countLinkedIndicators: async (id) => {
-        counted = id;
-        return 3;
-      },
     });
 
     const response = await request(app)
@@ -230,18 +229,16 @@ describe('GET /api/internal/topics/:id', () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
       id: topic.id,
+      status: 'live',
       lastEditedBy: 'Alex Morgan',
-      linkedIndicatorCount: 3,
       subtopics: [],
     });
-    expect(counted).toBe(topic.id);
   });
 
   it('returns the standard not-found body for an unknown id', async () => {
     const app = createTestApp({
       findById: async () => undefined,
       listSubtopics: async () => [],
-      countLinkedIndicators: async () => 0,
     });
     const response = await request(app)
       .get('/api/internal/topics/00000000-0000-7000-8000-0000000000ff')
@@ -283,6 +280,7 @@ describe('PUT /api/internal/topics/:id', () => {
         id: topic.id,
         slug: 'topic-a',
         title: 'Topic A',
+        status: 'live',
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-02T00:00:00.000Z',
         version: topicVersion,
@@ -425,102 +423,78 @@ describe('PUT /api/internal/topics/:id', () => {
   });
 });
 
-describe('DELETE /api/internal/topics/:id', () => {
-  async function del(app: Express, id: string = topic.id) {
+describe('PUT /api/internal/topics/:id/status', () => {
+  async function put(app: Express, body: object, id: string = topic.id) {
     return request(app)
-      .delete(`/api/internal/topics/${id}`)
-      .set('Authorization', await adminAuthorization());
+      .put(`/api/internal/topics/${id}/status`)
+      .set('Authorization', await adminAuthorization())
+      .send(body);
   }
 
-  it('deletes the topic as the signed-in user', async () => {
-    let writer: unknown;
+  it('makes the move asked for, as the signed-in user', async () => {
+    let asked: unknown;
+    const retired = { ...topic, retiredAt: new Date('2026-02-01T00:00:00.000Z') };
     const app = createTestApp({
-      delete: async (_id, actor) => {
-        writer = actor;
-        return { ok: true };
+      changeStatus: async (id, change, actor) => {
+        asked = { id, change, actor };
+        return { ok: true, topic: retired, changed: true };
       },
     });
 
-    const response = await del(app);
+    const response = await put(app, { change: 'retire' });
 
-    expect(writer).toEqual(testActor(response));
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ changed: true, topic: { status: 'retired' } });
+    expect(asked).toEqual({ id: topic.id, change: 'retire', actor: testActor(response) });
   });
 
-  it('logs the deletion under the request id', async () => {
+  it('logs the change under the request id', async () => {
     const { logger, lines } = createCapturingLogger('internal-api');
-    const app = createTestApp({ delete: async () => ({ ok: true }) }, logger);
+    const app = createTestApp(
+      { changeStatus: async () => ({ ok: true, topic, changed: true }) },
+      logger,
+    );
 
-    const response = await del(app);
+    await put(app, { change: 'publish' });
 
     expect(await handlerLogLines(lines)).toEqual([
       expect.objectContaining({
-        level: 30,
-        msg: 'Topic deleted',
-        req: expect.objectContaining({ id: response.headers['x-fphd-request-id'] }),
+        msg: 'Topic status changed',
         topicId: topic.id,
-        user: expect.objectContaining({ id: TEST_USER_ID }),
+        change: 'publish',
+        changed: true,
       }),
     ]);
   });
 
-  it('logs nothing beyond the request line when the topic is still in use', async () => {
-    const { logger, lines } = createCapturingLogger('internal-api');
-    const app = createTestApp({ delete: async () => ({ ok: false, reason: 'in_use' }) }, logger);
+  it.each([
+    ['a status in place of a move', { status: 'live' }],
+    ['a move that does not exist', { change: 'delete' }],
+    ['no move', {}],
+  ])('refuses %s without reaching the repository', async (_case, body) => {
+    const response = await put(createTestApp(), body);
 
-    await del(app);
-
-    expect(await handlerLogLines(lines)).toEqual([]);
-    expect(lines).toEqual([
-      expect.objectContaining({ res: { statusCode: 409 }, refusal: { error: 'in_use' } }),
-    ]);
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: 'validation_failed' });
   });
 
-  it('deletes the topic and answers with an empty 204', async () => {
-    const app = createTestApp({ delete: async () => ({ ok: true }) });
-
-    const response = await del(app);
-
-    expect(response.status).toBe(204);
-    expect(response.body).toEqual({});
-  });
-
-  it('passes the id through to the repository', async () => {
-    let asked: string | undefined;
-    const app = createTestApp({
-      delete: async (id) => {
-        asked = id;
-        return { ok: true };
-      },
-    });
-
-    await del(app);
-
-    expect(asked).toBe(topic.id);
-  });
-
-  it('refuses a malformed id rather than handing it to the database', async () => {
-    const response = await del(createTestApp(), 'not-a-uuid');
+  it('refuses a malformed id', async () => {
+    const response = await put(createTestApp(), { change: 'publish' }, 'not-a-uuid');
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: 'invalid_id' });
   });
 
-  it('answers a 409 while indicators link to the topic', async () => {
-    const app = createTestApp({ delete: async () => ({ ok: false, reason: 'in_use' }) });
+  it.each([
+    ['not_found', 404, { error: 'not_found' }],
+    ['not_allowed', 409, { error: 'not_allowed' }],
+  ] as const)('answers %s with %i', async (reason, status, body) => {
+    const app = createTestApp({ changeStatus: async () => ({ ok: false, reason }) });
 
-    const response = await del(app);
+    const response = await put(app, { change: 'retire' });
 
-    expect(response.status).toBe(409);
-    expect(response.body).toEqual({ error: 'in_use' });
-  });
-
-  it('returns a 404 when the topic has already gone', async () => {
-    const app = createTestApp({ delete: async () => ({ ok: false, reason: 'not_found' }) });
-
-    const response = await del(app);
-
-    expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: 'not_found' });
+    expect(response.status).toBe(status);
+    expect(response.body).toEqual(body);
   });
 });
 
@@ -542,7 +516,6 @@ describe("the topic's sub-topics", () => {
   it('lists them on the topic, each with the version its rename sends back', async () => {
     const app = createTestApp({
       findById: async () => topic,
-      countLinkedIndicators: async () => 0,
       listSubtopics: async () => [subtopic],
     });
 

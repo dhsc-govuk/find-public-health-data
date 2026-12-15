@@ -549,6 +549,7 @@ describe('getTopicTrendSummary', () => {
       .insert(topic)
       .values({
         slug: 'trend-summary-topic',
+        publishedAt: new Date(),
         title: 'Trend summary topic',
         description: 'Trend summary fixture.',
         createdBy: SYSTEM_USER_IDS.testSeed,
@@ -597,6 +598,7 @@ it('keeps cumulative trends unavailable in topic counts and search with missing,
     .insert(topic)
     .values({
       slug: 'cumulative-trend-eligibility',
+      publishedAt: new Date(),
       title: 'Cumulative trend eligibility',
       description: 'Cumulative trend eligibility fixture.',
       createdBy: SYSTEM_USER_IDS.testSeed,

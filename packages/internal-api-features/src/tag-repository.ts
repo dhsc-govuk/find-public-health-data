@@ -3,7 +3,7 @@ import {
   type ClassificationDimension,
   TAGGING_DIMENSIONS,
 } from '@fphd/utils/classification-dimension';
-import { asc, inArray } from 'drizzle-orm';
+import { asc, inArray, sql } from 'drizzle-orm';
 
 import type { TagOptions } from './contract.ts';
 
@@ -11,11 +11,19 @@ const { classification, subtopic, topic } = schema;
 
 /**
  * Every topic and tagging classification, each list in the order the page shows it: topics and
- * subtopics by name, and classifications in the order of the core data file, then by name.
+ * subtopics by name, and classifications in the order of the core data file, then by name. Each
+ * topic says whether it is live, the only kind the page offers to add.
  */
 export async function listTagOptions(db: Database): Promise<TagOptions> {
   const [topics, subtopics, classifications] = await Promise.all([
-    db.select({ id: topic.id, name: topic.title }).from(topic).orderBy(asc(topic.title)),
+    db
+      .select({
+        id: topic.id,
+        name: topic.title,
+        live: sql<boolean>`${topic.publishedAt} IS NOT NULL AND ${topic.retiredAt} IS NULL`,
+      })
+      .from(topic)
+      .orderBy(asc(topic.title)),
     db
       .select({ id: subtopic.id, name: subtopic.title, topicId: subtopic.topicId })
       .from(subtopic)

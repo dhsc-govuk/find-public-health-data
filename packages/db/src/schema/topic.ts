@@ -1,18 +1,44 @@
 import { z } from '@fphd/config';
 import { SLUG_PATTERN } from '@fphd/utils/slug';
-import { foreignKey, index, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  foreignKey,
+  index,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { timestamps, uuidPrimaryKey } from './helpers.ts';
 import { indicatorVersion } from './indicator.ts';
 import { audit } from './user.ts';
 
-export const topic = pgTable('topic', {
-  id: uuidPrimaryKey(),
-  slug: text().notNull().unique(),
-  title: text().notNull(),
-  description: text().notNull(),
-  ...audit,
-});
+/**
+ * A topic is a draft until it is published, and live from then until it is retired. Only a live
+ * topic appears in the published views. A topic can only be retired once it has been published.
+ */
+export const topic = pgTable(
+  'topic',
+  {
+    id: uuidPrimaryKey(),
+    slug: text().notNull().unique(),
+    title: text().notNull(),
+    description: text().notNull(),
+    publishedAt: timestamp({ withTimezone: true }),
+    retiredAt: timestamp({ withTimezone: true }),
+    ...audit,
+  },
+  (t) => [
+    check(
+      'topic_retired_after_published',
+      sql`${t.retiredAt} IS NULL OR ${t.publishedAt} IS NOT NULL`,
+    ),
+  ],
+);
 
 /**
  * Every slug a topic has carried, its current one included, so a link made before a rename

@@ -259,8 +259,12 @@ export default withRouteIds([
           '../../../packages/internal-web-features/src/topic-admin/rename-route.tsx',
         ),
         route(
-          'manage/topics/:id/delete',
-          '../../../packages/internal-web-features/src/topic-admin/delete-route.tsx',
+          'manage/topics/:id/retire',
+          '../../../packages/internal-web-features/src/topic-admin/retire-route.tsx',
+        ),
+        route(
+          'manage/topics/:id/unretire',
+          '../../../packages/internal-web-features/src/topic-admin/unretire-route.tsx',
         ),
         route(
           'manage/topics/:id/subtopics/new',
