@@ -1,4 +1,13 @@
-import { Button, GridColumn, GridRow, NotificationBanner, Pagination, Table, Tabs } from '@fphd/ui';
+import {
+  Button,
+  ErrorMessage,
+  GridColumn,
+  GridRow,
+  NotificationBanner,
+  Pagination,
+  Table,
+  Tabs,
+} from '@fphd/ui';
 import type { ReactNode } from 'react';
 import { NEW_INDICATOR_PATH } from '../publish-paths.ts';
 import { INDICATOR_HEADINGS, INDICATOR_KEYS, indicatorCells } from './indicator-cells.tsx';
@@ -40,11 +49,17 @@ interface IndicatorListSectionProps extends IndicatorList {
   pages?: DashboardPages;
   /** The list's name, beside another list, which its table and pagination are named by. */
   name?: string | undefined;
+  /** Whether the list is that of a publisher in no team, which says why it is empty instead. */
+  teamless?: boolean;
 }
 
 const NO_MATCHES = 'No indicators match your search.';
 
 const OTHER_LABEL = 'All other indicators';
+
+const NO_TEAM_ERROR =
+  'Your account has not been set up correctly. It is not in a team, so you cannot create ' +
+  'indicators. Contact your admin to fix this, then sign out and sign in again.';
 
 /** A list's table, or with a search that matched none of its indicators, a message saying so. */
 function tableOrNoMatches(search: string | undefined, indicators: unknown[], table: ReactNode) {
@@ -65,7 +80,10 @@ function IndicatorListSection({
   pageKey = 'page',
   pages = {},
   name,
+  teamless = false,
 }: IndicatorListSectionProps) {
+  if (teamless) return <ErrorMessage>{NO_TEAM_ERROR}</ErrorMessage>;
+
   // Plain anchors: the router-aware link would also mark every link to the bare path as current.
   const pageLink = (number: number) => ({
     href: dashboardPath({ ...pages, [pageKey]: number }, tab, search),
@@ -115,6 +133,8 @@ interface DashboardPageProps {
   list: IndicatorList | null;
   /** Every other team's indicators, for a publisher whose list holds only their teams'. */
   otherList?: IndicatorList | null;
+  /** Whether the user is a publisher in no team, whose account isn't set up correctly. */
+  teamless?: boolean;
   /** Something the page the user came from left to tell them. */
   notification?: DashboardNotification | undefined;
 }
@@ -148,6 +168,7 @@ function listSections(
   otherList: IndicatorList | null,
   tabbed: boolean,
   search: string | undefined,
+  teamless: boolean,
 ) {
   const tab = listTab(list, otherList !== null);
   const pages: DashboardPages =
@@ -163,6 +184,7 @@ function listSections(
           search={search}
           pages={pages}
           name={name(tab.label)}
+          teamless={teamless}
         />
       ),
     },
@@ -219,6 +241,7 @@ function dashboardSections({
   awaitingDecision,
   list,
   otherList = null,
+  teamless = false,
 }: DashboardPageProps) {
   const sectionsBeforeList = [
     ...(underReview === null ? [] : underReviewSections(underReview, search)),
@@ -265,6 +288,7 @@ function dashboardSections({
           otherList,
           sectionsBeforeList.length > 0 || otherList !== null,
           search,
+          teamless,
         ),
       ];
 }

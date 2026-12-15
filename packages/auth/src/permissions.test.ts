@@ -28,6 +28,7 @@ import {
   canWriteReviewerNotes,
   type IndicatorAccess,
   indicatorListScope,
+  isPublisherWithoutTeam,
   otherTeamsListScope,
   ownTeamsListScope,
   type SessionUser,
@@ -350,6 +351,21 @@ describe('the role-wide checks', () => {
     }
     for (const asking of [manager, reviewer]) {
       expect(canBrowseOtherTeamsIndicators(asking), asking.sub).toBe(false);
+    }
+  });
+
+  it('counts a publisher in no team as one whose account is not set up', () => {
+    expect(isPublisherWithoutTeam(teamless)).toBe(true);
+    for (const asking of [
+      publisherA,
+      publisherReviewer,
+      user('admin-publisher', ['core-admin', 'data-publisher']),
+      editsAll,
+      manager,
+      reviewer,
+      admin,
+    ]) {
+      expect(isPublisherWithoutTeam(asking), asking.sub).toBe(false);
     }
   });
 

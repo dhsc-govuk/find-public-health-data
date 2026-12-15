@@ -18,6 +18,7 @@ export function DashboardRoute() {
     awaitingDecision,
     list,
     otherList,
+    teamless,
     notification,
   } = useLoaderData<typeof loader>();
   return (
@@ -29,6 +30,7 @@ export function DashboardRoute() {
       awaitingDecision={awaitingDecision}
       list={list}
       otherList={otherList}
+      teamless={teamless}
       notification={notification}
     />
   );

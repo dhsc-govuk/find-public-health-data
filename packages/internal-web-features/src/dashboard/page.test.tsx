@@ -391,6 +391,51 @@ describe('DashboardPage', () => {
     });
   });
 
+  describe('for a publisher in no team', () => {
+    function renderTeamlessPage() {
+      return render(
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <DashboardPage
+            underReview={null}
+            toReview={null}
+            scheduled={null}
+            awaitingDecision={null}
+            list={{ canCreate: false, indicators: [], page: 1, totalPages: 1 }}
+            otherList={otherTeams}
+            teamless
+          />
+        </MemoryRouter>,
+      );
+    }
+
+    it("says under Your teams' indicators that their account is not set up, as an error", () => {
+      renderTeamlessPage();
+
+      const panel = screen.getByRole('tabpanel', { name: "Your teams' indicators" });
+      expect(panel.querySelector('.govuk-error-message')?.textContent).toBe(
+        'Error: Your account has not been set up correctly. It is not in a team, so you cannot ' +
+          'create indicators. Contact your admin to fix this, then sign out and sign in again.',
+      );
+      expect(within(panel).queryByText('There are no indicators for you to see yet.')).toBeNull();
+    });
+
+    it("keeps both tabs, with no create action under Your teams' indicators", () => {
+      renderTeamlessPage();
+
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        "Your teams' indicators",
+        'All other indicators',
+      ]);
+      expect(screen.queryByRole('button', { name: 'Create new indicator' })).toBeNull();
+    });
+  });
+
+  it('shows a publisher in a team no error', () => {
+    renderPage({}, '/dashboard', null, null, otherTeams);
+
+    expect(document.querySelector('.govuk-error-message')).toBeNull();
+  });
+
   describe('for an IMRG manager who also publishes', () => {
     it("offers the two review tabs, then Your teams' indicators and All other indicators", () => {
       renderPage({}, '/dashboard', { unassigned: [submitted], assigned: [] }, null, otherTeams);
