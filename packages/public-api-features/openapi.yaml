@@ -115,7 +115,11 @@ info:
     ## Limits
 
     The query string can be up to 4,096 bytes. There is no pagination: every response holds the
-    whole result. Requests may be rate limited, and a `429` response says when to try again.
+    whole result.
+
+    The service's front door, not the API, refuses a longer query string, and limits how many
+    requests each client can make. Its responses aren't problem details, and their status codes
+    and headers aren't part of this contract.
   contact:
     name: Find Public Health Data team
   license:
@@ -255,8 +259,6 @@ paths:
               $ref: "#/components/headers/Vary"
             Link:
               $ref: "#/components/headers/LinkDescribedBy"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             text/csv:
               schema:
@@ -343,8 +345,6 @@ paths:
               $ref: "#/components/headers/CacheControl"
             ETag:
               $ref: "#/components/headers/ETag"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             application/csvm+json:
               schema:
@@ -439,8 +439,6 @@ paths:
               $ref: "#/components/headers/ETag"
             Vary:
               $ref: "#/components/headers/Vary"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             text/csv:
               schema:
@@ -496,8 +494,6 @@ paths:
               $ref: "#/components/headers/CacheControl"
             ETag:
               $ref: "#/components/headers/ETag"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             application/json:
               schema:
@@ -540,8 +536,6 @@ paths:
               $ref: "#/components/headers/ETag"
             Vary:
               $ref: "#/components/headers/Vary"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             text/csv:
               schema:
@@ -586,8 +580,6 @@ paths:
               $ref: "#/components/headers/ETag"
             Vary:
               $ref: "#/components/headers/Vary"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             text/csv:
               schema:
@@ -630,8 +622,6 @@ paths:
               $ref: "#/components/headers/ETag"
             Vary:
               $ref: "#/components/headers/Vary"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             text/csv:
               schema:
@@ -674,8 +664,6 @@ paths:
               $ref: "#/components/headers/ETag"
             Vary:
               $ref: "#/components/headers/Vary"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             text/csv:
               schema:
@@ -718,8 +706,6 @@ paths:
               $ref: "#/components/headers/ETag"
             Vary:
               $ref: "#/components/headers/Vary"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             text/csv:
               schema:
@@ -762,8 +748,6 @@ paths:
               $ref: "#/components/headers/ETag"
             Vary:
               $ref: "#/components/headers/Vary"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             text/csv:
               schema:
@@ -814,8 +798,6 @@ paths:
               $ref: "#/components/headers/ETag"
             Vary:
               $ref: "#/components/headers/Vary"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             text/csv:
               schema:
@@ -862,8 +844,6 @@ paths:
               $ref: "#/components/headers/ETag"
             Vary:
               $ref: "#/components/headers/Vary"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             text/csv:
               schema:
@@ -933,8 +913,6 @@ paths:
               $ref: "#/components/headers/ETag"
             Vary:
               $ref: "#/components/headers/Vary"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             text/csv:
               schema:
@@ -986,8 +964,6 @@ paths:
               $ref: "#/components/headers/CacheControl"
             ETag:
               $ref: "#/components/headers/ETag"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             application/json:
               schema:
@@ -1022,8 +998,6 @@ paths:
               $ref: "#/components/headers/ETag"
             Vary:
               $ref: "#/components/headers/Vary"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             text/csv:
               schema:
@@ -1066,8 +1040,6 @@ paths:
               $ref: "#/components/headers/CacheControl"
             ETag:
               $ref: "#/components/headers/ETag"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             application/json:
               schema:
@@ -1105,8 +1077,6 @@ paths:
               $ref: "#/components/headers/CacheControl"
             ETag:
               $ref: "#/components/headers/ETag"
-            Access-Control-Allow-Origin:
-              $ref: "#/components/headers/AccessControlAllowOrigin"
           content:
             application/json:
               schema:
@@ -1549,12 +1519,6 @@ components:
         type: string
         const: Accept
 
-    AccessControlAllowOrigin:
-      description: Always `*`. Any website can call the API.
-      schema:
-        type: string
-        const: "*"
-
     LinkDescribedBy:
       description: |
         Two `describedby` links. The first is the CSVW metadata document for this response. The
@@ -1566,12 +1530,6 @@ components:
         </v0/data/metadata?indicator=90366&area_type=regions>; rel="describedby";
         type="application/csvm+json", </v0/indicators?short_id=90366>; rel="describedby";
         type="application/json"
-
-    RetryAfter:
-      description: How many seconds to wait before trying again.
-      schema:
-        type: integer
-      example: 30
 
   responses:
     NotModified:
@@ -1642,22 +1600,14 @@ components:
 
     UriTooLong:
       description: |
-        The query string is longer than 4,096 bytes. Split the request, or select areas by
+        The query string is longer than 4,096 bytes. The service's front door sends this response
+        and sets its body, which isn't a problem document. Split the request, or select areas by
         `area_type` and `parent` rather than listing them.
-      content:
-        application/problem+json:
-          schema:
-            $ref: "#/components/schemas/Problem"
 
     TooManyRequests:
-      description: Too many requests. Wait for the number of seconds in `Retry-After`.
-      headers:
-        Retry-After:
-          $ref: "#/components/headers/RetryAfter"
-      content:
-        application/problem+json:
-          schema:
-            $ref: "#/components/schemas/Problem"
+      description: |
+        Too many requests from this client. The service's front door sends this response and sets
+        its body, which isn't a problem document. Wait a minute before trying again.
 
   schemas:
     Slug:

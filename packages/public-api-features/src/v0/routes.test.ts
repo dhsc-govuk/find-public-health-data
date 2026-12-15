@@ -156,6 +156,20 @@ describe('v0 cross-origin requests', () => {
     expect(response.headers['access-control-expose-headers']).toBe('ETag, Link');
   });
 
+  it('allows any origin to read a 304 or an error', async () => {
+    const app = createTestApp();
+    const { etag } = (await request(app).get('/v0/topics')).headers;
+    const notModified = await request(app)
+      .get('/v0/topics')
+      .set('If-None-Match', etag ?? '');
+    const notFound = await request(app).get('/v0/nothing-here');
+
+    expect(notModified.status).toBe(304);
+    expect(notModified.headers['access-control-allow-origin']).toBe('*');
+    expect(notFound.status).toBe(404);
+    expect(notFound.headers['access-control-allow-origin']).toBe('*');
+  });
+
   it('answers a preflight request', async () => {
     const response = await request(createTestApp()).options('/v0/topics');
 
