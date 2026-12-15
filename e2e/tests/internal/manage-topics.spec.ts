@@ -298,8 +298,12 @@ async function answerStatusChange(page: Page, link: string, answer: string) {
   await expect(page).toHaveURL(OVERVIEW_URL);
 }
 
+/**
+ * The overview's status tag. Matched as the tag, not by its text: the text match finds the
+ * innermost element, which is the tag's hidden "Topic status: " prefix without the status.
+ */
 function statusTag(page: Page) {
-  return page.getByText(/^Topic status: /);
+  return page.locator('.govuk-tag', { hasText: /^Topic status: / });
 }
 
 test.describe('publishing a topic', () => {
