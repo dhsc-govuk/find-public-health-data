@@ -144,6 +144,23 @@ describe('areas', () => {
     expect(codes(in2020)).not.toContain('E06000063');
   });
 
+  it('lists a closed GP practice with no end date for earlier dates, but not today', async () => {
+    const [closed] = await testDb.sql<{ code: string; name: string }[]>`
+      SELECT a.code, a.name FROM area a
+      JOIN area_type t ON t.id = a.area_type_id
+      WHERE t.name = 'GPs' AND NOT a.is_current AND a.valid_to IS NULL
+      ORDER BY a.code LIMIT 1
+    `;
+    if (!closed) throw new Error('The seed has no closed GP practice without an end date');
+    const search = `area_type=gp-practices&q=${encodeURIComponent(closed.code)}`;
+
+    const today = await getJson(`/v0/areas?${search}`);
+    const in2015 = await getJson(`/v0/areas?${search}&boundaries=2015`);
+
+    expect(today.body.data).toEqual([]);
+    expect(in2015.body.data.map((area: { code: string }) => area.code)).toEqual([closed.code]);
+  });
+
   it('lists the areas an indicator has data for', async () => {
     const response = await getJson(
       '/v0/areas?indicator=108&area_type=counties-and-unitary-authorities',

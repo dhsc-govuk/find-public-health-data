@@ -1702,7 +1702,9 @@ components:
         valid_to:
           type: [string, "null"]
           format: date
-          description: When the area's boundaries ended. Empty if they are current.
+          description: |
+            When the area's boundaries ended. Empty if they are current, or if the area has closed
+            but the date it closed isn't known.
 
     DataRow:
       type: object

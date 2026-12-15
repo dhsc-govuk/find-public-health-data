@@ -80,15 +80,18 @@ function codesArray(codes: readonly string[]): string {
 
 /**
  * Areas the public API names. An area in two levels, as a unitary authority is, takes the level
- * asked for, or else the first by display order. An area whose validity is unknown, as an NHS
- * organisation's is, counts as valid on any date.
+ * asked for, or else the first by display order. An area with no known start, as an NHS
+ * organisation has, counts as valid on any date before its end. An area with no known end counts
+ * as valid today only if Fingertips marks it current, so a closed GP practice isn't listed with
+ * today's, but is with any earlier date's.
  */
 export async function findAreas(db: DatabaseReader, filters: AreaFilters): Promise<AreaRow[]> {
   const conditions: SQL[] = [sql`true`];
   if (filters.on !== undefined) {
     conditions.push(
       sql`(a.valid_from IS NULL OR a.valid_from <= ${filters.on}::date)`,
-      sql`(a.valid_to IS NULL OR a.valid_to >= ${filters.on}::date)`,
+      sql`(a.valid_to >= ${filters.on}::date
+        OR (a.valid_to IS NULL AND (a.is_current OR ${filters.on}::date < current_date)))`,
     );
   }
   if (filters.codes !== undefined) {
