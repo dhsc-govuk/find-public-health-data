@@ -54,6 +54,26 @@ export async function listTopicSubtopics(db: DatabaseReader, views: ViewSet, slu
     .orderBy(asc(publishedSubtopic.title));
 }
 
+/**
+ * The short ids of the indicators the topic highlights, by indicator name. Only an indicator
+ * whose published version has the topic is highlighted.
+ */
+export async function listTopicHighlights(
+  db: DatabaseReader,
+  views: ViewSet,
+  slug: string,
+): Promise<number[]> {
+  const { indicator, topic, topicHighlight } = views;
+  const rows = await db
+    .select({ shortId: indicator.shortId })
+    .from(topicHighlight)
+    .innerJoin(topic, eq(topicHighlight.topicId, topic.id))
+    .innerJoin(indicator, eq(topicHighlight.indicatorId, indicator.id))
+    .where(eq(topic.slug, slug))
+    .orderBy(asc(indicator.name), asc(indicator.shortId));
+  return rows.map(({ shortId }) => shortId);
+}
+
 export interface TopicTrendSummary {
   total: number;
   better: number;

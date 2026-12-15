@@ -1,6 +1,5 @@
 import {
   areaDisplayGroupListSchema,
-  indicatorDetailSchema,
   indicatorPeriodFiltersSchema,
   indicatorRangeSchema,
   indicatorSearchResultSchema,
@@ -30,6 +29,9 @@ import { topicOverviewModel } from './overview-model.ts';
 import { topicAreaTableModel, topicDataTableModel } from './table-models.ts';
 
 export type { TopicDetail, TopicSummary } from '@fphd/public-api-features/contract';
+
+/** How many of a topic's indicators its overview shows when the topic highlights none. */
+const BACKFILLED_HIGHLIGHTS = 4;
 
 /**
  * Kept free of any @fphd/ui import so it can be unit-tested without the jsdom/SSR
@@ -250,29 +252,13 @@ export async function loadTopic(
       const trends = await trendsFor(chosen);
       return { trends, unavailable: chosen !== undefined && trends.total === 0 };
     };
+    // Every indicator the topic highlights, or with none highlighted, the first four it lists.
     const highlighted = async () => {
-      const preferred = topic.content?.highlightedShortIds ?? [];
-      const searchIds = search.searchResult.indicators.map(({ shortId }) => shortId);
-      const availablePreferred = (
-        await Promise.all(
-          preferred.map(async (id) => {
-            if (searchIds.includes(id)) return id;
-            try {
-              await context
-                .get(apiContext)
-                .get(apiPath`/api/indicators/${String(id)}`, indicatorDetailSchema);
-              return id;
-            } catch (error) {
-              if (error instanceof Response && error.status === 404) return null;
-              throw error;
-            }
-          }),
-        )
-      ).filter((id): id is number => id !== null);
-      const highlightIds = [
-        ...availablePreferred,
-        ...searchIds.filter((id) => !availablePreferred.includes(id)),
-      ].slice(0, 4);
+      const highlightIds = topic.highlightedShortIds?.length
+        ? topic.highlightedShortIds
+        : search.searchResult.indicators
+            .slice(0, BACKFILLED_HIGHLIGHTS)
+            .map(({ shortId }) => shortId);
       const dataUrl = new URL(request.url);
       dataUrl.search = '';
       for (const id of highlightIds) dataUrl.searchParams.append('is', String(id));

@@ -1,4 +1,4 @@
-import type { TopicFieldErrors, TopicIndicator } from '@fphd/internal-api-features/contract';
+import type { TopicFieldErrors, TopicTaggedIndicator } from '@fphd/internal-api-features/contract';
 import {
   A,
   Button,
@@ -190,7 +190,7 @@ export function TopicOverviewPage({
   notification,
 }: {
   topic: TopicOverview;
-  indicators: readonly TopicIndicator[];
+  indicators: readonly TopicTaggedIndicator[];
   taggedCount: number;
   search: string;
   notification?: string | undefined;

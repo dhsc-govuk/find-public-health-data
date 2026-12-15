@@ -1,12 +1,15 @@
 // No @fphd/ui imports here, so the loaders unit-test without the jsdom the components need.
 import {
   indicatorIdSchema,
-  type TopicIndicator,
+  type TopicTaggedIndicator,
+  topicIndicatorHighlightErrorSchema,
+  topicIndicatorHighlightedSchema,
   topicIndicatorListSchema,
   topicIndicatorsTaggedSchema,
   topicIndicatorTagErrorSchema,
   topicIndicatorUntagErrorSchema,
   topicOverviewSchema,
+  topicTaggedIndicatorListSchema,
 } from '@fphd/internal-api-features/contract';
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
@@ -145,25 +148,27 @@ function requireIndicatorId(params: LoaderFunctionArgs['params']): string {
   return id.data;
 }
 
-export interface UntagIndicatorPageData {
+/** A tagged indicator's own page: the untag or highlight question. */
+export interface TaggedIndicatorPageData {
   topic: { id: string; title: string };
-  indicator: TopicIndicator;
+  indicator: TopicTaggedIndicator;
 }
 
 /**
- * The indicator to untag, named as the Indicators tab names it. One the topic no longer has,
- * because another admin has untagged it, goes back to the tab, which shows where things stand.
+ * The tagged indicator a page asks about, named as the Indicators tab names it. One the topic no
+ * longer has, because another admin has untagged it, goes back to the tab, which shows where
+ * things stand.
  */
-export async function loadUntagIndicator({
+export async function loadTaggedIndicator({
   context: ctx,
   params,
-}: LoaderFunctionArgs): Promise<UntagIndicatorPageData> {
+}: LoaderFunctionArgs): Promise<TaggedIndicatorPageData> {
   const id = requireTopicId(params);
   const indicatorId = requireIndicatorId(params);
   const api = ctx.get(apiContext);
   const [topic, { indicators }] = await Promise.all([
     api.get(apiPath`/api/internal/topics/${id}`, topicOverviewSchema),
-    api.get(apiPath`/api/internal/topics/${id}/indicators`, topicIndicatorListSchema),
+    api.get(apiPath`/api/internal/topics/${id}/indicators`, topicTaggedIndicatorListSchema),
   ]);
   const indicator = indicators.find(({ id: tagged }) => tagged === indicatorId);
 
@@ -204,6 +209,59 @@ export async function untagIndicator({
       );
     // Refused when another admin has untagged it first, so this untag changed nothing.
     setFlash(ctx, result.ok ? 'indicator-untagged' : 'topic-unchanged');
+  }
+
+  return redirect(indicatorsTabPath(id));
+}
+
+/**
+ * The highlight page's radios, the hidden field carrying the change the page asked about, and the
+ * message when Continue is pressed with neither answer chosen.
+ */
+export const HIGHLIGHT_FIELD = 'highlight';
+export const HIGHLIGHT_CHANGE_FIELD = 'change';
+export const HIGHLIGHT_UNANSWERED = 'Select yes or no';
+
+export interface HighlightIndicatorFailure {
+  fieldErrors: { highlight: string };
+}
+
+/**
+ * Highlights the indicator, or stops highlighting it, on Yes, as the page asked, and returns to
+ * the topic's Indicators tab on Yes or No. The change asked about travels in the form, so a Yes
+ * never does the opposite of what the page said if another admin changed the highlight meanwhile.
+ */
+export async function setIndicatorHighlight({
+  context: ctx,
+  params,
+  request,
+}: ActionFunctionArgs): Promise<HighlightIndicatorFailure | Response> {
+  const id = requireTopicId(params);
+  const indicatorId = requireIndicatorId(params);
+  const formData = await request.formData();
+  const change = formData.get(HIGHLIGHT_CHANGE_FIELD);
+  const answer = formData.get(HIGHLIGHT_FIELD);
+
+  if (change !== 'highlight' && change !== 'unhighlight') {
+    throw new Response('Bad Request', { status: 400 });
+  }
+  if (answer !== 'yes' && answer !== 'no') {
+    return { fieldErrors: { highlight: HIGHLIGHT_UNANSWERED } };
+  }
+
+  if (answer === 'yes') {
+    const result = await ctx
+      .get(apiContext)
+      .put(
+        apiPath`/api/internal/topics/${id}/indicators/${indicatorId}/highlight`,
+        { highlighted: change === 'highlight' },
+        topicIndicatorHighlightedSchema,
+        topicIndicatorHighlightErrorSchema,
+      );
+    // Refused or unchanged when another admin got there first.
+    const changed = result.ok && result.data.changed;
+    const done = change === 'highlight' ? 'indicator-highlighted' : 'indicator-unhighlighted';
+    setFlash(ctx, changed ? done : 'topic-unchanged');
   }
 
   return redirect(indicatorsTabPath(id));

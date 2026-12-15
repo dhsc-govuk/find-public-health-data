@@ -13,10 +13,16 @@ import {
   subtopic,
   type TopicRecord,
   topic,
+  topicHighlight,
   topicSlug,
 } from './schema.ts';
 import { apiLogin, createTestDb, type TestDb } from './testing.ts';
-import { getTopicBySlug, listTopicSubtopics, listTopics } from './topic-repository.ts';
+import {
+  getTopicBySlug,
+  listTopicHighlights,
+  listTopicSubtopics,
+  listTopics,
+} from './topic-repository.ts';
 
 let testDb: TestDb;
 let db: Database;
@@ -163,6 +169,7 @@ describe('a topic that is not live', () => {
     async (_status, record) => {
       await db.insert(topicSlug).values({ slug: `old-${record.slug}`, topicId: record.id });
       const indicatorId = await publishedIn(record.id);
+      await db.insert(topicHighlight).values({ topicId: record.id, indicatorId });
       const { indicatorSubtopic, indicatorTopic, topicSlug: slugs } = publishedViews;
 
       expect((await listTopics(db, publishedViews)).map(({ id }) => id)).not.toContain(record.id);
@@ -174,6 +181,7 @@ describe('a topic that is not live', () => {
       expect(
         await db.$count(indicatorSubtopic, eq(indicatorSubtopic.indicatorId, indicatorId)),
       ).toBe(0);
+      expect(await listTopicHighlights(db, publishedViews, record.slug)).toEqual([]);
     },
   );
 
@@ -183,6 +191,57 @@ describe('a topic that is not live', () => {
 
     expect(await db.$count(indicatorTopic, eq(indicatorTopic.indicatorId, indicatorId))).toBe(1);
     expect(await listTopicSubtopics(db, publishedViews, zebra.slug)).toHaveLength(1);
+  });
+});
+
+describe('listTopicHighlights', () => {
+  const topicId = apple.id;
+
+  /** An indicator called `name`, with its published version, and a draft, in or out of Apple. */
+  async function indicatorCalled(
+    name: string,
+    { published, draft = false }: { published: boolean; draft?: boolean },
+  ) {
+    const [identity] = await db
+      .insert(indicator)
+      .values({ teamId: IMPORTED_INDICATOR_TEAM_ID })
+      .returning();
+    if (!identity) throw new Error('Fixture missing');
+    const version = async (status: 'published' | 'draft') => {
+      const [row] = await db
+        .insert(indicatorVersion)
+        .values({
+          indicatorId: identity.id,
+          name,
+          slug: `${name.toLowerCase().replaceAll(' ', '-')}-${status}`,
+          status,
+          publishedAt: status === 'published' ? new Date() : null,
+          createdBy: SYSTEM_USER_IDS.testSeed,
+          updatedBy: SYSTEM_USER_IDS.testSeed,
+        })
+        .returning();
+      if (!row) throw new Error('Version fixture missing');
+      return row.id;
+    };
+    const publishedId = await version('published');
+    if (published) {
+      await db.insert(indicatorVersionTopic).values({ topicId, indicatorVersionId: publishedId });
+    }
+    if (draft) {
+      const draftId = await version('draft');
+      await db.insert(indicatorVersionTopic).values({ topicId, indicatorVersionId: draftId });
+    }
+    await db.insert(topicHighlight).values({ topicId, indicatorId: identity.id });
+    return identity.shortId;
+  }
+
+  it("lists the topic's highlighted indicators by name, and only those its published version has", async () => {
+    const zinc = await indicatorCalled('Highlighted zinc', { published: true });
+    const apples = await indicatorCalled('Highlighted apples', { published: true });
+    // A topic only an open update gives the indicator is not live yet, so nor is its highlight.
+    await indicatorCalled('Highlighted in draft only', { published: false, draft: true });
+
+    expect(await listTopicHighlights(db, publishedViews, apple.slug)).toEqual([apples, zinc]);
   });
 });
 
@@ -199,6 +258,7 @@ describe('the topic read surface', () => {
       try {
         await expect(client`SELECT * FROM published.topic`).resolves.toBeDefined();
         await expect(client`SELECT * FROM published.topic_slug`).resolves.toBeDefined();
+        await expect(client`SELECT * FROM published.topic_highlight`).resolves.toBeDefined();
       } finally {
         await client.end();
       }

@@ -459,6 +459,13 @@ JOIN indicator_version_goal g ON g.indicator_version_id = cpv.id
         topicId: uuid('topic_id').notNull(),
       })
       .existing(),
+    /** The indicators each live topic highlights, while their published version has the topic. */
+    topicHighlight: schema
+      .view('topic_highlight', {
+        topicId: uuid('topic_id').notNull(),
+        indicatorId: uuid('indicator_id').notNull(),
+      })
+      .existing(),
     indicatorSubtopic: schema
       .view('indicator_subtopic', {
         indicatorId: uuid('indicator_id').notNull(),
@@ -546,6 +553,7 @@ export const {
   indicatorSlug: publishedIndicatorSlug,
   indicatorTopic: publishedIndicatorTopic,
   indicatorSubtopic: publishedIndicatorSubtopic,
+  topicHighlight: publishedTopicHighlight,
   indicatorClassification: publishedIndicatorClassification,
   indicatorSource: publishedIndicatorSource,
   indicatorDataValue: publishedIndicatorDataValue,

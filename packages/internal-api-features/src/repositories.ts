@@ -125,11 +125,14 @@ import {
 } from './subtopic-repository.ts';
 import { listTagOptions } from './tag-repository.ts';
 import {
+  type HighlightIndicatorResult,
   listTaggableIndicators,
   listTopicIndicators,
+  setIndicatorHighlighted,
   type TagIndicatorsResult,
   type TopicIndicatorRow,
   type TopicIndicatorTag,
+  type TopicTaggedIndicatorRow,
   tagIndicators,
   type UntagIndicatorResult,
   untagIndicator,
@@ -193,8 +196,11 @@ export interface InternalTopicRepository {
   ): Promise<UpdateSubtopicResult>;
   /** Removes the sub-topic and its placements on every indicator version. */
   deleteSubtopic(topicId: string, subtopicId: string, actor: Actor): Promise<DeleteSubtopicResult>;
-  /** The indicators tagged to the topic, by name. Undefined when there is no such topic. */
-  listIndicators(topicId: string): Promise<TopicIndicatorRow[] | undefined>;
+  /**
+   * The indicators tagged to the topic, highlighted ones first, then by name. Undefined when there
+   * is no such topic.
+   */
+  listIndicators(topicId: string): Promise<TopicTaggedIndicatorRow[] | undefined>;
   /** The published indicators not tagged to the topic, by name. */
   listTaggableIndicators(topicId: string): Promise<TopicIndicatorRow[] | undefined>;
   /** Tags each indicator on its published and unpublished versions. See `tagIndicators`. */
@@ -205,6 +211,13 @@ export interface InternalTopicRepository {
   ): Promise<TagIndicatorsResult>;
   /** Untags the indicator from its published and unpublished versions. */
   untagIndicator(topicId: string, indicatorId: string, actor: Actor): Promise<UntagIndicatorResult>;
+  /** Highlights a tagged indicator on the topic's page, or stops highlighting it. */
+  setIndicatorHighlighted(
+    topicId: string,
+    indicatorId: string,
+    highlighted: boolean,
+    actor: Actor,
+  ): Promise<HighlightIndicatorResult>;
 }
 
 /** The publisher's view of indicators: every status, unlike the public repository. */
@@ -506,6 +519,8 @@ export function createInternalRepositories(db: Database): InternalRepositories {
       tagIndicators: (topicId, tags, actor) => tagIndicators(db, topicId, tags, actor),
       untagIndicator: (topicId, indicatorId, actor) =>
         untagIndicator(db, topicId, indicatorId, actor),
+      setIndicatorHighlighted: (topicId, indicatorId, highlighted, actor) =>
+        setIndicatorHighlighted(db, topicId, indicatorId, highlighted, actor),
     },
     users: {
       recordSignIn: (signIn) => recordSignIn(db, signIn),

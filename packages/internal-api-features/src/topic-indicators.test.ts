@@ -24,6 +24,7 @@ const SUBTOPIC_ID = '00000000-0000-7000-8000-000000000004';
 const INDICATORS = `/api/internal/topics/${TOPIC_ID}/indicators`;
 const TAGGABLE = `/api/internal/topics/${TOPIC_ID}/taggable-indicators`;
 const INDICATOR = `${INDICATORS}/${INDICATOR_ID}`;
+const HIGHLIGHT = `${INDICATOR}/highlight`;
 
 const indicators = [{ id: INDICATOR_ID, name: 'Smoking prevalence' }];
 
@@ -49,6 +50,7 @@ describe('the topic indicators surface', () => {
     ['get', TAGGABLE],
     ['post', INDICATORS],
     ['delete', INDICATOR],
+    ['put', HIGHLIGHT],
   ] as const;
 
   it.each(paths)('rejects an anonymous %s %s', async (method, path) => {
@@ -280,5 +282,97 @@ describe('DELETE /api/internal/topics/:id/indicators/:indicatorId', () => {
 
   it('refuses a malformed indicator id', async () => {
     expect((await del(createTestApp(), `${INDICATORS}/not-a-uuid`)).status).toBe(400);
+  });
+});
+
+describe('PUT /api/internal/topics/:id/indicators/:indicatorId/highlight', () => {
+  async function put(app: Express, body: unknown, path = HIGHLIGHT) {
+    return request(app)
+      .put(path)
+      .set('Authorization', await adminAuthorization())
+      .send(body as object);
+  }
+
+  it.each([true, false])(
+    'sets the highlight to %s, as the signed-in user, and says whether it changed',
+    async (highlighted) => {
+      let asked: unknown;
+      const app = createTestApp({
+        setIndicatorHighlighted: async (topicId, indicatorId, value, actor) => {
+          asked = { topicId, indicatorId, value, actor };
+          return { ok: true, changed: true };
+        },
+      });
+
+      const response = await put(app, { highlighted });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ changed: true });
+      expect(asked).toEqual({
+        topicId: TOPIC_ID,
+        indicatorId: INDICATOR_ID,
+        value: highlighted,
+        actor: testActor(response),
+      });
+    },
+  );
+
+  it('logs the change', async () => {
+    const { logger, lines } = createCapturingLogger('internal-api');
+    const app = createTestApp(
+      { setIndicatorHighlighted: async () => ({ ok: true, changed: false }) },
+      logger,
+    );
+
+    await put(app, { highlighted: true });
+
+    expect(await handlerLogLines(lines)).toEqual([
+      expect.objectContaining({
+        msg: 'Indicator highlight set',
+        topicId: TOPIC_ID,
+        indicatorId: INDICATOR_ID,
+        highlighted: true,
+        changed: false,
+      }),
+    ]);
+  });
+
+  it('refuses to highlight an indicator the topic does not have', async () => {
+    const app = createTestApp({
+      setIndicatorHighlighted: async () => ({ ok: false, reason: 'not_tagged' }),
+    });
+
+    const response = await put(app, { highlighted: true });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: 'not_tagged' });
+  });
+
+  it('answers a 404 for a topic that does not exist', async () => {
+    const app = createTestApp({
+      setIndicatorHighlighted: async () => ({ ok: false, reason: 'not_found' }),
+    });
+
+    expect((await put(app, { highlighted: true })).status).toBe(404);
+  });
+
+  it.each([
+    [
+      'a malformed topic id',
+      `/api/internal/topics/not-a-uuid/indicators/${INDICATOR_ID}/highlight`,
+    ],
+    ['a malformed indicator id', `${INDICATORS}/not-a-uuid/highlight`],
+  ])('answers a 400 for %s without calling the repository', async (_case, path) => {
+    const response = await put(createTestApp(), { highlighted: true }, path);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: 'invalid_id' });
+  });
+
+  it.each([{}, { highlighted: 'yes' }])('refuses the body %j', async (body) => {
+    const response = await put(createTestApp(), body);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: 'validation_failed' });
   });
 });

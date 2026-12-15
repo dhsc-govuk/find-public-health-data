@@ -141,6 +141,7 @@ describe('the preview views on the seeded database', () => {
       'observation_range',
       'observation_series',
       'observation_series_batch',
+      'topic_highlight',
     ]);
   });
 

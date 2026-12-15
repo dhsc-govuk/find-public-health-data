@@ -73,7 +73,11 @@ describe('GET /api/topics', () => {
 
 describe('GET /api/topics/:slug', () => {
   it('finds a topic by slug, as ISO timestamps', async () => {
-    const app = createTestApp({ findBySlug: async () => topicA, listSubtopics: async () => [] });
+    const app = createTestApp({
+      findBySlug: async () => topicA,
+      listSubtopics: async () => [],
+      listHighlights: async () => [],
+    });
 
     const response = await request(app).get('/api/topics/topic-a');
 
@@ -81,6 +85,7 @@ describe('GET /api/topics/:slug', () => {
     expect(response.body).toEqual({
       content: null,
       subtopics: [],
+      highlightedShortIds: [],
       slug: 'topic-a',
       title: 'Topic A',
       description: 'All about topic A.',
@@ -90,7 +95,11 @@ describe('GET /api/topics/:slug', () => {
   });
 
   it('does not leak the internal row id in a topic detail', async () => {
-    const app = createTestApp({ findBySlug: async () => topicA, listSubtopics: async () => [] });
+    const app = createTestApp({
+      findBySlug: async () => topicA,
+      listSubtopics: async () => [],
+      listHighlights: async () => [],
+    });
 
     const response = await request(app).get('/api/topics/topic-a');
 
@@ -114,6 +123,7 @@ describe('GET /api/topics/:slug', () => {
         return topicA;
       },
       listSubtopics: async () => [],
+      listHighlights: async () => [],
     });
 
     const variant = await request(app).get('/api/topics/Topic-A');
@@ -124,16 +134,33 @@ describe('GET /api/topics/:slug', () => {
     expect(asked).toEqual(['topic-a', 'topic-a-before']);
   });
 
+  it("serves the topic's highlighted indicators, as the repository lists them", async () => {
+    let asked: string | undefined;
+    const app = createTestApp({
+      findBySlug: async () => topicA,
+      listSubtopics: async () => [],
+      listHighlights: async (slug) => {
+        asked = slug;
+        return [93995, 241];
+      },
+    });
+
+    const response = await request(app).get('/api/topics/topic-a');
+
+    expect(response.body.highlightedShortIds).toEqual([93995, 241]);
+    expect(asked).toBe('topic-a');
+  });
+
   it('serves reviewed diabetes overview and publication links', async () => {
     const app = createTestApp({
       findBySlug: async () => ({ ...topicA, id: DIABETES_ID, slug: 'diabetes' }),
       listSubtopics: async () => [{ slug: 'prevalence-and-risk', title: 'Prevalence and risk' }],
+      listHighlights: async () => [],
     });
     const response = await request(app).get('/api/topics/diabetes');
     expect(response.body.subtopics).toEqual([
       { slug: 'prevalence-and-risk', title: 'Prevalence and risk' },
     ]);
-    expect(response.body.content.highlightedShortIds).toEqual([241, 93995, 94262, 94273]);
     expect(response.body.content.moreInformation.sections[0].links[0].url).toBe(
       'https://www.gov.uk/government/statistics/diabetes-profile-update-april-2026',
     );
@@ -143,17 +170,19 @@ describe('GET /api/topics/:slug', () => {
     const app = createTestApp({
       findBySlug: async () => ({ ...topicA, id: DIABETES_ID, slug: 'diabetes-mellitus' }),
       listSubtopics: async () => [],
+      listHighlights: async () => [],
     });
 
     const response = await request(app).get('/api/topics/diabetes-mellitus');
 
-    expect(response.body.content.highlightedShortIds).toEqual([241, 93995, 94262, 94273]);
+    expect(response.body.content.overviewIntro).toMatch(/^Diabetes is one of/);
   });
 
   it('serves no content for another topic, even under the slug diabetes had', async () => {
     const app = createTestApp({
       findBySlug: async () => ({ ...topicA, slug: 'diabetes' }),
       listSubtopics: async () => [],
+      listHighlights: async () => [],
     });
 
     const response = await request(app).get('/api/topics/diabetes');

@@ -26,7 +26,6 @@ it('shows curated sections in place of the OHID statistics link', () => {
     <TopicMoreInformation
       content={{
         overviewIntro: 'About the topic',
-        highlightedShortIds: [],
         highlightIntro: 'Highlighted indicators give headline information about:',
         highlightPoints: [],
         moreInformation: {

@@ -12,8 +12,10 @@ import { flashedResponse, redirectWithFlash, withFlashStorage } from '../flash.t
 import { addIntent, removeIntent } from '../list-form.ts';
 import { SHOWN_VERSION } from '../testing.ts';
 import {
+  HIGHLIGHT_UNANSWERED,
+  loadTaggedIndicator,
   loadTagIndicators,
-  loadUntagIndicator,
+  setIndicatorHighlight,
   submitTagIndicators,
   TAG_CHOICES_CHANGED,
   UNTAG_UNANSWERED,
@@ -257,6 +259,10 @@ describe('submitTagIndicators', () => {
   });
 });
 
+/** The indicators as the Indicators tab lists them, with whether each is highlighted. */
+const taggedAsthma = { ...asthma, highlighted: false };
+const taggedPollution = { ...pollution, highlighted: true };
+
 describe('the untag page', () => {
   const INDICATOR = `${TOPIC}/indicators/${asthma.id}` as const;
   const UNTAG = `https://internal.test/manage/topics/${TOPIC_ID}/indicators/${asthma.id}/untag`;
@@ -265,21 +271,24 @@ describe('the untag page', () => {
   function untagApi(answers: Parameters<typeof createFakeApiClient>[0] = {}) {
     return createFakeApiClient({
       [`GET ${TOPIC}`]: overview,
-      [`GET ${TOPIC}/indicators`]: { indicators: [pollution, asthma] },
+      [`GET ${TOPIC}/indicators`]: { indicators: [taggedPollution, taggedAsthma] },
       ...answers,
     });
   }
 
   it('names the indicator to untag', async () => {
-    const { outcome } = await respond(loadUntagIndicator, untagApi(), new Request(UNTAG), params);
+    const { outcome } = await respond(loadTaggedIndicator, untagApi(), new Request(UNTAG), params);
 
-    expect(outcome).toEqual({ topic: { id: TOPIC_ID, title: 'Air quality' }, indicator: asthma });
+    expect(outcome).toEqual({
+      topic: { id: TOPIC_ID, title: 'Air quality' },
+      indicator: taggedAsthma,
+    });
   });
 
   it('returns to the tab when the topic no longer has the indicator', async () => {
     const { response } = await respond(
-      loadUntagIndicator,
-      untagApi({ [`GET ${TOPIC}/indicators`]: { indicators: [pollution] } }),
+      loadTaggedIndicator,
+      untagApi({ [`GET ${TOPIC}/indicators`]: { indicators: [taggedPollution] } }),
       new Request(UNTAG),
       params,
     );
@@ -290,7 +299,7 @@ describe('the untag page', () => {
 
   it('answers a malformed indicator id with a 404 rather than calling the API', async () => {
     const { response } = await respond(
-      loadUntagIndicator,
+      loadTaggedIndicator,
       createFakeApiClient(),
       new Request(UNTAG),
       { id: TOPIC_ID, indicatorId: 'not-a-uuid' },
@@ -345,5 +354,93 @@ describe('the untag page', () => {
     const { outcome } = await respond(untagIndicator, untagApi(), post(UNTAG, []), params);
 
     expect(outcome).toEqual({ fieldErrors: { untag: UNTAG_UNANSWERED } });
+  });
+});
+
+describe('the highlight action', () => {
+  const HIGHLIGHT = `${TOPIC}/indicators/${asthma.id}/highlight` as const;
+  const PAGE_URL = `https://internal.test/manage/topics/${TOPIC_ID}/indicators/${asthma.id}/highlight`;
+  const params = { id: TOPIC_ID, indicatorId: asthma.id };
+
+  it.each([
+    ['highlight', true, 'indicator-highlighted'],
+    ['unhighlight', false, 'indicator-unhighlighted'],
+  ] as const)(
+    '%ss on Yes and returns to the tab with a flash',
+    async (change, highlighted, flash) => {
+      const api = createFakeApiClient({ [`PUT ${HIGHLIGHT}`]: { changed: true } });
+
+      const { response } = await respond(
+        setIndicatorHighlight,
+        api,
+        post(PAGE_URL, [
+          ['change', change],
+          ['highlight', 'yes'],
+        ]),
+        params,
+      );
+
+      expect(api.calls).toEqual([{ method: 'PUT', path: HIGHLIGHT, body: { highlighted } }]);
+      expect(await redirectWithFlash(response)).toEqual({ status: 302, location: TAB, flash });
+    },
+  );
+
+  it.each([
+    ['it already stood as asked', { changed: false }],
+    ['the topic no longer has the indicator', refused(409, { error: 'not_tagged' })],
+  ])('says nothing changed when %s', async (_case, answer) => {
+    const { response } = await respond(
+      setIndicatorHighlight,
+      createFakeApiClient({ [`PUT ${HIGHLIGHT}`]: answer }),
+      post(PAGE_URL, [
+        ['change', 'highlight'],
+        ['highlight', 'yes'],
+      ]),
+      params,
+    );
+
+    expect((await redirectWithFlash(response)).flash).toBe('topic-unchanged');
+  });
+
+  it('returns to the tab on No without calling the API', async () => {
+    const api = createFakeApiClient();
+    const { response } = await respond(
+      setIndicatorHighlight,
+      api,
+      post(PAGE_URL, [
+        ['change', 'highlight'],
+        ['highlight', 'no'],
+      ]),
+      params,
+    );
+
+    expect(api.calls).toEqual([]);
+    expect(await redirectWithFlash(response)).toEqual({
+      status: 302,
+      location: TAB,
+      flash: undefined,
+    });
+  });
+
+  it('asks again when neither answer was chosen', async () => {
+    const { outcome } = await respond(
+      setIndicatorHighlight,
+      createFakeApiClient(),
+      post(PAGE_URL, [['change', 'highlight']]),
+      params,
+    );
+
+    expect(outcome).toEqual({ fieldErrors: { highlight: HIGHLIGHT_UNANSWERED } });
+  });
+
+  it('answers a form without the change it asked about with a 400', async () => {
+    const { response } = await respond(
+      setIndicatorHighlight,
+      createFakeApiClient(),
+      post(PAGE_URL, [['highlight', 'yes']]),
+      params,
+    );
+
+    expect(response.status).toBe(400);
   });
 });

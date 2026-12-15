@@ -4,8 +4,10 @@ import { type Request, type Response, Router } from 'express';
 
 import {
   indicatorIdSchema,
+  type TopicIndicatorHighlightError,
   type TopicIndicatorTagError,
   topicIdSchema,
+  topicIndicatorHighlightSchema,
   topicIndicatorTagsSchema,
 } from './contract.ts';
 import type { InternalTopicRepository } from './repositories.ts';
@@ -38,7 +40,8 @@ async function sendIndicators(
 }
 
 /**
- * Tagging indicators to a topic and untagging them, from the topic's Indicators tab. Each write
+ * Tagging indicators to a topic, untagging them and highlighting them, from the topic's Indicators
+ * tab. Each write
  * changes the indicator's published version and its open update alike; see
  * `topic-membership-repository.ts`. Mounted only by `internal-api`.
  */
@@ -134,6 +137,56 @@ export function internalTopicIndicatorsRouter(
         'Indicator untagged from topic',
       );
       response.status(204).end();
+    },
+  );
+
+  router.put(
+    '/api/internal/topics/:id/indicators/:indicatorId/highlight',
+    requireManager,
+    async (request, response) => {
+      const id = topicIdSchema.safeParse(request.params.id);
+      const indicatorId = indicatorIdSchema.safeParse(request.params.indicatorId);
+
+      if (!id.success || !indicatorId.success) {
+        response.status(400).json({ error: 'invalid_id' } satisfies TopicIndicatorHighlightError);
+        return;
+      }
+
+      const submission = topicIndicatorHighlightSchema.safeParse(request.body);
+
+      if (!submission.success) {
+        response
+          .status(400)
+          .json({ error: 'validation_failed' } satisfies TopicIndicatorHighlightError);
+        return;
+      }
+
+      const result = await topics.setIndicatorHighlighted(
+        id.data,
+        indicatorId.data,
+        submission.data.highlighted,
+        requireApiActor(request, response),
+      );
+
+      if (!result.ok) {
+        if (result.reason === 'not_found') {
+          response.status(404).json({ error: 'not_found' });
+          return;
+        }
+        response.status(409).json({ error: 'not_tagged' } satisfies TopicIndicatorHighlightError);
+        return;
+      }
+
+      request.log.info(
+        {
+          topicId: id.data,
+          indicatorId: indicatorId.data,
+          highlighted: submission.data.highlighted,
+          changed: result.changed,
+        },
+        'Indicator highlight set',
+      );
+      response.status(200).json({ changed: result.changed });
     },
   );
 

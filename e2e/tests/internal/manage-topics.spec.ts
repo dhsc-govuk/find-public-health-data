@@ -572,7 +572,9 @@ const UNTAG_QUESTION = `Do you want to untag '${TAGGED}' from this topic?`;
 const INDICATORS_TAB_URL = /\/manage\/topics\/[0-9a-f-]{36}\?tab=indicators$/;
 
 function indicatorsTable(page: Page) {
-  return page.getByRole('table', { name: 'Indicators tagged to this topic, by name' });
+  return page.getByRole('table', {
+    name: 'Indicators tagged to this topic, highlighted first, then by name',
+  });
 }
 
 /** Untags `TAGGED` from the topic whose Indicators tab is open, and checks the tab is empty. */
@@ -645,6 +647,45 @@ test.describe("a topic's indicators", () => {
 
     await expect(page).toHaveURL(INDICATORS_TAB_URL);
     await expect(indicatorsTable(page)).toContainText(TAGGED);
+
+    await untag(page);
+  });
+
+  test('highlights an indicator and stops highlighting it', async ({ page }, testInfo) => {
+    await createTopic(page, `Highlighting ${uniqueSlug()}`);
+    await page.getByRole('tab', { name: 'Indicators' }).click();
+    await page.getByRole('link', { name: 'Tag indicators' }).click();
+    await chooseOption(page, 'Add an indicator', TAGGED);
+    await page.getByRole('button', { name: 'Continue', exact: true }).last().click();
+    await expect(page.getByText('Indicator tagged')).toBeVisible();
+    const row = indicatorsTable(page).getByRole('row').filter({ hasText: TAGGED });
+    await expect(row.getByRole('cell', { name: 'No', exact: true })).toBeVisible();
+
+    await page.getByRole('link', { name: `Highlight ${TAGGED}` }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: `Do you want to highlight '${TAGGED}'?` }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('alert')).toContainText('Select yes or no');
+    await expectErrorSummaryReady(page);
+    await expectNoAccessibilityViolations(page, testInfo);
+    await page.getByLabel('Yes', { exact: true }).check();
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(page).toHaveURL(INDICATORS_TAB_URL);
+    await expect(page.getByText('Indicator highlighted')).toBeVisible();
+    await expect(row.getByRole('cell', { name: 'Yes', exact: true })).toBeVisible();
+
+    await page.getByRole('link', { name: `Unhighlight ${TAGGED}` }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: `Do you want to unhighlight '${TAGGED}'?` }),
+    ).toBeVisible();
+    await expectNoAccessibilityViolations(page, testInfo);
+    await page.getByLabel('Yes', { exact: true }).check();
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(page.getByText('Indicator unhighlighted')).toBeVisible();
+    await expect(page.getByRole('link', { name: `Highlight ${TAGGED}` })).toBeVisible();
 
     await untag(page);
   });

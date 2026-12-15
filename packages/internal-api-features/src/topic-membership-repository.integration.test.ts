@@ -18,12 +18,14 @@ import { createSubtopic, type SubtopicRow } from './subtopic-repository.ts';
 import {
   listTaggableIndicators,
   listTopicIndicators,
+  setIndicatorHighlighted,
   tagIndicators,
   untagIndicator,
 } from './topic-membership-repository.ts';
 import { createTopic, getTopicById } from './topic-repository.ts';
 
-const { indicatorVersion, indicatorVersionSubtopic, indicatorVersionTopic, topic } = schema;
+const { indicatorVersion, indicatorVersionSubtopic, indicatorVersionTopic, topic, topicHighlight } =
+  schema;
 
 const UNKNOWN_ID = '00000000-0000-7000-8000-0000000000ff';
 
@@ -106,8 +108,8 @@ describe('listTopicIndicators', () => {
       await link(db, inUpdateOnly.draftId, topicId);
 
       expect(await listTopicIndicators(db, topicId)).toEqual([
-        { id: apples.indicatorId, name: 'Apple intake' },
-        { id: zinc.indicatorId, name: 'Zinc intake' },
+        { id: apples.indicatorId, name: 'Apple intake', highlighted: false },
+        { id: zinc.indicatorId, name: 'Zinc intake', highlighted: false },
       ]);
     },
   );
@@ -119,7 +121,7 @@ describe('listTopicIndicators', () => {
     await link(db, indicator.supersededId, topicId);
 
     expect(await listTopicIndicators(db, topicId)).toEqual([
-      { id: indicator.indicatorId, name: 'Current name intake' },
+      { id: indicator.indicatorId, name: 'Current name intake', highlighted: false },
     ]);
   });
 
@@ -127,6 +129,38 @@ describe('listTopicIndicators', () => {
     expect(await listTopicIndicators(db, UNKNOWN_ID)).toBeUndefined();
   });
 });
+
+describe('listTopicIndicators, with highlights', () => {
+  repositoryTest(
+    'lists highlighted indicators first, then the rest, each by name',
+    async ({ db }) => {
+      const topicId = await newTopic(db, 'list-highlighted');
+      const apples = await publishedIndicator(db, 'Apple highlights');
+      const zinc = await publishedIndicator(db, 'Zinc highlights');
+      const pears = await publishedIndicator(db, 'Pear highlights');
+      for (const { publishedId } of [apples, zinc, pears]) await link(db, publishedId, topicId);
+      await db.insert(topicHighlight).values([
+        { topicId, indicatorId: zinc.indicatorId },
+        { topicId, indicatorId: pears.indicatorId },
+      ]);
+
+      expect(await listTopicIndicators(db, topicId)).toEqual([
+        { id: pears.indicatorId, name: 'Pear highlights', highlighted: true },
+        { id: zinc.indicatorId, name: 'Zinc highlights', highlighted: true },
+        { id: apples.indicatorId, name: 'Apple highlights', highlighted: false },
+      ]);
+    },
+  );
+});
+
+async function highlightedIn(db: Database, topicId: string): Promise<string[]> {
+  const rows = await db
+    .select({ indicatorId: topicHighlight.indicatorId })
+    .from(topicHighlight)
+    .where(eq(topicHighlight.topicId, topicId))
+    .orderBy(asc(topicHighlight.indicatorId));
+  return rows.map(({ indicatorId }) => indicatorId);
+}
 
 describe('listTaggableIndicators', () => {
   repositoryTest(
@@ -233,7 +267,7 @@ describe('tagIndicators', () => {
         .where(eq(indicatorVersion.id, indicator.draftId));
 
       expect(await listTopicIndicators(db, topicId)).toEqual([
-        { id: indicator.indicatorId, name: 'Tag through' },
+        { id: indicator.indicatorId, name: 'Tag through', highlighted: false },
       ]);
     },
   );
@@ -505,7 +539,10 @@ describe('untagIndicator', () => {
       expect(await auditEntriesFor(db, topicId)).toContainEqual(
         expect.objectContaining({
           action: 'topic.indicator_untagged',
-          changes: { indicatorId: { before: indicator.indicatorId, after: null } },
+          changes: {
+            indicatorId: { before: indicator.indicatorId, after: null },
+            highlighted: { before: false, after: false },
+          },
         }),
       );
       expect(await lastEditorOf(db, topicId)).toBe(ACTOR);
@@ -578,8 +615,15 @@ describe('connected as internal_api', () => {
         ),
       ).toEqual({ ok: true, tagged: 1 });
       expect(await listTopicIndicators(apiDb, topicId)).toEqual([
-        { id: indicator.indicatorId, name: 'API tagging' },
+        { id: indicator.indicatorId, name: 'API tagging', highlighted: false },
       ]);
+      expect(
+        await setIndicatorHighlighted(apiDb, topicId, indicator.indicatorId, true, AS_ACTOR),
+      ).toEqual({ ok: true, changed: true });
+      expect(
+        await setIndicatorHighlighted(apiDb, topicId, indicator.indicatorId, false, AS_ACTOR),
+      ).toEqual({ ok: true, changed: true });
+      await setIndicatorHighlighted(apiDb, topicId, indicator.indicatorId, true, AS_ACTOR);
       expect(await untagIndicator(apiDb, topicId, indicator.indicatorId, AS_ACTOR)).toEqual({
         ok: true,
         changed: true,
@@ -599,4 +643,125 @@ describe('connected as internal_api', () => {
       await testDb.drop();
     }
   });
+});
+
+describe('setIndicatorHighlighted', () => {
+  repositoryTest(
+    'highlights a tagged indicator, records it on the topic and marks the topic edited',
+    async ({ db }) => {
+      const topicId = await newTopic(db, 'highlight');
+      const indicator = await publishedIndicator(db, 'Highlight me');
+      await link(db, indicator.publishedId, topicId);
+
+      const result = await setIndicatorHighlighted(
+        db,
+        topicId,
+        indicator.indicatorId,
+        true,
+        AS_ACTOR,
+      );
+
+      expect(result).toEqual({ ok: true, changed: true });
+      expect(await highlightedIn(db, topicId)).toEqual([indicator.indicatorId]);
+      expect(await auditEntriesFor(db, topicId)).toContainEqual(
+        expect.objectContaining({
+          action: 'topic.indicator_highlighted',
+          actorId: ACTOR,
+          changes: { indicatorId: { before: null, after: indicator.indicatorId } },
+        }),
+      );
+      expect(await lastEditorOf(db, topicId)).toBe(ACTOR);
+    },
+  );
+
+  repositoryTest('changes nothing, and records nothing, when it already stands', async ({ db }) => {
+    const topicId = await newTopic(db, 'highlight-again');
+    const indicator = await publishedIndicator(db, 'Highlight again');
+    await link(db, indicator.publishedId, topicId);
+    await db.insert(topicHighlight).values({ topicId, indicatorId: indicator.indicatorId });
+
+    expect(
+      await setIndicatorHighlighted(db, topicId, indicator.indicatorId, true, AS_ACTOR),
+    ).toEqual({ ok: true, changed: false });
+    expect(await auditEntriesFor(db, topicId)).not.toContainEqual(
+      expect.objectContaining({ action: 'topic.indicator_highlighted' }),
+    );
+    expect(await lastEditorOf(db, topicId)).toBe(FAKE_USER_IDS.imrgManager);
+  });
+
+  repositoryTest(
+    'refuses an indicator whose published version does not have the topic',
+    async ({ db }) => {
+      const topicId = await newTopic(db, 'highlight-untagged');
+      const indicator = await indicatorWithUpdate(db, 'Highlight untagged');
+      // Only the open update has the topic, which is not live yet.
+      await link(db, indicator.draftId, topicId);
+
+      expect(
+        await setIndicatorHighlighted(db, topicId, indicator.indicatorId, true, AS_ACTOR),
+      ).toEqual({ ok: false, reason: 'not_tagged' });
+      expect(await highlightedIn(db, topicId)).toEqual([]);
+    },
+  );
+
+  repositoryTest('unhighlights, recording it on the topic', async ({ db }) => {
+    const topicId = await newTopic(db, 'unhighlight');
+    const indicator = await publishedIndicator(db, 'Unhighlight me');
+    await link(db, indicator.publishedId, topicId);
+    await db.insert(topicHighlight).values({ topicId, indicatorId: indicator.indicatorId });
+
+    expect(
+      await setIndicatorHighlighted(db, topicId, indicator.indicatorId, false, AS_ACTOR),
+    ).toEqual({ ok: true, changed: true });
+    expect(await highlightedIn(db, topicId)).toEqual([]);
+    expect(await auditEntriesFor(db, topicId)).toContainEqual(
+      expect.objectContaining({
+        action: 'topic.indicator_unhighlighted',
+        changes: { indicatorId: { before: indicator.indicatorId, after: null } },
+      }),
+    );
+  });
+
+  repositoryTest('answers not_found for a topic that does not exist', async ({ db }) => {
+    const indicator = await publishedIndicator(db, 'Highlight nowhere');
+
+    expect(
+      await setIndicatorHighlighted(db, UNKNOWN_ID, indicator.indicatorId, true, AS_ACTOR),
+    ).toEqual({ ok: false, reason: 'not_found' });
+  });
+
+  repositoryTest('drops the highlight when the indicator is untagged', async ({ db }) => {
+    const topicId = await newTopic(db, 'untag-highlighted');
+    const indicator = await publishedIndicator(db, 'Untag highlighted');
+    await link(db, indicator.publishedId, topicId);
+    await db.insert(topicHighlight).values({ topicId, indicatorId: indicator.indicatorId });
+
+    await untagIndicator(db, topicId, indicator.indicatorId, AS_ACTOR);
+
+    expect(await highlightedIn(db, topicId)).toEqual([]);
+    expect(await auditEntriesFor(db, topicId)).toContainEqual(
+      expect.objectContaining({
+        action: 'topic.indicator_untagged',
+        changes: expect.objectContaining({ highlighted: { before: true, after: false } }),
+      }),
+    );
+  });
+
+  repositoryTest(
+    'does not bring back a highlight left from before an update dropped the topic',
+    async ({ db }) => {
+      const topicId = await newTopic(db, 'tag-stale-highlight');
+      const indicator = await publishedIndicator(db, 'Stale highlight');
+      await db.insert(topicHighlight).values({ topicId, indicatorId: indicator.indicatorId });
+
+      await tagIndicators(
+        db,
+        topicId,
+        [{ indicatorId: indicator.indicatorId, subtopicId: null }],
+        AS_ACTOR,
+      );
+
+      expect(await highlightedIn(db, topicId)).toEqual([]);
+    },
+  );
 });

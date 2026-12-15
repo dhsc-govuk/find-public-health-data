@@ -1,4 +1,4 @@
-import type { TopicIndicator } from '@fphd/internal-api-features/contract';
+import type { TopicTaggedIndicator } from '@fphd/internal-api-features/contract';
 import {
   A,
   Button,
@@ -19,12 +19,19 @@ import { Fragment } from 'react';
 
 import { addIntent, focusesPicker, type ListFocus, removeIntent } from '../list-form.ts';
 import {
+  HIGHLIGHT_CHANGE_FIELD,
+  HIGHLIGHT_FIELD,
+  type TaggedIndicatorPageData,
   type TagIndicatorsPageData,
   UNTAG_FIELD,
-  type UntagIndicatorPageData,
 } from './indicator-loader.ts';
 import { INDICATOR_SEARCH_PARAM } from './loader.ts';
-import { tagIndicatorsPath, topicOverviewPath, untagIndicatorPath } from './paths.ts';
+import {
+  highlightIndicatorPath,
+  tagIndicatorsPath,
+  topicOverviewPath,
+  untagIndicatorPath,
+} from './paths.ts';
 import {
   indicatorsOffered,
   NO_SUBTOPIC,
@@ -70,8 +77,9 @@ function IndicatorSearch({ topicId, search }: { topicId: string; search: string 
 }
 
 /**
- * The overview's Indicators tab: a link to tag more, then the indicators tagged to the topic, each
- * with a link to untag it. A search narrows the table.
+ * The overview's Indicators tab: a link to tag more, then the indicators tagged to the topic,
+ * highlighted ones first, each with links to highlight or unhighlight it and to untag it. A search
+ * narrows the table.
  */
 export function IndicatorsTab({
   topicId,
@@ -80,7 +88,7 @@ export function IndicatorsTab({
   search,
 }: {
   topicId: string;
-  indicators: readonly TopicIndicator[];
+  indicators: readonly TopicTaggedIndicator[];
   taggedCount: number;
   search: string;
 }) {
@@ -99,16 +107,24 @@ export function IndicatorsTab({
             <p className="govuk-body">No indicators match your search</p>
           ) : (
             <Table
-              aria-label="Indicators tagged to this topic, by name"
-              headings={{ name: 'Indicator', actions: 'Actions' }}
-              keys={['name', 'actions']}
-              data={indicators.map(({ id, name }) => ({
+              aria-label="Indicators tagged to this topic, highlighted first, then by name"
+              headings={{ name: 'Indicator', highlighted: 'Highlighted', actions: 'Actions' }}
+              keys={['name', 'highlighted', 'actions']}
+              data={indicators.map(({ id, name, highlighted }) => ({
                 name,
+                highlighted: highlighted ? 'Yes' : 'No',
                 actions: (
-                  <A href={untagIndicatorPath(topicId, id)}>
-                    {'Untag '}
-                    <span className="govuk-visually-hidden">{name}</span>
-                  </A>
+                  <>
+                    <A href={highlightIndicatorPath(topicId, id)}>
+                      {highlighted ? 'Unhighlight ' : 'Highlight '}
+                      <span className="govuk-visually-hidden">{name}</span>
+                    </A>{' '}
+                    |{' '}
+                    <A href={untagIndicatorPath(topicId, id)}>
+                      {'Untag '}
+                      <span className="govuk-visually-hidden">{name}</span>
+                    </A>
+                  </>
                 ),
               }))}
             />
@@ -253,7 +269,7 @@ function untagIndicatorQuestion(indicator: { name: string }): string {
 export function UntagIndicatorPage({
   indicator,
   error,
-}: Pick<UntagIndicatorPageData, 'indicator'> & { error?: string | undefined }) {
+}: Pick<TaggedIndicatorPageData, 'indicator'> & { error?: string | undefined }) {
   const question = untagIndicatorQuestion(indicator);
   const errors: FieldError[] =
     error === undefined
@@ -273,6 +289,55 @@ export function UntagIndicatorPage({
             labelClassModifiers="xl"
             labelHeading="h1"
             name={UNTAG_FIELD}
+            options={[
+              { value: 'yes', label: 'Yes' },
+              { value: 'no', label: 'No' },
+            ]}
+          />
+          <Button type="submit">Continue</Button>
+        </form>
+      </GridColumn>
+    </GridRow>
+  );
+}
+
+/** The highlight page's question, which is its h1 and the radios' legend. */
+function highlightIndicatorQuestion(indicator: { name: string; highlighted: boolean }): string {
+  return `Do you want to ${indicator.highlighted ? 'unhighlight' : 'highlight'} '${indicator.name}'?`;
+}
+
+/**
+ * Asks whether to highlight the indicator on the topic's page, or to stop highlighting one that
+ * is, with Yes and No.
+ */
+export function HighlightIndicatorPage({
+  indicator,
+  error,
+}: Pick<TaggedIndicatorPageData, 'indicator'> & { error?: string | undefined }) {
+  const question = highlightIndicatorQuestion(indicator);
+  const errors: FieldError[] =
+    error === undefined
+      ? []
+      : [{ name: HIGHLIGHT_FIELD, message: error, id: firstRadioId(HIGHLIGHT_FIELD) }];
+
+  return (
+    <GridRow>
+      <GridColumn width="two-thirds">
+        <DocumentTitle hasErrors={errors.length > 0} pageTitle={question} />
+        <ErrorSummary errors={errors} />
+        {/* A plain form, so it works without JavaScript. */}
+        <form method="post">
+          <input
+            name={HIGHLIGHT_CHANGE_FIELD}
+            type="hidden"
+            value={indicator.highlighted ? 'unhighlight' : 'highlight'}
+          />
+          <Radios
+            error={error}
+            label={question}
+            labelClassModifiers="xl"
+            labelHeading="h1"
+            name={HIGHLIGHT_FIELD}
             options={[
               { value: 'yes', label: 'Yes' },
               { value: 'no', label: 'No' },

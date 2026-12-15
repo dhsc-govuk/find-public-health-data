@@ -286,6 +286,10 @@ export default withRouteIds([
           'manage/topics/:id/indicators/:indicatorId/untag',
           '../../../packages/internal-web-features/src/topic-admin/untag-indicator-route.tsx',
         ),
+        route(
+          'manage/topics/:id/indicators/:indicatorId/highlight',
+          '../../../packages/internal-web-features/src/topic-admin/highlight-indicator-route.tsx',
+        ),
       ]),
     ]),
     route('*', '../../../packages/ui/src/not-found-route.tsx'),

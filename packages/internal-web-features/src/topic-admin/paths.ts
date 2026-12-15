@@ -52,6 +52,10 @@ export function untagIndicatorPath(id: string, indicatorId: string): string {
   return `${topicOverviewPath(id)}/indicators/${encodeURIComponent(indicatorId)}/untag`;
 }
 
+export function highlightIndicatorPath(id: string, indicatorId: string): string {
+  return `${topicOverviewPath(id)}/indicators/${encodeURIComponent(indicatorId)}/highlight`;
+}
+
 /** The topic's page on the public site, which the internal app also serves. */
 export function liveTopicPath(slug: string): string {
   return `/topics/${encodeURIComponent(slug)}`;

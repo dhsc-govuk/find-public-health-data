@@ -164,8 +164,27 @@ export const topicStatusErrorSchema = z.object({
 /** An indicator tagged to a topic, or one that could be, named by its published version. */
 export const topicIndicatorSchema = z.object({ id: z.uuid(), name: z.string() });
 
-/** The topic's Indicators tab, and the tag page's choices, ordered by name. */
+/** The tag page's choices, ordered by name. */
 export const topicIndicatorListSchema = z.object({ indicators: z.array(topicIndicatorSchema) });
+
+/** An indicator on the topic's Indicators tab, and whether the topic highlights it. */
+export const topicTaggedIndicatorSchema = topicIndicatorSchema.extend({ highlighted: z.boolean() });
+
+/** The topic's Indicators tab: highlighted indicators first, then by name. */
+export const topicTaggedIndicatorListSchema = z.object({
+  indicators: z.array(topicTaggedIndicatorSchema),
+});
+
+/** Whether the topic is to highlight the indicator on its page. */
+export const topicIndicatorHighlightSchema = z.object({ highlighted: z.boolean() });
+
+/** Whether the highlight changed: false when it already stood as asked. */
+export const topicIndicatorHighlightedSchema = z.object({ changed: z.boolean() });
+
+/** Only an indicator the topic has can be highlighted. */
+export const topicIndicatorHighlightErrorSchema = z.object({
+  error: z.enum(['invalid_id', 'validation_failed', 'not_tagged']),
+});
 
 /** One indicator to tag to the topic, and the topic's sub-topic to place it under, if any. */
 export const topicIndicatorTagSchema = z.object({
@@ -218,6 +237,8 @@ export type SubtopicUpdate = z.infer<typeof subtopicUpdateSchema>;
 export type SubtopicCreateResponse = z.infer<typeof subtopicCreateResponseSchema>;
 export type SubtopicUpdateResponse = z.infer<typeof subtopicUpdateResponseSchema>;
 export type TopicIndicator = z.infer<typeof topicIndicatorSchema>;
+export type TopicTaggedIndicator = z.infer<typeof topicTaggedIndicatorSchema>;
+export type TopicIndicatorHighlightError = z.infer<typeof topicIndicatorHighlightErrorSchema>;
 export type TopicIndicatorTag = z.infer<typeof topicIndicatorTagSchema>;
 export type TopicIndicatorTagError = z.infer<typeof topicIndicatorTagErrorSchema>;
 
