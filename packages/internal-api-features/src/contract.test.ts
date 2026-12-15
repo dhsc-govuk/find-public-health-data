@@ -106,18 +106,20 @@ describe('indicatorNameSchema', () => {
 });
 
 describe('topicUpdateSchema', () => {
-  it('takes the name and description without their surrounding spaces', () => {
-    const result = topicUpdateSchema.safeParse({ title: ' Smoking ', description: ' About it. ' });
+  it('takes the name without its surrounding spaces', () => {
+    const result = topicUpdateSchema.safeParse({ title: ' Smoking ' });
 
-    expect(result.success && result.data).toEqual({ title: 'Smoking', description: 'About it.' });
+    expect(result.success && result.data).toEqual({ title: 'Smoking' });
   });
 
   it.each([
+    ['', 'Enter the name of the topic'],
+    ['   ', 'Enter the name of the topic'],
     ['2024', 'Enter a name that is not only numbers'],
     ['!!!', 'Enter a name that includes letters or numbers'],
     ['Search', 'Enter a different name, this one is reserved for the service'],
-  ])('refuses the name %o, which yields no usable slug', (title, message) => {
-    const result = topicUpdateSchema.safeParse({ title, description: 'About it.' });
+  ])('refuses the name %o', (title, message) => {
+    const result = topicUpdateSchema.safeParse({ title });
 
     expect(!result.success && toFieldErrors(result.error, topicFieldSchema)).toEqual({
       title: message,
@@ -126,40 +128,47 @@ describe('topicUpdateSchema', () => {
 });
 
 describe('toFieldErrors', () => {
-  function topicErrors(submission: unknown) {
-    const result = topicUpdateSchema.safeParse(submission);
+  // A blank name is both too short and has no letters, so it breaks two rules.
+  const formSchema = z.object({
+    title: z.string().min(1, 'Enter a name').regex(/\S/, 'Enter a name with letters in it'),
+    description: z.string().min(1, 'Enter a description'),
+  });
+  const formFields = z.enum(['title', 'description']);
+
+  function formErrors(submission: unknown) {
+    const result = formSchema.safeParse(submission);
     if (result.success) throw new Error('expected the submission to be refused');
-    return toFieldErrors(result.error, topicFieldSchema);
+    return toFieldErrors(result.error, formFields);
   }
 
   it('reports one message per field, in the order the schema states them', () => {
-    expect(topicErrors({ title: '', description: '' })).toEqual({
-      title: 'Enter a topic name',
+    expect(formErrors({ title: 'A', description: '' })).toEqual({
+      description: 'Enter a description',
+    });
+    expect(formErrors({ title: ' ', description: '' })).toEqual({
+      title: 'Enter a name with letters in it',
       description: 'Enter a description',
     });
   });
 
   it('keeps the first message when a value breaks two rules', () => {
-    // A blank name is both missing and a name that yields no slug.
-    expect(topicErrors({ title: '   ', description: 'About it.' })).toEqual({
-      title: 'Enter a topic name',
+    expect(formErrors({ title: '', description: 'About it.' })).toEqual({
+      title: 'Enter a name',
     });
   });
 
   it('drops an issue on a field the form does not show', () => {
-    const result = topicUpdateSchema.safeParse({ title: '', description: 'A.' });
+    const result = formSchema.safeParse({ title: '', description: 'A.' });
     if (result.success) throw new Error('expected the submission to be refused');
     const [reported] = result.error.issues;
     if (reported === undefined) throw new Error('expected an issue to copy');
     result.error.issues.push({ ...reported, path: ['unknown'] });
 
-    expect(toFieldErrors(result.error, topicFieldSchema)).toEqual({
-      title: 'Enter a topic name',
-    });
+    expect(toFieldErrors(result.error, formFields)).toEqual({ title: 'Enter a name' });
   });
 
   it('gives a written message to an answer that is missing or of the wrong type', () => {
-    expect(topicErrors({ title: 108, description: ['About it.'] })).toEqual({
+    expect(formErrors({ title: 108, description: ['About it.'] })).toEqual({
       title: ANSWER_NOT_READ,
       description: ANSWER_NOT_READ,
     });

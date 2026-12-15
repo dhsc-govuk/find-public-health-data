@@ -1,6 +1,7 @@
 // No @fphd/ui imports here, so the loaders unit-test without the jsdom the components need.
 import {
   type TopicField,
+  topicAdminDetailSchema,
   topicAdminDetailWithLinkCountSchema,
   topicAdminSummaryListSchema,
   topicCreateResponseSchema,
@@ -17,7 +18,7 @@ import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'reac
 import { versionedAction } from '../edit-version.ts';
 import { type FormRefusal, formRefusal } from '../form-refusal.ts';
 import { parseTopicForm, readTopicForm, type TopicFormValues } from './form.ts';
-import { deleteTopicPath, editTopicPath, TOPICS_ADMIN_PATH } from './paths.ts';
+import { deleteTopicPath, TOPICS_ADMIN_PATH, topicOverviewPath } from './paths.ts';
 
 export type {
   TopicAdminDetail,
@@ -28,7 +29,7 @@ export type {
 /** Resolved on the server so a cookie value is only ever a key into copy written here. */
 const FLASH_MESSAGES = {
   'topic-created': 'Topic created',
-  'topic-updated': 'Topic updated',
+  'topic-renamed': 'Topic renamed',
   'topic-unchanged': 'No changes were made',
   'topic-deleted': 'Topic deleted',
 } as const;
@@ -61,7 +62,8 @@ export async function loadAdminTopics({ context }: LoaderFunctionArgs) {
   };
 }
 
-export async function loadAdminTopicToEdit({ context, params }: LoaderFunctionArgs) {
+/** The topic's overview, with the count that decides whether it can be deleted. */
+export async function loadAdminTopic({ context, params }: LoaderFunctionArgs) {
   const id = requireTopicId(params);
   const topic = await context
     .get(apiContext)
@@ -71,6 +73,17 @@ export async function loadAdminTopicToEdit({ context, params }: LoaderFunctionAr
   return {
     topic,
     notification: isFlashKey(flash) ? FLASH_MESSAGES[flash] : undefined,
+  };
+}
+
+/** The topic for the rename page, with the version its form sends back. */
+export async function loadAdminTopicToEdit({ context, params }: LoaderFunctionArgs) {
+  const id = requireTopicId(params);
+
+  return {
+    topic: await context
+      .get(apiContext)
+      .get(apiPath`/api/internal/topics/${id}`, topicAdminDetailSchema),
   };
 }
 
@@ -85,9 +98,9 @@ export interface SaveTopicFailure extends FormRefusal<TopicField> {
 }
 
 /**
- * Redirects on success so a refresh does not re-submit; the outcome arrives as a flash. The
- * redirect is by id, so a rename, which changes the slug, leaves the publisher where they were.
- * If the topic has changed since the page was shown, nothing is saved.
+ * Redirects to the topic's overview on success, so a refresh does not re-submit, and the outcome
+ * arrives there as a flash. The overview is addressed by id, which a rename leaves alone. If the
+ * topic has changed since the page was shown, nothing is saved.
  */
 export const saveTopic = versionedAction(
   async ({ context, params }, { formData, version }): Promise<SaveTopicFailure | Response> => {
@@ -115,13 +128,13 @@ export const saveTopic = versionedAction(
         : { values, ...formRefusal(result.error) };
     }
 
-    setFlash(context, result.data.changed ? 'topic-updated' : 'topic-unchanged');
+    setFlash(context, result.data.changed ? 'topic-renamed' : 'topic-unchanged');
 
-    return redirect(editTopicPath(id));
+    return redirect(topicOverviewPath(id));
   },
 );
 
-/** Redirects to the new topic's edit page with a flash, the same shape as a save. */
+/** Redirects to the new topic's overview with a flash, the same shape as a rename. */
 export async function createTopic({
   context,
   request,
@@ -148,7 +161,7 @@ export async function createTopic({
 
   setFlash(context, 'topic-created');
 
-  return redirect(editTopicPath(result.data.topic.id));
+  return redirect(topicOverviewPath(result.data.topic.id));
 }
 
 export async function loadAdminTopicToDelete({ context, params }: LoaderFunctionArgs) {

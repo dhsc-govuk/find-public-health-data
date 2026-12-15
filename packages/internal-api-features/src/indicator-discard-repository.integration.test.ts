@@ -336,7 +336,7 @@ describe('discardDraft of a new indicator', () => {
     const { indicatorId, versionId } = await newDraft(db, 'The only one under its topic');
     const created = await createTopic(
       db,
-      { title: 'A short-lived topic', slug: 'a-short-lived-topic', description: 'For a test.' },
+      { title: 'A short-lived topic', slug: 'a-short-lived-topic' },
       AS_ADMIN,
     );
     if (!created.ok) throw new Error(`could not create the topic: ${created.reason}`);

@@ -104,16 +104,14 @@ test.describe('as an admin', () => {
     await expect(page).toHaveURL('/dashboard');
   });
 
-  test('offers the manage link as well', async ({ page }) => {
+  test('offers the topics link as well', async ({ page }) => {
     const navigation = page.getByRole('navigation', { name: 'Menu' });
 
-    await expect(navigation.getByRole('link')).toHaveText(['Manage', 'Account']);
+    await expect(navigation.getByRole('link')).toHaveText(['Topics', 'Account']);
 
-    await navigation.getByRole('link', { name: 'Manage' }).click();
+    await navigation.getByRole('link', { name: 'Topics' }).click();
 
-    await expect(page).toHaveURL('/manage');
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Manage public health data' }),
-    ).toBeVisible();
+    await expect(page).toHaveURL('/manage/topics');
+    await expect(page.getByRole('heading', { level: 1, name: 'Topics' })).toBeVisible();
   });
 });

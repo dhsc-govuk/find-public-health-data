@@ -1,15 +1,15 @@
 import { createDocumentMeta } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 import { loadAdminTopics } from './loader.ts';
-import { AdminTopicsPage } from './pages.tsx';
+import { TOPICS_HEADING, TopicDashboardPage } from './pages.tsx';
 
 export const loader = loadAdminTopics;
 
-export const meta = createDocumentMeta('Manage topics');
+export const meta = createDocumentMeta(TOPICS_HEADING);
 
-export function AdminTopicsRoute() {
+export function TopicDashboardRoute() {
   const { topics, notification } = useLoaderData<typeof loader>();
-  return <AdminTopicsPage notification={notification} topics={topics} />;
+  return <TopicDashboardPage notification={notification} topics={topics} />;
 }
 
-export default AdminTopicsRoute;
+export default TopicDashboardRoute;

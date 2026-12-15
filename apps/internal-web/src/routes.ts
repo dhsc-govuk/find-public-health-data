@@ -242,7 +242,6 @@ export default withRouteIds([
         ),
       ]),
       layout('./admin.tsx', [
-        route('manage', './manage.tsx'),
         route(
           'manage/topics',
           '../../../packages/internal-web-features/src/topic-admin/list-route.tsx',
@@ -253,7 +252,11 @@ export default withRouteIds([
         ),
         route(
           'manage/topics/:id',
-          '../../../packages/internal-web-features/src/topic-admin/edit-route.tsx',
+          '../../../packages/internal-web-features/src/topic-admin/overview-route.tsx',
+        ),
+        route(
+          'manage/topics/:id/rename',
+          '../../../packages/internal-web-features/src/topic-admin/rename-route.tsx',
         ),
         route(
           'manage/topics/:id/delete',

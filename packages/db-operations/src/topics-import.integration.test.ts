@@ -3,7 +3,7 @@ import { auditEntriesFor, createTestDb, type TestDb } from '@fphd/db/testing';
 import { eq, getTableColumns, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { upsertTopics } from './topic-import.ts';
+import { insertTopics } from './topic-import.ts';
 
 const { SYSTEM_USER_IDS, topic, topicSlug } = schema;
 
@@ -61,7 +61,7 @@ async function requireRow(id: string) {
 
 describe('topics import (integration)', () => {
   it('inserts every row on a fresh import', async () => {
-    const { summary, orphaned } = await upsertTopics(db, [topicA, topicB]);
+    const { summary, orphaned } = await insertTopics(db, [topicA, topicB]);
 
     expect(summary).toEqual({ inserted: 2, updated: 0, unchanged: 0 });
     expect(orphaned).toEqual([]);
@@ -88,7 +88,7 @@ describe('topics import (integration)', () => {
   it('is idempotent on a re-run, leaving updated_at untouched', async () => {
     const before = await requireRow(topicA.id);
 
-    const { summary } = await upsertTopics(db, [topicA, topicB]);
+    const { summary } = await insertTopics(db, [topicA, topicB]);
 
     expect(summary).toEqual({ inserted: 0, updated: 0, unchanged: 2 });
 
@@ -96,70 +96,77 @@ describe('topics import (integration)', () => {
     expect(after.updatedAtText).toBe(before.updatedAtText);
   });
 
-  it('updates a renamed title in place and bumps updated_at and updated_by', async () => {
+  it('leaves a topic already there as an admin left it, name and slug alike', async () => {
     await db
       .update(topic)
-      .set({ updatedBy: SYSTEM_USER_IDS.testSeed })
+      .set({
+        title: 'Topic A Renamed',
+        slug: 'topic-a-renamed',
+        updatedBy: SYSTEM_USER_IDS.testSeed,
+      })
       .where(eq(topic.id, topicA.id));
     const before = await requireRow(topicA.id);
-    const renamed: schema.TopicRecord = { ...topicA, title: 'Topic A Renamed' };
 
-    const { summary } = await upsertTopics(db, [renamed, topicB]);
+    const { summary } = await insertTopics(db, [
+      { ...topicA, title: 'Topic A Imported', slug: 'topic-a-imported' },
+      topicB,
+    ]);
 
-    expect(summary).toEqual({ inserted: 0, updated: 1, unchanged: 1 });
+    expect(summary).toEqual({ inserted: 0, updated: 0, unchanged: 2 });
 
     const after = await requireRow(topicA.id);
-    expect(after.title).toBe('Topic A Renamed');
-    expect(after.updatedBy).toBe(SYSTEM_USER_IDS.coreDataImport);
-    expect(await auditEntriesFor(db, topicA.id)).toEqual([]);
-    expect(after.updatedAtText).not.toBe(before.updatedAtText);
-    expect(after.updatedAt.getTime()).toBeGreaterThanOrEqual(before.updatedAt.getTime());
+    expect(after).toMatchObject({
+      title: 'Topic A Renamed',
+      slug: 'topic-a-renamed',
+      updatedBy: SYSTEM_USER_IDS.testSeed,
+    });
+    expect(after.updatedAtText).toBe(before.updatedAtText);
   });
 
-  it('updates a changed slug in place, leaving the primary key unchanged', async () => {
-    const resluggedA: schema.TopicRecord = {
-      ...topicA,
-      title: 'Topic A Renamed',
-      slug: 'topic-a-new',
+  it('records no slug from the file for a topic already there', async () => {
+    expect(await slugsOf(topicA.id)).toEqual(['topic-a']);
+  });
+
+  it('inserts a new topic alongside the ones already there and records its slug', async () => {
+    const topicC: schema.TopicRecord = {
+      id: '00000000-0000-4000-8000-000000000003',
+      slug: 'topic-c',
+      title: 'Topic C',
+      description: 'The third topic.',
     };
 
-    const { summary } = await upsertTopics(db, [resluggedA, topicB]);
+    const { summary } = await insertTopics(db, [topicA, topicB, topicC]);
 
-    expect(summary).toEqual({ inserted: 0, updated: 1, unchanged: 1 });
+    expect(summary).toEqual({ inserted: 1, updated: 0, unchanged: 2 });
+    expect((await requireRow(topicC.id)).title).toBe('Topic C');
+    expect(await slugsOf(topicC.id)).toEqual(['topic-c']);
 
-    const after = await requireRow(topicA.id);
-    expect(after.slug).toBe('topic-a-new');
-
-    const rows = await db.select().from(topic);
-    expect(rows.map((row) => row.id).sort()).toEqual([topicA.id, topicB.id].sort());
+    await db.delete(topicSlug).where(eq(topicSlug.topicId, topicC.id));
+    await db.delete(topic).where(eq(topic.id, topicC.id));
   });
 
-  it('keeps the slug a renamed topic carried before', async () => {
-    expect(await slugsOf(topicA.id)).toEqual(['topic-a', 'topic-a-new']);
-    expect(await slugsOf(topicB.id)).toEqual(['topic-b']);
-  });
+  it('stops at a new topic whose slug another topic carried before, inserting nothing', async () => {
+    const takesOldSlug: schema.TopicRecord = {
+      id: '00000000-0000-4000-8000-000000000004',
+      slug: 'topic-a',
+      title: 'Topic D',
+      description: 'Would take an old address.',
+    };
 
-  it('stops at a slug another topic carried before, changing nothing', async () => {
-    const takesOldSlug: schema.TopicRecord = { ...topicB, slug: 'topic-a' };
+    await expect(insertTopics(db, [topicA, topicB, takesOldSlug])).rejects.toThrow(
+      'Topic slugs another topic has carried: topic-a',
+    );
 
-    await expect(
-      upsertTopics(db, [
-        { ...topicA, title: 'Topic A Renamed', slug: 'topic-a-new' },
-        takesOldSlug,
-      ]),
-    ).rejects.toThrow('Topic slugs another topic has carried: topic-a');
-
-    expect((await requireRow(topicB.id)).slug).toBe('topic-b');
-    expect(await slugsOf(topicB.id)).toEqual(['topic-b']);
+    expect(await db.select().from(topic).where(eq(topic.id, takesOldSlug.id))).toEqual([]);
   });
 
   it('reports a row missing from the file without deleting it', async () => {
-    const { orphaned } = await upsertTopics(db, [topicB]);
+    const { orphaned } = await insertTopics(db, [topicB]);
 
     expect(orphaned).toEqual([
       {
         id: topicA.id,
-        slug: 'topic-a-new',
+        slug: 'topic-a-renamed',
         title: 'Topic A Renamed',
         description: topicA.description,
       },

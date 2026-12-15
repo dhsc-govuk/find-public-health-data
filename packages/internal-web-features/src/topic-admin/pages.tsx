@@ -11,33 +11,48 @@ import {
   NotificationBanner,
   PageIntro,
   Table,
-  Textarea,
+  Tabs,
   TextInput,
 } from '@fphd/ui';
 
 import { VERSION_FIELD } from '../edit-version.ts';
 import type { TopicFormValues } from './form.ts';
-import type { TopicAdminDetailWithLinkCount, TopicAdminSummary } from './loader.ts';
-import { deleteTopicPath, editTopicPath, NEW_TOPIC_PATH, TOPICS_ADMIN_PATH } from './paths.ts';
+import type {
+  TopicAdminDetail,
+  TopicAdminDetailWithLinkCount,
+  TopicAdminSummary,
+} from './loader.ts';
+import {
+  deleteTopicPath,
+  liveTopicPath,
+  NEW_TOPIC_PATH,
+  renameTopicPath,
+  topicOverviewPath,
+} from './paths.ts';
 
-/** Summary order follows the form, so an error summary reads in the order the fields do. */
-const FIELD_ORDER = ['title', 'description'] as const;
+export const TOPICS_HEADING = 'Topics';
+const NEW_TOPIC_HEADING = 'What is the name of the topic?';
+const RENAME_TOPIC_HEADING = 'Change topic name';
 
-const EMPTY_VALUES: TopicFormValues = { title: '', description: '' };
+const EMPTY_VALUES: TopicFormValues = { title: '' };
 
 function indicatorsLinked(count: number): string {
   return count === 1 ? '1 indicator is linked' : `${count} indicators are linked`;
 }
 
 function toErrorSummary(fieldErrors: TopicFieldErrors): FieldError[] {
-  return FIELD_ORDER.flatMap((name) => {
-    const message = fieldErrors[name];
-    return message === undefined ? [] : [{ name, message }];
-  });
+  return fieldErrors.title === undefined ? [] : [{ name: 'title', message: fieldErrors.title }];
 }
 
-// Two-thirds width: the table needs more than PageIntro's reading measure.
-export function AdminTopicsPage({
+function Notification({ text }: { text: string | undefined }) {
+  return text === undefined ? null : (
+    <NotificationBanner disableAutoFocus type="success">
+      {text}
+    </NotificationBanner>
+  );
+}
+
+export function TopicDashboardPage({
   topics,
   notification,
 }: {
@@ -45,57 +60,123 @@ export function AdminTopicsPage({
   notification?: string | undefined;
 }) {
   return (
+    <>
+      <Notification text={notification} />
+      <h1 className="govuk-heading-xl">{TOPICS_HEADING}</h1>
+      <Button classModifiers="success" href={NEW_TOPIC_PATH}>
+        Add a topic
+      </Button>
+      <Table
+        aria-label="Topics, by name"
+        headings={{ title: 'Topic', updatedAt: 'Last edited', lastEditedBy: 'Last edited by' }}
+        keys={['title', 'updatedAt', 'lastEditedBy']}
+        data={topics.map((topic) => ({
+          title: <A href={topicOverviewPath(topic.id)}>{topic.title}</A>,
+          updatedAt: <time dateTime={topic.updatedAt}>{formatDate(topic.updatedAt)}</time>,
+          lastEditedBy: topic.lastEditedBy,
+        }))}
+      />
+    </>
+  );
+}
+
+function ActionsTab({ topic }: { topic: TopicAdminDetailWithLinkCount }) {
+  return (
+    <>
+      <h2 className="govuk-heading-m">Actions</h2>
+      <ul className="govuk-list">
+        <li>
+          <A href={renameTopicPath(topic.id)}>Rename topic</A>
+        </li>
+        <li>
+          <A href={liveTopicPath(topic.slug)}>View live topic page</A>
+        </li>
+        {topic.linkedIndicatorCount === 0 ? (
+          <li>
+            <A href={deleteTopicPath(topic.id)}>Delete topic</A>
+          </li>
+        ) : null}
+      </ul>
+      {topic.linkedIndicatorCount === 0 ? null : (
+        <p className="govuk-body">
+          {indicatorsLinked(topic.linkedIndicatorCount)} to this topic. You cannot delete a topic
+          while indicators are linked to it.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The overview's h1 and title: the topic's name, or a plain heading when the loader failed. */
+export function topicOverviewHeading(data?: { topic: { title: string } }): string {
+  return data?.topic.title ?? 'Topic';
+}
+
+export function TopicOverviewPage({
+  topic,
+  notification,
+}: {
+  topic: TopicAdminDetailWithLinkCount;
+  notification?: string | undefined;
+}) {
+  return (
     <GridRow>
       <GridColumn width="two-thirds">
-        {notification === undefined ? null : (
-          <NotificationBanner disableAutoFocus type="success">
-            {notification}
-          </NotificationBanner>
-        )}
-        <h1 className="govuk-heading-xl">Manage topics</h1>
-        <Table
-          caption="Topics"
-          headings={{ title: 'Topic name', slug: 'Slug', updatedAt: 'Last updated' }}
-          keys={['title', 'slug', 'updatedAt']}
-          data={topics.map((topic) => ({
-            title: <A href={editTopicPath(topic.id)}>{topic.title}</A>,
-            slug: topic.slug,
-            updatedAt: <time dateTime={topic.updatedAt}>{formatDate(topic.updatedAt)}</time>,
-          }))}
+        <Notification text={notification} />
+        <h1 className="govuk-heading-xl govuk-!-margin-bottom-2">
+          {topicOverviewHeading({ topic })}
+        </h1>
+        <p className="govuk-body govuk-!-margin-bottom-6">
+          Last edited <time dateTime={topic.updatedAt}>{formatDate(topic.updatedAt)}</time> by{' '}
+          {topic.lastEditedBy}
+        </p>
+        <Tabs
+          items={[{ id: 'actions', label: 'Actions', content: <ActionsTab topic={topic} /> }]}
+          paramKey="tab"
         />
-        <Button href={NEW_TOPIC_PATH}>Add a topic</Button>
       </GridColumn>
     </GridRow>
   );
 }
 
-interface TopicFieldsProps {
+interface TopicNameFormProps {
   fieldErrors: TopicFieldErrors;
+  formError: string | undefined;
+  heading: string;
   values: TopicFormValues;
-  submitLabel: string;
-  /** The version of the topic when the edit page was shown. The form sends it back. */
-  version?: string;
+  /** The version of the topic when the rename page was shown. The form sends it back. */
+  version?: string | undefined;
 }
 
-// A plain form posting back to its own page, so it behaves the same with and without JavaScript.
-function TopicFields({ fieldErrors, values, submitLabel, version }: TopicFieldsProps) {
+// The question is the page's h1. The field's label repeats it for screen readers only. A plain
+// form posting back to its own page behaves the same with and without JavaScript.
+function TopicNameForm({ fieldErrors, formError, heading, values, version }: TopicNameFormProps) {
+  const errors = toErrorSummary(fieldErrors);
+
   return (
-    <form method="post">
-      {version === undefined ? null : <input name={VERSION_FIELD} type="hidden" value={version} />}
-      <TextInput
-        defaultValue={values.title}
-        error={fieldErrors.title}
-        label="Topic name"
-        name="title"
-      />
-      <Textarea
-        defaultValue={values.description}
-        error={fieldErrors.description}
-        label="Description"
-        name="description"
-      />
-      <Button type="submit">{submitLabel}</Button>
-    </form>
+    <GridRow>
+      <GridColumn width="two-thirds">
+        <DocumentTitle
+          hasErrors={errors.length > 0 || formError !== undefined}
+          pageTitle={heading}
+        />
+        <ErrorSummary errors={errors} formError={formError} />
+        <PageIntro title={heading}>
+          <form method="post">
+            {version === undefined ? null : (
+              <input name={VERSION_FIELD} type="hidden" value={version} />
+            )}
+            <TextInput
+              defaultValue={values.title}
+              error={fieldErrors.title}
+              label={<span className="govuk-visually-hidden">{heading}</span>}
+              name="title"
+            />
+            <Button type="submit">Continue</Button>
+          </form>
+        </PageIntro>
+      </GridColumn>
+    </GridRow>
   );
 }
 
@@ -110,83 +191,41 @@ export function NewTopicPage({
   formError,
   values = EMPTY_VALUES,
 }: NewTopicPageProps) {
-  const errors = toErrorSummary(fieldErrors);
-
   return (
-    <>
-      <DocumentTitle
-        hasErrors={errors.length > 0 || formError !== undefined}
-        pageTitle="Add a topic"
-      />
-      <ErrorSummary errors={errors} formError={formError} />
-      <PageIntro title="Add a topic">
-        <TopicFields fieldErrors={fieldErrors} submitLabel="Create topic" values={values} />
-        <p className="govuk-body">
-          <A href={TOPICS_ADMIN_PATH}>Return to topic list</A>
-        </p>
-      </PageIntro>
-    </>
+    <TopicNameForm
+      fieldErrors={fieldErrors}
+      formError={formError}
+      heading={NEW_TOPIC_HEADING}
+      values={values}
+    />
   );
 }
 
-interface EditTopicPageProps {
-  fieldErrors?: TopicFieldErrors;
+interface RenameTopicPageProps {
+  fieldErrors?: TopicFieldErrors | undefined;
   formError?: string | undefined;
-  linkedIndicatorCount: number;
-  notification?: string | undefined;
-  topicId: string;
-  values: TopicFormValues;
-  version: string;
+  topic: TopicAdminDetail;
+  /** What was typed into a rejected rename, in place of the stored name. */
+  values?: TopicFormValues | undefined;
+  /** The version a rejected rename answered with, in place of the one the page loaded. */
+  version?: string | undefined;
 }
 
-export function EditTopicPage({
+export function RenameTopicPage({
   fieldErrors = {},
   formError,
-  linkedIndicatorCount,
-  notification,
-  topicId,
+  topic,
   values,
   version,
-}: EditTopicPageProps) {
-  const errors = toErrorSummary(fieldErrors);
-
+}: RenameTopicPageProps) {
   return (
-    <>
-      <DocumentTitle
-        hasErrors={errors.length > 0 || formError !== undefined}
-        pageTitle="Edit topic"
-      />
-      {notification === undefined ? null : (
-        <NotificationBanner disableAutoFocus type="success">
-          {notification}
-        </NotificationBanner>
-      )}
-      <ErrorSummary errors={errors} formError={formError} />
-      <PageIntro title="Edit topic">
-        <TopicFields
-          fieldErrors={fieldErrors}
-          submitLabel="Save"
-          values={values}
-          version={version}
-        />
-        {linkedIndicatorCount === 0 ? (
-          <>
-            <p className="govuk-body">No indicators are linked to this topic.</p>
-            <p className="govuk-body">
-              <A href={deleteTopicPath(topicId)}>Delete topic</A>
-            </p>
-          </>
-        ) : (
-          <p className="govuk-body">
-            {indicatorsLinked(linkedIndicatorCount)} to this topic. You cannot delete a topic while
-            indicators are linked to it.
-          </p>
-        )}
-        <p className="govuk-body">
-          <A href={TOPICS_ADMIN_PATH}>Return to topic list</A>
-        </p>
-      </PageIntro>
-    </>
+    <TopicNameForm
+      fieldErrors={fieldErrors}
+      formError={formError}
+      heading={RENAME_TOPIC_HEADING}
+      values={values ?? { title: topic.title }}
+      version={version ?? topic.version}
+    />
   );
 }
 
@@ -199,7 +238,7 @@ export function DeleteTopicPage({ topic }: { topic: TopicAdminDetailWithLinkCoun
           {indicatorsLinked(topic.linkedIndicatorCount)} to it.
         </p>
         <p className="govuk-body">
-          <A href={editTopicPath(topic.id)}>Return to edit topic</A>
+          <A href={topicOverviewPath(topic.id)}>Return to topic</A>
         </p>
       </PageIntro>
     );
@@ -217,7 +256,7 @@ export function DeleteTopicPage({ topic }: { topic: TopicAdminDetailWithLinkCoun
         </Button>
       </form>
       <p className="govuk-body">
-        <A href={editTopicPath(topic.id)}>Cancel</A>
+        <A href={topicOverviewPath(topic.id)}>Cancel</A>
       </p>
     </PageIntro>
   );

@@ -1,24 +1,39 @@
 import { type Database, schema } from '@fphd/db';
 import { type Actor, changesBetween, listChanges, recordAudit } from '@fphd/db/audit-log';
-import { countDistinct, eq, sql } from 'drizzle-orm';
+import { asc, countDistinct, eq, getTableColumns, sql } from 'drizzle-orm';
 
 import type { EditPrecondition } from './edit-version.ts';
 import { violatesConstraint } from './indicator-repository-sql.ts';
 
-const { indicatorVersion, indicatorVersionTopic, subtopic, topic, topicSlug } = schema;
+const { appUser, indicatorVersion, indicatorVersionTopic, subtopic, topic, topicSlug } = schema;
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /** A topic row with its writers, which only the internal surface reads. */
 export type TopicRow = typeof topic.$inferSelect;
 
+/** A topic with the display name of whoever last changed it, as the topic pages show it. */
+export type TopicWithEditor = TopicRow & { lastEditedBy: string };
+
+function selectTopicsWithEditor(db: Database) {
+  return db
+    .select({ ...getTableColumns(topic), lastEditedBy: appUser.displayName })
+    .from(topic)
+    .innerJoin(appUser, eq(appUser.id, topic.updatedBy));
+}
+
+/** Every topic, ordered by name. */
+export async function listTopicsWithEditor(db: Database): Promise<TopicWithEditor[]> {
+  return selectTopicsWithEditor(db).orderBy(asc(topic.title));
+}
+
 /** Writes address a topic by id rather than slug, because the slug is itself editable. */
-export async function getTopicById(db: Database, id: string): Promise<TopicRow | undefined> {
-  const rows = await db.select().from(topic).where(eq(topic.id, id));
+export async function getTopicById(db: Database, id: string): Promise<TopicWithEditor | undefined> {
+  const rows = await selectTopicsWithEditor(db).where(eq(topic.id, id));
   return rows[0];
 }
 
-export type TopicUpdate = Pick<TopicRow, 'description' | 'slug' | 'title'>;
+export type TopicUpdate = Pick<TopicRow, 'slug' | 'title'>;
 
 export type CreateTopicResult = { ok: true; topic: TopicRow } | { ok: false; reason: 'slug_taken' };
 
@@ -72,11 +87,7 @@ export async function countLinkedIndicators(db: Database, id: string): Promise<n
 }
 
 function matches(current: TopicRow, update: TopicUpdate): boolean {
-  return (
-    current.slug === update.slug &&
-    current.title === update.title &&
-    current.description === update.description
-  );
+  return current.slug === update.slug && current.title === update.title;
 }
 
 /**
@@ -99,9 +110,9 @@ export async function updateTopic(
 
       if (current === undefined) return { ok: false, reason: 'not_found' };
 
-      const { description, title } = submitted;
+      const { title } = submitted;
       const slug = title === current.title ? current.slug : submitted.slug;
-      const update = { description, slug, title };
+      const update = { slug, title };
 
       if (precondition !== undefined) {
         const version = precondition.versionOf(current);
@@ -143,17 +154,26 @@ export async function updateTopic(
   }
 }
 
-/** The database mints the id (UUIDv7) and both timestamps. */
+/**
+ * The database mints the id (UUIDv7) and both timestamps. The add topic form asks only for the
+ * name, so a new topic's description is empty.
+ */
 export async function createTopic(
   db: Database,
-  { description, slug, title }: TopicUpdate,
+  { slug, title }: TopicUpdate,
   actor: Actor,
 ): Promise<CreateTopicResult> {
   try {
     return await db.transaction(async (tx) => {
       const [created] = await tx
         .insert(topic)
-        .values({ description, slug, title, createdBy: actor.userId, updatedBy: actor.userId })
+        .values({
+          description: '',
+          slug,
+          title,
+          createdBy: actor.userId,
+          updatedBy: actor.userId,
+        })
         .returning();
 
       if (created === undefined) throw new Error('createTopic inserted no row');

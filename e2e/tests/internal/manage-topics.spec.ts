@@ -11,13 +11,23 @@ function uniqueSlug() {
   return `e2e-${test.info().parallelIndex}-${Date.now().toString(36)}`;
 }
 
-async function createTopic(page: Page, values: { title: string }) {
+const NEW_TOPIC_QUESTION = 'What is the name of the topic?';
+const RENAME_QUESTION = 'Change topic name';
+const OVERVIEW_URL = /\/manage\/topics\/[0-9a-f-]{36}$/;
+
+async function createTopic(page: Page, title: string) {
   await page.goto('/manage/topics/new');
-  await page.getByLabel('Topic name').fill(values.title);
-  await page.getByLabel('Description').fill(`About ${values.title}.`);
-  await page.getByRole('button', { name: 'Create topic' }).click();
-  await expect(page).toHaveURL(/\/manage\/topics\/[0-9a-f-]{36}$/);
+  await page.getByLabel(NEW_TOPIC_QUESTION).fill(title);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(OVERVIEW_URL);
   await expect(page.getByText('Topic created')).toBeVisible();
+}
+
+async function rename(page: Page, title: string) {
+  await page.getByRole('link', { name: 'Rename topic' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: RENAME_QUESTION })).toBeVisible();
+  await page.getByLabel(RENAME_QUESTION).fill(title);
+  await page.getByRole('button', { name: 'Continue' }).click();
 }
 
 // Seeded indicators link to it, so it can never be deleted and no spec here changes it.
@@ -26,27 +36,36 @@ const LINKED_TOPIC = 'Diabetes';
 async function openLinkedTopic(page: Page) {
   await page.goto('/manage/topics');
   await page.getByRole('link', { name: LINKED_TOPIC, exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Edit topic' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: LINKED_TOPIC })).toBeVisible();
 }
 
 test.use({ storageState: ADMIN.storageState });
 
-test.describe('the topic list', () => {
-  test('lists topics for an admin', async ({ page }) => {
+test.describe('the topic dashboard', () => {
+  test('lists topics with who last edited them', async ({ page }) => {
     await page.goto('/manage/topics');
-    await expect(page.getByRole('heading', { level: 1, name: 'Manage topics' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Topics' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Cancer', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add a topic' })).toBeVisible();
+    for (const heading of ['Topic', 'Last edited', 'Last edited by']) {
+      await expect(page.getByRole('columnheader', { name: heading, exact: true })).toBeVisible();
+    }
   });
 
-  test('opens a topic for editing', async ({ page }) => {
+  test("opens a topic's overview", async ({ page }) => {
     await page.goto('/manage/topics');
     await page.getByRole('link', { name: 'Cancer', exact: true }).click();
 
-    await expect(page).toHaveURL(/\/manage\/topics\/[0-9a-f-]{36}$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Edit topic' })).toBeVisible();
-    await expect(page.getByLabel('Topic name')).toHaveValue('Cancer');
-    await expect(page.getByLabel('Slug')).toHaveCount(0);
+    await expect(page).toHaveURL(OVERVIEW_URL);
+    await expect(page.getByRole('heading', { level: 1, name: 'Cancer' })).toBeVisible();
+    await expect(page.getByText(/^Last edited .+ by .+/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View live topic page' })).toHaveAttribute(
+      'href',
+      '/topics/cancer',
+    );
+
+    await page.getByRole('link', { name: 'Back to topics' }).click();
+    await expect(page).toHaveURL('/manage/topics');
   });
 
   test('has no WCAG 2.2 AA violations', async ({ page }, testInfo) => {
@@ -61,128 +80,118 @@ test.describe('adding a topic', () => {
     await expectNoAccessibilityViolations(page, testInfo);
   });
 
-  test('rejects an empty submission, naming every field', async ({ page }) => {
+  test('rejects an empty name', async ({ page }) => {
     await page.goto('/manage/topics/new');
-    await page.getByRole('button', { name: 'Create topic' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
 
     await expect(page).toHaveURL('/manage/topics/new');
     await expect(page).toHaveTitle(/^Error: /);
     const summary = page.getByRole('alert');
-    await expect(summary.getByRole('link')).toHaveText([
-      'Enter a topic name',
-      'Enter a description',
-    ]);
+    await expect(summary.getByRole('link')).toHaveText(['Enter the name of the topic']);
 
     await expectErrorSummaryReady(page);
-    await summary.getByRole('link', { name: 'Enter a topic name' }).click();
-    await expect(page.getByLabel('Topic name')).toBeFocused();
+    await summary.getByRole('link', { name: 'Enter the name of the topic' }).click();
+    await expect(page.getByLabel(NEW_TOPIC_QUESTION)).toBeFocused();
   });
 
   test('rejects a name that would give no web address and keeps what was typed', async ({
     page,
   }) => {
     await page.goto('/manage/topics/new');
-    await page.getByLabel('Topic name').fill('???');
-    await page.getByLabel('Description').fill('A topic with no letters in its name.');
-    await page.getByRole('button', { name: 'Create topic' }).click();
+    await page.getByLabel(NEW_TOPIC_QUESTION).fill('???');
+    await page.getByRole('button', { name: 'Continue' }).click();
 
     await expect(page.getByRole('alert')).toContainText(
       'Enter a name that includes letters or numbers',
     );
     await expect(page).toHaveTitle(/^Error: /);
-    await expect(page.getByLabel('Topic name')).toHaveValue('???');
-    await expect(page.getByLabel('Description')).toHaveValue(
-      'A topic with no letters in its name.',
-    );
+    await expect(page.getByLabel(NEW_TOPIC_QUESTION)).toHaveValue('???');
   });
 
   test('rejects the name of a topic that already exists', async ({ page }) => {
     await page.goto('/manage/topics/new');
-    await page.getByLabel('Topic name').fill('Cancer');
-    await page.getByLabel('Description').fill('Duplicates the seeded topic.');
-    await page.getByRole('button', { name: 'Create topic' }).click();
+    await page.getByLabel(NEW_TOPIC_QUESTION).fill('Cancer');
+    await page.getByRole('button', { name: 'Continue' }).click();
 
     await expect(page).toHaveURL('/manage/topics/new');
     await expect(page.getByRole('alert')).toContainText(
       'Enter a different name, another topic has used this one',
     );
     await expect(page).toHaveTitle(/^Error: /);
-    await expect(page.getByLabel('Topic name')).toHaveValue('Cancer');
+    await expect(page.getByLabel(NEW_TOPIC_QUESTION)).toHaveValue('Cancer');
   });
 
   test('has no WCAG 2.2 AA violations when the submission is rejected', async ({
     page,
   }, testInfo) => {
     await page.goto('/manage/topics/new');
-    await page.getByRole('button', { name: 'Create topic' }).click();
-    await expect(page.getByRole('alert')).toContainText('Enter a topic name');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('alert')).toContainText('Enter the name of the topic');
     await expectNoAccessibilityViolations(page, testInfo);
   });
 
-  test('creates the topic and lands on its edit page', async ({ page }) => {
+  test('creates the topic and lands on its overview, edited by the admin', async ({ page }) => {
     const slug = uniqueSlug();
 
-    await createTopic(page, { title: `Created ${slug}` });
+    await createTopic(page, `Created ${slug}`);
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Edit topic' })).toBeVisible();
-    await expect(page.getByLabel('Topic name')).toHaveValue(`Created ${slug}`);
+    await expect(page.getByRole('heading', { level: 1, name: `Created ${slug}` })).toBeVisible();
+    await expect(page.getByText(/^Last edited .+ by Riley Singh$/)).toBeVisible();
   });
 
   test('shows the confirmation once', async ({ page }) => {
     const slug = uniqueSlug();
-    await createTopic(page, { title: `Once ${slug}` });
+    await createTopic(page, `Once ${slug}`);
 
     await page.reload();
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Edit topic' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: `Once ${slug}` })).toBeVisible();
     await expect(page.getByText('Topic created')).toHaveCount(0);
   });
 
   test('lists the new topic and publishes it', async ({ page }) => {
     const slug = uniqueSlug();
-    await createTopic(page, { title: `Listed ${slug}` });
+    await createTopic(page, `Listed ${slug}`);
 
-    await page.getByRole('link', { name: 'Return to topic list' }).click();
+    await page.getByRole('link', { name: 'Back to topics' }).click();
     await expect(page).toHaveURL('/manage/topics');
     await expect(page.getByRole('link', { name: `Listed ${slug}` })).toBeVisible();
 
     await page.goto(`/topics/listed-${slug}`);
     await expect(page.getByRole('heading', { level: 1, name: `Listed ${slug}` })).toBeVisible();
-    await expect(page.locator('#topic-overview').getByText(`About Listed ${slug}.`)).toBeVisible();
   });
 });
 
-test.describe('editing a topic', () => {
-  test('saves a change and reports it', async ({ page }) => {
+test.describe('renaming a topic', () => {
+  test('saves the new name and reports it on the overview', async ({ page }) => {
     const slug = uniqueSlug();
-    await createTopic(page, { title: `Edit ${slug}` });
+    await createTopic(page, `Edit ${slug}`);
+    const overviewUrl = page.url();
 
-    await page.getByLabel('Topic name').fill(`Edited ${slug}`);
-    await page.getByRole('button', { name: 'Save' }).click();
+    await rename(page, `Edited ${slug}`);
 
-    await expect(page.getByText('Topic updated')).toBeVisible();
-    await expect(page.getByLabel('Topic name')).toHaveValue(`Edited ${slug}`);
+    await expect(page).toHaveURL(overviewUrl);
+    await expect(page.getByText('Topic renamed')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: `Edited ${slug}` })).toBeVisible();
   });
 
-  test('reports a save that changes nothing', async ({ page }) => {
+  test('reports a rename that changes nothing', async ({ page }) => {
     const slug = uniqueSlug();
-    await createTopic(page, { title: `Same ${slug}` });
+    await createTopic(page, `Same ${slug}`);
 
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('link', { name: 'Rename topic' }).click();
+    await expect(page.getByLabel(RENAME_QUESTION)).toHaveValue(`Same ${slug}`);
+    await page.getByRole('button', { name: 'Continue' }).click();
 
     await expect(page.getByText('No changes were made')).toBeVisible();
   });
 
-  test('renaming moves the public page and redirects its old address to it', async ({ page }) => {
+  test('moves the public page and redirects its old address to it', async ({ page }) => {
     const slug = uniqueSlug();
-    await createTopic(page, { title: `Before ${slug}` });
-    const editUrl = page.url();
+    await createTopic(page, `Before ${slug}`);
 
-    await page.getByLabel('Topic name').fill(`After ${slug}`);
-    await page.getByRole('button', { name: 'Save' }).click();
-
-    await expect(page).toHaveURL(editUrl);
-    await expect(page.getByText('Topic updated')).toBeVisible();
+    await rename(page, `After ${slug}`);
+    await expect(page.getByText('Topic renamed')).toBeVisible();
 
     for (const path of [
       `/topics/after-${slug}`,
@@ -198,15 +207,13 @@ test.describe('editing a topic', () => {
 
   test("keeps a renamed topic's old name from another topic", async ({ page }) => {
     const slug = uniqueSlug();
-    await createTopic(page, { title: `Kept ${slug}` });
-    await page.getByLabel('Topic name').fill(`Renamed ${slug}`);
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Topic updated')).toBeVisible();
+    await createTopic(page, `Kept ${slug}`);
+    await rename(page, `Renamed ${slug}`);
+    await expect(page.getByText('Topic renamed')).toBeVisible();
 
     await page.goto('/manage/topics/new');
-    await page.getByLabel('Topic name').fill(`Kept ${slug}`);
-    await page.getByLabel('Description').fill('Would take the old address.');
-    await page.getByRole('button', { name: 'Create topic' }).click();
+    await page.getByLabel(NEW_TOPIC_QUESTION).fill(`Kept ${slug}`);
+    await page.getByRole('button', { name: 'Continue' }).click();
 
     await expect(page).toHaveURL('/manage/topics/new');
     await expect(page.getByRole('alert')).toContainText(
@@ -216,48 +223,50 @@ test.describe('editing a topic', () => {
 
   test('rejects the name of another topic', async ({ page }) => {
     const slug = uniqueSlug();
-    await createTopic(page, { title: `Clash ${slug}` });
+    await createTopic(page, `Clash ${slug}`);
 
-    await page.getByLabel('Topic name').fill('Cancer');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await rename(page, 'Cancer');
 
     await expect(page.getByRole('alert')).toContainText(
       'Enter a different name, another topic has used this one',
     );
     await expect(page).toHaveTitle(/^Error: /);
-    await expect(page.getByLabel('Topic name')).toHaveValue('Cancer');
+    await expect(page.getByLabel(RENAME_QUESTION)).toHaveValue('Cancer');
   });
 
-  test('refuses a save of a topic someone else changed since, keeping what was typed', async ({
+  test('refuses a rename of a topic someone else changed since, keeping what was typed', async ({
     page,
   }) => {
     const slug = uniqueSlug();
-    await createTopic(page, { title: `Shared ${slug}` });
-    const editUrl = page.url();
-    const other = await page.context().newPage();
-    await other.goto(editUrl);
-    await other.getByLabel('Topic name').fill(`Theirs ${slug}`);
-    await other.getByRole('button', { name: 'Save' }).click();
-    await expect(other.getByText('Topic updated')).toBeVisible();
+    await createTopic(page, `Shared ${slug}`);
+    await page.getByRole('link', { name: 'Rename topic' }).click();
+    const renameUrl = page.url();
 
-    await page.getByLabel('Topic name').fill(`Mine ${slug}`);
-    await page.getByRole('button', { name: 'Save' }).click();
+    const other = await page.context().newPage();
+    await other.goto(renameUrl);
+    await other.getByLabel(RENAME_QUESTION).fill(`Theirs ${slug}`);
+    await other.getByRole('button', { name: 'Continue' }).click();
+    await expect(other.getByText('Topic renamed')).toBeVisible();
+
+    await page.getByLabel(RENAME_QUESTION).fill(`Mine ${slug}`);
+    await page.getByRole('button', { name: 'Continue' }).click();
 
     await expect(page.getByRole('alert')).toContainText(
       'Someone else has changed this topic since you opened this page.',
     );
-    await expect(page.getByLabel('Topic name')).toHaveValue(`Mine ${slug}`);
+    await expect(page.getByLabel(RENAME_QUESTION)).toHaveValue(`Mine ${slug}`);
 
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
 
-    await expect(page.getByText('Topic updated')).toBeVisible();
-    await expect(page.getByLabel('Topic name')).toHaveValue(`Mine ${slug}`);
+    await expect(page.getByText('Topic renamed')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: `Mine ${slug}` })).toBeVisible();
   });
 
   test('answers a topic that does not exist with the not-found page', async ({ page }) => {
     for (const path of [
       '/manage/topics/not-an-id',
       '/manage/topics/00000000-0000-7000-8000-000000000000',
+      '/manage/topics/00000000-0000-7000-8000-000000000000/rename',
     ]) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
@@ -265,17 +274,23 @@ test.describe('editing a topic', () => {
     }
   });
 
-  test('has no WCAG 2.2 AA violations', async ({ page }, testInfo) => {
+  test('has no WCAG 2.2 AA violations on the overview and rename pages', async ({
+    page,
+  }, testInfo) => {
     const slug = uniqueSlug();
-    await createTopic(page, { title: `Scan ${slug}` });
+    await createTopic(page, `Scan ${slug}`);
+    await expectNoAccessibilityViolations(page, testInfo);
+
+    await page.getByRole('link', { name: 'Rename topic' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: RENAME_QUESTION })).toBeVisible();
     await expectNoAccessibilityViolations(page, testInfo);
   });
 });
 
 test.describe('deleting a topic', () => {
-  test('asks for confirmation, then removes the topic from the list', async ({ page }) => {
+  test('asks for confirmation, then removes the topic from the dashboard', async ({ page }) => {
     const slug = uniqueSlug();
-    await createTopic(page, { title: `Delete ${slug}` });
+    await createTopic(page, `Delete ${slug}`);
 
     await page.getByRole('link', { name: 'Delete topic' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Delete topic' })).toBeVisible();
@@ -292,28 +307,20 @@ test.describe('deleting a topic', () => {
 
   test('can be cancelled', async ({ page }) => {
     const slug = uniqueSlug();
-    await createTopic(page, { title: `Keep ${slug}` });
-    const editUrl = page.url();
+    await createTopic(page, `Keep ${slug}`);
+    const overviewUrl = page.url();
 
     await page.getByRole('link', { name: 'Delete topic' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Delete topic' })).toBeVisible();
     await page.getByRole('link', { name: 'Cancel' }).click();
 
-    await expect(page).toHaveURL(editUrl);
-    await expect(page.getByLabel('Topic name')).toHaveValue(`Keep ${slug}`);
-  });
-
-  test('shows the Delete topic link when no indicators link to the topic', async ({ page }) => {
-    const slug = uniqueSlug();
-    await createTopic(page, { title: `Unlinked ${slug}` });
-
-    await expect(page.getByText('No indicators are linked to this topic.')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Delete topic' })).toBeVisible();
+    await expect(page).toHaveURL(overviewUrl);
+    await expect(page.getByRole('heading', { level: 1, name: `Keep ${slug}` })).toBeVisible();
   });
 
   test('has no WCAG 2.2 AA violations', async ({ page }, testInfo) => {
     const slug = uniqueSlug();
-    await createTopic(page, { title: `Scan delete ${slug}` });
+    await createTopic(page, `Scan delete ${slug}`);
     await page.getByRole('link', { name: 'Delete topic' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Delete topic' })).toBeVisible();
     await expectNoAccessibilityViolations(page, testInfo);
@@ -321,17 +328,12 @@ test.describe('deleting a topic', () => {
 });
 
 test.describe('a topic that indicators link to', () => {
-  test('shows the number of linked indicators on the edit page', async ({ page }) => {
+  test('has no Delete topic link on the overview, and says why', async ({ page }) => {
     await openLinkedTopic(page);
 
     await expect(page.getByText(/^\d+ indicators? (is|are) linked to this topic\./)).toBeVisible();
-  });
-
-  test('has no Delete topic link on the edit page, and says why', async ({ page }) => {
-    await openLinkedTopic(page);
-
     await expect(
-      page.getByText('You cannot delete a topic while indicators are linked to it.'),
+      page.getByText(/You cannot delete a topic while indicators are linked to it\./),
     ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Delete topic' })).toHaveCount(0);
   });
@@ -349,11 +351,11 @@ test.describe('a topic that indicators link to', () => {
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Delete topic' })).toHaveCount(0);
 
-    await page.getByRole('link', { name: 'Return to edit topic' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Edit topic' })).toBeVisible();
+    await page.getByRole('link', { name: 'Return to topic' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: LINKED_TOPIC })).toBeVisible();
   });
 
-  test('has no WCAG 2.2 AA violations on the edit page', async ({ page }, testInfo) => {
+  test('has no WCAG 2.2 AA violations on the overview', async ({ page }, testInfo) => {
     await openLinkedTopic(page);
     await expectNoAccessibilityViolations(page, testInfo);
   });
@@ -369,21 +371,22 @@ test.describe('a topic that indicators link to', () => {
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('creates, edits and deletes a topic', async ({ page }) => {
+  test('creates, renames and deletes a topic', async ({ page }) => {
     const slug = uniqueSlug();
-    await createTopic(page, { title: `No script ${slug}` });
+    await createTopic(page, `No script ${slug}`);
 
-    await page.getByLabel('Topic name').fill(`Edited no script ${slug}`);
-    await page.getByRole('button', { name: 'Save' }).click();
+    await rename(page, `Renamed no script ${slug}`);
 
-    await expect(page.getByText('Topic updated')).toBeVisible();
-    await expect(page.getByLabel('Topic name')).toHaveValue(`Edited no script ${slug}`);
+    await expect(page.getByText('Topic renamed')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: `Renamed no script ${slug}` }),
+    ).toBeVisible();
 
     await page.getByRole('link', { name: 'Delete topic' }).click();
     await page.getByRole('button', { name: 'Delete topic' }).click();
 
     await expect(page).toHaveURL('/manage/topics');
     await expect(page.getByText('Topic deleted')).toBeVisible();
-    await expect(page.getByRole('link', { name: `Edited no script ${slug}` })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: `Renamed no script ${slug}` })).toHaveCount(0);
   });
 });
