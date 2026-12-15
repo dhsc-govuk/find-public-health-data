@@ -69,6 +69,29 @@ test('filters and sorts framework data and downloads a CSV without subtopics', a
   await expectNoAccessibilityViolations(page, testInfo);
 });
 
+test('ignores a topic filter, which a framework page does not offer', async ({ page }) => {
+  await openTopicPage(page, `${phof}?tab-topic=data&t=cancer`);
+  await expect(
+    page
+      .locator('#topic-data')
+      .getByRole('heading', { level: 2, name: '5 indicators', exact: true }),
+  ).toBeVisible();
+});
+
+test('opens every indicator from the overview, whatever the Data tab was searched for', async ({
+  page,
+}) => {
+  await openTopicPage(page, `${phof}?tab-topic=overview&q=no+matching+indicator`);
+  await page
+    .getByRole('link', { name: 'View all Public Health Outcomes Framework indicators' })
+    .click();
+  await expect(
+    page
+      .locator('#topic-data')
+      .getByRole('heading', { level: 2, name: '5 indicators', exact: true }),
+  ).toBeVisible();
+});
+
 test('shows framework area summaries and more information', async ({ page }, testInfo) => {
   await openTopicPage(page, phof);
   await page.getByRole('tab', { name: 'Area summaries', exact: true }).click();
@@ -98,6 +121,10 @@ test('renders the Local Outcomes Framework with zero indicators', async ({ page 
       .locator('#topic-data')
       .getByText('No indicators match your selected filters or search terms.'),
   ).toBeVisible();
+  for (const name of ['Types', 'About the data'])
+    await expect(
+      page.locator('#topic-data').getByRole('button', { name, exact: true }),
+    ).toHaveCount(0);
   await expectNoAccessibilityViolations(page, testInfo);
   await page.getByRole('tab', { name: 'Area summaries', exact: true }).click();
   await expect(
@@ -125,5 +152,24 @@ test.describe('framework data without JavaScript', () => {
         .locator('#topic-data')
         .getByText('No indicators match your selected filters or search terms.'),
     ).toBeVisible();
+  });
+
+  test('keeps the chosen table columns when a filter is applied', async ({ page }) => {
+    await page.goto(`${phof}?tab-topic=data`);
+    const panel = page.locator('#topic-data');
+    const form = (param: string) =>
+      panel
+        .locator('form')
+        .filter({ has: page.locator(`input[type="checkbox"][name="${param}"]`) });
+    const columns = form('columns-topic');
+    for (const column of await columns.getByRole('checkbox').all()) await column.uncheck();
+    for (const value of ['period', 'value'])
+      await columns.locator(`input[type="checkbox"][value="${value}"]`).check();
+    await columns.getByRole('button', { name: 'Apply columns' }).click();
+    await form('vt').getByRole('checkbox').first().check();
+    await form('vt').getByRole('button', { name: 'Apply filters' }).click();
+    await expect(page).toHaveURL(/[?&]vt=/);
+    await expect(columns.locator('input[type="checkbox"][value="period"]')).toBeChecked();
+    await expect(columns.locator('input[type="checkbox"][value="value"]')).toBeChecked();
   });
 });

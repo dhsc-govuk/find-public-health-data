@@ -75,6 +75,8 @@ export function SearchFilterPane({
   const fwDims = DIMENSIONS.filter((dim) => includeFrameworks && dim.param === 'fw');
   const popDims = DIMENSIONS.filter((dim) => ['pg', 'eq'].includes(dim.param));
   const dataDims = DIMENSIONS.filter((dim) => ['source', 'vt', 'per'].includes(dim.param));
+  const hasOptions = (dims: typeof DIMENSIONS) =>
+    dims.some((dim) => optionsForDimension(dim).length > 0);
   const choices = (dim: (typeof DIMENSIONS)[number]) => (
     <FilterDimensionChoices
       key={dim.param}
@@ -102,26 +104,28 @@ export function SearchFilterPane({
           Clear all filters
         </Link>
       </div>
-      <CollapsibleFilterCard
-        active={topicsActive}
-        footer={
-          <>
-            {subtopicFilter}
-            {topicsAndTypesDims.map(choices)}
-          </>
-        }
-        onClear={urlFor({
-          ...state,
-          subtopics: [],
-          topics: [],
-          indicatorTypes: [],
-          lifeStages: [],
-        })}
-        title={
-          includeTopics ? 'Topics and types' : includeFrameworks ? 'Subtopics and types' : 'Types'
-        }
-      />
-      {includeFrameworks ? (
+      {topicsActive || subtopicFilter || hasOptions(topicsAndTypesDims) ? (
+        <CollapsibleFilterCard
+          active={topicsActive}
+          footer={
+            <>
+              {subtopicFilter}
+              {topicsAndTypesDims.map(choices)}
+            </>
+          }
+          onClear={urlFor({
+            ...state,
+            subtopics: [],
+            topics: [],
+            indicatorTypes: [],
+            lifeStages: [],
+          })}
+          title={
+            includeTopics ? 'Topics and types' : includeFrameworks ? 'Subtopics and types' : 'Types'
+          }
+        />
+      ) : null}
+      {includeFrameworks && (state.frameworks.length > 0 || hasOptions(fwDims)) ? (
         <CollapsibleFilterCard
           active={state.frameworks.length > 0}
           footer={fwDims.map(choices)}
@@ -132,7 +136,7 @@ export function SearchFilterPane({
       ) : null}
       {!compact ? (
         <>
-          {popActive || popDims.some((dim) => optionsForDimension(dim).length > 0) ? (
+          {popActive || hasOptions(popDims) ? (
             <CollapsibleFilterCard
               active={popActive}
               footer={popDims.map(choices)}
@@ -140,12 +144,14 @@ export function SearchFilterPane({
               title="Populations and inequalities"
             />
           ) : null}
-          <CollapsibleFilterCard
-            active={dataAttrActive}
-            footer={dataDims.map(choices)}
-            onClear={urlFor({ ...state, sources: [], valueTypes: [], yearTypes: [] })}
-            title="About the data"
-          />
+          {dataAttrActive || hasOptions(dataDims) ? (
+            <CollapsibleFilterCard
+              active={dataAttrActive}
+              footer={dataDims.map(choices)}
+              onClear={urlFor({ ...state, sources: [], valueTypes: [], yearTypes: [] })}
+              title="About the data"
+            />
+          ) : null}
           {includeDataPeriod ? (
             <SearchPeriodFilter
               key={JSON.stringify([state.fromYear, state.toYear, state.updatedWithin])}

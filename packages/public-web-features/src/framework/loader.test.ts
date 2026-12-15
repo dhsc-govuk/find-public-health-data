@@ -44,6 +44,27 @@ describe('framework loaders', () => {
       expect(params.has('subtopic')).toBe(false);
     }
   });
+  it('ignores topic filters, which a framework page has no control to show or clear', async () => {
+    const api = frameworkApi(false, {
+      'GET /api/indicators/facets': {
+        topics: [{ slug: 'cancer', title: 'Cancer' }],
+        classifications: [],
+        sources: [],
+        valueTypes: [],
+        yearTypes: [],
+      },
+    });
+    const data = await loadTopic(
+      frameworkArgs(api, '?tab-topic=data&t=cancer&t-add=cancer'),
+      undefined,
+      'framework',
+    );
+    expect(data.content?.search.topics).toEqual([]);
+    const searches = api.calls.filter(({ path }) => path.startsWith('/api/indicators/search'));
+    expect(searches).not.toEqual([]);
+    for (const { path } of searches)
+      expect(new URL(path, 'http://api').searchParams.has('t')).toBe(false);
+  });
   it('counts area-summary geography types using the classification slug', async () => {
     const api = frameworkApi(false, {
       'GET /api/indicators/facets': {

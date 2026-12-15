@@ -104,6 +104,21 @@ describe('frameworksRouter', () => {
       expect(response.body).toEqual({ error: 'invalid_slug' });
     },
   );
+  it('leaves paths and methods it does not serve to the application', async () => {
+    const fallback = express()
+      .use(frameworksRouter(createFakeRepositories({}).frameworks))
+      .use((_request, response) => {
+        response.status(404).json({ error: 'fallback' });
+      });
+    const responses = await Promise.all([
+      request(fallback).get('/api/frameworks/bad_slug/nonexistent'),
+      request(fallback).post('/api/frameworks/bad_slug'),
+    ]);
+    for (const response of responses) {
+      expect(response.status).toBe(404);
+      expect(response.body).toEqual({ error: 'fallback' });
+    }
+  });
   it.each(['', '?areaCode=E06000052'])('returns scoped trend counts for %s', async (query) => {
     const trendSummary = vi.fn(async () => trends);
     const response = await request(

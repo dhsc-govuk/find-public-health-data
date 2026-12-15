@@ -17,12 +17,15 @@ export function topicSort(value: unknown, scope: BrowseScope = 'topic'): TopicSo
 
 const AREA_SORT_PARAMS = ['areaRowSort', 'sortAreas'];
 
-export function topicDisplayParams(params: URLSearchParams) {
-  return Object.fromEntries(
-    [...params].filter(
-      ([key]) => key === 'columns-topic' || key === 'sort' || AREA_SORT_PARAMS.includes(key),
+export function topicDisplayParams(params: URLSearchParams): Record<string, string> {
+  // Without JavaScript the columns form submits one param for each column.
+  const columns = params.getAll('columns-topic').join(',');
+  return {
+    ...Object.fromEntries(
+      [...params].filter(([key]) => key === 'sort' || AREA_SORT_PARAMS.includes(key)),
     ),
-  );
+    ...(columns ? { 'columns-topic': columns } : {}),
+  };
 }
 
 /**

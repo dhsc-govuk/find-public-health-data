@@ -206,7 +206,9 @@ export async function loadSearch(
     params.delete(pinnedParam);
     params.delete(`${pinnedParam}-add`);
     params.set(pinnedParam, pinnedScope.filterSlug);
-    if (pinnedScope.type === 'framework') params.delete('subtopic');
+    // A framework page has no topic or subtopic filter, so neither may narrow it unseen.
+    if (pinnedScope.type === 'framework')
+      for (const key of ['t', 't-add', 'subtopic']) params.delete(key);
   }
   const api = context.get(apiContext);
   const query = queryText(params.get('q'), MAX_INDICATOR_QUERY_LENGTH);

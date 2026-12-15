@@ -5,7 +5,7 @@ import { type BrowseScope, scopePath, scopeTitleInSentence } from '../browse-sco
 import { Sparkline } from '../indicator/charts/sparkline.tsx';
 import { formatCalculatedValue, unitParts } from '../indicator/data.ts';
 import { TrendTag } from '../indicator/trend-tag.tsx';
-import { searchUrl } from '../search/url.ts';
+import { EMPTY_SEARCH_STATE, searchUrl } from '../search/url.ts';
 import { TopicGeographies } from './geographies.tsx';
 import type { loadTopicPage } from './loader.ts';
 
@@ -121,7 +121,11 @@ export function TopicOverview({
         <p className="govuk-body">
           <Link
             className="govuk-link"
-            to={searchUrl(search, `${scopePath(scope)}/${topic.slug}`, { 'tab-topic': 'data' })}
+            to={searchUrl(
+              { ...EMPTY_SEARCH_STATE, gaCodes: search.gaCodes },
+              `${scopePath(scope)}/${topic.slug}`,
+              { 'tab-topic': 'data' },
+            )}
           >
             View all {scopeTitleInSentence(scope, topic.title)} indicators
           </Link>
