@@ -6,11 +6,55 @@ import { parse } from 'yaml';
 
 const spec: unknown = parse(readFileSync(new URL('../../openapi.yaml', import.meta.url), 'utf8'));
 
+type Node = { [key: string]: unknown };
+
+const isNode = (value: unknown): value is Node =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * A copy of the spec whose objects refuse properties they don't declare, so a test fails when a
+ * response sends a field the spec leaves out. The published spec doesn't say this, so that fields
+ * can be added later. A schema that is one part of an `allOf` is left open, and the `allOf` itself
+ * is closed instead, because each part sees only its own properties. A named schema used both
+ * alone and as such a part, as `IndicatorSummary` is, gets an open copy for the `allOf`.
+ */
+function closedSpec(source: unknown): unknown {
+  const schemas = isNode(source) && isNode(source.components) ? source.components.schemas : {};
+  const openCopies = new Set<string>();
+  const close = (node: unknown, isPart = false): unknown => {
+    if (Array.isArray(node)) return node.map((item) => close(item));
+    if (!isNode(node)) return node;
+    const copy: Node = Object.fromEntries(
+      Object.entries(node).map(([key, value]) => [
+        key,
+        key === 'allOf' && Array.isArray(value)
+          ? value.map((part) => {
+              if (!isNode(part) || typeof part.$ref !== 'string') return close(part, true);
+              const name = part.$ref.split('/').at(-1) ?? '';
+              openCopies.add(name);
+              return { $ref: `#/components/schemas/${name}Open` };
+            })
+          : close(value),
+      ]),
+    );
+    const isObject = isNode(node.properties) || Array.isArray(node.allOf);
+    const declaresExtras = 'additionalProperties' in node || 'unevaluatedProperties' in node;
+    if (isObject && !isPart && !declaresExtras) copy.unevaluatedProperties = false;
+    return copy;
+  };
+  const closed = close(source) as Node;
+  const closedSchemas = (closed.components as Node).schemas as Node;
+  for (const name of openCopies) {
+    closedSchemas[`${name}Open`] = close(isNode(schemas) ? schemas[name] : undefined, true);
+  }
+  return closed;
+}
+
 // OpenAPI 3.1 schemas are JSON Schema 2020-12, apart from keywords such as `example`, which
 // strict mode would reject.
 const ajv = new Ajv2020({ strict: false, allErrors: true, validateSchema: false });
 addFormats.default(ajv);
-ajv.addSchema(spec as object, 'spec');
+ajv.addSchema(closedSpec(spec) as object, 'spec');
 
 function at(path: readonly string[]): unknown {
   return path.reduce<unknown>(
