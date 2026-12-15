@@ -413,6 +413,35 @@ describe('the QA check section', () => {
     expect(updateDraft).not.toHaveBeenCalled();
   });
 
+  it('refuses an untick from an editor of every indicator who is not in its team', async () => {
+    const updateDraft = vi.fn();
+    const response = await save(
+      qaApp({ createdBy: colleague, qaConfirmed: true }, 'new', updateDraft),
+      '',
+      true,
+      testAuthorization(['developers'], []),
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body.fieldErrors).toEqual({
+      qaConfirmed: 'Only a member of the team that owns this indicator can do the QA check',
+    });
+    expect(updateDraft).not.toHaveBeenCalled();
+  });
+
+  it('saves the answer already saved from an editor outside the team', async () => {
+    const updateDraft = vi.fn().mockResolvedValue({ ok: true });
+    const response = await save(
+      qaApp({ createdBy: colleague, qaConfirmed: true }, 'new', updateDraft),
+      'yes',
+      true,
+      testAuthorization(['developers'], []),
+    );
+
+    expect(response.status).toBe(200);
+    expect(updateDraft).toHaveBeenCalled();
+  });
+
   it('saves the page again for the creator once a colleague has ticked it', async () => {
     const updateDraft = vi.fn().mockResolvedValue({ ok: true });
     const response = await save(
@@ -446,7 +475,7 @@ describe('the QA check section', () => {
     expect(qaConfirmationResponseSchema.strict().parse(response.body)).toMatchObject({
       answers: { qaConfirmed: 'yes' },
       isUpdate: true,
-      tickRefusal: null,
+      changeRefusal: null,
     });
   });
 
@@ -455,7 +484,7 @@ describe('the QA check section', () => {
       .get(path)
       .set('Authorization', await testAuthorization(['data-publisher']));
 
-    expect(qaConfirmationResponseSchema.strict().parse(response.body).tickRefusal).toBe(
+    expect(qaConfirmationResponseSchema.strict().parse(response.body).changeRefusal).toBe(
       'You created this indicator, so a different team member must do the QA check',
     );
   });

@@ -24,11 +24,11 @@ export const qaConfirmationSection: IndicatorSection<QaConfirmationField, QaConf
 
 /**
  * The section's answers, their version, whether the draft updates a live indicator, and why the
- * signed-in user may not tick the box, or null when they may.
+ * signed-in user may not change the box, or null when they may.
  */
 export const qaConfirmationResponseSchema = indicatorSectionResponseSchema(
   indicatorSectionAnswersSchema(fields),
-).extend({ isUpdate: z.boolean(), tickRefusal: z.string().nullable() });
+).extend({ isUpdate: z.boolean(), changeRefusal: z.string().nullable() });
 
 /** The refusal of a tick from someone outside the team that owns the indicator. */
 export const QA_BY_OUTSIDER_MESSAGE =

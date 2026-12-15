@@ -290,19 +290,19 @@ export function formatAndSourcesServerSection(
   };
 }
 
-/** Whether the draft is an update, and why the signed-in user may not tick the QA check. */
+/** Whether the draft is an update, and why the signed-in user may not change the QA check. */
 interface QaConfirmationContext {
   isUpdate: boolean;
   /**
-   * The refusal of a tick, or null when the user may tick. The check must be done by a member of
-   * the indicator's team other than the draft's creator. Once someone has ticked it, anyone who
-   * edits the draft may save the page again.
+   * The refusal of a change to the box, or null when the user may change it. Only the indicator's
+   * team may tick or untick it, and the draft's creator may not tick it. Once a colleague has
+   * ticked it, the creator may save the page again or untick it.
    */
-  tickRefusal: string | null;
+  changeRefusal: string | null;
 }
 
-/** Why the user may not tick the box, or null when they may. */
-function qaTickRefusal(
+/** Why the user may not change the box from its saved answer, or null when they may. */
+function qaChangeRefusal(
   {
     draft,
     indicatorStatus,
@@ -312,13 +312,17 @@ function qaTickRefusal(
   user: SessionUser,
   indicator: IndicatorAccess,
 ): string | null {
-  if (draft.qaConfirmed) return null;
   if (!canConfirmQaCheck(user, indicator)) return QA_BY_OUTSIDER_MESSAGE;
-  if (draft.createdBy === user.sub) return qaByCreatorMessage(indicatorStatus === 'live');
+  if (!draft.qaConfirmed && draft.createdBy === user.sub) {
+    return qaByCreatorMessage(indicatorStatus === 'live');
+  }
   return null;
 }
 
-/** The QA check, refusing a tick from outside the indicator's team or from the draft's creator. */
+/**
+ * The QA check, refusing any change to the box from outside the indicator's team, and a tick from
+ * the draft's creator. Saving the answer already saved is never refused.
+ */
 export const qaConfirmationDraftContext: IndicatorSectionDraftContext<
   QaConfirmationContext,
   QaConfirmationField,
@@ -329,16 +333,17 @@ export const qaConfirmationDraftContext: IndicatorSectionDraftContext<
 > = {
   contextOf: (state, user, indicator) => ({
     isUpdate: state.indicatorStatus === 'live',
-    tickRefusal: qaTickRefusal(state, user, indicator),
+    changeRefusal: qaChangeRefusal(state, user, indicator),
   }),
-  sectionFor: ({ tickRefusal }) =>
-    tickRefusal === null
-      ? qaConfirmationSection
-      : {
-          ...qaConfirmationSection,
-          schema: qaConfirmationSection.schema.refine(({ qaConfirmed }) => qaConfirmed !== 'yes', {
-            path: ['qaConfirmed'],
-            message: tickRefusal,
-          }),
-        },
+  sectionFor: ({ changeRefusal }, { draft }) => {
+    if (changeRefusal === null) return qaConfirmationSection;
+    const saved = draft.qaConfirmed ? 'yes' : '';
+    return {
+      ...qaConfirmationSection,
+      schema: qaConfirmationSection.schema.refine(({ qaConfirmed }) => qaConfirmed === saved, {
+        path: ['qaConfirmed'],
+        message: changeRefusal,
+      }),
+    };
+  },
 };

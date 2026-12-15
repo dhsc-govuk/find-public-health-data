@@ -162,7 +162,7 @@ type DraftState = IndicatorDraftStateRow & { draft: IndicatorDraft };
  * For a section whose questions depend on the draft's answer to another section, as the
  * calculation's depend on the value type, or on who is answering, as the QA check's do. The GET
  * returns `contextOf` beside the answers, so the page can ask the right questions. The PUT judges
- * the answers with `sectionFor` that context, read from the draft as it is saved, the signed-in
+ * the answers with `sectionFor` that context and the draft, read from the draft as it is saved, the signed-in
  * user and the indicator's access as its guard read it, never from the form.
  */
 export interface IndicatorSectionDraftContext<
@@ -174,7 +174,10 @@ export interface IndicatorSectionDraftContext<
   Answers,
 > {
   contextOf(state: DraftState, user: SessionUser, indicator: IndicatorAccess): Context;
-  sectionFor(context: Context): IndicatorSection<Field, Values, Input, ErrorField, Answers>;
+  sectionFor(
+    context: Context,
+    state: DraftState,
+  ): IndicatorSection<Field, Values, Input, ErrorField, Answers>;
 }
 
 /** The path of a section's GET and PUT, such as `/api/internal/indicators/:id/justifications`. */
@@ -265,8 +268,10 @@ export function indicatorSectionRouter<
         response.status(404).json({ error: row ? 'no_draft' : 'not_found' });
         return;
       }
+      const state = { ...row, draft: row.draft };
       judgedBy = draftContext.sectionFor(
-        draftContext.contextOf({ ...row, draft: row.draft }, requireApiSession(response), access),
+        draftContext.contextOf(state, requireApiSession(response), access),
+        state,
       );
     }
 

@@ -48,7 +48,7 @@ describe('loadQaConfirmation', () => {
             answers: { qaConfirmed: stored },
             version: SHOWN_VERSION,
             isUpdate: true,
-            tickRefusal: null,
+            changeRefusal: null,
           },
         }),
       );
