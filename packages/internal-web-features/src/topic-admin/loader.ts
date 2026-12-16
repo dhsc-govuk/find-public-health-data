@@ -7,12 +7,14 @@ import {
   subtopicUpdateResponseSchema,
   type TopicAdminDetail,
   type TopicField,
+  type TopicIndicator,
   type TopicOverview,
   type TopicStatus,
   topicAdminDetailSchema,
   topicAdminSummaryListSchema,
   topicCreateResponseSchema,
   topicIdSchema,
+  topicIndicatorListSchema,
   topicOverviewSchema,
   topicStatusErrorSchema,
   topicUpdateErrorSchema,
@@ -57,16 +59,19 @@ const FLASH_MESSAGES = {
   'subtopic-added': 'Sub-topic added',
   'subtopic-renamed': 'Sub-topic renamed',
   'subtopic-removed': 'Sub-topic removed',
+  'indicator-tagged': 'Indicator tagged',
+  'indicators-tagged': 'Indicators tagged',
+  'indicator-untagged': 'Indicator untagged',
 } as const;
 
-type FlashKey = keyof typeof FLASH_MESSAGES;
+export type FlashKey = keyof typeof FLASH_MESSAGES;
 
 // `in` would also admit inherited keys like 'constructor', turning the lookup into a function.
 function isFlashKey(value: string | undefined): value is FlashKey {
   return value !== undefined && Object.hasOwn(FLASH_MESSAGES, value);
 }
 
-function requireTopicId(params: LoaderFunctionArgs['params']): string {
+export function requireTopicId(params: LoaderFunctionArgs['params']): string {
   const id = topicIdSchema.safeParse(params.id);
 
   if (!id.success) throw new Response('Not Found', { status: 404 });
@@ -95,16 +100,41 @@ function requireSubtopicId(params: LoaderFunctionArgs['params']): string {
   return id.data;
 }
 
-/** The topic's overview: its status, its last editor and its sub-topics. */
-export async function loadAdminTopic({ context, params }: LoaderFunctionArgs) {
+/** The Indicators tab's search box, which sends its words as `q`. */
+export const INDICATOR_SEARCH_PARAM = 'q';
+
+/** The indicators whose name holds every word of the search, ignoring case. */
+function indicatorsMatching(
+  indicators: readonly TopicIndicator[],
+  search: string,
+): TopicIndicator[] {
+  const words = search.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  return indicators.filter(({ name }) => {
+    const lowered = name.toLocaleLowerCase();
+    return words.every((word) => lowered.includes(word));
+  });
+}
+
+/**
+ * The topic's overview: its status, its last editor, its sub-topics and the indicators tagged to
+ * it. The Indicators tab's search narrows the indicators; `taggedCount` is how many it has in all,
+ * so the tab can tell a topic with none from a search that matches none.
+ */
+export async function loadAdminTopic({ context, params, request }: LoaderFunctionArgs) {
   const id = requireTopicId(params);
-  const topic = await context
-    .get(apiContext)
-    .get(apiPath`/api/internal/topics/${id}`, topicOverviewSchema);
+  const api = context.get(apiContext);
+  const [topic, { indicators }] = await Promise.all([
+    api.get(apiPath`/api/internal/topics/${id}`, topicOverviewSchema),
+    api.get(apiPath`/api/internal/topics/${id}/indicators`, topicIndicatorListSchema),
+  ]);
+  const search = new URL(request.url).searchParams.get(INDICATOR_SEARCH_PARAM)?.trim() ?? '';
   const flash = takeFlash(context);
 
   return {
     topic,
+    indicators: indicatorsMatching(indicators, search),
+    taggedCount: indicators.length,
+    search,
     notification: isFlashKey(flash) ? FLASH_MESSAGES[flash] : undefined,
   };
 }

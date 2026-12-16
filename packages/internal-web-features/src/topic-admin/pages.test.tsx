@@ -46,6 +46,9 @@ const topic = {
   subtopics: [],
 };
 
+// An overview whose topic has no indicators tagged and no search.
+const noIndicators = { indicators: [], taggedCount: 0, search: '' };
+
 const subtopic = {
   id: '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5c',
   slug: 'quitting',
@@ -105,7 +108,7 @@ describe('TopicDashboardPage', () => {
 
 describe('TopicOverviewPage', () => {
   it('heads the page with the topic and says when and by whom it last changed', () => {
-    renderInRouter(<TopicOverviewPage topic={topic} />);
+    renderInRouter(<TopicOverviewPage {...noIndicators} topic={topic} />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Smoking' })).toBeTruthy();
     expect(screen.getByText(/^Last edited/).textContent).toBe(
@@ -114,7 +117,7 @@ describe('TopicOverviewPage', () => {
   });
 
   it("tags the topic's status under its heading, named for a screen reader", () => {
-    renderInRouter(<TopicOverviewPage topic={{ ...topic, status: 'draft' }} />);
+    renderInRouter(<TopicOverviewPage {...noIndicators} topic={{ ...topic, status: 'draft' }} />);
 
     expect(screen.getByText('Draft', { selector: '.govuk-tag' }).textContent).toBe(
       'Topic status: Draft',
@@ -122,7 +125,7 @@ describe('TopicOverviewPage', () => {
   });
 
   it('offers a live topic its rename, retire and live page', () => {
-    renderInRouter(<TopicOverviewPage topic={topic} />);
+    renderInRouter(<TopicOverviewPage {...noIndicators} topic={topic} />);
 
     expect(screen.getByRole('link', { name: 'Rename topic' }).getAttribute('href')).toBe(
       renameTopicPath(topic.id),
@@ -138,7 +141,7 @@ describe('TopicOverviewPage', () => {
   });
 
   it('publishes a draft from a plain form on the overview, which has no live page yet', () => {
-    renderInRouter(<TopicOverviewPage topic={{ ...topic, status: 'draft' }} />);
+    renderInRouter(<TopicOverviewPage {...noIndicators} topic={{ ...topic, status: 'draft' }} />);
 
     const button = screen.getByRole('button', { name: 'Publish topic' });
     expect(button.className).toContain('govuk-button--success');
@@ -151,7 +154,7 @@ describe('TopicOverviewPage', () => {
   });
 
   it('offers a retired topic its rename and unretire, and no live page', () => {
-    renderInRouter(<TopicOverviewPage topic={{ ...topic, status: 'retired' }} />);
+    renderInRouter(<TopicOverviewPage {...noIndicators} topic={{ ...topic, status: 'retired' }} />);
 
     expect(screen.getByRole('link', { name: 'Unretire topic' }).getAttribute('href')).toBe(
       unretireTopicPath(topic.id),
@@ -163,19 +166,23 @@ describe('TopicOverviewPage', () => {
   });
 
   it('shows the message a create or rename left behind', () => {
-    renderInRouter(<TopicOverviewPage notification="Topic renamed" topic={topic} />);
+    renderInRouter(
+      <TopicOverviewPage {...noIndicators} notification="Topic renamed" topic={topic} />,
+    );
 
     expect(screen.getByText('Topic renamed')).toBeTruthy();
   });
 
   it('shows no notification banner when there is nothing to report', () => {
-    const { container } = renderInRouter(<TopicOverviewPage topic={topic} />);
+    const { container } = renderInRouter(<TopicOverviewPage {...noIndicators} topic={topic} />);
 
     expect(container.querySelector('.govuk-notification-banner')).toBeNull();
   });
 
   it('lists the sub-topics, each with links to edit and remove it', () => {
-    renderInRouter(<TopicOverviewPage topic={{ ...topic, subtopics: [subtopic] }} />);
+    renderInRouter(
+      <TopicOverviewPage {...noIndicators} topic={{ ...topic, subtopics: [subtopic] }} />,
+    );
 
     expect(screen.getByRole('link', { name: 'Add a sub-topic' }).getAttribute('href')).toBe(
       newSubtopicPath(topic.id),
@@ -191,8 +198,23 @@ describe('TopicOverviewPage', () => {
     );
   });
 
+  it('lists the indicators tagged to the topic on an Indicators tab', () => {
+    renderInRouter(
+      <TopicOverviewPage
+        indicators={[{ id: subtopic.id, name: 'Smoking prevalence' }]}
+        search=""
+        taggedCount={1}
+        topic={topic}
+      />,
+    );
+
+    expect(
+      screen.getByRole('table', { name: 'Indicators tagged to this topic, by name' }).textContent,
+    ).toContain('Smoking prevalence');
+  });
+
   it('says so, in place of an empty table, when the topic has no sub-topics', () => {
-    renderInRouter(<TopicOverviewPage topic={topic} />);
+    renderInRouter(<TopicOverviewPage {...noIndicators} topic={topic} />);
 
     expect(screen.getByText('This topic has no sub-topics yet.')).toBeTruthy();
     expect(screen.queryByRole('table', { name: 'Sub-topics, by name' })).toBeNull();

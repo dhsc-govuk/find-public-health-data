@@ -161,6 +161,51 @@ export const topicStatusErrorSchema = z.object({
   error: z.enum(['invalid_id', 'validation_failed', 'not_allowed']),
 });
 
+/** An indicator tagged to a topic, or one that could be, named by its published version. */
+export const topicIndicatorSchema = z.object({ id: z.uuid(), name: z.string() });
+
+/** The topic's Indicators tab, and the tag page's choices, ordered by name. */
+export const topicIndicatorListSchema = z.object({ indicators: z.array(topicIndicatorSchema) });
+
+/** One indicator to tag to the topic, and the topic's sub-topic to place it under, if any. */
+export const topicIndicatorTagSchema = z.object({
+  indicatorId: z.uuid(),
+  subtopicId: subtopicIdSchema.nullable(),
+});
+
+/** The tag page's list, each indicator once. */
+export const topicIndicatorTagsSchema = z.object({
+  tags: z
+    .array(topicIndicatorTagSchema)
+    .min(1)
+    .refine((tags) => new Set(tags.map(({ indicatorId }) => indicatorId)).size === tags.length, {
+      message: 'Each indicator is tagged once',
+    }),
+});
+
+/** How many of the indicators gained a link, which is fewer when some already had it. */
+export const topicIndicatorsTaggedSchema = z.object({ tagged: z.number().int().nonnegative() });
+
+/**
+ * `unknown_subtopic` is a sub-topic the topic no longer has, and `not_published` an indicator that
+ * has never been published. Either refuses the whole list, as a page shown before another admin's
+ * change would send.
+ */
+export const topicIndicatorTagErrorSchema = z.discriminatedUnion('error', [
+  z.object({ error: z.enum(['invalid_id', 'validation_failed', 'unknown_subtopic']) }),
+  z.object({ error: z.literal('not_published'), indicatorIds: z.array(z.uuid()) }),
+]);
+
+/**
+ * Untagging is refused when the topic does not have the indicator, so nothing would change, and
+ * when the topic is the indicator's only one, in its published version or its open update.
+ */
+export const topicIndicatorUntagErrorSchema = z.object({
+  error: z.enum(['not_tagged', 'last_topic']),
+});
+
+export type TopicIndicatorUntagError = z.infer<typeof topicIndicatorUntagErrorSchema>;
+
 export type TopicAdminSummary = z.infer<typeof topicAdminSummarySchema>;
 export type TopicAdminDetail = z.infer<typeof topicAdminDetailSchema>;
 export type TopicWritten = z.infer<typeof topicWrittenSchema>;
@@ -179,6 +224,9 @@ export type SubtopicAdmin = z.infer<typeof subtopicAdminSchema>;
 export type SubtopicUpdate = z.infer<typeof subtopicUpdateSchema>;
 export type SubtopicCreateResponse = z.infer<typeof subtopicCreateResponseSchema>;
 export type SubtopicUpdateResponse = z.infer<typeof subtopicUpdateResponseSchema>;
+export type TopicIndicator = z.infer<typeof topicIndicatorSchema>;
+export type TopicIndicatorTag = z.infer<typeof topicIndicatorTagSchema>;
+export type TopicIndicatorTagError = z.infer<typeof topicIndicatorTagErrorSchema>;
 
 export { INDICATOR_STEPS, type IndicatorStatus, type IndicatorStep };
 

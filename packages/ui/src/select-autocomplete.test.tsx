@@ -54,6 +54,20 @@ describe('SelectAutocomplete', () => {
     expect(hiddenSelect().className).toContain('govuk-!-display-none');
   });
 
+  it('puts focus in the combobox when asked to', async () => {
+    render(<SelectAutocomplete autoFocus label="Choose a fruit" name="fruit" options={OPTIONS} />);
+
+    const combobox = await enhancedCombobox();
+    await waitFor(() => expect(document.activeElement).toBe(combobox));
+  });
+
+  it('leaves focus alone when not asked to', async () => {
+    render(<SelectAutocomplete label="Choose a fruit" name="fruit" options={OPTIONS} />);
+
+    await enhancedCombobox();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('suggests the matching options, leaving out the prompt', async () => {
     render(<SelectAutocomplete label="Choose a fruit" name="fruit" options={OPTIONS} />);
     const combobox = await enhancedCombobox();

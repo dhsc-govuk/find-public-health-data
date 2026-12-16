@@ -125,6 +125,16 @@ import {
 } from './subtopic-repository.ts';
 import { listTagOptions } from './tag-repository.ts';
 import {
+  listTaggableIndicators,
+  listTopicIndicators,
+  type TagIndicatorsResult,
+  type TopicIndicatorRow,
+  type TopicIndicatorTag,
+  tagIndicators,
+  type UntagIndicatorResult,
+  untagIndicator,
+} from './topic-membership-repository.ts';
+import {
   type ChangeTopicStatusResult,
   type CreateTopicResult,
   changeTopicStatus,
@@ -183,6 +193,18 @@ export interface InternalTopicRepository {
   ): Promise<UpdateSubtopicResult>;
   /** Removes the sub-topic and its placements on every indicator version. */
   deleteSubtopic(topicId: string, subtopicId: string, actor: Actor): Promise<DeleteSubtopicResult>;
+  /** The indicators tagged to the topic, by name. Undefined when there is no such topic. */
+  listIndicators(topicId: string): Promise<TopicIndicatorRow[] | undefined>;
+  /** The published indicators not tagged to the topic, by name. */
+  listTaggableIndicators(topicId: string): Promise<TopicIndicatorRow[] | undefined>;
+  /** Tags each indicator on its published and unpublished versions. See `tagIndicators`. */
+  tagIndicators(
+    topicId: string,
+    tags: readonly TopicIndicatorTag[],
+    actor: Actor,
+  ): Promise<TagIndicatorsResult>;
+  /** Untags the indicator from its published and unpublished versions. */
+  untagIndicator(topicId: string, indicatorId: string, actor: Actor): Promise<UntagIndicatorResult>;
 }
 
 /** The publisher's view of indicators: every status, unlike the public repository. */
@@ -479,6 +501,11 @@ export function createInternalRepositories(db: Database): InternalRepositories {
         updateSubtopic(db, topicId, subtopicId, values, actor, precondition),
       deleteSubtopic: (topicId, subtopicId, actor) =>
         deleteSubtopic(db, topicId, subtopicId, actor),
+      listIndicators: (topicId) => listTopicIndicators(db, topicId),
+      listTaggableIndicators: (topicId) => listTaggableIndicators(db, topicId),
+      tagIndicators: (topicId, tags, actor) => tagIndicators(db, topicId, tags, actor),
+      untagIndicator: (topicId, indicatorId, actor) =>
+        untagIndicator(db, topicId, indicatorId, actor),
     },
     users: {
       recordSignIn: (signIn) => recordSignIn(db, signIn),

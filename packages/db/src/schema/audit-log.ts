@@ -18,6 +18,10 @@ export const AUDIT_ACTIONS = [
   'topic.published',
   'topic.retired',
   'topic.unretired',
+  // Tagging and untagging from a topic's Indicators tab, recorded on the topic and on each
+  // indicator, as the change touches both.
+  'topic.indicators_tagged',
+  'topic.indicator_untagged',
   'subtopic.created',
   'subtopic.updated',
   'subtopic.deleted',
@@ -40,6 +44,8 @@ export const AUDIT_ACTIONS = [
   'indicator.publication_scheduled',
   'indicator.publication_date_changed',
   'indicator.published',
+  'indicator.tagged_from_topic',
+  'indicator.untagged_from_topic',
   // Reviewers' notes, which publishers may not read: never show these in the indicator's history.
   'indicator.review_note_added',
   'indicator.review_note_updated',

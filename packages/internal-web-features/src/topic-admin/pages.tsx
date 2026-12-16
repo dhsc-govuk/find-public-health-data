@@ -1,4 +1,4 @@
-import type { TopicFieldErrors } from '@fphd/internal-api-features/contract';
+import type { TopicFieldErrors, TopicIndicator } from '@fphd/internal-api-features/contract';
 import {
   A,
   Button,
@@ -25,6 +25,7 @@ import {
   type StatusChange,
   type TopicFormValues,
 } from './form.ts';
+import { IndicatorsTab } from './indicator-pages.tsx';
 import type {
   StatusChangePageData,
   SubtopicAdmin,
@@ -183,9 +184,15 @@ export function topicOverviewHeading(data?: { topic: { title: string } }): strin
 
 export function TopicOverviewPage({
   topic,
+  indicators,
+  taggedCount,
+  search,
   notification,
 }: {
   topic: TopicOverview;
+  indicators: readonly TopicIndicator[];
+  taggedCount: number;
+  search: string;
   notification?: string | undefined;
 }) {
   return (
@@ -209,6 +216,18 @@ export function TopicOverviewPage({
               id: 'subtopics',
               label: 'Sub-topics',
               content: <SubtopicsTab subtopics={topic.subtopics} topicId={topic.id} />,
+            },
+            {
+              id: 'indicators',
+              label: 'Indicators',
+              content: (
+                <IndicatorsTab
+                  indicators={indicators}
+                  search={search}
+                  taggedCount={taggedCount}
+                  topicId={topic.id}
+                />
+              ),
             },
           ]}
           paramKey="tab"

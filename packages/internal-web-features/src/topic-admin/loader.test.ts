@@ -78,6 +78,9 @@ const subtopic = {
 /** The topic's overview with one sub-topic, which the sub-topic pages read. */
 const withSubtopic = { ...overview, subtopics: [subtopic] };
 
+/** The overview's Indicators tab with nothing tagged. */
+const noIndicators = { indicators: [] };
+
 const valid = { title: 'Air quality' };
 
 const TOPICS = '/api/internal/topics';
@@ -96,6 +99,8 @@ interface RunOptions {
   method?: 'GET' | 'POST';
   body?: Record<string, string>;
   params?: Record<string, string>;
+  /** The query string, such as the Indicators tab's search. */
+  query?: string;
 }
 
 /**
@@ -105,9 +110,9 @@ interface RunOptions {
  */
 async function run<T>(
   handler: (args: never) => Promise<T>,
-  { context, cookie, method = 'GET', body, params = {} }: RunOptions,
+  { context, cookie, method = 'GET', body, params = {}, query = '' }: RunOptions,
 ): Promise<{ outcome: T; response: Response }> {
-  const request = new Request(`https://internal.test${topicOverviewPath(topic.id)}`, {
+  const request = new Request(`https://internal.test${topicOverviewPath(topic.id)}${query}`, {
     method,
     ...(body === undefined ? {} : { body: new URLSearchParams(body) }),
     ...(cookie === undefined ? {} : { headers: { Cookie: cookie } }),
@@ -164,12 +169,57 @@ describe('loadAdminTopics', () => {
 describe('loadAdminTopic', () => {
   it('fetches the topic by id', async () => {
     const { outcome } = await run(loadAdminTopic, {
-      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: overview })),
+      context: createContext(
+        createFakeApiClient({
+          [`GET ${TOPIC}`]: overview,
+          [`GET ${TOPIC}/indicators`]: noIndicators,
+        }),
+      ),
       params: { id: topic.id },
     });
 
     expect(outcome.topic).toEqual(overview);
     expect(outcome.notification).toBeUndefined();
+  });
+
+  const tagged = [
+    { id: '00000000-0000-7000-8000-000000000011', name: 'Asthma admissions, under 19s' },
+    { id: '00000000-0000-7000-8000-000000000012', name: 'Air pollution: fine particulate matter' },
+  ];
+
+  it('lists the indicators tagged to the topic, with how many there are', async () => {
+    const { outcome } = await run(loadAdminTopic, {
+      context: createContext(
+        createFakeApiClient({
+          [`GET ${TOPIC}`]: overview,
+          [`GET ${TOPIC}/indicators`]: { indicators: tagged },
+        }),
+      ),
+      params: { id: topic.id },
+    });
+
+    expect(outcome).toMatchObject({ indicators: tagged, taggedCount: 2, search: '' });
+  });
+
+  it.each([
+    ['one word, in any case', '?tab=indicators&q=ASTHMA', [tagged[0]]],
+    ['every word, in any order', '?q=matter%20air', [tagged[1]]],
+    ['words no name holds', '?q=asthma%20matter', []],
+    ['only spaces', '?q=%20%20', tagged],
+  ])('narrows the indicators to a search of %s', async (_case, query, expected) => {
+    const { outcome } = await run(loadAdminTopic, {
+      context: createContext(
+        createFakeApiClient({
+          [`GET ${TOPIC}`]: overview,
+          [`GET ${TOPIC}/indicators`]: { indicators: tagged },
+        }),
+      ),
+      params: { id: topic.id },
+      query,
+    });
+
+    expect(outcome.indicators).toEqual(expected);
+    expect(outcome.taggedCount).toBe(2);
   });
 
   // `:id` matches anything, so this is reachable by typing a URL. It is a page that does not
@@ -379,7 +429,12 @@ describe('the message a create leaves for the page it redirects to', () => {
     });
 
     const { outcome } = await run(loadAdminTopic, {
-      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: overview })),
+      context: createContext(
+        createFakeApiClient({
+          [`GET ${TOPIC}`]: overview,
+          [`GET ${TOPIC}/indicators`]: noIndicators,
+        }),
+      ),
       cookie: cookieFrom(response),
       params: { id: topic.id },
     });
@@ -398,7 +453,12 @@ describe('the message a save leaves for the page it redirects to', () => {
     });
 
     const { outcome } = await run(loadAdminTopic, {
-      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: overview })),
+      context: createContext(
+        createFakeApiClient({
+          [`GET ${TOPIC}`]: overview,
+          [`GET ${TOPIC}/indicators`]: noIndicators,
+        }),
+      ),
       cookie: cookieFrom(response),
       params: { id: topic.id },
     });
@@ -532,7 +592,12 @@ describe('changeTopicStatus', () => {
 describe('the message a status change leaves for the overview', () => {
   async function messageAfter(response: Response): Promise<string | undefined> {
     const { outcome } = await run(loadAdminTopic, {
-      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: overview })),
+      context: createContext(
+        createFakeApiClient({
+          [`GET ${TOPIC}`]: overview,
+          [`GET ${TOPIC}/indicators`]: noIndicators,
+        }),
+      ),
       cookie: cookieFrom(response),
       params: { id: topic.id },
     });
@@ -735,7 +800,12 @@ describe('removeSubtopic', () => {
 describe('the message a sub-topic change leaves for the Sub-topics tab', () => {
   async function messageAfter(response: Response): Promise<string | undefined> {
     const { outcome } = await run(loadAdminTopic, {
-      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: withSubtopic })),
+      context: createContext(
+        createFakeApiClient({
+          [`GET ${TOPIC}`]: withSubtopic,
+          [`GET ${TOPIC}/indicators`]: noIndicators,
+        }),
+      ),
       cookie: cookieFrom(response),
       params: { id: topic.id },
     });
