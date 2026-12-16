@@ -1,14 +1,14 @@
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useActionData, useLoaderData } from 'react-router';
 import {
-  loadUntagIndicator,
+  loadTaggedIndicator,
   type UntagIndicatorFailure,
   untagIndicator,
 } from './indicator-loader.ts';
 import { UntagIndicatorPage } from './indicator-pages.tsx';
 import { indicatorsTabPath } from './paths.ts';
 
-export const loader = loadUntagIndicator;
+export const loader = loadTaggedIndicator;
 export const action = untagIndicator;
 
 export const meta = titleFromPage;

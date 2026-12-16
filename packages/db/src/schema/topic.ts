@@ -14,7 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { timestamps, uuidPrimaryKey } from './helpers.ts';
-import { indicatorVersion } from './indicator.ts';
+import { indicator, indicatorVersion } from './indicator.ts';
 import { audit } from './user.ts';
 
 /**
@@ -79,6 +79,28 @@ export const indicatorVersionTopic = pgTable(
       foreignColumns: [topic.id],
     }),
     index('idx_indicator_version_topic_topic').on(t.topicId),
+  ],
+);
+
+/**
+ * The indicators a topic highlights on its public page. A highlight belongs to the topic, not to
+ * an indicator version: the published view shows it only while the indicator's published version
+ * has the topic, so an update published without the topic hides it.
+ */
+export const topicHighlight = pgTable(
+  'topic_highlight',
+  {
+    topicId: uuid()
+      .notNull()
+      .references(() => topic.id, { onDelete: 'cascade' }),
+    indicatorId: uuid()
+      .notNull()
+      .references(() => indicator.id, { onDelete: 'cascade' }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'topic_highlight_pk', columns: [t.topicId, t.indicatorId] }),
+    index('idx_topic_highlight_indicator').on(t.indicatorId),
   ],
 );
 

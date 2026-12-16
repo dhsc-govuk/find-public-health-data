@@ -119,7 +119,6 @@ export const topicSummaryListSchema = z.array(topicSummarySchema);
 
 export const topicContentSchema = z.object({
   overviewIntro: z.string().min(1),
-  highlightedShortIds: z.array(z.number().int().positive()).max(4),
   highlightIntro: z.string().min(1),
   highlightPoints: z.array(z.string().min(1)),
   moreInformation: z.object({
@@ -137,6 +136,8 @@ export const topicContentSchema = z.object({
 
 export const topicDetailSchema = topicSummarySchema.extend({
   content: topicContentSchema.nullable().optional(),
+  /** The indicators the topic highlights, by name. There is no limit on how many. */
+  highlightedShortIds: z.array(z.number().int().positive()).optional(),
   subtopics: z.array(z.object({ slug: z.string().min(1), title: z.string().min(1) })).optional(),
 });
 

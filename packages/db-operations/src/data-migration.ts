@@ -1,5 +1,6 @@
 import type postgres from 'postgres';
 
+import { applyBaselineHighlights } from './baseline-highlights.ts';
 import { catchUpHeldIndicators } from './data-migration-catch-up.ts';
 import type { DataMigrationProgressReporter } from './data-migration-copy.ts';
 import {
@@ -283,6 +284,7 @@ export async function applyDataMigration(
       : await applyIncremental(tx, directory, manifest, report);
   await holdChangedRelationships(tx, relationships, heldIndicators, manifest.migration_id);
   await applyRelationships(tx, manifest.kind, relationships, heldIndicators, report);
+  if (manifest.kind === 'baseline') await applyBaselineHighlights(tx);
   await tx.unsafe(
     "SELECT setval('indicator_short_id_seq', GREATEST(99999, (SELECT CASE WHEN is_called THEN last_value ELSE last_value - 1 END FROM indicator_short_id_seq), COALESCE((SELECT max(short_id) FROM indicator), 99999)), true)",
   );

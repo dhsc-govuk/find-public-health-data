@@ -22,6 +22,9 @@ export const AUDIT_ACTIONS = [
   // indicator, as the change touches both.
   'topic.indicators_tagged',
   'topic.indicator_untagged',
+  // Highlighting belongs to the topic alone, so it is recorded only there.
+  'topic.indicator_highlighted',
+  'topic.indicator_unhighlighted',
   'subtopic.created',
   'subtopic.updated',
   'subtopic.deleted',

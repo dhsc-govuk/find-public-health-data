@@ -814,3 +814,52 @@ describe('topics an admin changed from a topic page', () => {
     expect(await placements()).toEqual([{ topic: topicId, subtopic: null }]);
   });
 });
+
+describe('highlights an admin chose on a topic page', () => {
+  const DIABETES_ID = '019f93b8-2b47-75d0-b03a-edb8e3fdd4b8';
+  const highlights = () => db.sql`SELECT topic_id, indicator_id FROM topic_highlight`;
+
+  it('keeps them through an increment and a catch-up', async () => {
+    await firstRelease();
+    await db.sql`
+      INSERT INTO topic_highlight (topic_id, indicator_id) VALUES (${db.topicId}, ${INDICATOR_ID})
+    `;
+    const chosen = await highlights();
+    const draft = await startDraft();
+    await secondRelease();
+    await thirdRelease();
+    expect(await highlights()).toEqual(chosen);
+    await discard(draft);
+
+    expect((await thirdSnapshot()).caughtUp).toEqual([108]);
+
+    expect(await highlights()).toEqual(chosen);
+  });
+
+  it('does not highlight again what an admin stopped highlighting', async () => {
+    await firstRelease();
+    const draft = await startDraft();
+    await secondRelease();
+    await thirdRelease();
+    await discard(draft);
+    // 241 is one of the indicators a baseline highlights on Diabetes.
+    const [listed] = await db.sql<{ id: string }[]>`
+      WITH added AS (
+        INSERT INTO indicator (short_id, team_id)
+        SELECT 241, team_id FROM indicator WHERE id = ${INDICATOR_ID} RETURNING id
+      ), published AS (
+        INSERT INTO indicator_version
+          (indicator_id, name, slug, status, published_at, created_by, updated_by)
+        SELECT id, 'Listed', 'listed', 'published', now(), ${PUBLISHER}, ${PUBLISHER} FROM added
+        RETURNING id
+      )
+      INSERT INTO indicator_version_topic (indicator_version_id, topic_id)
+      SELECT id, ${DIABETES_ID} FROM published RETURNING indicator_version_id AS id
+    `;
+    expect(listed).toBeDefined();
+
+    expect((await thirdSnapshot()).caughtUp).toEqual([108]);
+
+    expect(await highlights()).toEqual([]);
+  });
+});

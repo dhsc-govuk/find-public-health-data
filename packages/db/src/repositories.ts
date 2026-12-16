@@ -69,6 +69,7 @@ import { publishedViews, type ViewSet } from './schema/index.ts';
 import {
   getTopicBySlug,
   getTopicTrendSummary,
+  listTopicHighlights,
   listTopicSubtopics,
   listTopics,
   type Topic,
@@ -167,6 +168,7 @@ export interface TopicRepository {
   findBySlug(slug: string): Promise<Topic | undefined>;
   trendSummary(slug: string, areaCode?: string): Promise<TopicTrendSummary>;
   listSubtopics(slug: string): Promise<{ slug: string; title: string }[]>;
+  listHighlights(slug: string): Promise<number[]>;
 }
 
 /**
@@ -266,6 +268,7 @@ export function createRepositoriesOn(
       trendSummary: (slug, areaCode) =>
         run((db) => getTopicTrendSummary(db, views, slug, areaCode)),
       listSubtopics: (slug) => run((db) => listTopicSubtopics(db, views, slug)),
+      listHighlights: (slug) => run((db) => listTopicHighlights(db, views, slug)),
     },
   };
 }
