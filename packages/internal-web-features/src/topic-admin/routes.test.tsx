@@ -9,7 +9,9 @@ import { handle as removeSubtopicHandle } from './remove-subtopic-route.tsx';
 import { handle as renameHandle } from './rename-route.tsx';
 import { handle as renameSubtopicHandle } from './rename-subtopic-route.tsx';
 import { handle as retireHandle } from './retire-route.tsx';
+import { handle as tagIndicatorsHandle } from './tag-indicators-route.tsx';
 import { handle as unretireHandle } from './unretire-route.tsx';
+import { handle as untagIndicatorHandle } from './untag-indicator-route.tsx';
 
 const topic: TopicAdminDetail = {
   id: '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b',
@@ -61,5 +63,14 @@ describe('the topic admin routes', () => {
     expect(handle.backHref({ topic, subtopic } as never)).toBe(
       `/manage/topics/${topic.id}?tab=subtopics`,
     );
+  });
+
+  it.each([
+    ['tag indicators page', tagIndicatorsHandle],
+    ['untag question', untagIndicatorHandle],
+  ])("links back to the topic's indicators from above the %s", (_page, handle) => {
+    if (typeof handle.backHref !== 'function') throw new Error('back link needs the loader');
+
+    expect(handle.backHref({ topic } as never)).toBe(`/manage/topics/${topic.id}?tab=indicators`);
   });
 });

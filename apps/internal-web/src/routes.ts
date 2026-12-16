@@ -282,6 +282,14 @@ export default withRouteIds([
           'manage/topics/:id/subtopics/:subtopicId/remove',
           '../../../packages/internal-web-features/src/topic-admin/remove-subtopic-route.tsx',
         ),
+        route(
+          'manage/topics/:id/indicators/tag',
+          '../../../packages/internal-web-features/src/topic-admin/tag-indicators-route.tsx',
+        ),
+        route(
+          'manage/topics/:id/indicators/:indicatorId/untag',
+          '../../../packages/internal-web-features/src/topic-admin/untag-indicator-route.tsx',
+        ),
       ]),
     ]),
     route('*', '../../../packages/ui/src/not-found-route.tsx'),

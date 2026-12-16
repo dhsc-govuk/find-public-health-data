@@ -21,6 +21,7 @@ import { internalReviewersRouter } from './reviewers.ts';
 import { revisionResponseRouter } from './revision-response.ts';
 import { type SignInsOptions, signInsRouter } from './sign-ins.ts';
 import { internalTagsRouter } from './tags.ts';
+import { internalTopicIndicatorsRouter } from './topic-indicators.ts';
 import { internalTopicsRouter } from './topics.ts';
 import { updateDecisionRouter } from './update-decision.ts';
 import { internalValueTypesAndUnitsRouter } from './value-types-and-units.ts';
@@ -82,6 +83,7 @@ export function internalApiRoutes({
   router.use(internalTagsRouter(repositories.tags, session));
   router.use(internalDataProvidersRouter(repositories.dataProviders, session));
   router.use(internalTopicsRouter(repositories.topics, session));
+  router.use(internalTopicIndicatorsRouter(repositories.topics, session));
   router.use(internalValueTypesAndUnitsRouter(repositories.valueTypesAndUnits, session));
 
   return router;

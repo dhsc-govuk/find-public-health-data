@@ -36,6 +36,11 @@ interface SelectAutocompleteProps {
    * so that moving through the suggestions is never a pick.
    */
   onPick?: (value: string) => void;
+  /**
+   * Puts focus in the field once the page is interactive: on the select, and then on the
+   * autocomplete's input once it has replaced the select.
+   */
+  autoFocus?: boolean | undefined;
 }
 
 // The library's own instructions for its input, repeated here so a hint can follow them.
@@ -60,6 +65,7 @@ export function SelectAutocomplete({
   defaultValue,
   onChange,
   onPick,
+  autoFocus,
 }: SelectAutocompleteProps) {
   const fieldId = fieldInputId(name);
   const errorId = `${name}-error`;
@@ -75,6 +81,8 @@ export function SelectAutocomplete({
   latestOnPick.current = onPick;
   const latestHint = useRef(hint);
   latestHint.current = hint;
+  const latestAutoFocus = useRef(autoFocus);
+  latestAutoFocus.current = autoFocus;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -83,6 +91,8 @@ export function SelectAutocomplete({
       return;
     }
     let unmounted = false;
+    // The select has focus until the autocomplete's input replaces it, which then takes it over.
+    if (latestAutoFocus.current) select.focus();
     const choices = () => latestOptions.current.filter(({ value }) => value !== '');
     const choose = (value: string) => {
       if (select.value === value) return;
@@ -132,6 +142,7 @@ export function SelectAutocomplete({
           latestOnPick.current?.(option.value);
         },
       });
+      if (latestAutoFocus.current) container.querySelector('input')?.focus();
     });
 
     return () => {
