@@ -140,6 +140,16 @@ describe('db seed-dummy-data (integration)', () => {
         'Classifications are missing from the database — run `db import-core-data` before seeding',
     },
     {
+      name: "a subtopic's name was taken before it was imported",
+      statements: [
+        'UPDATE subtopic SET id = uuidv7() WHERE id = (SELECT id FROM subtopic ORDER BY id LIMIT 1)',
+      ],
+      error:
+        'Subtopics are missing from the database — run `db import-core-data` before seeding. ' +
+        'If the import warns that it skipped a subtopic, rename or remove the subtopic that has ' +
+        'its name, then import again',
+    },
+    {
       name: 'CI methods are missing',
       statements: ['DELETE FROM ci_method'],
       error: 'No CI methods in the database — run `db import-core-data` before seeding',

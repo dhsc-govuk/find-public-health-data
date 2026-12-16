@@ -13,6 +13,7 @@ import { GOAL_POLARITIES, POLARITIES } from '@fphd/utils/polarity';
 import { GOAL_LOWER_COMPARISONS, GOAL_UPPER_COMPARISONS } from '@fphd/utils/policy-goal';
 import type { TrendSummary } from '@fphd/utils/recent-trend';
 import { INDICATOR_SOURCE_PARTS } from '@fphd/utils/source-part';
+import { STANDARD_DIMENSIONS } from '@fphd/utils/standard-dimension';
 import { UPDATE_FREQUENCIES } from '@fphd/utils/update-frequency';
 import type { FingertipsFormatting } from '@fphd/utils/value-type-and-unit';
 import { sql } from 'drizzle-orm';
@@ -157,6 +158,34 @@ export const publishedDimensionValueAgeRange = publishedSchema
   })
   .existing();
 
+/** How the public API names each dimension type: see `dimension_type_public`. */
+export const publishedDimensionTypePublic = publishedSchema
+  .view('dimension_type_public', {
+    id: uuid('id').notNull(),
+    standardDimension: text('standard_dimension', { enum: STANDARD_DIMENSIONS }),
+    slug: text('slug'),
+  })
+  .existing();
+
+export const publishedDimensionValuePublic = publishedSchema
+  .view('dimension_value_public', {
+    id: uuid('id').notNull(),
+    slug: text('slug').notNull(),
+    deprivationGroup: smallint('deprivation_group'),
+  })
+  .existing();
+
+export const publishedDeprivationScheme = publishedSchema
+  .view('deprivation_scheme', {
+    id: uuid('id').notNull(),
+    release: text('release').notNull(),
+    ranked: text('ranked').notNull(),
+    within: text('within').notNull(),
+    boundaries: text('boundaries'),
+    groups: smallint('groups').notNull(),
+  })
+  .existing();
+
 export const publishedAreaType = publishedSchema
   .view('area_type', {
     id: uuid('id').notNull(),
@@ -164,6 +193,31 @@ export const publishedAreaType = publishedSchema
     hierarchyType: text('hierarchy_type').notNull(),
     displayGroup: text('display_group'),
     displayOrder: integer('display_order'),
+  })
+  .existing();
+
+export const publishedCoreDataVersion = publishedSchema
+  .view('core_data_version', {
+    digest: text('digest').notNull(),
+  })
+  .existing();
+
+/** When the latest live-data package was applied, or null before the first. */
+export const publishedDataMigrationVersion = publishedSchema
+  .view('data_migration_version', {
+    appliedAt: timestamp('applied_at', { withTimezone: true }),
+  })
+  .existing();
+
+export const publishedAreaLevel = publishedSchema
+  .view('area_level', {
+    id: uuid('id').notNull(),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    hierarchy: text('hierarchy'),
+    displayOrder: integer('display_order').notNull(),
+    parentLevels: text('parent_levels').array().notNull(),
+    areaTypeIds: uuid('area_type_ids').array().notNull(),
   })
   .existing();
 
@@ -205,6 +259,10 @@ export const publishedNoteType = publishedSchema
     text: text('text').notNull(),
     category: text('category').notNull(),
   })
+  .existing();
+
+export const publishedNoteTypePublic = publishedSchema
+  .view('note_type_public', { id: uuid('id').notNull(), code: text('code').notNull() })
   .existing();
 
 function observationView(schema: PgSchema<string>) {

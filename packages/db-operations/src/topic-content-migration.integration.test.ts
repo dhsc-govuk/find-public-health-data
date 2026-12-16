@@ -12,7 +12,7 @@ import { insertTopicContent, parseTopicContentFile } from './topic-content-core-
 
 const { SYSTEM_USER_IDS } = schema;
 
-const MIGRATION = '0122_topic-content';
+const MIGRATION = '0127_topic-content';
 const ACTOR = SYSTEM_USER_IDS.coreDataImport;
 const DIABETES_ID = '019f93b8-2b47-75d0-b03a-edb8e3fdd4b8';
 const OTHER_ID = '019f93b8-2b47-75d0-b03a-edb3edd0ffbc';

@@ -29,15 +29,25 @@ const { indicatorVersion, indicatorVersionSubtopic, indicatorVersionTopic, topic
 
 const UNKNOWN_ID = '00000000-0000-7000-8000-0000000000ff';
 
-/** A topic another user last changed, so a write's own touch on it shows. */
+/** A live topic another user last changed, so a write's own touch on it shows. */
 async function newTopic(db: Database, slug: string): Promise<string> {
   const created = await createTopic(db, { slug, title: `Topic ${slug}` }, AS_ACTOR);
   if (!created.ok) throw new Error(`createTopic refused ${slug}`);
   await db
     .update(topic)
-    .set({ updatedBy: FAKE_USER_IDS.imrgManager })
+    .set({ updatedBy: FAKE_USER_IDS.imrgManager, publishedAt: new Date() })
     .where(eq(topic.id, created.topic.id));
   return created.topic.id;
+}
+
+/** A topic that is not live: a draft, never published, or a published topic since retired. */
+async function topicNotLive(db: Database, slug: string, status: 'draft' | 'retired') {
+  const topicId = await newTopic(db, slug);
+  await db
+    .update(topic)
+    .set(status === 'draft' ? { publishedAt: null } : { retiredAt: new Date() })
+    .where(eq(topic.id, topicId));
+  return topicId;
 }
 
 async function newSubtopic(db: Database, topicId: string, title: string): Promise<SubtopicRow> {
@@ -583,6 +593,40 @@ describe('untagIndicator', () => {
     },
   );
 
+  repositoryTest.for(['draft', 'retired'] as const)(
+    "refuses to untag the indicator's only live topic, though it also has a %s one",
+    async (status, { db }) => {
+      const topicId = await newTopic(db, `untag-last-live-${status}`);
+      const otherTopicId = await topicNotLive(db, `untag-other-${status}`, status);
+      const indicator = await publishedIndicator(db, `Untag last live ${status}`);
+      await link(db, indicator.publishedId, topicId);
+      await link(db, indicator.publishedId, otherTopicId);
+
+      expect(await untagIndicator(db, topicId, indicator.indicatorId, AS_ACTOR)).toEqual({
+        ok: false,
+        reason: 'last_topic',
+      });
+      expect(await topicIdsOf(db, indicator.publishedId)).toEqual([topicId, otherTopicId].sort());
+    },
+  );
+
+  repositoryTest.for(['draft', 'retired'] as const)(
+    'untags a %s topic from an indicator that keeps a live one',
+    async (status, { db }) => {
+      const topicId = await topicNotLive(db, `untag-not-live-${status}`, status);
+      const liveTopicId = await newTopic(db, `untag-live-kept-${status}`);
+      const indicator = await publishedIndicator(db, `Untag not live ${status}`);
+      await link(db, indicator.publishedId, topicId);
+      await link(db, indicator.publishedId, liveTopicId);
+
+      expect(await untagIndicator(db, topicId, indicator.indicatorId, AS_ACTOR)).toEqual({
+        ok: true,
+        changed: true,
+      });
+      expect(await topicIdsOf(db, indicator.publishedId)).toEqual([liveTopicId]);
+    },
+  );
+
   repositoryTest(
     'refuses to untag the only topic an open update has, though the published version has another',
     async ({ db }) => {
@@ -620,6 +664,49 @@ describe('untagIndicator', () => {
         expect.objectContaining({ action: 'topic.indicator_untagged' }),
       );
       expect(await lastEditorOf(db, topicId)).toBe(FAKE_USER_IDS.imrgManager);
+    },
+  );
+
+  repositoryTest(
+    "leaves a never-published indicator's draft as its publisher tagged it",
+    async ({ db }) => {
+      const topicId = await newTopic(db, 'untag-draft-only');
+      const otherTopicId = await newTopic(db, 'untag-draft-only-kept');
+      const draft = await newDraft(db, 'Untag draft only');
+      await link(db, draft.versionId, topicId);
+      await link(db, draft.versionId, otherTopicId);
+
+      expect(await untagIndicator(db, topicId, draft.indicatorId, AS_ACTOR)).toEqual({
+        ok: true,
+        changed: false,
+      });
+      expect(await topicIdsOf(db, draft.versionId)).toEqual([topicId, otherTopicId].sort());
+      expect(await auditEntriesFor(db, topicId)).not.toContainEqual(
+        expect.objectContaining({ action: 'topic.indicator_untagged' }),
+      );
+      expect(await lastEditorOf(db, topicId)).toBe(FAKE_USER_IDS.imrgManager);
+    },
+  );
+
+  repositoryTest(
+    'leaves a topic that only an open update adds, as the published version does not have it',
+    async ({ db }) => {
+      const topicId = await newTopic(db, 'untag-update-adds');
+      const otherTopicId = await newTopic(db, 'untag-update-adds-kept');
+      const indicator = await indicatorWithUpdate(db, 'Untag update adds');
+      await link(db, indicator.publishedId, otherTopicId);
+      await link(db, indicator.draftId, otherTopicId);
+      await link(db, indicator.draftId, topicId);
+
+      expect(await untagIndicator(db, topicId, indicator.indicatorId, AS_ACTOR)).toEqual({
+        ok: true,
+        changed: false,
+      });
+      expect(await topicIdsOf(db, indicator.publishedId)).toEqual([otherTopicId]);
+      expect(await topicIdsOf(db, indicator.draftId)).toEqual([topicId, otherTopicId].sort());
+      expect(await auditEntriesFor(db, topicId)).not.toContainEqual(
+        expect.objectContaining({ action: 'topic.indicator_untagged' }),
+      );
     },
   );
 

@@ -355,7 +355,10 @@ export async function loadAdminSubtopic({
   return { topic: { id: topic.id, title: topic.title }, subtopic };
 }
 
-/** The topic a new sub-topic is added to, which the add page names. */
+/**
+ * The topic a new sub-topic is added to, for the add page's back link. An unknown topic is not
+ * found.
+ */
 export async function loadTopicForNewSubtopic({ context, params }: LoaderFunctionArgs) {
   const id = requireTopicId(params);
   const topic = await context

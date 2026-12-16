@@ -177,6 +177,16 @@ export async function importCoreData({ sql, logger }: CommandContext): Promise<v
     );
   }
   logger.info({ ...subtopics.summary }, 'Subtopics imported');
+  for (const row of subtopics.kept)
+    logger.warn(
+      { id: row.id, topicId: row.topicId, slug: row.slug },
+      'Subtopic differs from the core file, as an admin left it; kept',
+    );
+  for (const row of subtopics.skipped)
+    logger.warn(
+      { id: row.id, topicId: row.topicId, slug: row.slug },
+      'Subtopic in the core file not added: its topic already has a subtopic of that name',
+    );
   for (const row of subtopics.orphaned)
     logger.warn(
       { id: row.id, topicId: row.topicId, slug: row.slug },
