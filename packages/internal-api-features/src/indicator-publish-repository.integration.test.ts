@@ -362,6 +362,20 @@ describe('createDraftFromPublished', () => {
     },
   );
 
+  seededRepositoryTest('starts the new draft with its own QA check still to do', async ({ db }) => {
+    const { indicatorId, currentId } = await indicatorWithTwoPublications(db, 'QA checked');
+    await db
+      .update(indicatorVersion)
+      .set({ qaConfirmed: true })
+      .where(eq(indicatorVersion.id, currentId));
+
+    const result = await createDraftFromPublished(db, indicatorId, AS_ACTOR);
+
+    if (!result.ok) throw new Error('expected a draft');
+    const state = await getIndicatorDraftState(db, indicatorId);
+    expect(state?.draft?.qaConfirmed).toBe(false);
+  });
+
   seededRepositoryTest(
     'copies the demographics and age ranges of the published version, leaving them on it too',
     async ({ db }) => {

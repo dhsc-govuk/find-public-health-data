@@ -240,6 +240,10 @@ export default withRouteIds([
           'publish/indicators/:id/update-summary',
           '../../../packages/internal-web-features/src/indicator-update-summary/route.tsx',
         ),
+        route(
+          'publish/indicators/:id/qa-confirmation',
+          '../../../packages/internal-web-features/src/indicator-qa-confirmation/route.tsx',
+        ),
       ]),
       layout('./admin.tsx', [
         route(

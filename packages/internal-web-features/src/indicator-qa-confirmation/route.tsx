@@ -1,0 +1,23 @@
+import type { QaConfirmationField } from '@fphd/internal-api-features/contract';
+import { titleFromPage } from '@fphd/ui';
+import { useLoaderData } from 'react-router';
+
+import { sectionBackLinkHandle, useSectionForm } from '../indicator-section-route.ts';
+import { loadQaConfirmation, saveQaConfirmation } from './loader.ts';
+import { QaConfirmationPage } from './page.tsx';
+
+export const loader = loadQaConfirmation;
+
+export const action = saveQaConfirmation;
+
+export const meta = titleFromPage;
+
+export const handle = sectionBackLinkHandle;
+
+export function QaConfirmationRoute() {
+  const { isUpdate } = useLoaderData<typeof loader>();
+
+  return <QaConfirmationPage {...useSectionForm<QaConfirmationField>()} isUpdate={isUpdate} />;
+}
+
+export default QaConfirmationRoute;

@@ -78,6 +78,11 @@ const TASK_GROUPS: readonly TaskGroup[] = [
     title: 'Notes for IMRG review (not visible to consumers)',
     tasks: [task('variance-and-quality'), task('justifications'), task('other-comments')],
   },
+  {
+    id: 'team-qa-check',
+    title: 'Team QA check',
+    tasks: [task('qa-confirmation')],
+  },
 ];
 
 /** The task list's groups for a draft: an update's Publishing group ends with its summary. */
@@ -102,12 +107,14 @@ const PUBLISHING_TASKS: readonly IndicatorTaskKey[] = ['publishing-date', 'updat
  * indicator, or incomplete while its answers would not let the update be submitted, as a
  * section the live indicator left unanswered would not. The publishing date and the update
  * summary have nothing to publish until another task changes, and then are complete once their
- * answers are.
+ * answers are. The QA check is not compared with the live indicator, so it is complete once
+ * ticked.
  */
 export function updateTaskStatus(
   { tasks, changedTasks }: Pick<IndicatorTaskList, 'tasks' | 'changedTasks'>,
   key: IndicatorTaskKey,
 ): UpdateTaskStatus {
+  if (key === 'qa-confirmation') return tasks[key] === 'completed' ? 'complete' : 'incomplete';
   if (!PUBLISHING_TASKS.includes(key)) {
     if (tasks[key] !== 'completed') return 'incomplete';
     return changedTasks.includes(key) ? 'changed' : 'unchanged';
