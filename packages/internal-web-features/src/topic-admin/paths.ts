@@ -14,6 +14,27 @@ export function deleteTopicPath(id: string): string {
   return `${topicOverviewPath(id)}/delete`;
 }
 
+/** The overview with its Sub-topics tab selected, where the sub-topic pages return to. */
+export function subtopicsTabPath(id: string): string {
+  return `${topicOverviewPath(id)}?tab=subtopics`;
+}
+
+export function newSubtopicPath(id: string): string {
+  return `${topicOverviewPath(id)}/subtopics/new`;
+}
+
+function subtopicPath(id: string, subtopicId: string): string {
+  return `${topicOverviewPath(id)}/subtopics/${encodeURIComponent(subtopicId)}`;
+}
+
+export function renameSubtopicPath(id: string, subtopicId: string): string {
+  return `${subtopicPath(id, subtopicId)}/rename`;
+}
+
+export function removeSubtopicPath(id: string, subtopicId: string): string {
+  return `${subtopicPath(id, subtopicId)}/remove`;
+}
+
 /** The topic's page on the public site, which the internal app also serves. */
 export function liveTopicPath(slug: string): string {
   return `/topics/${encodeURIComponent(slug)}`;

@@ -266,6 +266,18 @@ export default withRouteIds([
           'manage/topics/:id/delete',
           '../../../packages/internal-web-features/src/topic-admin/delete-route.tsx',
         ),
+        route(
+          'manage/topics/:id/subtopics/new',
+          '../../../packages/internal-web-features/src/topic-admin/new-subtopic-route.tsx',
+        ),
+        route(
+          'manage/topics/:id/subtopics/:subtopicId/rename',
+          '../../../packages/internal-web-features/src/topic-admin/rename-subtopic-route.tsx',
+        ),
+        route(
+          'manage/topics/:id/subtopics/:subtopicId/remove',
+          '../../../packages/internal-web-features/src/topic-admin/remove-subtopic-route.tsx',
+        ),
       ]),
     ]),
     route('*', '../../../packages/ui/src/not-found-route.tsx'),

@@ -5,12 +5,15 @@ import { Router } from 'express';
 
 import {
   editVersionedSchema,
+  SUBTOPIC_NAME_TAKEN,
+  type SubtopicAdmin,
+  subtopicIdSchema,
+  subtopicUpdateSchema,
   TOPIC_NAME_TAKEN,
   type TopicAdminDetail,
-  type TopicAdminDetailWithLinkCount,
   type TopicAdminSummary,
   type TopicDeleteError,
-  type TopicUpdate,
+  type TopicOverview,
   type TopicWritten,
   toFieldErrors,
   topicFieldSchema,
@@ -19,6 +22,7 @@ import {
 } from './contract.ts';
 import { editVersion } from './edit-version.ts';
 import type { InternalTopicRepository } from './repositories.ts';
+import type { SubtopicRow } from './subtopic-repository.ts';
 import type { TopicRow, TopicWithEditor } from './topic-repository.ts';
 
 function toSummary({
@@ -59,12 +63,31 @@ function toDetail(topic: TopicWithEditor): TopicAdminDetail {
   return { ...toWritten(topic), lastEditedBy: topic.lastEditedBy };
 }
 
-/** The topic's address comes from its name. The form's schema has refused a name that yields none. */
-function withSlug(submission: TopicUpdate) {
+/** The version of the sub-topic's name, which a rename must send back. */
+function subtopicVersion({ title, slug }: SubtopicRow): string {
+  return editVersion({ title, slug });
+}
+
+function toSubtopic(subtopic: SubtopicRow): SubtopicAdmin {
+  return {
+    id: subtopic.id,
+    slug: subtopic.slug,
+    title: subtopic.title,
+    version: subtopicVersion(subtopic),
+  };
+}
+
+/** The address comes from the name. The form's schema has refused a name that yields none. */
+function withSlug<Submission extends { title: string }>(submission: Submission) {
   return { ...submission, slug: slugify(submission.title) };
 }
 
 const SLUG_TAKEN = { error: 'slug_taken', fieldErrors: { title: TOPIC_NAME_TAKEN } } as const;
+
+const SUBTOPIC_SLUG_TAKEN = {
+  error: 'slug_taken',
+  fieldErrors: { title: SUBTOPIC_NAME_TAKEN },
+} as const;
 
 /**
  * The admin's view of topics, with the ids a write needs to address and who last changed each
@@ -115,9 +138,10 @@ export function internalTopicsRouter(
       return;
     }
 
-    const [topic, linkedIndicatorCount] = await Promise.all([
+    const [topic, linkedIndicatorCount, subtopics] = await Promise.all([
       topics.findById(id.data),
       topics.countLinkedIndicators(id.data),
+      topics.listSubtopics(id.data),
     ]);
 
     if (!topic) {
@@ -125,9 +149,11 @@ export function internalTopicsRouter(
       return;
     }
 
-    response
-      .status(200)
-      .json({ ...toDetail(topic), linkedIndicatorCount } satisfies TopicAdminDetailWithLinkCount);
+    response.status(200).json({
+      ...toDetail(topic),
+      linkedIndicatorCount,
+      subtopics: subtopics.map(toSubtopic),
+    } satisfies TopicOverview);
   });
 
   router.put('/api/internal/topics/:id', requireManager, async (request, response) => {
@@ -205,6 +231,132 @@ export function internalTopicsRouter(
     request.log.info({ topicId: id.data }, 'Topic deleted');
     response.status(204).end();
   });
+
+  router.post('/api/internal/topics/:id/subtopics', requireManager, async (request, response) => {
+    const id = topicIdSchema.safeParse(request.params.id);
+
+    if (!id.success) {
+      response.status(400).json({ error: 'invalid_id' });
+      return;
+    }
+
+    const submission = subtopicUpdateSchema.safeParse(request.body);
+
+    if (!submission.success) {
+      response.status(400).json({
+        error: 'validation_failed',
+        fieldErrors: toFieldErrors(submission.error, topicFieldSchema),
+      });
+      return;
+    }
+
+    const result = await topics.createSubtopic(
+      id.data,
+      withSlug(submission.data),
+      requireApiActor(request, response),
+    );
+
+    if (!result.ok) {
+      if (result.reason === 'not_found') {
+        response.status(404).json({ error: 'not_found' });
+        return;
+      }
+
+      response.status(409).json(SUBTOPIC_SLUG_TAKEN);
+      return;
+    }
+
+    request.log.info({ topicId: id.data, subtopicId: result.subtopic.id }, 'Sub-topic created');
+    response.status(201).json({ subtopic: toSubtopic(result.subtopic) });
+  });
+
+  router.put(
+    '/api/internal/topics/:id/subtopics/:subtopicId',
+    requireManager,
+    async (request, response) => {
+      const id = topicIdSchema.safeParse(request.params.id);
+      const subtopicId = subtopicIdSchema.safeParse(request.params.subtopicId);
+
+      if (!id.success || !subtopicId.success) {
+        response.status(400).json({ error: 'invalid_id' });
+        return;
+      }
+
+      const versioned = editVersionedSchema.safeParse(request.body);
+
+      if (!versioned.success) {
+        response.status(400).json({ error: 'invalid_version' });
+        return;
+      }
+
+      const submission = subtopicUpdateSchema.safeParse(request.body);
+
+      if (!submission.success) {
+        response.status(400).json({
+          error: 'validation_failed',
+          fieldErrors: toFieldErrors(submission.error, topicFieldSchema),
+        });
+        return;
+      }
+
+      const result = await topics.updateSubtopic(
+        id.data,
+        subtopicId.data,
+        withSlug(submission.data),
+        requireApiActor(request, response),
+        { version: versioned.data.version, versionOf: subtopicVersion },
+      );
+
+      if (!result.ok) {
+        if (result.reason === 'not_found') {
+          response.status(404).json({ error: 'not_found' });
+          return;
+        }
+
+        if (result.reason === 'changed') {
+          response.status(409).json({ error: 'changed', version: result.version });
+          return;
+        }
+
+        response.status(409).json(SUBTOPIC_SLUG_TAKEN);
+        return;
+      }
+
+      request.log.info(
+        { topicId: id.data, subtopicId: subtopicId.data, changed: result.changed },
+        'Sub-topic updated',
+      );
+      response.status(200).json({ changed: result.changed, subtopic: toSubtopic(result.subtopic) });
+    },
+  );
+
+  router.delete(
+    '/api/internal/topics/:id/subtopics/:subtopicId',
+    requireManager,
+    async (request, response) => {
+      const id = topicIdSchema.safeParse(request.params.id);
+      const subtopicId = subtopicIdSchema.safeParse(request.params.subtopicId);
+
+      if (!id.success || !subtopicId.success) {
+        response.status(400).json({ error: 'invalid_id' });
+        return;
+      }
+
+      const result = await topics.deleteSubtopic(
+        id.data,
+        subtopicId.data,
+        requireApiActor(request, response),
+      );
+
+      if (!result.ok) {
+        response.status(404).json({ error: 'not_found' });
+        return;
+      }
+
+      request.log.info({ topicId: id.data, subtopicId: subtopicId.data }, 'Sub-topic deleted');
+      response.status(204).end();
+    },
+  );
 
   return router;
 }

@@ -67,6 +67,9 @@ const PAGE_SPECS: Readonly<Record<string, string>> = {
   '/manage/topics/:id': 'manage-topics.spec.ts',
   '/manage/topics/:id/rename': 'manage-topics.spec.ts',
   '/manage/topics/:id/delete': 'manage-topics.spec.ts',
+  '/manage/topics/:id/subtopics/new': 'manage-topics.spec.ts',
+  '/manage/topics/:id/subtopics/:subtopicId/rename': 'manage-topics.spec.ts',
+  '/manage/topics/:id/subtopics/:subtopicId/remove': 'manage-topics.spec.ts',
   '/*': 'not-found.spec.ts',
 };
 

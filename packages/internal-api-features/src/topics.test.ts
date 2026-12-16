@@ -5,6 +5,7 @@ import type { Express } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
 import { editVersion } from './edit-version.ts';
+import type { SubtopicRow } from './subtopic-repository.ts';
 import {
   createFakeInternalRepositories,
   createRouterTestApp,
@@ -211,10 +212,11 @@ describe('POST /api/internal/topics', () => {
 });
 
 describe('GET /api/internal/topics/:id', () => {
-  it('returns the topic with its last editor and how many indicators link to it', async () => {
+  it('returns the topic with its last editor, sub-topics and how many indicators link to it', async () => {
     let counted: string | undefined;
     const app = createTestApp({
       findById: async () => topic,
+      listSubtopics: async () => [],
       countLinkedIndicators: async (id) => {
         counted = id;
         return 3;
@@ -230,6 +232,7 @@ describe('GET /api/internal/topics/:id', () => {
       id: topic.id,
       lastEditedBy: 'Alex Morgan',
       linkedIndicatorCount: 3,
+      subtopics: [],
     });
     expect(counted).toBe(topic.id);
   });
@@ -237,6 +240,7 @@ describe('GET /api/internal/topics/:id', () => {
   it('returns the standard not-found body for an unknown id', async () => {
     const app = createTestApp({
       findById: async () => undefined,
+      listSubtopics: async () => [],
       countLinkedIndicators: async () => 0,
     });
     const response = await request(app)
@@ -517,5 +521,227 @@ describe('DELETE /api/internal/topics/:id', () => {
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'not_found' });
+  });
+});
+
+const subtopic: SubtopicRow = {
+  id: '00000000-0000-7000-8000-000000000002',
+  topicId: topic.id,
+  slug: 'heart-failure',
+  title: 'Heart failure',
+  createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+};
+
+const subtopicVersion = editVersion({ title: 'Heart failure', slug: 'heart-failure' });
+
+const SUBTOPICS = `/api/internal/topics/${topic.id}/subtopics`;
+const SUBTOPIC = `${SUBTOPICS}/${subtopic.id}`;
+
+describe("the topic's sub-topics", () => {
+  it('lists them on the topic, each with the version its rename sends back', async () => {
+    const app = createTestApp({
+      findById: async () => topic,
+      countLinkedIndicators: async () => 0,
+      listSubtopics: async () => [subtopic],
+    });
+
+    const response = await request(app)
+      .get(`/api/internal/topics/${topic.id}`)
+      .set('Authorization', await adminAuthorization());
+
+    expect(response.body.subtopics).toEqual([
+      { id: subtopic.id, slug: 'heart-failure', title: 'Heart failure', version: subtopicVersion },
+    ]);
+  });
+
+  it.each([
+    ['post', SUBTOPICS],
+    ['put', SUBTOPIC],
+    ['delete', SUBTOPIC],
+  ] as const)('refuses %s from someone who cannot manage topics', async (method, path) => {
+    const response = await request(createTestApp())
+      [method](path)
+      .set('Authorization', await testAuthorization(['data-publisher']));
+
+    expect(response.status).toBe(403);
+  });
+});
+
+describe('POST /api/internal/topics/:id/subtopics', () => {
+  async function post(app: Express, body: unknown, path = SUBTOPICS) {
+    return request(app)
+      .post(path)
+      .set('Authorization', await adminAuthorization())
+      .send(body as object);
+  }
+
+  it('adds the trimmed name with the slug it gives, as the signed-in user', async () => {
+    let written: unknown;
+    let writer: unknown;
+    const app = createTestApp({
+      createSubtopic: async (topicId, values, actor) => {
+        written = { topicId, ...values };
+        writer = actor;
+        return { ok: true, subtopic };
+      },
+    });
+
+    const response = await post(app, { title: '  Heart failure  ', slug: 'ignored' });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({
+      subtopic: {
+        id: subtopic.id,
+        slug: 'heart-failure',
+        title: 'Heart failure',
+        version: subtopicVersion,
+      },
+    });
+    expect(written).toEqual({ topicId: topic.id, title: 'Heart failure', slug: 'heart-failure' });
+    expect(writer).toEqual(testActor(response));
+  });
+
+  it('refuses an empty name without reaching the repository', async () => {
+    const response = await post(createTestApp(), { title: ' ' });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: 'validation_failed',
+      fieldErrors: { title: 'Enter the name of the sub-topic' },
+    });
+  });
+
+  it('answers a 409 on the name when the topic has a sub-topic called that', async () => {
+    const app = createTestApp({
+      createSubtopic: async () => ({ ok: false, reason: 'slug_taken' }),
+    });
+
+    const response = await post(app, { title: 'Heart failure' });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      error: 'slug_taken',
+      fieldErrors: { title: 'Enter a different name, this topic has a sub-topic called that' },
+    });
+  });
+
+  it('answers a 404 for a topic that does not exist, and a 400 for a malformed id', async () => {
+    const app = createTestApp({ createSubtopic: async () => ({ ok: false, reason: 'not_found' }) });
+
+    expect((await post(app, { title: 'Orphan' })).status).toBe(404);
+    expect(
+      (await post(app, { title: 'Orphan' }, '/api/internal/topics/not-a-uuid/subtopics')).status,
+    ).toBe(400);
+  });
+});
+
+describe('PUT /api/internal/topics/:id/subtopics/:subtopicId', () => {
+  async function put(app: Express, body: object, path = SUBTOPIC) {
+    return request(app)
+      .put(path)
+      .set('Authorization', await adminAuthorization())
+      .send({ version: subtopicVersion, ...body });
+  }
+
+  it('renames the sub-topic against the version it was shown', async () => {
+    let asked: unknown;
+    const app = createTestApp({
+      updateSubtopic: async (topicId, subtopicId, values, _actor, precondition) => {
+        asked = { topicId, subtopicId, values, version: precondition.version };
+        return { ok: true, subtopic: { ...subtopic, ...values }, changed: true };
+      },
+    });
+
+    const response = await put(app, { title: 'Heart disease' });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ changed: true, subtopic: { slug: 'heart-disease' } });
+    expect(asked).toEqual({
+      topicId: topic.id,
+      subtopicId: subtopic.id,
+      values: { title: 'Heart disease', slug: 'heart-disease' },
+      version: subtopicVersion,
+    });
+  });
+
+  it('answers a 409 with the current version when the sub-topic changed since', async () => {
+    const version = 'b'.repeat(64);
+    const app = createTestApp({
+      updateSubtopic: async () => ({ ok: false, reason: 'changed', version }),
+    });
+
+    const response = await put(app, { title: 'Heart disease' });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: 'changed', version });
+  });
+
+  it('refuses a missing version or a malformed id', async () => {
+    const app = createTestApp();
+
+    expect(
+      (
+        await request(app)
+          .put(SUBTOPIC)
+          .set('Authorization', await adminAuthorization())
+          .send({ title: 'No version' })
+      ).body,
+    ).toEqual({ error: 'invalid_version' });
+    expect((await put(app, { title: 'Bad id' }, `${SUBTOPICS}/not-a-uuid`)).body).toEqual({
+      error: 'invalid_id',
+    });
+  });
+
+  it.each([
+    ['not_found', 404, { error: 'not_found' }],
+    [
+      'slug_taken',
+      409,
+      {
+        error: 'slug_taken',
+        fieldErrors: { title: 'Enter a different name, this topic has a sub-topic called that' },
+      },
+    ],
+  ] as const)('answers %s with %i', async (reason, status, body) => {
+    const app = createTestApp({ updateSubtopic: async () => ({ ok: false, reason }) });
+
+    const response = await put(app, { title: 'Heart disease' });
+
+    expect(response.status).toBe(status);
+    expect(response.body).toEqual(body);
+  });
+});
+
+describe('DELETE /api/internal/topics/:id/subtopics/:subtopicId', () => {
+  async function del(app: Express, path = SUBTOPIC) {
+    return request(app)
+      .delete(path)
+      .set('Authorization', await adminAuthorization());
+  }
+
+  it('removes the sub-topic of that topic, as the signed-in user', async () => {
+    let asked: unknown;
+    const app = createTestApp({
+      deleteSubtopic: async (topicId, subtopicId) => {
+        asked = { topicId, subtopicId };
+        return { ok: true };
+      },
+    });
+
+    const response = await del(app);
+
+    expect(response.status).toBe(204);
+    expect(asked).toEqual({ topicId: topic.id, subtopicId: subtopic.id });
+  });
+
+  it('answers a 404 for a sub-topic the topic does not have', async () => {
+    const app = createTestApp({ deleteSubtopic: async () => ({ ok: false, reason: 'not_found' }) });
+
+    expect((await del(app)).status).toBe(404);
+  });
+
+  it('refuses a malformed sub-topic id', async () => {
+    expect((await del(createTestApp(), `${SUBTOPICS}/not-a-uuid`)).status).toBe(400);
   });
 });
