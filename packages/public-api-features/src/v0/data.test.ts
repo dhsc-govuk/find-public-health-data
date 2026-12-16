@@ -152,6 +152,9 @@ describe('comparedToBenchmark', () => {
 
   it('makes no comparison where the method makes none or a value is missing', () => {
     expect(comparedToBenchmark({ ...row, comparatorMethod: 'No comparison' })).toBe('not-compared');
+    expect(
+      comparedToBenchmark({ ...row, polarity: 'no-polarity', comparatorMethod: 'No comparison' }),
+    ).toBe('not-compared');
     expect(comparedToBenchmark({ ...row, benchmarkValue: null })).toBe('not-compared');
   });
 

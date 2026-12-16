@@ -136,6 +136,7 @@ export function comparedToBenchmark(row: DataRowRecord): string | null {
   if (row.value === null || row.benchmarkValue === null) return 'not-compared';
 
   const method = row.comparatorMethod?.toLowerCase() ?? '';
+  if (method === 'no comparison') return 'not-compared';
   const byIntervals = method.includes('confidence intervals overlapping');
   // A method naming only 99.8% compares at 99.8%; otherwise 95%.
   const at998 = method.includes('99.8') && !method.includes('95');
