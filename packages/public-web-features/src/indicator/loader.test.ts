@@ -22,7 +22,15 @@ import { loadIndicator } from './loader.ts';
 import { indicatorPageContext } from './page-context.ts';
 import { loadIndicatorPage } from './single-loader.ts';
 
-import { type AreaDataFor, type AreaGroups, v0AreaDetailStubs, v0Stubs } from './v0.testing.ts';
+import {
+  type AreaDataFor,
+  type AreaGroups,
+  type LookedUpArea,
+  lookedUpAreas,
+  v0AreaDetailStubs,
+  v0Stubs,
+  withAreasByCode,
+} from './v0.testing.ts';
 import { indicatorDetail, observation, sex } from './view.testing.ts';
 
 /** The page with its data, for an indicator whose data the page shows. */
@@ -90,34 +98,45 @@ function api(
   stubs: FakeApiStubs = {},
   data: Record<number, AreaDataFor> = {},
   areas: Record<number, AreaGroups> = {},
+  byCode: (code: string) => LookedUpArea | undefined = (code) => ({
+    code,
+    name: `Area ${code}`,
+    areaType: 'UA unchanged',
+    displayGroup: 'Local authorities',
+  }),
 ) {
-  return createFakeApiClient({
-    ...indicatorStubs(108),
-    ...indicatorStubs(241),
-    ...v0Stubs(
-      { 108: (codes) => areaData(codes), 241: (codes) => areaData(codes), ...data },
-      { 108: localAuthorities, 241: localAuthorities, ...areas },
+  return createFakeApiClient(
+    withAreasByCode(
+      {
+        ...indicatorStubs(108),
+        ...indicatorStubs(241),
+        ...v0Stubs(
+          { 108: (codes) => areaData(codes), 241: (codes) => areaData(codes), ...data },
+          { 108: localAuthorities, 241: localAuthorities, ...areas },
+        ),
+        'GET /api/indicator-scatter': { points: [] },
+        'GET /api/indicator-data': (call) =>
+          new URL(call.path, 'http://api').searchParams.getAll('indicator').map((id) => ({
+            detail: indicatorDetail(Number(id)),
+            areaData: rankings(call),
+          })),
+        'GET /api/indicators': {
+          indicators: [{ shortId: 241, name: 'Diabetes prevalence', slug: 'indicator-241' }],
+        },
+        'GET /api/areas/display-groups': ['Local authorities', 'NHS regions'],
+        'GET /api/areas/lookup': (call) =>
+          areaCodes(call.path).map((code) => ({
+            code,
+            name: `Area ${code}`,
+            areaType: 'UA unchanged',
+            displayGroup: 'Local authorities',
+          })),
+        'GET /api/areas/parents': [],
+        ...stubs,
+      },
+      byCode,
     ),
-    'GET /api/indicator-scatter': { points: [] },
-    'GET /api/indicator-data': (call) =>
-      new URL(call.path, 'http://api').searchParams.getAll('indicator').map((id) => ({
-        detail: indicatorDetail(Number(id)),
-        areaData: rankings(call),
-      })),
-    'GET /api/indicators': {
-      indicators: [{ shortId: 241, name: 'Diabetes prevalence', slug: 'indicator-241' }],
-    },
-    'GET /api/areas/display-groups': ['Local authorities', 'NHS regions'],
-    'GET /api/areas/lookup': (call) =>
-      areaCodes(call.path).map((code) => ({
-        code,
-        name: `Area ${code}`,
-        areaType: 'UA unchanged',
-        displayGroup: 'Local authorities',
-      })),
-    'GET /api/areas/parents': [],
-    ...stubs,
-  });
+  );
 }
 
 function paths(client: FakeApiClient) {
@@ -145,15 +164,10 @@ describe('loadIndicator', () => {
       {
         'GET /api/indicators/indicator-108': fixture.detail,
         'GET /api/areas/lookup': fixture.lookup,
-        'GET /api/areas/parents': Object.entries(fixture.geography.regionByCode).map(
-          ([code, parent]) => ({
-            code,
-            parentCode: parent.code,
-            parentName: parent.name,
-          }),
-        ),
       },
       { 108: () => fixture.areaData },
+      {},
+      lookedUpAreas(fixture.lookup, fixture.geography.regionByCode),
     );
     const page = await loadPage(
       args(
@@ -184,8 +198,8 @@ describe('loadIndicator', () => {
     expect(requests).toContain(
       '/api/areas/lookup?areaCode=E08000003&areaCode=E06000052&includeBenchmarks=true',
     );
-    expect(requests.filter((path) => path.startsWith('/api/areas/parents?'))).toEqual([
-      '/api/areas/parents?areaCode=E08000003&areaCode=E06000052&parentType=Regions%20(statistical)',
+    expect(requests.filter((path) => path.startsWith('/v0/areas?area='))).toEqual([
+      '/v0/areas?area=E08000003,E06000052',
     ]);
     expect(requests.some((path) => /^\/api\/areas\/(deprivation|neighbours)\?/.test(path))).toBe(
       false,
@@ -785,11 +799,13 @@ describe('loadIndicator', () => {
   it.each(['cmp-108=region&cmp-108=england&cmp-108=region', 'cmp-compare=region&cmp-108=england'])(
     'loads both benchmark distributions once: %s',
     async (query) => {
-      const client = api({
-        'GET /api/areas/parents': [
-          { code: 'E00000001', parentCode: 'E12000008', parentName: 'South East' },
-        ],
-      });
+      const client = api({}, {}, {}, (code) => ({
+        code,
+        name: `Area ${code}`,
+        areaType: 'UA unchanged',
+        displayGroup: 'Local authorities',
+        region: { code: 'E12000008', name: 'South East' },
+      }));
       const result = await loadIndicator(
         args(client, `http://localhost/indicator/indicator-108?as=E00000001&${query}`),
       );
@@ -811,21 +827,13 @@ describe('loadIndicator', () => {
   );
 
   it('loads each region and display level once across picked areas', async () => {
-    const client = api({
-      'GET /api/areas/lookup': (call) =>
-        areaCodes(call.path).map((code) => ({
-          code,
-          name: code,
-          areaType: 'Council',
-          displayGroup:
-            code === 'E07000223' ? 'Lower-tier local authorities' : 'Upper-tier local authorities',
-        })),
-      'GET /api/areas/parents': ['E10000032', 'E10000011', 'E07000223'].map((code) => ({
-        code,
-        parentCode: 'E12000008',
-        parentName: 'South East',
-      })),
-    });
+    const client = api({}, {}, {}, (code) => ({
+      code,
+      name: code,
+      areaType: 'Council',
+      displayGroup: 'Local authorities',
+      region: { code: 'E12000008', name: 'South East' },
+    }));
     const result = await loadIndicator(
       args(
         client,

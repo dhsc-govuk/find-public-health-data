@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { apiContext } from '@fphd/web-server/api-context';
-import { createFakeApiClient } from '@fphd/web-server/testing';
+import { createFakeApiClient as createFakeApi, type FakeApiStubs } from '@fphd/web-server/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
@@ -11,13 +11,16 @@ import {
   RouterProvider,
 } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
+import { withAreasFromLookup } from '../indicator/v0.testing.ts';
 import { indicatorDetail, observation } from '../indicator/view.testing.ts';
 import { SearchGeographies } from '../search/geographies.tsx';
 import { TopicGeographies } from './geographies.tsx';
 import { TopicListing } from './listing.tsx';
 import { loadTopicPage } from './loader.ts';
 import { TopicsPage } from './pages.tsx';
+
+// The page reads picked areas from v0, which these tests state as the interim lookup gives them.
+const createFakeApiClient = (stubs: FakeApiStubs = {}) => createFakeApi(withAreasFromLookup(stubs));
 
 afterEach(cleanup);
 

@@ -13,7 +13,7 @@ const PREVIEWED_PATHS = [
   /^\/api\/indicator-scatter$/,
   /^\/api\/areas$/,
   /^\/api\/areas\/(display-groups|lookup|neighbours|parents|search)$/,
-  /^\/v0\/(data|areas|dimensions)$/,
+  /^\/v0\/(data|areas|area-types|dimensions)$/,
   /^\/v0\/(areas|indicators)\/[^/]+$/,
 ];
 

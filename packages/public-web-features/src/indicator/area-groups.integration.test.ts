@@ -2,12 +2,16 @@ import { createRepositories } from '@fphd/db';
 import { apiLogin, createTestDb, type TestDb } from '@fphd/db/testing';
 import { request } from '@fphd/express/testing';
 import { publicApiRoutes } from '@fphd/public-api-features';
-import { areaDisplayGroupListSchema } from '@fphd/public-api-features/contract';
+import {
+  areaDisplayGroupListSchema,
+  areaLookupListSchema,
+  areaParentListSchema,
+} from '@fphd/public-api-features/contract';
 import { createFakeApiClient } from '@fphd/web-server/testing';
 import express from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { type AreaDisplayGroup, loadIndicatorAreas } from './v0-areas.ts';
+import { type AreaDisplayGroup, loadAreasByCode, loadIndicatorAreas } from './v0-areas.ts';
 
 const SHORT_IDS = [
   108, 241, 30309, 40501, 92026, 92031, 92033, 92443, 92708, 93279, 93622, 93861, 93995, 94194,
@@ -95,4 +99,44 @@ describe('loadIndicatorAreas', () => {
 
     expect(limited).toEqual(all.map((group) => ({ ...group, areas: group.areas.slice(0, 5) })));
   });
+});
+
+describe('loadAreasByCode', () => {
+  it.each(SHORT_IDS)(
+    'names, files and places areas as the interim lookup does, for indicator %i',
+    async (id) => {
+      const groups = await api.get(`/api/indicators/${id}/areas`, areaDisplayGroupListSchema);
+      // The interim lookup takes 20 codes at most.
+      const codes = groups
+        .flatMap(({ areas }) => areas.slice(0, 4).map(({ code }) => code))
+        .slice(0, 20);
+      const query = codes.map((code) => `areaCode=${encodeURIComponent(code)}`).join('&');
+      const [lookedUp, parents] = await Promise.all([
+        api.get(`/api/areas/lookup?${query}`, areaLookupListSchema),
+        api.get(
+          `/api/areas/parents?${query}&parentType=${encodeURIComponent('Regions (statistical)')}`,
+          areaParentListSchema,
+        ),
+      ]);
+      const regionOf = new Map(
+        parents.map(({ code, parentCode, parentName }) => [
+          code,
+          { code: parentCode, name: parentName },
+        ]),
+      );
+
+      const byCode = (a: { code: string }, b: { code: string }) => a.code.localeCompare(b.code);
+
+      const v0 = await loadAreasByCode(api, codes);
+
+      expect(v0.sort(byCode)).toEqual(
+        lookedUp.sort(byCode).map(({ code, name, areaType, displayGroup }) => ({
+          code,
+          name,
+          level: displayGroup ?? areaType,
+          region: regionOf.get(code) ?? null,
+        })),
+      );
+    },
+  );
 });

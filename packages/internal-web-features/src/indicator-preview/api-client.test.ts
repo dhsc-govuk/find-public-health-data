@@ -25,6 +25,7 @@ describe('createPreviewApiClient', () => {
     '/api/areas/search?q=Leeds',
     '/v0/data?indicator=108&area=E92000001',
     '/v0/areas?area=E06000001',
+    '/v0/area-types?slug=gp-practices',
     '/v0/dimensions?slug=sex',
     '/v0/areas/E06000001',
     '/v0/indicators/108',

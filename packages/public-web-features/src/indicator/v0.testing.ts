@@ -1,4 +1,8 @@
-import type { IndicatorAreaData, IndicatorObservation } from '@fphd/public-api-features/contract';
+import type {
+  AreaLookup,
+  IndicatorAreaData,
+  IndicatorObservation,
+} from '@fphd/public-api-features/contract';
 import type { V0DataRow, V0Dimension } from '@fphd/public-api-features/v0/contract';
 import { slugify } from '@fphd/utils/slug';
 import type { FakeApiAnswer, FakeApiCall, FakeApiStubs } from '@fphd/web-server/testing';
@@ -269,4 +273,112 @@ export function v0AreaDetailStubs(
       },
     ]),
   );
+}
+
+/** An area as the interim lookup gives it, with the statistical region it is in, if any. */
+export type LookedUpArea = Pick<AreaLookup, 'code' | 'name' | 'areaType' | 'displayGroup'> & {
+  region?: { code: string; name: string } | null;
+};
+
+function v0TypeOf({ areaType, displayGroup }: LookedUpArea): string {
+  return (displayGroup && DISPLAY_GROUP_AREA_TYPES[displayGroup]?.[0]) ?? slugify(areaType);
+}
+
+/**
+ * `stubs`, with `/v0/areas?area=` and `/v0/area-types?slug=` also answering for the areas `areas`
+ * gives, stated as the interim lookup gives them. A code it gives none for goes to `stubs`.
+ */
+export function withAreasByCode(
+  stubs: FakeApiStubs,
+  areas: (code: string) => LookedUpArea | undefined,
+): FakeApiStubs {
+  const typeNames = new Map<string, string>();
+  const ref = (code: string, name: string, type: string) => ({
+    code,
+    name,
+    type,
+    validFrom: null,
+    validTo: null,
+  });
+  const fallback = stubs['GET /v0/areas'];
+  return {
+    ...stubs,
+    'GET /v0/areas': (call) => {
+      if (query(call).has('area_type') || !query(call).has('area')) {
+        if (typeof fallback === 'function') return fallback(call);
+        if (fallback !== undefined) return fallback;
+        throw new Error(`No stub answers ${call.path}`);
+      }
+      const known = listParam(call, 'area').flatMap((code) => {
+        const area = areas(code);
+        if (area === undefined) return [];
+        const type = v0TypeOf(area);
+        typeNames.set(type, area.areaType);
+        const { region } = area;
+        return [
+          {
+            ...ref(code, area.name, type),
+            parents: region ? [ref(region.code, region.name, 'regions')] : [],
+          },
+        ];
+      });
+      const others = listParam(call, 'area').filter((code) => areas(code) === undefined);
+      const rest =
+        others.length === 0 || fallback === undefined
+          ? []
+          : (
+              (typeof fallback === 'function'
+                ? fallback({ ...call, path: `/v0/areas?area=${others.join(',')}` })
+                : fallback) as { data: unknown[] }
+            ).data;
+      return { data: [...known, ...rest] };
+    },
+    'GET /v0/area-types': (call) => ({
+      data: listParam(call, 'slug').map((slug) => ({
+        slug,
+        name: typeNames.get(slug) ?? slug,
+        hierarchy: null,
+        parentTypes: [],
+      })),
+    }),
+  };
+}
+
+/** Each interim lookup row's area, with its region from `regionByCode`. */
+export function lookedUpAreas(
+  lookup: readonly LookedUpArea[],
+  regionByCode: Readonly<Record<string, { code: string; name: string }>> = {},
+): (code: string) => LookedUpArea | undefined {
+  const byCode = new Map(lookup.map((area) => [area.code, area]));
+  return (code) => {
+    const area = byCode.get(code);
+    return area && { ...area, region: regionByCode[code] ?? null };
+  };
+}
+
+/**
+ * `stubs`, with `/v0/areas?area=` and `/v0/area-types?slug=` answering as `stubs` answers the
+ * interim area lookup and statistical region parents, so a test can keep stating areas that way.
+ */
+export function withAreasFromLookup(stubs: FakeApiStubs): FakeApiStubs {
+  const rows = <T>(key: `GET /${string}`, path: string): T[] => {
+    const stub = stubs[key];
+    const answer = typeof stub === 'function' ? stub({ method: 'GET', path }) : stub;
+    return Array.isArray(answer) ? (answer as T[]) : [];
+  };
+  return withAreasByCode(stubs, (code) => {
+    const query = `areaCode=${encodeURIComponent(code)}`;
+    const area = rows<LookedUpArea>('GET /api/areas/lookup', `/api/areas/lookup?${query}`).find(
+      (row) => row.code === code,
+    );
+    if (area === undefined) return undefined;
+    const parent = rows<{ code: string; parentCode: string; parentName: string }>(
+      'GET /api/areas/parents',
+      `/api/areas/parents?${query}&parentType=${encodeURIComponent('Regions (statistical)')}`,
+    ).find((row) => row.code === code);
+    return {
+      ...area,
+      region: parent ? { code: parent.parentCode, name: parent.parentName } : null,
+    };
+  });
 }

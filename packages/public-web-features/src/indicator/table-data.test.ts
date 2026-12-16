@@ -1,14 +1,19 @@
 import { apiContext } from '@fphd/web-server/api-context';
 import {
-  createFakeApiClient,
+  createFakeApiClient as createFakeApi,
   type FakeApiCall,
   type FakeApiClient,
+  type FakeApiStubs,
 } from '@fphd/web-server/testing';
 import type { LoaderFunctionArgs } from 'react-router';
 import { RouterContextProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { loadIndicatorTableData } from './loader.ts';
+import { withAreasFromLookup } from './v0.testing.ts';
 import { indicatorDetail } from './view.testing.ts';
+
+// The page reads picked areas from v0, which these tests state as the interim lookup gives them.
+const createFakeApiClient = (stubs: FakeApiStubs = {}) => createFakeApi(withAreasFromLookup(stubs));
 
 const localAuthorities = [
   {

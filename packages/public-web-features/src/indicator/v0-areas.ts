@@ -1,9 +1,13 @@
-import type { AreaWithParent } from '@fphd/public-api-features/contract';
+import {
+  type AreaWithParent,
+  MAX_AREA_CODES_PER_REQUEST,
+} from '@fphd/public-api-features/contract';
 import {
   type V0AreaRef,
   type V0AreaSummary,
   v0AreaDetailSchema,
   v0AreaListSchema,
+  v0AreaTypeListSchema,
   v0IndicatorSchema,
 } from '@fphd/public-api-features/v0/contract';
 import { type ApiClient, apiPath } from '@fphd/web-server/api-client';
@@ -22,6 +26,13 @@ export const DISPLAY_GROUP_AREA_TYPES: Readonly<Record<string, readonly string[]
   'Integrated care boards': ['icbs'],
   'Middle-layer super output areas': ['msoas'],
 };
+
+/** The display group of each v0 area type the page offers. */
+const DISPLAY_GROUP_OF: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(DISPLAY_GROUP_AREA_TYPES).flatMap(([group, types]) =>
+    types.map((type) => [type, group]),
+  ),
+);
 
 /** The v0 area type of each parent type the page groups areas under. */
 const PARENT_AREA_TYPES: Readonly<Record<string, string>> = {
@@ -122,4 +133,60 @@ export async function loadNeighbours(
         throw error;
       }),
   }));
+}
+
+export interface AreaByCode {
+  code: string;
+  name: string;
+  /** The display group the page files the area under, or else its area type's name. */
+  level: string;
+  /** The statistical region the area is in, or null for one with none, such as England. */
+  region: { code: string; name: string } | null;
+}
+
+/**
+ * The areas with these codes, in the order given, whatever their boundaries. A code v0 doesn't
+ * know is left out.
+ */
+export async function loadAreasByCode(
+  api: ApiClient,
+  codes: readonly string[],
+): Promise<AreaByCode[]> {
+  const batches = Array.from(
+    { length: Math.ceil(codes.length / MAX_AREA_CODES_PER_REQUEST) },
+    (_, index) =>
+      codes.slice(index * MAX_AREA_CODES_PER_REQUEST, (index + 1) * MAX_AREA_CODES_PER_REQUEST),
+  );
+  const areas = (
+    await loadInBatches(batches, (batch) =>
+      api.get(
+        `/v0/areas?area=${batch.map((code) => encodeURIComponent(code)).join(',')}`,
+        v0AreaListSchema,
+      ),
+    )
+  ).flat();
+  const otherTypes = [...new Set(areas.map(({ type }) => type))].filter(
+    (type) => DISPLAY_GROUP_OF[type] === undefined,
+  );
+  const typeNames = new Map(
+    otherTypes.length === 0
+      ? []
+      : (await api.get(`/v0/area-types?slug=${otherTypes.join(',')}`, v0AreaTypeListSchema)).map(
+          ({ slug, name }) => [slug, name],
+        ),
+  );
+  const byCode = new Map(areas.map((area) => [area.code, area]));
+  return codes.flatMap((code) => {
+    const area = byCode.get(code);
+    if (area === undefined) return [];
+    const region = area.parents.find(({ type }) => type === 'regions');
+    return [
+      {
+        code,
+        name: area.name,
+        level: DISPLAY_GROUP_OF[area.type] ?? typeNames.get(area.type) ?? area.type,
+        region: region === undefined ? null : { code: region.code, name: region.name },
+      },
+    ];
+  });
 }

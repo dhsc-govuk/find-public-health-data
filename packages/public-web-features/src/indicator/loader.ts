@@ -2,7 +2,6 @@ import type { ObservationHistory } from '@fphd/public-api-features/contract';
 import {
   areaDisplayGroupListSchema,
   areaLookupListSchema,
-  areaParentListSchema,
   DEFAULT_INDICATOR_SEARCH_RESULTS,
   displayGroupListSchema,
   type IndicatorAreaData,
@@ -38,7 +37,7 @@ import { periodTypeChoice } from './data.ts';
 import { choosesNothing, noEnglandLevel } from './no-england.ts';
 import { ENGLAND_CODE, requestedAreaCodes, requestedAreaLevels } from './paths.ts';
 import { loadIndicatorTableEntries } from './table-loader.ts';
-import { loadIndicatorAreas } from './v0-areas.ts';
+import { loadAreasByCode, loadIndicatorAreas } from './v0-areas.ts';
 
 export type {
   AreaSummary,
@@ -216,10 +215,12 @@ export async function loadIndicatorData(
   const nonEnglandCodes = codesToLoad.filter((code) => code !== ENGLAND_CODE);
 
   // Only the picked areas resolve to names and levels — the tree fetches its own
-  // catalogue on demand, keeping thousands of areas out of the page payload.
-  const codeQuery = nonEnglandCodes.map((code) => `areaCode=${encodeURIComponent(code)}`).join('&');
-  const [lookedUp, areaParents, catalogueGroups] = await Promise.all([
-    nonEnglandCodes.length > 0
+  // catalogue on demand, keeping thousands of areas out of the page payload. The similar
+  // deprivation, neighbour and combined authority benchmarks come from the interim lookup.
+  const withBenchmarks = nonEnglandCodes.length > 0 && tableDisplayGroups === undefined;
+  const [pickedAreas, lookedUp, catalogueGroups] = await Promise.all([
+    loadAreasByCode(api, nonEnglandCodes),
+    withBenchmarks
       ? Promise.all(
           Array.from(
             { length: Math.ceil(nonEnglandCodes.length / MAX_AREA_CODES_PER_REQUEST) },
@@ -229,18 +230,12 @@ export async function loadIndicatorData(
                 (index + 1) * MAX_AREA_CODES_PER_REQUEST,
               );
               return api.get(
-                `/api/areas/lookup?${batch.map((code) => `areaCode=${encodeURIComponent(code)}`).join('&')}${tableDisplayGroups === undefined ? '&includeBenchmarks=true' : ''}`,
+                `/api/areas/lookup?${batch.map((code) => `areaCode=${encodeURIComponent(code)}`).join('&')}&includeBenchmarks=true`,
                 areaLookupListSchema,
               );
             },
           ),
         ).then((batches) => batches.flat())
-      : Promise.resolve([]),
-    nonEnglandCodes.length > 0 && tableDisplayGroups === undefined
-      ? api.get(
-          `/api/areas/parents?${codeQuery}&parentType=${encodeURIComponent('Regions (statistical)')}`,
-          areaParentListSchema,
-        )
       : Promise.resolve([]),
     // The user-facing levels live on area_type now; the list validates `als` values after
     // the fact (level expansion tolerates unknown groups) and feeds the tree.
@@ -262,18 +257,14 @@ export async function loadIndicatorData(
       })
     : undefined;
 
-  const selectedAreas = lookedUp.map(({ code, name, areaType: typeName, displayGroup }) => ({
-    code,
-    name,
-    level: displayGroup ?? typeName,
-  }));
+  const selectedAreas = pickedAreas.map(({ code, name, level }) => ({ code, name, level }));
   const levelByCode: Record<string, string> = {};
   for (const { code, level } of selectedAreas) {
     levelByCode[code] = level;
   }
   const regionByCode: Record<string, { code: string; name: string }> = {};
-  for (const { code, parentCode, parentName } of areaParents) {
-    regionByCode[code] = { code: parentCode, name: parentName };
+  for (const { code, region } of withBenchmarks ? pickedAreas : []) {
+    if (region !== null) regionByCode[code] = region;
   }
   const benchmarkGeography: BenchmarkGeography = {
     regionByCode,
