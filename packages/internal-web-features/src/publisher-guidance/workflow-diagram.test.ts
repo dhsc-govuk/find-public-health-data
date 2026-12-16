@@ -4,6 +4,7 @@ import { INDICATOR_STEPS } from '@fphd/utils/indicator-step';
 import { describe, expect, it } from 'vitest';
 
 import {
+  checkMergedStatesBehaveAlike,
   DIAGRAM_FILE,
   type Diagram,
   workflowDiagram,
@@ -66,8 +67,8 @@ describe('a new indicator', () => {
         step: 'discard',
         lines: [
           'Publisher: Discard draft',
-          'If it has not been submitted,',
-          'or has been withdrawn',
+          'If it was never submitted,',
+          'or was withdrawn each time',
         ],
       },
     ]);
@@ -132,5 +133,32 @@ describe('an update', () => {
       'Core team: Confirm update decision (Request revisions)',
       'Core team: Confirm update decision (Publish)',
     ]);
+  });
+});
+
+describe('states drawn as one box', () => {
+  const nodes = ['never_submitted', 'withdrawn', 'submitted'].map((id) => ({ id, context: {} }));
+  const boxOf = (id: string) => (id === 'submitted' ? 'Pending review' : 'Incomplete');
+  const submit = { step: 'submit', label: 'submit', to: 'submitted' } as const;
+
+  it('may be drawn as one box when they lead to the same places', () => {
+    const arrows = [
+      { ...submit, from: 'never_submitted' },
+      { ...submit, from: 'withdrawn' },
+    ];
+
+    expect(() => checkMergedStatesBehaveAlike({ nodes, arrows } as never, boxOf)).not.toThrow();
+  });
+
+  it('may not be drawn as one box when one leads somewhere the other does not', () => {
+    const arrows = [
+      { ...submit, from: 'never_submitted' },
+      { ...submit, from: 'withdrawn' },
+      { step: 'withdraw', label: 'withdraw', from: 'withdrawn', to: 'submitted' },
+    ];
+
+    expect(() => checkMergedStatesBehaveAlike({ nodes, arrows } as never, boxOf)).toThrow(
+      'never_submitted and withdrawn are drawn as one box',
+    );
   });
 });

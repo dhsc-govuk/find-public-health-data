@@ -23,7 +23,7 @@ stateDiagram-v2
   state "Status: <b>Published</b>" as published_locked_approved
   state "Deleted" as deleted
   [*] --> draft_unlocked_none
-  draft_unlocked_none --> deleted : Publisher: Discard draft<br/>If it has not been submitted,<br/>or has been withdrawn
+  draft_unlocked_none --> deleted : Publisher: Discard draft<br/>If it was never submitted,<br/>or was withdrawn each time
   draft_unlocked_none --> draft_locked_submitted : Publisher: Submit for<br/>approval
   draft_locked_submitted --> draft_unlocked_none : Publisher: Withdraw<br/>submission
   draft_locked_submitted --> draft_locked_in_review : IMRG manager: Assign<br/>reviewers to indicator
@@ -53,7 +53,7 @@ stateDiagram-v2
   state "Status: <b>Published</b>" as published_locked_approved
   [*] --> published_locked_approved
   published_locked_approved --> draft_unlocked_none : Publisher: Update indicator
-  draft_unlocked_none --> published_locked_approved : Publisher: Discard draft<br/>If it has not been submitted,<br/>or has been withdrawn
+  draft_unlocked_none --> published_locked_approved : Publisher: Discard draft<br/>If it was never submitted,<br/>or was withdrawn each time
   draft_unlocked_none --> draft_locked_submitted_none : Publisher: Submit for review
   draft_locked_submitted_none --> draft_unlocked_none : Publisher: Withdraw<br/>submission
   draft_locked_submitted_none --> draft_locked_submitted_imrg_review : Core team: Confirm update<br/>decision (IMRG review)

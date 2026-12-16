@@ -10,12 +10,12 @@
 </defs>
 <polyline class="edge" data-from="_start" data-to="draft_unlocked_none" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="247.12199999999999,68 247.12199999999999,128" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
 <polyline class="edge" data-from="draft_unlocked_none" data-to="deleted" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Publisher: Discard draft
-If it has not been submitted,
-or has been withdrawn" points="210.32899999999998,181.8 210.32899999999998,229.8 111.43183333333332,229.8 111.43183333333332,348.15" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+If it was never submitted,
+or was withdrawn each time" points="210.32899999999998,181.8 210.32899999999998,229.8 111.3725,229.8 111.3725,348.15" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
 <polyline class="edge" data-from="draft_unlocked_none" data-to="draft_locked_submitted" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Publisher: Submit for
-approval" points="247.12199999999999,181.8 247.12199999999999,229.8 251.77083333333331,229.8 251.77083333333331,324.4 276.33933333333334,324.4 276.33933333333334,348.15" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+approval" points="247.12199999999999,181.8 247.12199999999999,229.8 253.02083333333331,229.8 253.02083333333331,324.4 276.33933333333334,324.4 276.33933333333334,348.15" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
 <polyline class="edge" data-from="draft_locked_submitted" data-to="draft_unlocked_none" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Publisher: Withdraw
-submission" points="334.78266666666667,348.15 334.78266666666667,324.4 368.6488333333333,324.4 368.6488333333333,229.8 283.91499999999996,229.8 283.91499999999996,181.8" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+submission" points="334.78266666666667,348.15 334.78266666666667,324.4 369.8988333333333,324.4 369.8988333333333,229.8 283.91499999999996,229.8 283.91499999999996,181.8" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
 <polyline class="edge" data-from="draft_locked_submitted" data-to="draft_locked_in_review" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="IMRG manager: Assign
 reviewers to indicator" points="305.561,401.95000000000005 305.561,544.8000000000001" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
 <polyline class="edge" data-from="draft_locked_in_review" data-to="draft_locked_in_review" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="IMRG manager: Change
@@ -38,22 +38,22 @@ publication date" points="449.473,985.6 439.473,985.6 439.473,997.9000000000001 
 <polyline class="edge" data-from="scheduled_locked_approved" data-to="published_locked_approved" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Automatic: Publish on the
 confirmed date" points="554.922,1010.2 554.922,1164.8" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
 <polyline class="edge" data-from="published_locked_approved" data-to="_end" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="554.922,1201.7 554.922,1261.7" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="deleted" data-to="_end2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="111.43183333333332,385.04999999999995 111.43183333333332,456.80000000000007" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="deleted" data-to="_end2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="111.3725,385.04999999999995 111.3725,456.80000000000007" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
 <g class="edge-label" data-from="draft_unlocked_none" data-to="deleted" data-label="Publisher: Discard draft
-If it has not been submitted,
-or has been withdrawn">
-  <rect x="41.931833333333316" y="246" width="138.23199999999997" height="58.900000000000006" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
-  <text x="111.0478333333333" y="275.45" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="111.0478333333333" dy="-10.450000000000001">Publisher: Discard draft</tspan><tspan x="111.0478333333333" dy="14.3">If it has not been submitted,</tspan><tspan x="111.0478333333333" dy="14.3">or has been withdrawn</tspan></text>
+If it was never submitted,
+or was withdrawn each time">
+  <rect x="39.3725" y="246" width="143.578" height="58.900000000000006" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="111.1615" y="275.45" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="111.1615" dy="-10.450000000000001">Publisher: Discard draft</tspan><tspan x="111.1615" dy="14.3">If it was never submitted,</tspan><tspan x="111.1615" dy="14.3">or was withdrawn each time</tspan></text>
 </g>
 <g class="edge-label" data-from="draft_unlocked_none" data-to="draft_locked_submitted" data-label="Publisher: Submit for
 approval">
-  <rect x="194.77083333333331" y="236.8" width="113.878" height="44.6" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
-  <text x="251.7098333333333" y="259.1" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="251.7098333333333" dy="-3.3000000000000007">Publisher: Submit for</tspan><tspan x="251.7098333333333" dy="14.3">approval</tspan></text>
+  <rect x="196.02083333333331" y="236.8" width="113.878" height="44.6" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="252.9598333333333" y="259.1" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="252.9598333333333" dy="-3.3000000000000007">Publisher: Submit for</tspan><tspan x="252.9598333333333" dy="14.3">approval</tspan></text>
 </g>
 <g class="edge-label" data-from="draft_locked_submitted" data-to="draft_unlocked_none" data-label="Publisher: Withdraw
 submission">
-  <rect x="312.6488333333333" y="236.8" width="111.50200000000002" height="44.6" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
-  <text x="368.39983333333333" y="259.1" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="368.39983333333333" dy="-3.3000000000000007">Publisher: Withdraw</tspan><tspan x="368.39983333333333" dy="14.3">submission</tspan></text>
+  <rect x="313.8988333333333" y="236.8" width="111.50200000000002" height="44.6" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
+  <text x="369.64983333333333" y="259.1" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="369.64983333333333" dy="-3.3000000000000007">Publisher: Withdraw</tspan><tspan x="369.64983333333333" dy="14.3">submission</tspan></text>
 </g>
 <g class="edge-label" data-from="draft_locked_submitted" data-to="draft_locked_in_review" data-label="IMRG manager: Assign
 reviewers to indicator">
@@ -138,8 +138,8 @@ Publisher can edit" data-shape="rounded">
   <text x="554.922" y="1183.25" text-anchor="middle" font-size="13" font-weight="500" fill="#0b0c0c" dy="4.55">Status: <tspan font-weight="bold">Published</tspan></text>
 </g>
 <g class="node" data-id="deleted" data-label="Deleted" data-shape="rounded">
-  <rect x="68.22683333333333" y="348.15" width="86.41" height="36.900000000000006" rx="6" ry="6" fill="#f3f2f1" stroke="#b1b4b6" stroke-width="0.75" />
-  <text x="111.43183333333333" y="366.59999999999997" text-anchor="middle" font-size="13" font-weight="500" fill="#0b0c0c" dy="4.55">Deleted</text>
+  <rect x="68.16749999999999" y="348.15" width="86.41" height="36.900000000000006" rx="6" ry="6" fill="#f3f2f1" stroke="#b1b4b6" stroke-width="0.75" />
+  <text x="111.37249999999999" y="366.59999999999997" text-anchor="middle" font-size="13" font-weight="500" fill="#0b0c0c" dy="4.55">Deleted</text>
 </g>
 <g class="node" data-id="_start" data-label="" data-shape="state-start">
   <circle cx="247.12199999999999" cy="54" r="12" fill="#0b0c0c" stroke="none" />
@@ -149,7 +149,7 @@ Publisher can edit" data-shape="rounded">
   <circle cx="554.922" cy="1275.7" r="8" fill="#0b0c0c" stroke="none" />
 </g>
 <g class="node" data-id="_end2" data-label="" data-shape="state-end">
-  <circle cx="111.43183333333332" cy="470.80000000000007" r="12" fill="none" stroke="#0b0c0c" stroke-width="1.5" />
-  <circle cx="111.43183333333332" cy="470.80000000000007" r="8" fill="#0b0c0c" stroke="none" />
+  <circle cx="111.3725" cy="470.80000000000007" r="12" fill="none" stroke="#0b0c0c" stroke-width="1.5" />
+  <circle cx="111.3725" cy="470.80000000000007" r="8" fill="#0b0c0c" stroke="none" />
 </g>
 </svg>

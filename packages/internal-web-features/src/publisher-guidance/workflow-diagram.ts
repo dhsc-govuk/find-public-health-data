@@ -1,4 +1,8 @@
-import { type WorkflowNode, workflowGraph } from '@fphd/internal-workflow/diagram';
+import {
+  type WorkflowGraph,
+  type WorkflowNode,
+  workflowGraph,
+} from '@fphd/internal-workflow/diagram';
 import type { IndicatorStatus } from '@fphd/utils/indicator-status';
 import type { IndicatorStep } from '@fphd/utils/indicator-step';
 import {
@@ -172,6 +176,37 @@ function stateLines(
 }
 
 /**
+ * Throws if two workflow states drawn as one box lead to different places, so a change to the step
+ * table that makes alike-named states behave differently fails rather than being drawn as one box.
+ * Each state's ways out are compared by the step, its variant and the box it leads to.
+ */
+export function checkMergedStatesBehaveAlike(
+  { nodes, arrows }: WorkflowGraph,
+  boxOf: (nodeId: string) => string,
+): void {
+  const waysOut = (nodeId: string) =>
+    arrows
+      .filter(({ from }) => from === nodeId)
+      .map(({ label, to }) => `${label} to ${boxOf(to)}`)
+      .sort()
+      .join(', ');
+
+  const firstInBox = new Map<string, string>();
+  for (const { id } of nodes) {
+    const box = boxOf(id);
+    const first = firstInBox.get(box);
+    if (first === undefined) {
+      firstInBox.set(box, id);
+    } else if (waysOut(first) !== waysOut(id)) {
+      throw new Error(
+        `${first} and ${id} are drawn as one box, but ${first} leads ` +
+          `${waysOut(first) || 'nowhere'} and ${id} leads ${waysOut(id) || 'nowhere'}`,
+      );
+    }
+  }
+}
+
+/**
  * The diagram of every state a draft version can reach, as the service names them, and who moves
  * it between them. Workflow states the service names alike, such as a withdrawn draft and one never
  * submitted, are drawn as one box. An update starts and ends at the published indicator, which the
@@ -206,6 +241,7 @@ export function workflowDiagram(indicatorStatus: IndicatorStatus): Diagram {
     if (id === undefined) throw new Error(`no state ${nodeId}`);
     return id;
   };
+  checkMergedStatesBehaveAlike(graph, stateOf);
 
   const arrows = new Map<string, DiagramArrow>();
   const draw = (arrow: DiagramArrow) => {
@@ -226,13 +262,15 @@ export function workflowDiagram(indicatorStatus: IndicatorStatus): Diagram {
 
   // `isDraftDiscardable` in `@fphd/internal-api-features` allows a discard only while every
   // submission of the draft was withdrawn, so a draft sent back or approved can never be discarded.
+  // A draft withdrawn after it was sent back is drawn in the same box, so the label names the rule.
+  // The discard is outside the step table, so the merged-state check cannot see it.
   const discardedTo = indicatorStatus === 'live' ? start : 'deleted';
   if (indicatorStatus !== 'live') states.set('Deleted', { id: discardedTo, lines: ['Deleted'] });
   draw({
     from: stateOf(first.id),
     to: discardedTo,
     step: 'discard',
-    lines: ['Publisher: Discard draft', 'If it has not been submitted,', 'or has been withdrawn'],
+    lines: ['Publisher: Discard draft', 'If it was never submitted,', 'or was withdrawn each time'],
   });
 
   const contexts = new Map(graph.nodes.map(({ id, context }) => [id, context]));
