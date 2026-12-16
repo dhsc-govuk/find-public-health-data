@@ -280,5 +280,8 @@ export const handleError: ErrorRequestHandler = (error, _request, response, next
   // pino-http attaches `res.err` to the request line, so the failure joins on `req.id`.
   (response as Response & { err?: Error }).err =
     error instanceof Error ? error : new Error(String(error));
+  // The ETag and caching headers were set for the answer the route meant to send.
+  response.removeHeader('ETag');
+  response.set('Cache-Control', 'no-store');
   sendProblem(response, 500, 'internal_error');
 };
