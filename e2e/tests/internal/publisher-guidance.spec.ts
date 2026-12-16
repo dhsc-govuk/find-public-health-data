@@ -138,7 +138,7 @@ test.describe('as a publisher', () => {
     ]);
   });
 
-  test('shows the workflow diagrams, each linked at full size', async ({ page, request }) => {
+  test('shows the workflow diagrams, each linked at full size', async ({ page }) => {
     await page.goto('/publish/guidance#review-process');
 
     for (const [linked, described] of [
@@ -155,10 +155,12 @@ test.describe('as a publisher', () => {
         .toBeGreaterThan(0);
 
       const link = page.getByRole('link', { name: `Open the ${linked} diagram at full size` });
-      const href = await link.getAttribute('href');
-      expect(href).toBe(await diagram.getAttribute('src'));
-      const response = await request.get(href ?? '');
-      expect(response.headers()['content-type']).toBe('image/svg+xml');
+      expect(await link.getAttribute('href')).toBe(await diagram.getAttribute('src'));
+
+      // Following the link opens the image itself, not a page of the app.
+      await link.click();
+      await expect.poll(() => page.evaluate(() => document.contentType)).toBe('image/svg+xml');
+      await page.goBack();
     }
   });
 

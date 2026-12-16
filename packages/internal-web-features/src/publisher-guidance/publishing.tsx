@@ -37,7 +37,11 @@ function WorkflowDiagram({ indicatorStatus }: { indicatorStatus: IndicatorStatus
         src={path}
       />
       <figcaption className="govuk-body-s">
-        <A href={path}>Open the {linked} diagram at full size</A>
+        {/* The diagram is a file, not a page of the app, so the link loads it as the browser would
+            rather than navigating within the app, where it has no route. */}
+        <A forceExternal href={path}>
+          Open the {linked} diagram at full size
+        </A>
       </figcaption>
     </figure>
   );
