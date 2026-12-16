@@ -292,11 +292,11 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "431":
           $ref: "#/components/responses/RequestHeadersTooLarge"
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/data/metadata:
     get:
       operationId: getDataMetadata
@@ -363,11 +363,11 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "431":
           $ref: "#/components/responses/RequestHeadersTooLarge"
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/indicators:
     get:
       operationId: listIndicators
@@ -471,11 +471,11 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "431":
           $ref: "#/components/responses/RequestHeadersTooLarge"
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/indicators/{indicator}:
     get:
       operationId: getIndicator
@@ -520,9 +520,9 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/topics:
     get:
       operationId: listTopics
@@ -576,9 +576,9 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/indicator-types:
     get:
       operationId: listIndicatorTypes
@@ -622,9 +622,9 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/life-stages:
     get:
       operationId: listLifeStages
@@ -668,9 +668,9 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/risk-factors:
     get:
       operationId: listRiskFactors
@@ -714,9 +714,9 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/frameworks:
     get:
       operationId: listFrameworks
@@ -760,9 +760,9 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/value-types:
     get:
       operationId: listValueTypes
@@ -806,9 +806,9 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/sources:
     get:
       operationId: listSources
@@ -860,9 +860,9 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/area-types:
     get:
       operationId: listAreaTypes
@@ -910,9 +910,9 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/areas:
     get:
       operationId: listAreas
@@ -983,11 +983,11 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "431":
           $ref: "#/components/responses/RequestHeadersTooLarge"
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/areas/{code}:
     get:
       operationId: getArea
@@ -1026,9 +1026,9 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/dimensions:
     get:
       operationId: listDimensions
@@ -1076,9 +1076,9 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/dimensions/{dimension}:
     get:
       operationId: getDimension
@@ -1112,9 +1112,9 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "500":
           $ref: "#/components/responses/InternalServerError"
+
   /v0/dimensions/{dimension}/schemes/{scheme}:
     get:
       operationId: getScheme
@@ -1155,9 +1155,9 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-
         "500":
           $ref: "#/components/responses/InternalServerError"
+
 components:
   parameters:
     accept:

@@ -213,9 +213,10 @@ function run(
   if (query.deprivationGroups !== undefined) {
     conditions.push(sql`d.deprivation_groups = ${query.deprivationGroups}`);
   }
-  // latest counts only periods with rows the request keeps. Without filters on the rows, every
-  // period has some, so the periods are ranked before each row's breakdowns are worked out, which
-  // leaves older periods' rows out early. With them, the rows are ranked once filtered.
+  // latest counts only periods with rows the request keeps. Without filters on the rows, nearly
+  // every period has some, so the periods are ranked before each row's breakdowns are worked out,
+  // which leaves older periods' rows out early. A period whose rows are all hidden still counts
+  // then. With filters, the rows are ranked once filtered.
   const filtersRows =
     query.deprivationGroups !== undefined ||
     query.ageRange !== undefined ||
