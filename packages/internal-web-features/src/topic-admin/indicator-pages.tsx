@@ -165,6 +165,9 @@ export function TagIndicatorsPage({
 }) {
   const heading = tagIndicatorsHeading({ topic });
   const tags = tagsOffered(values.tags, { taggable, subtopics });
+  const pickerKey = tags
+    .map(({ indicatorId, subtopicId }) => `${indicatorId}:${subtopicId}`)
+    .join();
   const nameOf = (indicatorId: string) => taggable.find(({ id }) => id === indicatorId)?.name;
   const subtopicOf = (subtopicId: string | null) =>
     subtopics.find(({ id }) => id === subtopicId)?.title ?? 'No sub-topic';
@@ -223,6 +226,9 @@ export function TagIndicatorsPage({
           <SelectAutocomplete
             autoFocus={focusesPicker(focus)}
             defaultValue={values.addIndicator}
+            // Remounted when the list changes, so after an Add or Remove the picker starts empty
+            // instead of still showing the choice it last sent.
+            key={`indicator ${pickerKey}`}
             error={fieldErrors.addIndicator}
             label="Add an indicator"
             labelHeading="h2"
@@ -238,6 +244,7 @@ export function TagIndicatorsPage({
           {subtopics.length === 0 ? null : (
             <Select
               defaultValue={values.addSubtopic}
+              key={`subtopic ${pickerKey}`}
               error={fieldErrors.addSubtopic}
               label="Select a sub-topic"
               labelHeading="h2"
