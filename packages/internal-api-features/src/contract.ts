@@ -717,6 +717,7 @@ export * from './indicator-other-notes-and-caveats-contract.ts';
 export * from './indicator-period-type-contract.ts';
 export * from './indicator-polarity-contract.ts';
 export * from './indicator-publishing-date-contract.ts';
+export * from './indicator-qa-confirmation-contract.ts';
 export * from './indicator-schedule-contract.ts';
 export * from './indicator-section-contract.ts';
 export * from './indicator-sex-gender-and-ethnicity-contract.ts';

@@ -27,6 +27,8 @@ import {
   type PublishingDateTimeField,
   polaritySection,
   publishingDateValues,
+  type QaConfirmation,
+  type QaConfirmationField,
   type SexGenderAndEthnicity,
   type SexGenderAndEthnicityAnswers,
   type SexGenderAndEthnicityField,
@@ -394,4 +396,10 @@ export const publishingDateColumns: IndicatorSectionColumns<
     scheduledPublishAt,
     fastTrackReason: fastTracked === 'yes' ? fastTrackReason : null,
   }),
+};
+
+// An unticked box is stored as not done, so the form shows it unticked rather than unanswered.
+export const qaConfirmationColumns: OwnFieldColumns<QaConfirmationField, QaConfirmation> = {
+  fromDraft: ({ qaConfirmed }) => ({ qaConfirmed: qaConfirmed ? 'yes' : null }),
+  toAttributes: ({ qaConfirmed }) => ({ qaConfirmed: qaConfirmed === 'yes' }),
 };

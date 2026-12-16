@@ -7,7 +7,7 @@ import { migrateBefore, migrateThrough } from './testing.ts';
 
 const { IMPORTED_INDICATOR_TEAM_ID, SYSTEM_USER_IDS } = schema;
 
-const MIGRATION = '0119_topic-status';
+const MIGRATION = '0124_topic-status';
 const ACTOR = SYSTEM_USER_IDS.coreDataImport;
 
 describe(`migration ${MIGRATION}`, () => {

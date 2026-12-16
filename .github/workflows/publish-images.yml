@@ -114,9 +114,27 @@ jobs:
         run: |
           # `docker push` reports the manifest the registry stored as `<tag>: digest: sha256:…`.
           # Read it from the push rather than from the local image: it is the registry's own
-          # answer to what now exists under this tag. pipefail, from the default shell, fails
-          # the step when the push fails, so `latest` never moves.
-          push_output=$(docker push "${IMAGE}:${GITHUB_SHA}" | tee /dev/stderr)
+          # answer to what now exists under this tag. pipefail, from the default shell, makes the
+          # pipeline fail when the push fails, so a push that fails every attempt fails the step
+          # and `latest` never moves.
+          #
+          # The push is tried up to three times. Now and then GHCR answers one leg's push with
+          # `unknown blob`, and the same push succeeds when run again. The legs upload the same
+          # base layers to the registry at the same moment, which may be the trigger. Pushing the
+          # same image again is safe: layers already stored are skipped.
+          attempts=3
+          for attempt in $(seq 1 "${attempts}"); do
+            if push_output=$(docker push "${IMAGE}:${GITHUB_SHA}" | tee /dev/stderr); then
+              break
+            fi
+            if [ "${attempt}" -eq "${attempts}" ]; then
+              echo "::error::docker push failed ${attempts} times"
+              exit 1
+            fi
+            delay=$((attempt * 15))
+            echo "::warning::docker push failed on attempt ${attempt} of ${attempts}; retrying in ${delay}s"
+            sleep "${delay}"
+          done
 
           digest=$(sed -n 's/.*digest: \(sha256:[0-9a-f]\{64\}\).*/\1/p' <<<"${push_output}" | head -1)
           if [ -z "${digest}" ]; then

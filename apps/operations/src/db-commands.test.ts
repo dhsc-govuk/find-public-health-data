@@ -254,7 +254,12 @@ describe('importCoreData', () => {
         orphaned: [{ id: 'topic-id', slug: 'a-topic' }],
         kept: [{ id: 'renamed-id', slug: 'renamed-by-an-admin' }],
       },
-      subtopics: { summary, orphaned: [] },
+      subtopics: {
+        summary,
+        orphaned: [],
+        kept: [{ id: 'kept-subtopic-id', topicId: 'topic-id', slug: 'renamed-subtopic' }],
+        skipped: [{ id: 'skipped-subtopic-id', topicId: 'topic-id', slug: 'taken-name' }],
+      },
       ciMethods: { summary, orphaned: [{ id: 'method-id', name: 'A method' }] },
       classifications: { summary, orphaned: [{ id: 'classification-id', slug: 'a-tag' }] },
       dataProviders: {
@@ -283,6 +288,8 @@ describe('importCoreData', () => {
 
     expect(warn.mock.calls.map(([fields]) => fields)).toEqual([
       { id: 'renamed-id', slug: 'renamed-by-an-admin' },
+      { id: 'kept-subtopic-id', topicId: 'topic-id', slug: 'renamed-subtopic' },
+      { id: 'skipped-subtopic-id', topicId: 'topic-id', slug: 'taken-name' },
       { id: 'topic-id', slug: 'a-topic' },
       { id: 'method-id', methodName: 'A method' },
       { id: 'classification-id', slug: 'a-tag' },

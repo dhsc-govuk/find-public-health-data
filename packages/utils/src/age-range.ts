@@ -32,3 +32,15 @@ export function isoDurationDays(duration: string): number | undefined {
   const unit = AGE_UNITS.find((unit) => AGE_UNIT_DESIGNATORS[unit] === designator);
   return unit === undefined ? undefined : durationDays(Number(value), unit);
 }
+
+/**
+ * The dates XML Schema adds durations to when it orders them. A duration in months or years is
+ * longer than one in weeks or days only if it is from every one of them, so `P1M` and `P30D`
+ * have no order, while `P6W` is shorter than `P1Y`. The public API orders age ranges this way.
+ */
+export const DURATION_REFERENCE_DATES = [
+  '1696-09-01',
+  '1697-02-01',
+  '1903-03-01',
+  '1903-07-01',
+] as const;

@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAccessibilityViolations } from '../support/accessibility.ts';
-import { shownVersion } from '../support/complete-draft.ts';
+import { confirmQaCheck, shownVersion } from '../support/complete-draft.ts';
 import { createDraft, createIndicator, uniqueIndicatorName } from '../support/create-indicator.ts';
 import { expectNotFoundWithoutDraft, taskRow } from '../support/section-page.ts';
-import { PUBLISHER, TEAM_B_PUBLISHER } from '../support/sign-in.ts';
+import { PUBLISHER, SECOND_TEAM_A_PUBLISHER, TEAM_B_PUBLISHER } from '../support/sign-in.ts';
 
 const DATA_TABLE = 'Data table';
+const QA_CONFIRMATION = 'QA confirmation';
 
 /** A draft's task rows, in the order the task list shows them. */
 const TASK_GROUPS = {
@@ -34,6 +35,7 @@ const TASK_GROUPS = {
     'Justifications',
     'Other comments',
   ],
+  'Team QA check': [QA_CONFIRMATION],
 };
 const TASKS = Object.values(TASK_GROUPS).flat();
 
@@ -122,7 +124,7 @@ test('is reached from the indicator overview', async ({ page }) => {
   await expect(page).toHaveURL(taskListPath);
 });
 
-test('fills in the remaining tasks with sample answers, ready to submit', async ({
+test('fills in the remaining tasks but the QA check with sample answers, ready to submit once a teammate has done the check', async ({
   page,
 }, testInfo) => {
   await createIndicator(page, uniqueName());
@@ -133,13 +135,18 @@ test('fills in the remaining tasks with sample answers, ready to submit', async 
     .click();
 
   // The rows wait for the fill to finish; the address alone would match before it had begun.
-  for (const taskName of TASKS) {
+  for (const taskName of TASKS.filter((name) => name !== QA_CONFIRMATION)) {
     await expect(taskRow(page, taskName)).toContainText('Completed');
   }
   await expect(page).toHaveURL(taskListPath);
+  await expect(taskRow(page, QA_CONFIRMATION)).toContainText('Incomplete');
   await expect(page.getByRole('button', { name: /sample answers/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Submit for approval' })).toHaveCount(0);
   await expectNoAccessibilityViolations(page, testInfo);
 
+  const id = /\/publish\/indicators\/([0-9a-f-]{36})\//.exec(taskListPath)?.[1] ?? '';
+  await confirmQaCheck(page, id, SECOND_TEAM_A_PUBLISHER);
+  await page.goto(taskListPath);
   await page.getByRole('button', { name: 'Submit for approval' }).click();
 
   await expect(page).toHaveURL(/\/dashboard\/indicators\/[0-9a-f-]{36}$/);

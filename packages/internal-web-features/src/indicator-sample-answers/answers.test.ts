@@ -10,11 +10,15 @@ import { sampleAnswers } from './answers.ts';
 const now = new Date('2026-10-29T12:00:00Z');
 
 describe('sampleAnswers', () => {
-  it('answers every task once but the name and the data table', () => {
+  // The QA check must be ticked by someone other than the draft's creator, who is usually the
+  // publisher pressing the button, so the API would refuse a sample answer.
+  it('answers every task once but the name, the data table and the QA check', () => {
     const keys = sampleAnswers(sampleAnswerOptions, now).map(({ key }) => key);
 
     expect(keys.toSorted()).toEqual(
-      indicatorTaskKeySchema.options.filter((key) => key !== 'name' && key !== 'data-table').sort(),
+      indicatorTaskKeySchema.options
+        .filter((key) => key !== 'name' && key !== 'data-table' && key !== 'qa-confirmation')
+        .sort(),
     );
   });
 

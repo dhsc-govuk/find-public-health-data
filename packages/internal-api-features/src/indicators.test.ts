@@ -1374,6 +1374,7 @@ describe('GET /api/internal/indicators/:id/task-list', () => {
         'period-type': 'not_started',
         'other-notes-and-caveats': 'not_started',
         'publishing-date': 'not_started',
+        'qa-confirmation': 'not_started',
         'variance-and-quality': 'not_started',
         justifications: 'not_started',
         'other-comments': 'not_started',

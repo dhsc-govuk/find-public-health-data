@@ -4,6 +4,7 @@ import {
   canAssignReviewers,
   canBrowseAllIndicators,
   canBrowseOtherTeamsIndicators,
+  canConfirmQaCheck,
   canCreateIndicator,
   canCreateIndicatorInTeam,
   canDecideUpdates,
@@ -114,6 +115,22 @@ describe('canEditIndicators', () => {
     expect(canEditIndicators(admin)).toBe(false);
     expect(canEditIndicators(reviewer)).toBe(false);
     expect(canEditIndicators(manager)).toBe(false);
+  });
+});
+
+describe('canConfirmQaCheck', () => {
+  it("lets a publisher do the QA check on their own teams' indicators only", () => {
+    expect(canConfirmQaCheck(publisherAB, inTeamB)).toBe(true);
+    expect(canConfirmQaCheck(publisherA, inTeamB)).toBe(false);
+  });
+
+  it('refuses anyone who may edit every indicator but is not in its team', () => {
+    expect(canConfirmQaCheck(editsAll, inTeamB)).toBe(false);
+    expect(canConfirmQaCheck(editsAll, unowned)).toBe(false);
+  });
+
+  it('refuses everyone for an indicator no team owns', () => {
+    expect(canConfirmQaCheck(publisherAB, unowned)).toBe(false);
   });
 });
 

@@ -1,6 +1,6 @@
 {
-  "id": "6ab2483c-8979-4cb4-b939-7d13b332d3be",
-  "prevId": "61df3da3-497c-4073-b2ef-41f1bdfe3eb6",
+  "id": "a2d9c08b-142b-4a38-926b-429ea7a45e89",
+  "prevId": "18d31fe1-bba5-4887-a359-7c1ec2a32acc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -109,7 +109,7 @@
       "checkConstraints": {
         "audit_log_action_check": {
           "name": "audit_log_action_check",
-          "value": "\"audit_log\".\"action\" IN ('topic.created', 'topic.updated', 'topic.deleted', 'topic.published', 'topic.retired', 'topic.unretired', 'subtopic.created', 'subtopic.updated', 'subtopic.deleted', 'indicator.draft_created', 'indicator.draft_updated', 'indicator.draft_created_from_published', 'indicator.draft_discarded', 'indicator.data_table_confirmed', 'indicator.submitted', 'indicator.submission_withdrawn', 'indicator.update_sent_to_imrg', 'indicator.update_revisions_requested', 'indicator.update_approved', 'indicator.reviewers_assigned', 'indicator.review_feedback_given', 'indicator.changes_requested', 'indicator.approved', 'indicator.resubmitted', 'indicator.revision_response_updated', 'indicator.publication_scheduled', 'indicator.publication_date_changed', 'indicator.published', 'indicator.review_note_added', 'indicator.review_note_updated', 'upload_batch.loaded', 'upload_batch.refused', 'upload_batch.deleted')"
+          "value": "\"audit_log\".\"action\" IN ('topic.created', 'topic.updated', 'topic.deleted', 'indicator.draft_created', 'indicator.draft_updated', 'indicator.draft_created_from_published', 'indicator.draft_discarded', 'indicator.data_table_confirmed', 'indicator.submitted', 'indicator.submission_withdrawn', 'indicator.update_sent_to_imrg', 'indicator.update_revisions_requested', 'indicator.update_approved', 'indicator.reviewers_assigned', 'indicator.review_feedback_given', 'indicator.changes_requested', 'indicator.approved', 'indicator.resubmitted', 'indicator.revision_response_updated', 'indicator.publication_scheduled', 'indicator.publication_date_changed', 'indicator.published', 'indicator.review_note_added', 'indicator.review_note_updated', 'upload_batch.loaded', 'upload_batch.refused', 'upload_batch.deleted')"
         },
         "audit_log_entity_type_check": {
           "name": "audit_log_entity_type_check",
@@ -668,6 +668,78 @@
       },
       "isRLSEnabled": false
     },
+    "public.deprivation_scheme": {
+      "name": "deprivation_scheme",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "release": {
+          "name": "release",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ranked": {
+          "name": "ranked",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "within": {
+          "name": "within",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "boundaries": {
+          "name": "boundaries",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "groups": {
+          "name": "groups",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "deprivation_scheme_id_dimension_type_id_fk": {
+          "name": "deprivation_scheme_id_dimension_type_id_fk",
+          "tableFrom": "deprivation_scheme",
+          "tableTo": "dimension_type",
+          "columnsFrom": [
+            "id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "deprivation_scheme_within_check": {
+          "name": "deprivation_scheme_within_check",
+          "value": "\"deprivation_scheme\".\"within\" IN ('england', 'area')"
+        },
+        "deprivation_scheme_groups_check": {
+          "name": "deprivation_scheme_groups_check",
+          "value": "\"deprivation_scheme\".\"groups\" IN (5, 10)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.dimension_type": {
       "name": "dimension_type",
       "schema": "",
@@ -728,6 +800,56 @@
         "dimension_type_dimension_class_check": {
           "name": "dimension_type_dimension_class_check",
           "value": "\"dimension_type\".\"dimension_class\" IN ('core', 'inequality', 'demographic', 'clinical')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.dimension_type_public": {
+      "name": "dimension_type_public",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "standard_dimension": {
+          "name": "standard_dimension",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "dimension_type_public_id_dimension_type_id_fk": {
+          "name": "dimension_type_public_id_dimension_type_id_fk",
+          "tableFrom": "dimension_type_public",
+          "tableTo": "dimension_type",
+          "columnsFrom": [
+            "id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "dimension_type_public_standard_dimension_check": {
+          "name": "dimension_type_public_standard_dimension_check",
+          "value": "\"dimension_type_public\".\"standard_dimension\" IN ('sex', 'age', 'deprivation', 'ethnicity', 'socioeconomic-group', 'religion', 'sexuality')"
         }
       },
       "isRLSEnabled": false
@@ -928,6 +1050,56 @@
         "dimension_value_age_range_age_under_check": {
           "name": "dimension_value_age_range_age_under_check",
           "value": "(\"dimension_value_age_range\".\"age_under_value\" IS NULL) = (\"dimension_value_age_range\".\"age_under_unit\" IS NULL) AND \"dimension_value_age_range\".\"age_under_unit\" IN ('year', 'month', 'week', 'day')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.dimension_value_public": {
+      "name": "dimension_value_public",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deprivation_group": {
+          "name": "deprivation_group",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "dimension_value_public_id_dimension_value_id_fk": {
+          "name": "dimension_value_public_id_dimension_value_id_fk",
+          "tableFrom": "dimension_value_public",
+          "tableTo": "dimension_value",
+          "columnsFrom": [
+            "id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "dimension_value_public_deprivation_group_check": {
+          "name": "dimension_value_public_deprivation_group_check",
+          "value": "\"dimension_value_public\".\"deprivation_group\" BETWEEN 1 AND 10"
         }
       },
       "isRLSEnabled": false
@@ -2117,6 +2289,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "qa_confirmed": {
+          "name": "qa_confirmed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -5009,18 +5188,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "published_at": {
-          "name": "published_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "retired_at": {
-          "name": "retired_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5088,12 +5255,7 @@
         }
       },
       "policies": {},
-      "checkConstraints": {
-        "topic_retired_after_published": {
-          "name": "topic_retired_after_published",
-          "value": "\"topic\".\"retired_at\" IS NULL OR \"topic\".\"published_at\" IS NOT NULL"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.topic_slug": {
@@ -5821,6 +5983,50 @@
       "isExisting": true,
       "materialized": false
     },
+    "published.deprivation_scheme": {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "release": {
+          "name": "release",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ranked": {
+          "name": "ranked",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "within": {
+          "name": "within",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "boundaries": {
+          "name": "boundaries",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "groups": {
+          "name": "groups",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "name": "deprivation_scheme",
+      "schema": "published",
+      "isExisting": true,
+      "materialized": false
+    },
     "published.dimension_type": {
       "columns": {
         "id": {
@@ -5861,6 +6067,32 @@
         }
       },
       "name": "dimension_type",
+      "schema": "published",
+      "isExisting": true,
+      "materialized": false
+    },
+    "published.dimension_type_public": {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "standard_dimension": {
+          "name": "standard_dimension",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "name": "dimension_type_public",
       "schema": "published",
       "isExisting": true,
       "materialized": false
@@ -5949,6 +6181,32 @@
         }
       },
       "name": "dimension_value_age_range",
+      "schema": "published",
+      "isExisting": true,
+      "materialized": false
+    },
+    "published.dimension_value_public": {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deprivation_group": {
+          "name": "deprivation_group",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "name": "dimension_value_public",
       "schema": "published",
       "isExisting": true,
       "materialized": false

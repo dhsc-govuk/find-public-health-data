@@ -13,6 +13,9 @@ export interface AreaWithParent extends AreaSummary {
   parent?: AreaSummary | null;
 }
 
+/** The statistical neighbour model the service loads, for upper tier councils. */
+export const NEIGHBOUR_MODEL = 'NHS England peer groups (2024)';
+
 export interface AreaNeighbours {
   code: string;
   /** The area's statistical neighbours' codes, most similar first. */
@@ -274,7 +277,7 @@ export async function listAreasByCodes(
                 from ${areaNeighbour}
                 join ${area} neighbour on neighbour.id = ${areaNeighbour.neighbourAreaId}
                 where ${areaNeighbour.areaId} = ${area.id}
-                  and ${areaNeighbour.scheme} = 'NHS England peer groups (2024)'
+                  and ${areaNeighbour.scheme} = ${NEIGHBOUR_MODEL}
                   and neighbour.is_current
               ), '[]'::json),
               'combinedAuthority', (
@@ -354,7 +357,7 @@ export async function listAreaNeighbours(
       ),
     )
     .innerJoin(area, and(eq(areaNeighbour.neighbourAreaId, area.id), eq(area.isCurrent, true)))
-    .where(eq(areaNeighbour.scheme, 'NHS England peer groups (2024)'))
+    .where(eq(areaNeighbour.scheme, NEIGHBOUR_MODEL))
     .groupBy(anchor.code)
     .orderBy(asc(anchor.code));
 }

@@ -145,9 +145,11 @@ async function lockTopic(tx: Transaction, topicId: string): Promise<boolean> {
 }
 
 /**
- * Takes the table locks the topic links' writes need before any row lock, in the order a
- * live-data package locks them, starting with `indicator`, which the write does not change. A
- * package holds these tables in SHARE ROW EXCLUSIVE mode and then updates versions. If the write
+ * Takes the table locks the topic links' writes need before any row lock. The first three,
+ * starting with `indicator`, which the write does not change, are in the order a live-data package
+ * locks them. The package does not lock `indicator_version_subtopic`, which comes last: its
+ * cascades into that table take ROW EXCLUSIVE mode, which does not conflict with this lock. A
+ * package holds its tables in SHARE ROW EXCLUSIVE mode and then updates versions. If the write
  * locked a draft's row first, the package could hold the tables while it waits for that row, while
  * the write waits for the tables, and the two would deadlock. With the tables taken first, a
  * package that has them makes this wait, and one that starts later waits for the write.
@@ -335,28 +337,39 @@ export async function tagIndicators(
   });
 }
 
-/** Whether any of the versions has the topic and no other, so untagging would leave it with none. */
-async function topicIsOnlyOneOf(
+/**
+ * Whether untagging would leave any of the versions that have the topic without a live topic. Only
+ * a live topic puts the indicator on a public topic page, so a draft or retired topic beside this
+ * one does not count.
+ */
+async function topicIsLastLiveOf(
   tx: Transaction,
   topicId: string,
   versionIds: readonly string[],
 ): Promise<boolean> {
-  const alone = await tx
+  const stranded = await tx
     .select({ versionId: indicatorVersionTopic.indicatorVersionId })
     .from(indicatorVersionTopic)
+    .innerJoin(topic, eq(topic.id, indicatorVersionTopic.topicId))
     .where(inArray(indicatorVersionTopic.indicatorVersionId, [...versionIds]))
     .groupBy(indicatorVersionTopic.indicatorVersionId)
-    .having(sql`bool_and(${indicatorVersionTopic.topicId} = ${topicId})`);
-  return alone.length > 0;
+    .having(
+      sql`bool_or(${indicatorVersionTopic.topicId} = ${topicId}) AND NOT bool_or(${indicatorVersionTopic.topicId} <> ${topicId} AND ${topic.publishedAt} IS NOT NULL AND ${topic.retiredAt} IS NULL)`,
+    );
+  return stranded.length > 0;
 }
 
 /**
  * Untags the indicator from the topic on its current published version and on its unpublished
  * version if it has one, with its placements under the topic's sub-topics, which cascade from the
- * topic link. Untagging an indicator the topic does not have changes nothing.
+ * topic link. The published version says whether the indicator is tagged, as it does for tagging
+ * and for the topic's Indicators tab. Untagging an indicator whose published version does not have
+ * the topic changes nothing, so a never-published indicator's draft, and a topic an open update
+ * adds, stay as their publisher left them.
  *
- * Refuses when the topic is the only one either version has: an indicator is published under at
- * least one topic, and an update left with none could not be submitted.
+ * Refuses when either version would be left with no live topic: an indicator is published under
+ * at least one topic, an update left with none could not be submitted, and an indicator with only
+ * draft or retired topics appears on no public topic page.
  */
 export async function untagIndicator(
   db: Database,
@@ -369,9 +382,17 @@ export async function untagIndicator(
 
     await lockTables(tx);
 
-    const versionIds = versionIdsOf(await lockVersions(tx, indicatorId));
-    if (versionIds.length === 0) return { ok: true, changed: false };
-    if (await topicIsOnlyOneOf(tx, topicId, versionIds)) return { ok: false, reason: 'last_topic' };
+    const versions = await lockVersions(tx, indicatorId);
+    const { publishedId } = versions;
+    if (publishedId === undefined) return { ok: true, changed: false };
+    if ((await versionsLinkedTo(tx, topicId, [publishedId])).length === 0) {
+      return { ok: true, changed: false };
+    }
+
+    const versionIds = versionIdsOf(versions);
+    if (await topicIsLastLiveOf(tx, topicId, versionIds)) {
+      return { ok: false, reason: 'last_topic' };
+    }
 
     const placements = await tx
       .selectDistinct({ subtopicId: indicatorVersionSubtopic.subtopicId })
