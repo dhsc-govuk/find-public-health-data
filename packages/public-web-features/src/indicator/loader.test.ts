@@ -120,8 +120,8 @@ function api(
             detail: indicatorDetail(Number(id)),
             areaData: rankings(call),
           })),
-        'GET /api/indicators': {
-          indicators: [{ shortId: 241, name: 'Diabetes prevalence', slug: 'indicator-241' }],
+        'GET /v0/indicators': {
+          data: [{ shortId: 241, name: 'Diabetes prevalence', slug: 'indicator-241' }],
         },
         'GET /api/areas/display-groups': ['Local authorities', 'NHS regions'],
         'GET /api/areas/lookup': (call) =>
@@ -361,7 +361,7 @@ describe('loadIndicator', () => {
 
   it('keeps comparisons available when the indicator search fails', async () => {
     const client = api({
-      'GET /api/indicators': fails(new Response('Bad Gateway', { status: 502 })),
+      'GET /v0/indicators': fails(new Response('Bad Gateway', { status: 502 })),
     });
     const page = await loadPage(
       args(client, 'http://localhost/indicator/indicator-108.data?compareWith=241&find=diabetes'),
@@ -383,7 +383,7 @@ describe('loadIndicator', () => {
     const delayed: FakeApiClient = {
       ...client,
       get: async (path, schema) => {
-        if (path.startsWith('/api/indicators?q=')) await search.promise;
+        if (path.startsWith('/v0/indicators?q=')) await search.promise;
         return client.get(path, schema);
       },
     };
@@ -529,7 +529,7 @@ describe('loadIndicator', () => {
     expect(comparison).not.toHaveProperty('chartIndicators');
   });
 
-  it.each(['/api/indicators?q=', '/api/indicator-data?'])(
+  it.each(['/v0/indicators?q=', '/api/indicator-data?'])(
     'waits for final document data from %s without blocking navigation data',
     async (pathPrefix) => {
       const client = api(
@@ -750,7 +750,7 @@ describe('loadIndicator', () => {
     const result = await loadIndicator(
       args(client, 'http://localhost/indicator/indicator-108?find=+diabetes+'),
     );
-    expect(paths(client)).toContain('/api/indicators?q=diabetes&limit=20');
+    expect(paths(client)).toContain('/v0/indicators?q=diabetes');
     expect(result.findResults).toEqual([
       { shortId: 241, name: 'Diabetes prevalence', slug: 'indicator-241' },
     ]);

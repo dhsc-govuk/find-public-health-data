@@ -2,13 +2,11 @@ import type { ObservationHistory } from '@fphd/public-api-features/contract';
 import {
   areaDisplayGroupListSchema,
   areaLookupListSchema,
-  DEFAULT_INDICATOR_SEARCH_RESULTS,
   displayGroupListSchema,
   type IndicatorAreaData,
   type IndicatorPageDetail,
   type IndicatorRangePeriod,
   indicatorDetailSchema,
-  indicatorListResponseSchema,
   indicatorRangeSchema,
   MAX_AREA_CODES_PER_REQUEST,
   MAX_INDICATOR_QUERY_LENGTH,
@@ -38,6 +36,7 @@ import { choosesNothing, noEnglandLevel } from './no-england.ts';
 import { ENGLAND_CODE, requestedAreaCodes, requestedAreaLevels } from './paths.ts';
 import { loadIndicatorTableEntries } from './table-loader.ts';
 import { loadAreasByCode, loadIndicatorAreas } from './v0-areas.ts';
+import { findIndicators } from './v0-indicators.ts';
 
 export type {
   AreaSummary,
@@ -321,12 +320,7 @@ export async function loadIndicatorData(
     url.searchParams.get('find')?.trim().slice(0, MAX_INDICATOR_QUERY_LENGTH) ?? '';
   const findResults =
     includeFindResults && includePageData && findSubject
-      ? (
-          await api.get(
-            `/api/indicators?q=${encodeURIComponent(findSubject)}&limit=${DEFAULT_INDICATOR_SEARCH_RESULTS}`,
-            indicatorListResponseSchema,
-          )
-        ).indicators
+      ? await findIndicators(api, findSubject)
       : [];
   const selected: SelectedIndicator[] =
     tableDisplayGroups !== undefined

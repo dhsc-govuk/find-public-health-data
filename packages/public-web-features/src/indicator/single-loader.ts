@@ -1,10 +1,8 @@
 import {
-  DEFAULT_INDICATOR_SEARCH_RESULTS,
   displayGroupListSchema,
   type IndicatorAreaData,
   type IndicatorPageDetail,
   indicatorAreaDataListSchema,
-  indicatorListResponseSchema,
   indicatorScatterSchema,
   MAX_AREA_PREVIEW,
   MAX_INDICATOR_QUERY_LENGTH,
@@ -39,6 +37,7 @@ import { dataPlaceholder } from './placeholders.ts';
 import { createSharedGetsClient } from './shared-gets.ts';
 import { loadIndicatorTableEntries } from './table-loader.ts';
 import { indicatorDisplayGroups, loadIndicatorAreas, loadNeighbours } from './v0-areas.ts';
+import { findIndicators } from './v0-indicators.ts';
 
 async function loadIndicatorPageData(args: LoaderFunctionArgs, compactPage = false) {
   const { context, params, request } = args;
@@ -125,13 +124,7 @@ export async function loadIndicatorPage(args: LoaderFunctionArgs) {
   const findSubject =
     url.searchParams.get('find')?.trim().slice(0, MAX_INDICATOR_QUERY_LENGTH) ?? '';
   const findResults = findSubject
-    ? args.context
-        .get(apiContext)
-        .get(
-          `/api/indicators?q=${encodeURIComponent(findSubject)}&limit=${DEFAULT_INDICATOR_SEARCH_RESULTS}`,
-          indicatorListResponseSchema,
-        )
-        .then(({ indicators }) => indicators)
+    ? findIndicators(args.context.get(apiContext), findSubject)
     : Promise.resolve([]);
   const comparison = Promise.resolve(page.comparison).then(async (comparison) => {
     const { chartIndicators, scatter } = comparison;

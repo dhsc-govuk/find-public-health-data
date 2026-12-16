@@ -39,7 +39,7 @@ describe('indicator search loader', () => {
     'sends a query holding %s as words separated by a space',
     async (character) => {
       const api = createFakeApiClient({
-        'GET /api/indicators?q=blood%20pressure': { indicators: [] },
+        'GET /v0/indicators?q=blood%20pressure': { data: [] },
       });
 
       await loadIndicatorSearch(
@@ -55,7 +55,7 @@ describe('indicator search loader', () => {
       { shortId: 241, slug: 'diabetes-qof-prevalence', name: 'Diabetes: QOF prevalence' },
     ];
     const api = createFakeApiClient({
-      'GET /api/indicators?q=diabetes%20%26%20obesity': { indicators },
+      'GET /v0/indicators?q=diabetes%20%26%20obesity': { data: indicators },
     });
 
     const response = await loadIndicatorSearch(
@@ -67,7 +67,7 @@ describe('indicator search loader', () => {
 
   it('uses the API query length limit', async () => {
     const api = createFakeApiClient({
-      [`GET /api/indicators?q=${'a'.repeat(200)}`]: { indicators: [] },
+      [`GET /v0/indicators?q=${'a'.repeat(200)}`]: { data: [] },
     });
     await loadIndicatorSearch(
       loaderArgs(api, `http://localhost/indicators/search?q=${'a'.repeat(300)}`),

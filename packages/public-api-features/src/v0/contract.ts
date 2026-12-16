@@ -119,6 +119,10 @@ export const v0IndicatorSchema = v0Response(
   }),
 );
 
+export const v0IndicatorListSchema = listOf(
+  z.object({ shortId: z.number().int(), slug: z.string(), name: z.string() }),
+);
+
 export type V0AreaRef = z.infer<typeof v0AreaRefSchema>;
 export type V0AreaSummary = z.infer<typeof v0AreaSummarySchema>;
 export type V0DataRow = z.infer<typeof v0DataRowSchema>;
