@@ -161,6 +161,21 @@ describe('areas', () => {
     expect(in2015.body.data.map((area: { code: string }) => area.code)).toEqual([closed.code]);
   });
 
+  it("leaves a closed GP practice with no end date out of next year's data, but not 2015's", async () => {
+    const path = '/v0/data?indicator=241&area_type=gp-practices&latest=1';
+    const codes = async (boundaries: string) =>
+      (await getJson(`${path}&boundaries=${boundaries}`)).body.data.map(
+        (row: { area: { code: string } }) => row.area.code,
+      );
+    await testDb.sql`UPDATE area SET is_current = false, valid_to = NULL WHERE code = 'A81001'`;
+    try {
+      expect(await codes(String(new Date().getFullYear() + 1))).not.toContain('A81001');
+      expect(await codes('2015')).toContain('A81001');
+    } finally {
+      await testDb.sql`UPDATE area SET is_current = true WHERE code = 'A81001'`;
+    }
+  });
+
   it('lists the areas an indicator has data for', async () => {
     const response = await getJson(
       '/v0/areas?indicator=108&area_type=counties-and-unitary-authorities',

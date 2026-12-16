@@ -175,11 +175,14 @@ export function streamData(db: Database, query: DataQuery): AsyncIterable<DataRo
           JOIN ind ON ind.id = o.indicator_id
           GROUP BY o.indicator_id`
         : sql`SELECT ind.id AS indicator_id, ${query.areas.boundaries}::date AS on_date FROM ind`;
+    // The same validity rule as findAreas: an area with no known end counts as valid today only
+    // if Fingertips marks it current.
     selected = sql`
       SELECT b.indicator_id, c.* FROM (${boundaryDate}) b
       JOIN candidate c
         ON (b.on_date IS NULL OR c.valid_from IS NULL OR c.valid_from <= b.on_date)
-       AND (b.on_date IS NULL OR c.valid_to IS NULL OR c.valid_to >= b.on_date)`;
+       AND (b.on_date IS NULL OR c.valid_to >= b.on_date
+         OR (c.valid_to IS NULL AND (c.is_current OR b.on_date < current_date)))`;
     return run(sql, query, indicatorFilter, levelFilter, candidates, selected);
   }
   return run(sql, query, indicatorFilter, levelFilter, sql`SELECT * FROM area_level_of`, selected);
@@ -277,7 +280,8 @@ function run(
       ${indicatorFilter}
     ),
     area_level_of AS (
-      SELECT DISTINCT ON (a.id) a.id, a.code, a.name, a.valid_from, a.valid_to, l.slug AS level
+      SELECT DISTINCT ON (a.id) a.id, a.code, a.name, a.valid_from, a.valid_to, a.is_current,
+        l.slug AS level
       FROM published.area a
       JOIN published.area_level l ON a.area_type_id = ANY(l.area_type_ids)
       ${levelFilter}
