@@ -10,10 +10,15 @@ export interface CodeValidity {
   to: string | null;
 }
 
-/** An ONS Code History Database date, `dd/mm/yyyy hh:mm`, as an ISO date. */
-function isoDate(value: string): string | null {
+/**
+ * An ONS Code History Database date, `dd/mm/yyyy hh:mm`, as an ISO date, or null for a blank one.
+ * A date in any other form stops the export, as reading it as blank would make an ended code live.
+ */
+function isoDate(value: string, column: string, code: string): string | null {
+  if (value.trim() === '') return null;
   const match = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(value.trim());
-  return match ? `${match[3]}-${match[2]}-${match[1]}` : null;
+  if (!match) throw new Error(`${code}'s ${column} is '${value}', not dd/mm/yyyy`);
+  return `${match[3]}-${match[2]}-${match[1]}`;
 }
 
 /**
@@ -23,13 +28,20 @@ function isoDate(value: string): string | null {
  */
 export function parseCodeHistory(text: string): Map<string, CodeValidity> {
   const rows: Record<string, string>[] = parse(text, { columns: true, bom: true });
+  const [first] = rows;
+  for (const column of ['GEOGCD', 'OPER_DATE', 'TERM_DATE']) {
+    if (first !== undefined && !(column in first)) {
+      throw new Error(`The code history has no ${column} column`);
+    }
+  }
   const validity = new Map<string, CodeValidity>();
 
   for (const row of rows) {
-    const code = row.GEOGCD;
-    const from = isoDate(row.OPER_DATE ?? '');
-    if (!code || from === null) continue;
-    const to = isoDate(row.TERM_DATE ?? '');
+    const code = row.GEOGCD ?? '';
+    if (code === '') continue;
+    const from = isoDate(row.OPER_DATE ?? '', 'OPER_DATE', code);
+    if (from === null) continue;
+    const to = isoDate(row.TERM_DATE ?? '', 'TERM_DATE', code);
     const existing = validity.get(code);
 
     if (existing === undefined) {
@@ -44,6 +56,7 @@ export function parseCodeHistory(text: string): Map<string, CodeValidity> {
     });
   }
 
+  if (validity.size === 0) throw new Error('The code history holds no codes');
   return validity;
 }
 
@@ -53,9 +66,11 @@ export async function readCodeHistory(
 ): Promise<{ validity: Map<string, CodeValidity>; sha256: string }> {
   const bytes = await readFile(path);
   // Names hold Welsh characters in more than one encoding. Codes and dates are ASCII, so reading
-  // the bytes as Latin-1 can't fail and leaves both intact.
+  // the bytes as Latin-1 can't fail and leaves both intact. A UTF-8 byte order mark would be read
+  // as three letters, hiding the first column's name, so it is dropped first.
+  const utf8Bom = bytes.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf]));
   return {
-    validity: parseCodeHistory(bytes.toString('latin1')),
+    validity: parseCodeHistory((utf8Bom ? bytes.subarray(3) : bytes).toString('latin1')),
     sha256: createHash('sha256').update(bytes).digest('hex'),
   };
 }
