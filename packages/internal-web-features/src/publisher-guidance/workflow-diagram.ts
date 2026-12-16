@@ -146,7 +146,8 @@ function statusLabel(context: WorkflowContext, responseKind: ReviewResponseKind 
 
 /**
  * A box's lines: every status the service shows for the workflow state, one for each response
- * that can reach it, then what else the state means.
+ * that can reach it, then what else the state means. The first status line starts "Status:", and
+ * each status is in bold, which the renderer draws as a bold attribute rather than a style.
  */
 function stateLines(
   context: WorkflowContext,
@@ -154,7 +155,7 @@ function stateLines(
 ): string[] {
   const labels = [...new Set(responseKinds.map((kind) => statusLabel(context, kind)))];
   return [
-    ...labels.map((label, index) => (index === 0 ? label : `or ${label}`)),
+    ...labels.map((label, index) => `${index === 0 ? 'Status:' : 'or'} <b>${label}</b>`),
     ...qualifier(context),
   ];
 }

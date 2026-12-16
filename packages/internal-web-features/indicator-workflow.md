@@ -13,13 +13,13 @@ SVG image beside this file, which the publisher guidance shows.
 
 ```mermaid
 stateDiagram-v2
-  state "Incomplete<br/>Publisher can edit" as draft_unlocked_none
-  state "Pending review<br/>Waiting for reviewers" as draft_locked_submitted
-  state "Pending review<br/>Reviewers assigned" as draft_locked_in_review
-  state "Revisions or clarifications advised<br/>or Minor revisions needed<br/>or Major revisions needed<br/>Publisher can edit" as draft_unlocked_changes_requested
-  state "Pending scheduling" as draft_locked_approved
-  state "Publishing scheduled" as scheduled_locked_approved
-  state "Published" as published_locked_approved
+  state "Status: <b>Incomplete</b><br/>Publisher can edit" as draft_unlocked_none
+  state "Status: <b>Pending review</b><br/>Waiting for reviewers" as draft_locked_submitted
+  state "Status: <b>Pending review</b><br/>Reviewers assigned" as draft_locked_in_review
+  state "Status: <b>Revisions or clarifications advised</b><br/>or <b>Minor revisions needed</b><br/>or <b>Major revisions needed</b><br/>Publisher can edit" as draft_unlocked_changes_requested
+  state "Status: <b>Pending scheduling</b>" as draft_locked_approved
+  state "Status: <b>Publishing scheduled</b>" as scheduled_locked_approved
+  state "Status: <b>Published</b>" as published_locked_approved
   state "Deleted" as deleted
   [*] --> draft_unlocked_none
   draft_unlocked_none --> deleted : Publisher: Discard draft<br/>If it was never submitted,<br/>or each submission was<br/>withdrawn
@@ -43,14 +43,14 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-  state "Update incomplete<br/>Publisher can edit" as draft_unlocked_none
-  state "Update pending decision" as draft_locked_submitted_none
-  state "Update pending review<br/>Waiting for reviewers" as draft_locked_submitted_imrg_review
-  state "Revisions or clarifications needed<br/>Publisher can edit" as draft_unlocked_changes_requested
-  state "Update pending scheduling" as draft_locked_approved
-  state "Update pending review<br/>Reviewers assigned" as draft_locked_in_review_imrg_review
-  state "Update publishing scheduled" as scheduled_locked_approved
-  state "Published" as published_locked_approved
+  state "Status: <b>Update incomplete</b><br/>Publisher can edit" as draft_unlocked_none
+  state "Status: <b>Update pending decision</b>" as draft_locked_submitted_none
+  state "Status: <b>Update pending review</b><br/>Waiting for reviewers" as draft_locked_submitted_imrg_review
+  state "Status: <b>Revisions or clarifications needed</b><br/>Publisher can edit" as draft_unlocked_changes_requested
+  state "Status: <b>Update pending scheduling</b>" as draft_locked_approved
+  state "Status: <b>Update pending review</b><br/>Reviewers assigned" as draft_locked_in_review_imrg_review
+  state "Status: <b>Update publishing scheduled</b>" as scheduled_locked_approved
+  state "Status: <b>Published</b>" as published_locked_approved
   [*] --> published_locked_approved
   published_locked_approved --> draft_unlocked_none : Publisher: Update indicator
   draft_unlocked_none --> published_locked_approved : Publisher: Discard draft<br/>If it was never submitted,<br/>or each submission was<br/>withdrawn

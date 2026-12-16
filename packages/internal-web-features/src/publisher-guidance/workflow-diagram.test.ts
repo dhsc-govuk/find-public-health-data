@@ -43,11 +43,14 @@ it.each([
 
 describe('a new indicator', () => {
   it('starts at an incomplete draft and ends at publication or deletion', () => {
-    expect(linesOf(newIndicator, newIndicator.start)).toEqual(['Incomplete', 'Publisher can edit']);
+    expect(linesOf(newIndicator, newIndicator.start)).toEqual([
+      'Status: <b>Incomplete</b>',
+      'Publisher can edit',
+    ]);
     const ends = newIndicator.states.filter(
       ({ id }) => !newIndicator.arrows.some(({ from }) => from === id),
     );
-    expect(ends.map(({ lines }) => lines)).toEqual([['Published'], ['Deleted']]);
+    expect(ends.map(({ lines }) => lines)).toEqual([['Status: <b>Published</b>'], ['Deleted']]);
   });
 
   it('deletes the indicator when its draft is discarded', () => {
@@ -72,9 +75,9 @@ describe('a new indicator', () => {
     const [sentBack] = arrowsOf(newIndicator, 'give_feedback');
 
     expect(linesOf(newIndicator, sentBack?.to ?? '')).toEqual([
-      'Revisions or clarifications advised',
-      'or Minor revisions needed',
-      'or Major revisions needed',
+      'Status: <b>Revisions or clarifications advised</b>',
+      'or <b>Minor revisions needed</b>',
+      'or <b>Major revisions needed</b>',
       'Publisher can edit',
     ]);
     expect(arrowsOf(newIndicator, 'request_changes').map(({ lines }) => lines[0])).toEqual([
@@ -86,15 +89,18 @@ describe('a new indicator', () => {
     const resubmits = arrowsOf(newIndicator, 'resubmit');
 
     expect(resubmits.map(({ to, lines }) => [linesOf(newIndicator, to), lines[1]])).toEqual([
-      [['Pending review', 'Waiting for reviewers'], 'If none of its reviewers can review it again'],
-      [['Pending review', 'Reviewers assigned'], 'Goes back to the same reviewers'],
+      [
+        ['Status: <b>Pending review</b>', 'Waiting for reviewers'],
+        'If none of its reviewers can review it again',
+      ],
+      [['Status: <b>Pending review</b>', 'Reviewers assigned'], 'Goes back to the same reviewers'],
     ]);
   });
 });
 
 describe('an update', () => {
   it('starts and ends at the published indicator', () => {
-    expect(linesOf(update, update.start)).toEqual(['Published']);
+    expect(linesOf(update, update.start)).toEqual(['Status: <b>Published</b>']);
     expect(arrowsOf(update, 'start_update')).toEqual([
       expect.objectContaining({ from: update.start, lines: ['Publisher: Update indicator'] }),
     ]);
@@ -112,7 +118,9 @@ describe('an update', () => {
   it('waits for the core team to decide before any review', () => {
     const [submitted] = arrowsOf(update, 'submit');
 
-    expect(linesOf(update, submitted?.to ?? '')).toEqual(['Update pending decision']);
+    expect(linesOf(update, submitted?.to ?? '')).toEqual([
+      'Status: <b>Update pending decision</b>',
+    ]);
     expect(
       update.arrows.filter(({ from }) => from === submitted?.to).map(({ lines }) => lines[0]),
     ).toEqual([
