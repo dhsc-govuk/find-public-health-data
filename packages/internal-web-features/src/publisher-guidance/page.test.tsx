@@ -177,23 +177,26 @@ describe('PublisherGuidancePage', () => {
   });
 
   it.each([
-    ['new indicator', 'a new indicator', 'indicator-workflow-new.svg'],
-    ['update', 'an update', 'indicator-workflow-update.svg'],
-  ])('shows the %s workflow diagram and links to it at full size', (linked, described, file) => {
-    renderPage();
-    const src = screen
-      .getByRole('img', {
-        name: `Diagram of each status ${described} moves through and who moves it on.`,
-      })
-      .getAttribute('src');
+    ['new indicator', 'a new indicator', 'indicator-workflow-new.svg', 'new-indicator'],
+    ['update', 'an update', 'indicator-workflow-update.svg', 'update'],
+  ])(
+    'shows the %s workflow diagram and links to it at full size',
+    (linked, described, file, slug) => {
+      renderPage();
+      const src = screen
+        .getByRole('img', {
+          name: `Diagram of each status ${described} moves through and who moves it on.`,
+        })
+        .getAttribute('src');
 
-    expect(src?.endsWith(`/${file}`)).toBe(true);
-    expect(
-      screen
-        .getByRole('link', { name: `Open the ${linked} diagram at full size` })
-        .getAttribute('href'),
-    ).toBe(src);
-  });
+      expect(src?.endsWith(`/${file}`)).toBe(true);
+      expect(
+        screen
+          .getByRole('link', { name: `Open the ${linked} diagram at full size` })
+          .getAttribute('href'),
+      ).toBe(`/publish/guidance/workflow-diagram/${slug}`);
+    },
+  );
 
   it('links to no technical guidance, which the public site does not have yet', () => {
     renderPage();

@@ -6,41 +6,29 @@ import {
   UPDATE_FREQUENCY_LABELS,
 } from '@fphd/utils/update-frequency';
 
-import newIndicatorDiagram from '../../indicator-workflow-new.svg?url';
-import updateDiagram from '../../indicator-workflow-update.svg?url';
+import { workflowDiagramPath } from './paths.ts';
+import { WorkflowDiagramImage } from './workflow-diagram-image.tsx';
 
-/** The URL the web app's build serves each workflow diagram at. */
-const WORKFLOW_DIAGRAM_URLS = {
-  new: newIndicatorDiagram,
-  live: updateDiagram,
+/** What each diagram follows, as its link names it. */
+const WORKFLOW_DIAGRAM_LINK_SUBJECTS = {
+  new: 'new indicator',
+  live: 'update',
 } as const satisfies Readonly<Record<IndicatorStatus, string>>;
 
-/** What each diagram follows, as its description and link name it. */
-const WORKFLOW_DIAGRAM_SUBJECTS = {
-  new: { described: 'a new indicator', linked: 'new indicator' },
-  live: { described: 'an update', linked: 'update' },
-} as const satisfies Readonly<Record<IndicatorStatus, { described: string; linked: string }>>;
-
 /**
- * The workflow diagram drawn from the step table. It is shrunk to fit the column, so a link opens it
- * at full size.
+ * The workflow diagram drawn from the step table. It is shrunk to fit the column, so a link opens a
+ * page that shows it at the full width of the window.
  */
 function WorkflowDiagram({ indicatorStatus }: { indicatorStatus: IndicatorStatus }) {
-  const path = WORKFLOW_DIAGRAM_URLS[indicatorStatus];
-  const { described, linked } = WORKFLOW_DIAGRAM_SUBJECTS[indicatorStatus];
-
   return (
     <figure className="fphd-workflow-diagram">
-      <img
-        alt={`Diagram of each status ${described} moves through and who moves it on.`}
+      <WorkflowDiagramImage
         className="fphd-workflow-diagram__image"
-        src={path}
+        indicatorStatus={indicatorStatus}
       />
       <figcaption className="govuk-body-s">
-        {/* The diagram is a file, not a page of the app, so the link loads it as the browser would
-            rather than navigating within the app, where it has no route. */}
-        <A forceExternal href={path}>
-          Open the {linked} diagram at full size
+        <A href={workflowDiagramPath(indicatorStatus)}>
+          Open the {WORKFLOW_DIAGRAM_LINK_SUBJECTS[indicatorStatus]} diagram at full size
         </A>
       </figcaption>
     </figure>

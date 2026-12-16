@@ -2697,6 +2697,17 @@ body:not(.govuk-frontend-supported) .fphd-share-link {
   margin-bottom: govuk-spacing(2);
 }
 
+// A workflow diagram on its own page spans the window, less a margin each side, to make its labels
+// readable. It breaks out of the width container: the window's width less the margins, moved left
+// from the container's centre by half of that width.
+.fphd-workflow-diagram-page__image {
+  display: block;
+  width: calc(100vw - #{govuk-spacing(6)} * 2);
+  max-width: none;
+  height: auto;
+  margin-left: calc(50% - 50vw + #{govuk-spacing(6)});
+}
+
 // The paragraphs and lists in a guidance table's cells drop the space below the last of them, so
 // a row ends where its content does.
 .fphd-guidance-table {

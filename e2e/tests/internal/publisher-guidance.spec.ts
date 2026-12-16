@@ -138,13 +138,10 @@ test.describe('as a publisher', () => {
     ]);
   });
 
-  test('shows the workflow diagrams, each linked at full size', async ({ page }) => {
+  test('shows the workflow diagrams', async ({ page }) => {
     await page.goto('/publish/guidance#review-process');
 
-    for (const [linked, described] of [
-      ['new indicator', 'a new indicator'],
-      ['update', 'an update'],
-    ]) {
+    for (const described of ['a new indicator', 'an update']) {
       const diagram = page.getByRole('img', {
         name: `Diagram of each status ${described} moves through and who moves it on.`,
       });
@@ -153,16 +150,36 @@ test.describe('as a publisher', () => {
       await expect
         .poll(() => diagram.evaluate((image: HTMLImageElement) => image.naturalWidth))
         .toBeGreaterThan(0);
-
-      const link = page.getByRole('link', { name: `Open the ${linked} diagram at full size` });
-      expect(await link.getAttribute('href')).toBe(await diagram.getAttribute('src'));
-
-      // Following the link opens the image itself, not a page of the app.
-      await link.click();
-      await expect.poll(() => page.evaluate(() => document.contentType)).toBe('image/svg+xml');
-      await page.goBack();
     }
   });
+
+  for (const [linked, described, heading, section] of [
+    ['new indicator', 'a new indicator', 'Review process for new indicators', 'review-process'],
+    ['update', 'an update', 'Updating indicators', 'updating-indicators'],
+  ] as const) {
+    test(`opens the ${linked} diagram at the width of the window`, async ({ page }, testInfo) => {
+      await page.goto(`/publish/guidance#${section}`);
+      await page.getByRole('link', { name: `Open the ${linked} diagram at full size` }).click();
+
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
+      const diagram = page.getByRole('img', {
+        name: `Diagram of each status ${described} moves through and who moves it on.`,
+      });
+      await expect
+        .poll(() => diagram.evaluate((image: HTMLImageElement) => image.naturalWidth))
+        .toBeGreaterThan(0);
+      // The diagram spans the window, less a margin each side, wider than the page's column.
+      const box = await diagram.boundingBox();
+      const windowWidth = await page.evaluate(() => document.documentElement.clientWidth);
+      expect(box?.width).toBeGreaterThan(windowWidth * 0.9);
+      expect(box?.x).toBeGreaterThan(0);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThan(windowWidth);
+      await expectNoAccessibilityViolations(page, testInfo);
+
+      await page.getByRole('link', { name: 'Back to guidance' }).click();
+      await expect(page).toHaveURL(new RegExp(`/publish/guidance#${section}$`));
+    });
+  }
 
   test('has a guidance link in the toolbar', async ({ page }) => {
     await page.goto('/dashboard');
