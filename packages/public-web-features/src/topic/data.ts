@@ -1,6 +1,6 @@
 import { ENGLAND_AREA_CODE, observationPeriodType } from '@fphd/utils/observation-series';
 import { periodLabel } from '@fphd/utils/period-label';
-import type { BrowseScope } from '../browse-scope.ts';
+import { type BrowseScope, defaultSort, scopeAllowsSort } from '../browse-scope.ts';
 import {
   availablePeriodTypes,
   type BenchmarkJudgement,
@@ -40,9 +40,8 @@ export const AREA_SUMMARY_SORTS = [
 export function topicAreaRowSort(params: URLSearchParams, scope: BrowseScope = 'topic') {
   const sort = params.get('areaRowSort') ?? params.get('sort');
   return (
-    AREA_SUMMARY_SORTS.find(
-      ({ value }) => value === sort && (scope === 'topic' || !value.startsWith('subtopic-')),
-    )?.value ?? (scope === 'topic' ? 'subtopic-asc' : 'name-asc')
+    AREA_SUMMARY_SORTS.find(({ value }) => value === sort && scopeAllowsSort(scope, value))
+      ?.value ?? defaultSort(scope)
   );
 }
 

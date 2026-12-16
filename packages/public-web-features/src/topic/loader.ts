@@ -9,12 +9,17 @@ import {
   topicTrendSummarySchema,
 } from '@fphd/public-api-features/contract';
 import { ENGLAND_AREA_CODE } from '@fphd/utils/observation-series';
-import { SLUG_MAX_LENGTH, SLUG_PATTERN } from '@fphd/utils/slug';
 import { type ApiClient, type ApiResponseSchema, apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
 import { pageSearch } from '@fphd/web-server/page-url';
 import { type LoaderFunctionArgs, RouterContextProvider, redirect } from 'react-router';
-import { type BrowseScope, scopeApiPath, scopeParam, scopePath } from '../browse-scope.ts';
+import {
+  type BrowseScope,
+  defaultSort,
+  scopeApiPath,
+  scopeParam,
+  scopePath,
+} from '../browse-scope.ts';
 import { areasInGeographyGroup } from '../geography/groups.ts';
 import { loadInBatches } from '../indicator/batches.ts';
 import { loadIndicatorTableData } from '../indicator/loader.ts';
@@ -53,12 +58,6 @@ export async function loadTopics({ context }: LoaderFunctionArgs) {
 }
 
 async function loadScopedDetail(api: ApiClient, slug: string, scope: BrowseScope) {
-  if (
-    scope === 'framework' &&
-    (slug.length > SLUG_MAX_LENGTH || !SLUG_PATTERN.test(slug.toLowerCase()))
-  ) {
-    throw new Response('Not Found', { status: 404 });
-  }
   const path = `${scopeApiPath(scope)}${apiPath`/${slug}`}`;
   return scope === 'topic'
     ? api.get(path, topicDetailSchema)
@@ -379,9 +378,7 @@ export async function loadTopic(
       : summaryGroup;
   const search = openingGroup === summaryGroup ? loadedSearch : await searchFor(openingGroup);
   const listing = {
-    sort:
-      topicSort(url.searchParams.get('sort'), scope) ??
-      (scope === 'topic' ? 'subtopic-asc' : 'name-asc'),
+    sort: topicSort(url.searchParams.get('sort'), scope) ?? defaultSort(scope),
     indicators: search.searchResult.indicators,
   };
   const dataUrl = new URL(request.url);

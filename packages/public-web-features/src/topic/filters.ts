@@ -1,5 +1,5 @@
 import { INDICATOR_SORTS, type IndicatorSort } from '@fphd/utils/indicator-sort';
-import type { BrowseScope } from '../browse-scope.ts';
+import { type BrowseScope, defaultSort, scopeAllowsSort } from '../browse-scope.ts';
 import { DIMENSIONS, PERIOD_PARAMS, type SearchState } from '../search/url.ts';
 
 // The topic Data tab doesn't offer the search page's "Recently updated" order.
@@ -10,9 +10,7 @@ export const TOPIC_SORT_VALUES = INDICATOR_SORTS.filter(
 );
 
 export function topicSort(value: unknown, scope: BrowseScope = 'topic'): TopicSort | undefined {
-  return TOPIC_SORT_VALUES.find(
-    (sort) => sort === value && (scope === 'topic' || !sort.startsWith('subtopic-')),
-  );
+  return TOPIC_SORT_VALUES.find((sort) => sort === value && scopeAllowsSort(scope, sort));
 }
 
 const AREA_SORT_PARAMS = ['areaRowSort', 'sortAreas'];
@@ -59,10 +57,7 @@ export function topicDataKey(
   // the request URL, but the browser's URL never has it, so the two keys would never match.
   params.delete('_routes');
   for (const key of AREA_SORT_PARAMS) params.delete(key);
-  params.set(
-    'sort',
-    topicSort(params.get('sort'), scope) ?? (scope === 'topic' ? 'subtopic-asc' : 'name-asc'),
-  );
+  params.set('sort', topicSort(params.get('sort'), scope) ?? defaultSort(scope));
   params.sort();
   return `${url.pathname}?${params}`;
 }

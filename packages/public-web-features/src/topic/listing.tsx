@@ -1,7 +1,7 @@
 import { FilterChip, FilterChips, InsetText, Select, UntilHydrated } from '@fphd/ui';
 import { useId, useMemo } from 'react';
 import { Form, Link, useLocation, useNavigation } from 'react-router';
-import { type BrowseScope, scopePath } from '../browse-scope.ts';
+import { type BrowseScope, scopeAllowsSort, scopePath } from '../browse-scope.ts';
 import { DownloadShareData } from '../download-share.tsx';
 import { geographyGroupLabel } from '../geography/groups.ts';
 import { Showing, toShowing } from '../indicator/showing.tsx';
@@ -195,8 +195,8 @@ export function TopicListing({
             id={`topic-sort-${tab}`}
             label={areas ? 'Sort indicators by:' : 'Sort by'}
             name={sortParam}
-            options={(areas ? [...AREA_SUMMARY_SORTS] : TOPIC_SORTS).filter(
-              ({ value }) => scope === 'topic' || !value.startsWith('subtopic-'),
+            options={(areas ? [...AREA_SUMMARY_SORTS] : TOPIC_SORTS).filter(({ value }) =>
+              scopeAllowsSort(scope, value),
             )}
             value={
               areas

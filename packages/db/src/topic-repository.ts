@@ -2,7 +2,7 @@ import { asc, eq, inArray, or } from 'drizzle-orm';
 
 import type { DatabaseReader } from './client.ts';
 import type { ViewSet } from './schema/index.ts';
-import { getScopeTrendSummary } from './scope-trends.ts';
+import { getScopeTrendSummary, type TopicTrendSummary } from './scope-trends.ts';
 
 /** A topic as the public read surface serves it: no writers. */
 export type Topic = ViewSet['topic']['$inferSelect'];
@@ -108,13 +108,13 @@ export async function getTopicContent(
   return row ?? NO_CONTENT;
 }
 
-export type { TopicTrendSummary } from './scope-trends.ts';
+export type { TopicTrendSummary };
 
 export function getTopicTrendSummary(
   db: DatabaseReader,
   views: ViewSet,
   slug: string,
   areaCode?: string,
-) {
+): Promise<TopicTrendSummary> {
   return getScopeTrendSummary(db, views, slug, 'topic', areaCode);
 }

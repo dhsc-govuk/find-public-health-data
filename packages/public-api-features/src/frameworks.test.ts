@@ -97,11 +97,13 @@ describe('frameworksRouter', () => {
     },
   );
   it.each(['bad_slug', 'x'.repeat(201)])(
-    'rejects invalid slug %s before reading the repository',
+    'returns not found for %s, which is not a slug, without reading the repository',
     async (slug) => {
-      const response = await request(app()).get(`/api/frameworks/${slug}`);
-      expect(response.status).toBe(400);
-      expect(response.body).toEqual({ error: 'invalid_slug' });
+      const findBySlug = vi.fn(async () => frameworks[0]);
+      const response = await request(app({ findBySlug })).get(`/api/frameworks/${slug}`);
+      expect(response.status).toBe(404);
+      expect(response.body).toEqual({ error: 'not_found' });
+      expect(findBySlug).not.toHaveBeenCalled();
     },
   );
   it('leaves paths and methods it does not serve to the application', async () => {

@@ -1,6 +1,11 @@
 import { GridColumn, GridRow, Markdown, Tabs } from '@fphd/ui';
 import { Link, useLocation } from 'react-router';
-import { type BrowseScope, scopePath, scopeTitleInSentence } from '../browse-scope.ts';
+import {
+  type BrowseScope,
+  SCOPE_WORDING,
+  scopePath,
+  scopeTitleInSentence,
+} from '../browse-scope.ts';
 import { DataSection, useDataReady } from '../data-section.tsx';
 import { SearchFilterPane } from '../search/filter-pane.tsx';
 import { topicDisplayParams } from './filters.ts';
@@ -31,7 +36,7 @@ export function TopicPage(data: TopicData & { scope?: BrowseScope }) {
           </li>
           <li className="govuk-breadcrumbs__list-item">
             <Link className="govuk-breadcrumbs__link" to={scopePath(scope)}>
-              {scope === 'topic' ? 'Topics' : 'Frameworks and programmes'}
+              {SCOPE_WORDING[scope].breadcrumb}
             </Link>
           </li>
         </ol>

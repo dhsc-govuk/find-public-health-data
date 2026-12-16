@@ -20,3 +20,45 @@ export function scopeApiPath(scope: BrowseScope) {
 export function scopeTitleInSentence(scope: BrowseScope, title: string) {
   return scope === 'topic' ? title.toLowerCase() : title;
 }
+
+/** Frameworks have no subtopics, so a framework page neither offers nor accepts subtopic sorts. */
+export function scopeAllowsSort(scope: BrowseScope, sort: string) {
+  return scope === 'topic' || !sort.startsWith('subtopic-');
+}
+
+export function defaultSort(scope: BrowseScope) {
+  return scope === 'topic' ? 'subtopic-asc' : 'name-asc';
+}
+
+interface ScopeWording {
+  breadcrumb: string;
+  heading: string;
+  intro?: string;
+  searchLabel: string;
+  singular: string;
+  plural: string;
+  noMatches: string;
+  noneAvailable: string;
+}
+
+export const SCOPE_WORDING: Record<BrowseScope, ScopeWording> = {
+  topic: {
+    breadcrumb: 'Topics',
+    heading: 'Public health topics',
+    searchLabel: 'Search for topics',
+    singular: 'topic',
+    plural: 'topics',
+    noMatches: 'No topics match your search.',
+    noneAvailable: 'No topics are available.',
+  },
+  framework: {
+    breadcrumb: 'Frameworks and programmes',
+    heading: 'Frameworks and programmes',
+    intro: 'Indicators grouped by the national frameworks and programmes they are used to monitor.',
+    searchLabel: 'Search for frameworks and programmes',
+    singular: 'framework or programme',
+    plural: 'frameworks and programmes',
+    noMatches: 'No frameworks or programmes match your search.',
+    noneAvailable: 'No frameworks or programmes are available.',
+  },
+};

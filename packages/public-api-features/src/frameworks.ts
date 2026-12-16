@@ -1,6 +1,5 @@
 import type { Repositories } from '@fphd/db';
 import { ENGLAND_AREA_CODE } from '@fphd/utils/observation-series';
-import { SLUG_MAX_LENGTH, SLUG_PATTERN } from '@fphd/utils/slug';
 import { type RequestHandler, Router } from 'express';
 import { pickAreaCodes } from './contract.ts';
 import { frameworkContent } from './framework-content.ts';
@@ -9,10 +8,6 @@ export function frameworksRouter(frameworks: Repositories['frameworks']): Router
   const router = Router();
   const requireFramework: RequestHandler<{ slug: string }> = async (request, response, next) => {
     const slug = request.params.slug.toLowerCase();
-    if (!SLUG_PATTERN.test(slug) || slug.length > SLUG_MAX_LENGTH) {
-      response.status(400).json({ error: 'invalid_slug' });
-      return;
-    }
     const framework = Object.hasOwn(frameworkContent, slug) ? frameworkContent[slug] : undefined;
     if (!framework || !(await frameworks.findBySlug(framework.classificationSlug))) {
       response.status(404).json({ error: 'not_found' });

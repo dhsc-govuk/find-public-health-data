@@ -22,7 +22,7 @@ import { pagePath } from '@fphd/web-server/page-url';
 import { searchPageSizeContext } from '@fphd/web-server/search-page-size-context';
 import type { LoaderFunctionArgs } from 'react-router';
 import { redirect } from 'react-router';
-import { type PinnedScope, scopeParam } from '../browse-scope.ts';
+import { defaultSort, type PinnedScope, scopeParam } from '../browse-scope.ts';
 import {
   normalizePublicLevels,
   publicGeographyLevels,
@@ -284,8 +284,7 @@ export async function loadSearch(
   }
 
   const sort = pinnedScope
-    ? (topicSort(params.get('sort'), pinnedScope.type) ??
-      (pinnedScope.type === 'topic' ? 'subtopic-asc' : 'name-asc'))
+    ? (topicSort(params.get('sort'), pinnedScope.type) ?? defaultSort(pinnedScope.type))
     : searchSort(params.get('sort'));
   const searchQueryFor = (filters: URLSearchParams) =>
     [

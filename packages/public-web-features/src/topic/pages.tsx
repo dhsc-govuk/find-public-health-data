@@ -2,7 +2,7 @@ import { Button, GridColumn, GridRow, Input, Label } from '@fphd/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 
-import { type BrowseScope, scopePath } from '../browse-scope.ts';
+import { type BrowseScope, SCOPE_WORDING, scopePath } from '../browse-scope.ts';
 import type { BrowseSummary } from './results.tsx';
 import { matchingTopics, TopicResults } from './results.tsx';
 
@@ -13,6 +13,7 @@ export function TopicsPage({
   topics: BrowseSummary[];
   scope?: BrowseScope;
 }) {
+  const wording = SCOPE_WORDING[scope];
   const location = useLocation();
   const urlQuery = new URLSearchParams(location.search).get('q') ?? '';
   const [query, setQuery] = useState(urlQuery);
@@ -48,7 +49,7 @@ export function TopicsPage({
   }, [location.key, updateQuery, urlQuery]);
   const filteredTopics = matchingTopics(topics, query);
   const resultCount = topics.length
-    ? `${filteredTopics.length} ${scope === 'framework' ? (filteredTopics.length === 1 ? 'framework or programme' : 'frameworks and programmes') : filteredTopics.length === 1 ? 'topic' : 'topics'} found.`
+    ? `${filteredTopics.length} ${filteredTopics.length === 1 ? wording.singular : wording.plural} found.`
     : '';
   const [announcement, setAnnouncement] = useState(resultCount);
   useEffect(() => {
@@ -59,14 +60,8 @@ export function TopicsPage({
   return (
     <GridRow className="fphd-topics-page">
       <GridColumn width="full">
-        <h1 className="govuk-heading-xl">
-          {scope === 'topic' ? 'Public health topics' : 'Frameworks and programmes'}
-        </h1>
-        {scope === 'framework' ? (
-          <p className="govuk-body-l">
-            Indicators grouped by the national frameworks and programmes they are used to monitor.
-          </p>
-        ) : null}
+        <h1 className="govuk-heading-xl">{wording.heading}</h1>
+        {wording.intro ? <p className="govuk-body-l">{wording.intro}</p> : null}
         {/* biome-ignore lint/a11y/noRedundantRoles: Explicit landmark supports browsers predating the search element. */}
         <search role="search">
           <form
@@ -77,7 +72,7 @@ export function TopicsPage({
             onSubmit={(event) => event.preventDefault()}
           >
             <Label classModifiers="s" htmlFor="topic-search">
-              {scope === 'topic' ? 'Search for topics' : 'Search for frameworks and programmes'}
+              {wording.searchLabel}
             </Label>
             <Input
               autoComplete="off"
@@ -104,15 +99,7 @@ export function TopicsPage({
             scope={scope}
           />
         ) : (
-          <p className="govuk-body">
-            {scope === 'framework'
-              ? topics.length
-                ? 'No frameworks or programmes match your search.'
-                : 'No frameworks or programmes are available.'
-              : topics.length
-                ? 'No topics match your search.'
-                : 'No topics are available.'}
-          </p>
+          <p className="govuk-body">{topics.length ? wording.noMatches : wording.noneAvailable}</p>
         )}
       </GridColumn>
     </GridRow>

@@ -110,16 +110,16 @@ describe('framework loaders', () => {
     expect(response).toBeInstanceOf(Response);
     expect((response as Response).headers.get('Location')).toContain(frameworkPath);
   });
-  it.each(['bad_slug', '../internal', 'x'.repeat(201)])(
-    'rejects invalid framework slug %s before an API call',
-    async (slug) => {
-      const api = frameworkApi();
-      await expect(loadFrameworkPage(frameworkArgs(api, '', slug))).rejects.toMatchObject({
-        status: 404,
-      });
-      expect(api.calls).toEqual([]);
-    },
-  );
+  it('encodes the slug, so it cannot reach another API route', async () => {
+    const path = '/api/frameworks/..%2Finternal';
+    const api = frameworkApi(false, {
+      [`GET ${path}`]: fails(new Response('Not found', { status: 404 })),
+    });
+    await expect(loadFrameworkPage(frameworkArgs(api, '', '../internal'))).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(api.calls.map((call) => call.path)).toEqual([path]);
+  });
   it('propagates a missing framework as a not-found response', async () => {
     const api = frameworkApi(false, {
       [`GET /api/frameworks/${framework.slug}`]: fails(new Response('Not found', { status: 404 })),
