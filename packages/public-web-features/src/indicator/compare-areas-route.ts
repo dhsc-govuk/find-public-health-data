@@ -1,15 +1,10 @@
-import {
-  areaDisplayGroupListSchema,
-  areaNeighbourListSchema,
-  MAX_NEIGHBOUR_AREAS_PER_REQUEST,
-  pickAreaCodes,
-} from '@fphd/public-api-features/contract';
-import { apiPath } from '@fphd/web-server/api-client';
+import { MAX_NEIGHBOUR_AREAS_PER_REQUEST, pickAreaCodes } from '@fphd/public-api-features/contract';
+import { isShortId } from '@fphd/utils/short-id';
 import { apiContext } from '@fphd/web-server/api-context';
 import type { LoaderFunctionArgs } from 'react-router';
 
 import { AREA_COMPARISON_PARENT_TYPES } from './area-comparison.ts';
-import { isIndicatorSegment } from './paths.ts';
+import { loadIndicatorAreas, loadNeighbours } from './v0-areas.ts';
 
 /**
  * The compare areas tab's regions (`parents`) and the statistical neighbours of the given
@@ -25,22 +20,15 @@ export async function loadCompareAreaDetail({ context, request }: LoaderFunction
       ? AREA_COMPARISON_PARENT_TYPES[displayGroup]
       : undefined;
   const codes = pickAreaCodes(url.searchParams.getAll('areaCode'), MAX_NEIGHBOUR_AREAS_PER_REQUEST);
-  if (parentType && !isIndicatorSegment(indicator)) {
+  // The tab names the indicator by its short id.
+  if (parentType && !isShortId(indicator)) {
     return new Response('Not Found', { status: 404 });
   }
   const [groups, neighbours] = await Promise.allSettled([
     parentType
-      ? api.get(
-          `${apiPath`/api/indicators/${indicator}/areas`}?displayGroup=${encodeURIComponent(displayGroup)}&parentType=${encodeURIComponent(parentType)}`,
-          areaDisplayGroupListSchema,
-        )
+      ? loadIndicatorAreas(api, Number(indicator), { displayGroup, parentType })
       : undefined,
-    codes.length
-      ? api.get(
-          `/api/areas/neighbours?${codes.map((code) => `areaCode=${encodeURIComponent(code)}`).join('&')}`,
-          areaNeighbourListSchema,
-        )
-      : [],
+    loadNeighbours(api, codes),
   ]);
   return Response.json({
     parents:

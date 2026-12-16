@@ -14,6 +14,11 @@
       "development": "./src/contract.ts",
       "types": "./src/contract.ts",
       "default": "./dist/contract.js"
+    },
+    "./v0/contract": {
+      "development": "./src/v0/contract.ts",
+      "types": "./src/v0/contract.ts",
+      "default": "./dist/v0/contract.js"
     }
   },
   "files": [

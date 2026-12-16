@@ -6,6 +6,7 @@ import {
   publishedViews,
   type Repositories,
   type RunRead,
+  type RunStream,
   schema,
   type ViewSet,
 } from '@fphd/db';
@@ -123,8 +124,23 @@ export function createPreviewRepositories(
       );
       return read(tx);
     });
+  // A stream holds one connection for its read-only transaction, which always ends in a rollback,
+  // so a response that stops part-way leaves nothing open on the pooled connection.
+  const runStream: RunStream = (stream) => ({
+    async *[Symbol.asyncIterator]() {
+      const connection = await db.$client.reserve();
+      try {
+        await connection`BEGIN READ ONLY`;
+        await connection`SELECT set_config(${PREVIEW_VERSION_SETTING}, ${version.id}, true), set_config(${PREVIEW_SLUG_SETTING}, ${version.slug}, true)`;
+        yield* stream(connection);
+      } finally {
+        await connection`ROLLBACK`;
+        connection.release();
+      }
+    },
+  });
   return {
-    ...createRepositoriesOn(run, previewViews),
+    ...createRepositoriesOn(run, previewViews, runStream),
     findDataState: (indicatorId) => run((tx) => findDataState(tx, indicatorId)),
   };
 }

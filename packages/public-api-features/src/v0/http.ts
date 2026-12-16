@@ -163,7 +163,16 @@ export function listItems(value: string | undefined): string[] | undefined {
   return value === undefined ? undefined : value.split(',');
 }
 
-const MAX_AGE_SECONDS = 300;
+/** How v0 responses may be cached, unless the mount chooses otherwise with `cacheControl`. */
+export const PUBLIC_CACHE_CONTROL = 'public, max-age=300';
+
+/** Chooses the `Cache-Control` header that `notModified` sends for the routes after it. */
+export function cacheControl(value: string): RequestHandler {
+  return (_request, response, next) => {
+    response.locals.cacheControl = value;
+    next();
+  };
+}
 
 /**
  * Sets the caching headers and answers a conditional request, returning true after a 304.
@@ -182,7 +191,8 @@ export function notModified(
     .slice(0, 27);
 
   response.set('ETag', `"${tag}"`);
-  response.set('Cache-Control', `public, max-age=${MAX_AGE_SECONDS}`);
+  const { cacheControl: chosen } = response.locals;
+  response.set('Cache-Control', typeof chosen === 'string' ? chosen : PUBLIC_CACHE_CONTROL);
   response.vary('Accept');
 
   if (!request.fresh) return false;

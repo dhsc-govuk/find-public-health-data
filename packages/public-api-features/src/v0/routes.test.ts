@@ -117,6 +117,16 @@ describe('v0 caching', () => {
     expect(response.headers.vary).toBe('Accept');
   });
 
+  it('sends the Cache-Control header the mount chooses', async () => {
+    const app = express().use(
+      v0Routes(createFakeRepositories({ reference: stubs }), { cacheControl: 'private, no-store' }),
+    );
+
+    const response = await request(app).get('/v0/topics');
+
+    expect(response.headers['cache-control']).toBe('private, no-store');
+  });
+
   it('answers 304 to a matching If-None-Match without reading the data', async () => {
     const app = createTestApp();
     const first = await request(app).get('/v0/topics');
@@ -168,6 +178,17 @@ describe('v0 cross-origin requests', () => {
     expect(notModified.headers['access-control-allow-origin']).toBe('*');
     expect(notFound.status).toBe(404);
     expect(notFound.headers['access-control-allow-origin']).toBe('*');
+  });
+
+  it('allows no other origin when the mount turns cross-origin access off', async () => {
+    const app = express().use(
+      v0Routes(createFakeRepositories({ reference: stubs }), { crossOrigin: false }),
+    );
+
+    const response = await request(app).get('/v0/topics');
+
+    expect(response.status).toBe(200);
+    expect(response.headers['access-control-allow-origin']).toBeUndefined();
   });
 
   it('answers a preflight request', async () => {

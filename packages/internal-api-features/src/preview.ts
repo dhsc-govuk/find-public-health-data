@@ -26,6 +26,7 @@ export type PublicApiRoutes = (
       found: FoundIndicatorDetail,
       indicatorId: string,
     ) => Promise<PreviewIndicatorDetail | undefined>;
+    v0: { cacheControl: string; crossOrigin: boolean };
   },
 ) => Router;
 
@@ -92,7 +93,12 @@ export function indicatorPreviewRouter(
       return dataState === undefined ? undefined : { ...found, dataState };
     };
 
-    publicRoutes(repositories, { detailBody })(request, response, next);
+    // A draft is for its viewer alone, so no cache may keep the public API's answers about it,
+    // and no other website may read them.
+    publicRoutes(repositories, {
+      detailBody,
+      v0: { cacheControl: 'private, no-store', crossOrigin: false },
+    })(request, response, next);
   });
 
   return router;

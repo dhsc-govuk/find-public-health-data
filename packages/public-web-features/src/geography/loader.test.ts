@@ -1,5 +1,5 @@
 import { createFakeApiClient } from '@fphd/web-server/testing';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { findGeographyGroups, loadGeographyOptions } from './loader.ts';
 
 it('filters the complete local-authority catalogue by tier before limiting a picker preview', async () => {
@@ -13,16 +13,13 @@ it('filters the complete local-authority catalogue by tier before limiting a pic
       name: `Unitary ${i}`,
     })),
   ];
-  const api = createFakeApiClient({
-    'GET /api/indicators/diabetes/areas?displayGroup=Local+authorities': [
-      { displayGroup: 'Local authorities', areas },
-    ],
-  });
-  const result = await findGeographyGroups(api, {
+  const indicatorAreas = vi.fn(async () => [{ displayGroup: 'Local authorities', areas }]);
+  const result = await findGeographyGroups(createFakeApiClient(), {
     level: 'Upper-tier local authorities',
-    indicator: 'diabetes',
+    indicatorAreas,
     publicOnly: true,
   });
+  expect(indicatorAreas).toHaveBeenCalledWith({ displayGroup: 'Local authorities' });
   expect(result[0]?.areas).toHaveLength(101);
   expect(result[0]?.areas.every((area) => area.code.startsWith('E06'))).toBe(true);
 });

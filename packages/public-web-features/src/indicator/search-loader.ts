@@ -1,10 +1,8 @@
-import {
-  indicatorListResponseSchema,
-  MAX_INDICATOR_QUERY_LENGTH,
-  queryText,
-} from '@fphd/public-api-features/contract';
+import { MAX_INDICATOR_QUERY_LENGTH, queryText } from '@fphd/public-api-features/contract';
 import { apiContext } from '@fphd/web-server/api-context';
 import type { LoaderFunctionArgs } from 'react-router';
+
+import { findIndicators } from './v0-indicators.ts';
 
 /**
  * Resource route behind the add-indicator autocomplete: the browser asks its own origin,
@@ -16,8 +14,5 @@ export async function loadIndicatorSearch({ context, request }: LoaderFunctionAr
   if (!query) {
     return Response.json({ indicators: [] });
   }
-  const api = context.get(apiContext);
-  return Response.json(
-    await api.get(`/api/indicators?q=${encodeURIComponent(query)}`, indicatorListResponseSchema),
-  );
+  return Response.json({ indicators: await findIndicators(context.get(apiContext), query) });
 }

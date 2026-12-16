@@ -2,14 +2,11 @@ import type { ObservationHistory } from '@fphd/public-api-features/contract';
 import {
   areaDisplayGroupListSchema,
   areaLookupListSchema,
-  areaParentListSchema,
-  DEFAULT_INDICATOR_SEARCH_RESULTS,
   displayGroupListSchema,
   type IndicatorAreaData,
   type IndicatorPageDetail,
   type IndicatorRangePeriod,
   indicatorDetailSchema,
-  indicatorListResponseSchema,
   indicatorRangeSchema,
   MAX_AREA_CODES_PER_REQUEST,
   MAX_INDICATOR_QUERY_LENGTH,
@@ -38,6 +35,8 @@ import { periodTypeChoice } from './data.ts';
 import { choosesNothing, noEnglandLevel } from './no-england.ts';
 import { ENGLAND_CODE, requestedAreaCodes, requestedAreaLevels } from './paths.ts';
 import { loadIndicatorTableEntries } from './table-loader.ts';
+import { loadAreasByCode, loadIndicatorAreas } from './v0-areas.ts';
+import { findIndicators } from './v0-indicators.ts';
 
 export type {
   AreaSummary,
@@ -165,7 +164,7 @@ export async function loadIndicatorData(
   const indicatorLevels = indicatorGroups?.map(({ displayGroup }) => displayGroup) ?? [];
   let defaultAreaLevel: string | undefined;
   if (singlePage && routeDetail && choosesNothing(url.searchParams, indicatorLevels)) {
-    const areaData = await loadAreaData(api, String(routeDetail.shortId), [ENGLAND_CODE]);
+    const areaData = await loadAreaData(api, routeDetail.shortId, [ENGLAND_CODE]);
     const requestedPeriod = url.searchParams.get(`pt-${routeDetail.shortId}`);
     const { periodType } = periodTypeChoice(
       areaData,
@@ -184,10 +183,7 @@ export async function loadIndicatorData(
       indicatorGroups && routeDetail
         ? (
             await loadInBatches(sources, (source) =>
-              api.get(
-                `${apiPath`/api/indicators/${routeDetail.slug}/areas`}?displayGroup=${encodeURIComponent(source)}`,
-                areaDisplayGroupListSchema,
-              ),
+              loadIndicatorAreas(api, routeDetail.shortId, { displayGroup: source }),
             )
           ).flat()
         : await api.get(
@@ -218,10 +214,12 @@ export async function loadIndicatorData(
   const nonEnglandCodes = codesToLoad.filter((code) => code !== ENGLAND_CODE);
 
   // Only the picked areas resolve to names and levels — the tree fetches its own
-  // catalogue on demand, keeping thousands of areas out of the page payload.
-  const codeQuery = nonEnglandCodes.map((code) => `areaCode=${encodeURIComponent(code)}`).join('&');
-  const [lookedUp, areaParents, catalogueGroups] = await Promise.all([
-    nonEnglandCodes.length > 0
+  // catalogue on demand, keeping thousands of areas out of the page payload. The similar
+  // deprivation, neighbour and combined authority benchmarks come from the interim lookup.
+  const withBenchmarks = nonEnglandCodes.length > 0 && tableDisplayGroups === undefined;
+  const [pickedAreas, lookedUp, catalogueGroups] = await Promise.all([
+    loadAreasByCode(api, nonEnglandCodes),
+    withBenchmarks
       ? Promise.all(
           Array.from(
             { length: Math.ceil(nonEnglandCodes.length / MAX_AREA_CODES_PER_REQUEST) },
@@ -231,18 +229,12 @@ export async function loadIndicatorData(
                 (index + 1) * MAX_AREA_CODES_PER_REQUEST,
               );
               return api.get(
-                `/api/areas/lookup?${batch.map((code) => `areaCode=${encodeURIComponent(code)}`).join('&')}${tableDisplayGroups === undefined ? '&includeBenchmarks=true' : ''}`,
+                `/api/areas/lookup?${batch.map((code) => `areaCode=${encodeURIComponent(code)}`).join('&')}&includeBenchmarks=true`,
                 areaLookupListSchema,
               );
             },
           ),
         ).then((batches) => batches.flat())
-      : Promise.resolve([]),
-    nonEnglandCodes.length > 0 && tableDisplayGroups === undefined
-      ? api.get(
-          `/api/areas/parents?${codeQuery}&parentType=${encodeURIComponent('Regions (statistical)')}`,
-          areaParentListSchema,
-        )
       : Promise.resolve([]),
     // The user-facing levels live on area_type now; the list validates `als` values after
     // the fact (level expansion tolerates unknown groups) and feeds the tree.
@@ -258,24 +250,23 @@ export async function loadIndicatorData(
   const areaLevels = requestedLevels.filter((level) => displayGroups.includes(level));
   const geographyOptions = includePageData
     ? await loadGeographyOptions(api, url.searchParams, displayGroups, {
-        indicator: singlePage ? routeDetail?.slug : undefined,
+        indicatorAreas:
+          singlePage && routeDetail
+            ? (filters) => loadIndicatorAreas(api, routeDetail.shortId, filters)
+            : undefined,
         previews: indicatorGroups,
         publicOnly: singlePage,
       })
     : undefined;
 
-  const selectedAreas = lookedUp.map(({ code, name, areaType: typeName, displayGroup }) => ({
-    code,
-    name,
-    level: displayGroup ?? typeName,
-  }));
+  const selectedAreas = pickedAreas.map(({ code, name, level }) => ({ code, name, level }));
   const levelByCode: Record<string, string> = {};
   for (const { code, level } of selectedAreas) {
     levelByCode[code] = level;
   }
   const regionByCode: Record<string, { code: string; name: string }> = {};
-  for (const { code, parentCode, parentName } of areaParents) {
-    regionByCode[code] = { code: parentCode, name: parentName };
+  for (const { code, region } of withBenchmarks ? pickedAreas : []) {
+    if (region !== null) regionByCode[code] = region;
   }
   const benchmarkGeography: BenchmarkGeography = {
     regionByCode,
@@ -332,18 +323,13 @@ export async function loadIndicatorData(
     url.searchParams.get('find')?.trim().slice(0, MAX_INDICATOR_QUERY_LENGTH) ?? '';
   const findResults =
     includeFindResults && includePageData && findSubject
-      ? (
-          await api.get(
-            `/api/indicators?q=${encodeURIComponent(findSubject)}&limit=${DEFAULT_INDICATOR_SEARCH_RESULTS}`,
-            indicatorListResponseSchema,
-          )
-        ).indicators
+      ? await findIndicators(api, findSubject)
       : [];
   const selected: SelectedIndicator[] =
     tableDisplayGroups !== undefined
       ? await loadIndicatorTableEntries(api, shortIds, codesToLoad, observationHistory)
       : await loadInBatches(shortIds, async (id) => {
-          const dataBatch = (codes: string[]) => loadAreaData(api, String(id), codes);
+          const dataBatch = (codes: string[]) => loadAreaData(api, id, codes);
           const dataFor = async (codes: string[]) => {
             // A stable first batch lets whole-group and individual-area tables share their England read.
             const ordered =
