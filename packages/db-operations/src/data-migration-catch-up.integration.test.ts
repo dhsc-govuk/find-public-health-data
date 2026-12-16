@@ -537,6 +537,69 @@ describe('catching up held indicators', () => {
     expect(next.heldIndicators).toEqual([109]);
   });
 
+  it.each([
+    ['tags', () => ({ ...reclassified(), indicatorDataUpdatedAt: {} })],
+    [
+      'topics',
+      () => ({
+        ...covering([108, 109]),
+        indicatorTopics: [{ topicId: db.topicId, fingertipsId: 109 }],
+        areaContextIndicators: [108],
+      }),
+    ],
+    [
+      'update date',
+      () => ({
+        ...covering([108, 109]),
+        indicatorDataUpdatedAt: { 108: '2026-09-20T00:00:00' },
+      }),
+    ],
+  ])('holds and catches up an indicator whose %s alone changed', async (_, relationships) => {
+    const release = { migrationId: 'increment-2', cutoffAt: '2026-09-22T10:00:00Z' };
+    const snapshot = async () =>
+      thirdSnapshot({
+        ...release,
+        relationships: relationships(),
+        upserts: {
+          data_source: { columns: ['id', 'name'], rows: [[DROPPED_SOURCE, 'Dropped source']] },
+          indicator_version: {
+            columns: versionColumns,
+            rows: [...versions('First name', DROPPED_SOURCE, 5).rows, otherVersion()],
+          },
+          indicator_grouping: grouping(FIRST_GROUPING),
+          observation: observations([FIRST, 2025, 10], [UNCHANGED, 2020, 1]),
+          observation_dimension: dimensions(FIRST, UNCHANGED),
+          observation_note: notes(FIRST, UNCHANGED),
+        },
+      });
+    await firstRelease();
+    await apply({ relationships: relationships(), upserts: await references() });
+    const unheld = await contents();
+    await db.empty();
+
+    await firstRelease();
+    const draft = await startDraft();
+    const result = await apply({ relationships: relationships(), upserts: await references() });
+    expect(result.heldIndicators).toEqual([108]);
+    await discard(draft);
+    expect(await contents()).not.toEqual(unheld);
+
+    expect((await snapshot()).caughtUp).toEqual([108]);
+    expect(await contents()).toEqual(unheld);
+  });
+
+  it('does not hold an indicator with a draft whose topics and tags stay the same', async () => {
+    await firstRelease();
+    await startDraft();
+
+    const result = await apply({
+      relationships: covering([108, 109]),
+      upserts: await references(),
+    });
+
+    expect(result.heldIndicators).toEqual([]);
+  });
+
   it('changes nothing when it is run again', async () => {
     await firstRelease();
     const draft = await startDraft();

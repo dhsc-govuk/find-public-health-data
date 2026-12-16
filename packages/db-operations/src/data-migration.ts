@@ -20,6 +20,7 @@ import {
 } from './data-migration-publisher-work.ts';
 import {
   applyRelationships,
+  holdChangedRelationships,
   readMigrationRelationships,
 } from './data-migration-relationship-import.ts';
 import { applyLegacySources } from './data-migration-sources.ts';
@@ -278,6 +279,7 @@ export async function applyDataMigration(
     manifest.kind === 'baseline'
       ? await applyBaseline(tx, directory, manifest, report)
       : await applyIncremental(tx, directory, manifest, report);
+  await holdChangedRelationships(tx, relationships, heldIndicators, manifest.migration_id);
   await applyRelationships(tx, manifest.kind, relationships, heldIndicators, report);
   await tx.unsafe(
     "SELECT setval('indicator_short_id_seq', GREATEST(99999, (SELECT CASE WHEN is_called THEN last_value ELSE last_value - 1 END FROM indicator_short_id_seq), COALESCE((SELECT max(short_id) FROM indicator), 99999)), true)",

@@ -45,6 +45,84 @@ function withoutIndicators(
   };
 }
 
+/**
+ * Records the held indicators whose topics, tags or update date the package changes, as these are
+ * in no table's rows for withholdPublisherRows to record. They are compared with the version the
+ * migration last wrote: a publisher's own version says nothing about what the source changed.
+ */
+export async function holdChangedRelationships(
+  tx: postgres.TransactionSql,
+  relationships: DataMigrationRelationships,
+  heldIndicators: readonly number[],
+  migrationId: string,
+): Promise<void> {
+  const covered = new Set(relationships.indicators);
+  const held = heldIndicators.filter((id) => covered.has(id));
+  if (held.length === 0) return;
+  const links = [
+    ...relationships.indicatorTopics.map((row) => [row.fingertipsId, 'topic', row.topicId]),
+    ...relationships.indicatorSubtopics.map((row) => [
+      row.fingertipsId,
+      'subtopic',
+      row.subtopicId,
+    ]),
+    ...relationships.indicatorClassifications.map((row) => [
+      row.fingertipsId,
+      'classification',
+      row.classificationId,
+    ]),
+  ].map(([shortId, kind, id]) => ({ short_id: shortId, kind, id }));
+  const dates = Object.entries(relationships.indicatorDataUpdatedAt).flatMap(([id, updatedAt]) =>
+    updatedAt
+      ? [
+          {
+            short_id: Number(id),
+            updated_at: updatedAt.endsWith('Z') ? updatedAt : `${updatedAt}Z`,
+          },
+        ]
+      : [],
+  );
+  await tx`
+    WITH migrated AS (
+      SELECT DISTINCT ON (i.id) i.id AS indicator_id, i.short_id, i.data_updated_at,
+        v.id AS version_id, current.id IS NOT NULL AS is_current
+      FROM indicator i
+      JOIN indicator_version v ON v.indicator_id = i.id AND v.status = 'published'
+        AND v.created_by = ${MIGRATION_USER_ID} AND v.updated_by = ${MIGRATION_USER_ID}
+      LEFT JOIN current_published_version current ON current.id = v.id
+      WHERE i.short_id = ANY (${tx.array([...held])}::integer[])
+      ORDER BY i.id, v.published_at DESC, v.id DESC
+    ), live AS (
+      SELECT m.indicator_id, 'topic' AS kind, t.topic_id AS id
+      FROM migrated m JOIN indicator_version_topic t ON t.indicator_version_id = m.version_id
+      UNION ALL
+      SELECT m.indicator_id, 'subtopic', s.subtopic_id
+      FROM migrated m JOIN indicator_version_subtopic s ON s.indicator_version_id = m.version_id
+      UNION ALL
+      SELECT m.indicator_id, 'classification', c.classification_id
+      FROM migrated m
+      JOIN indicator_version_classification c ON c.indicator_version_id = m.version_id
+    ), packaged AS (
+      SELECT m.indicator_id, link.kind, link.id
+      FROM jsonb_to_recordset(${tx.json(links)}) AS link (short_id integer, kind text, id uuid)
+      JOIN migrated m ON m.short_id = link.short_id
+    ), changed AS (
+      (SELECT * FROM live EXCEPT SELECT * FROM packaged)
+      UNION ALL
+      (SELECT * FROM packaged EXCEPT SELECT * FROM live)
+    )
+    INSERT INTO data_migration_held_indicator (indicator_id, since_migration_id)
+    SELECT indicator_id, ${migrationId} FROM changed
+    UNION
+    SELECT m.indicator_id, ${migrationId}
+    FROM jsonb_to_recordset(${tx.json(dates)}) AS date (short_id integer, updated_at timestamptz)
+    JOIN migrated m ON m.short_id = date.short_id
+    -- Publishing sets this date too, so it is the migration's only while its version is current.
+    WHERE m.is_current AND m.data_updated_at IS DISTINCT FROM date.updated_at
+    ON CONFLICT DO NOTHING
+  `;
+}
+
 export async function applyRelationships(
   tx: postgres.TransactionSql,
   kind: DataMigrationManifest['kind'],

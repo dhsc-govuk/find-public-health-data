@@ -435,8 +435,9 @@ The two snapshots can come from databases with different names, as each restored
 
 The importer leaves alone any indicator a publisher has worked on and applies the rest. It records
 the indicators that missed a change in `data_migration_held_indicator` and lists them as
-`heldIndicators` in its result. They stay held in later increments, because an increment only holds
-what changed since the one before.
+`heldIndicators` in its result. A change to an indicator's topics, tags or update date alone counts.
+They stay held in later increments, because an increment only holds what changed since the one
+before.
 
 A held indicator catches up from the prepared full snapshot the last increment was built from.
 Archive that snapshot as it is and apply it like any package: it has the increment's migration ID,
