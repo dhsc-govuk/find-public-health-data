@@ -115,6 +115,11 @@ export const v0IndicatorSchema = v0Response(
     slug: z.string(),
     name: z.string(),
     areaTypes: z.array(z.object({ slug: z.string(), name: z.string(), areaCount: z.number() })),
+    periods: z.object({
+      count: z.number().int(),
+      earliest: z.object({ fromDate: z.string(), toDate: z.string() }).nullable(),
+      latest: z.object({ fromDate: z.string(), toDate: z.string() }).nullable(),
+    }),
     valueNotes: z.array(z.object({ code: z.string(), text: z.string() })),
   }),
 );

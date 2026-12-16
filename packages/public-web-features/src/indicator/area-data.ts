@@ -1,5 +1,6 @@
 import { type IndicatorAreaData, pickAreaCodes } from '@fphd/public-api-features/contract';
 import {
+  type V0DataRow,
   v0AreaListSchema,
   v0DataSchema,
   v0DimensionListSchema,
@@ -31,12 +32,51 @@ export async function loadAreaData(
   );
   const names = new Map(rows.map(({ area }) => [area.code, area.name]));
   const unnamed = accepted.filter((code) => !names.has(code));
+  const [toAreaData, areas] = await Promise.all([
+    areaDataReader(api, shortId, rows),
+    unnamed.length === 0 ? [] : api.get(`/v0/areas?area=${codeList(unnamed)}`, v0AreaListSchema),
+  ]);
+  for (const { code, name } of areas) names.set(code, name);
+
+  return toAreaData(
+    accepted.flatMap((code) => {
+      const name = names.get(code);
+      return name === undefined ? [] : [{ code, name }];
+    }),
+  );
+}
+
+/**
+ * One indicator's data for every area it has data for, whatever their boundaries, for periods
+ * that end in `year`. The areas are in code order, and each area's type is its v0 area type.
+ */
+export async function loadYearOfData(
+  api: ApiClient,
+  shortId: number,
+  year: number,
+): Promise<{ data: IndicatorAreaData[]; areaTypes: Map<string, string> }> {
+  const rows = await api.get(`/v0/data?indicator=${shortId}&from=${year}&to=${year}`, v0DataSchema);
+  const areas = new Map(rows.map(({ area }) => [area.code, area]));
+  return {
+    data: (await areaDataReader(api, shortId, rows))([...areas.values()]),
+    areaTypes: new Map([...areas.values()].map(({ code, type }) => [code, type])),
+  };
+}
+
+/**
+ * Reads the breakdown names and note text the rows need, and gives back what turns them into
+ * each area's data, as the page reads it.
+ */
+async function areaDataReader(
+  api: ApiClient,
+  shortId: number,
+  rows: V0DataRow[],
+): Promise<(areas: readonly { code: string; name: string }[]) => IndicatorAreaData[]> {
   const slugs = dimensionSlugsOf(rows);
-  const [dimensions, areas, valueNotes] = await Promise.all([
+  const [dimensions, valueNotes] = await Promise.all([
     slugs.length === 0
       ? []
       : api.get(`/v0/dimensions?slug=${slugs.join(',')}`, v0DimensionListSchema),
-    unnamed.length === 0 ? [] : api.get(`/v0/areas?area=${codeList(unnamed)}`, v0AreaListSchema),
     // The notes' text is in the indicator's metadata, which is only worth reading for a note.
     rows.some(({ note }) => note !== null)
       ? api
@@ -44,14 +84,11 @@ export async function loadAreaData(
           .then(({ valueNotes }) => valueNotes)
       : [],
   ]);
-  for (const { code, name } of areas) names.set(code, name);
-
-  return v0AreaData(rows, {
-    areas: accepted.flatMap((code) => {
-      const name = names.get(code);
-      return name === undefined ? [] : [{ code, name }];
-    }),
-    dimensions,
-    noteTexts: new Map(valueNotes.map(({ code, text }) => [code, text])),
-  });
+  const noteTexts = new Map(valueNotes.map(({ code, text }) => [code, text]));
+  return (areas) =>
+    v0AreaData(rows, {
+      areas: areas.map(({ code, name }) => ({ code, name })),
+      dimensions,
+      noteTexts,
+    });
 }

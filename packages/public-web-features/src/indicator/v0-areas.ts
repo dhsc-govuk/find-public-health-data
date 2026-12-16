@@ -28,7 +28,7 @@ export const DISPLAY_GROUP_AREA_TYPES: Readonly<Record<string, readonly string[]
 };
 
 /** The display group of each v0 area type the page offers. */
-const DISPLAY_GROUP_OF: Readonly<Record<string, string>> = Object.fromEntries(
+export const DISPLAY_GROUP_OF: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(DISPLAY_GROUP_AREA_TYPES).flatMap(([group, types]) =>
     types.map((type) => [type, group]),
   ),

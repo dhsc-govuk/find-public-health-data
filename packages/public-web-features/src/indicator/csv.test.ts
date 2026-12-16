@@ -76,6 +76,7 @@ function v0Data(
   areaData: AreaDataAnswer[] | AreaDataAnswer | ((call: FakeApiCall) => AreaDataAnswer),
   shortId = 108,
   areas: AreaGroups = [],
+  years?: readonly [number, number],
 ) {
   return v0Stubs(
     {
@@ -93,22 +94,25 @@ function v0Data(
       },
     },
     { [shortId]: areas },
+    years === undefined ? {} : { [shortId]: years },
   );
 }
 
-/** Answers the indicator, by slug or number, and the data of indicator `shortId` with `areaData`. */
+/**
+ * Answers the indicator, by slug or number, and the data of indicator `shortId` with `areaData`,
+ * whose areas `areas` groups and whose data runs over `years`.
+ */
 function api(
   areaData: AreaDataAnswer[] | AreaDataAnswer | ((call: FakeApiCall) => AreaDataAnswer),
   stubs: FakeApiStubs = {},
   shortId = 108,
   areas: AreaGroups = [],
+  years: readonly [number, number] = [2023, 2023],
 ) {
   return createFakeApiClient({
     [`GET ${DETAIL}`]: detail,
     'GET /api/indicators/108': detail,
-    ...v0Data(areaData, shortId, areas),
-    // The all-areas download still lists its areas through the interim route.
-    [`GET ${DETAIL}/areas`]: areas,
+    ...v0Data(areaData, shortId, areas, years),
     ...stubs,
   });
 }
@@ -465,70 +469,28 @@ describe('loadIndicatorCsv', () => {
     expect(paths(client).some((path) => path.includes('/areas'))).toBe(false);
   });
 
-  it('exports every published area in bounded batches with a single CSV header', async () => {
+  it('exports every area a year at a time with a single CSV header', async () => {
     const areas = Array.from({ length: 23 }, (_, index) => ({
-      code: `E${String(index).padStart(8, '0')}`,
-      name: `Area ${index}`,
+      areaCode: `E${String(index).padStart(8, '0')}`,
+      areaName: `Area ${index}`,
+      observations: [observation({ fromDate: '2022-01-01', toDate: '2022-12-31' }), observation()],
     }));
-    const client = api(
-      (call) =>
-        areaCodes(call).map((code) => ({
-          areaCode: code,
-          areaName: areas.find((area) => area.code === code)?.name ?? '',
-          observations: [observation()],
-        })),
-      {},
-      108,
-      [{ displayGroup: 'Statistical regions', areas }],
-    );
+    const client = api(areas, {}, 108, [], [2022, 2023]);
+
     const response = await loadIndicatorCsv(
       args(client, `http://localhost/indicator/${SLUG}/all-data.csv?allAreas=yes`),
       'all-data',
     );
+
     const csv = await response.text();
     expect(
       csv.split('\n').filter((line) => line.startsWith('Indicator,Area,Area type,Period')),
     ).toHaveLength(1);
-    expect(csv).toContain('Area 22');
-    const sizes = client.calls
-      .filter(({ path }) => path.startsWith('/v0/data?'))
-      .map((call) => areaCodes(call).length);
-    expect(sizes).toEqual([20, 3]);
-  });
-
-  it('leaves out of the all-areas batches a code the API would ignore', async () => {
-    const areas = [
-      ...Array.from({ length: 20 }, (_, index) => ({
-        code: `E${String(index).padStart(8, '0')}`,
-        name: `Area ${index}`,
-      })),
-      { code: 'U43072\r\n', name: 'A PCN' },
-      { code: 'Cl_L3_1a1', name: 'A cluster' },
-    ];
-    const client = api(
-      (call) => {
-        const data = areaCodes(call).map((code) => ({
-          areaCode: code,
-          areaName: areas.find((area) => area.code === code)?.name ?? '',
-          observations: [observation()],
-        }));
-        // The API answers a single area with the bare object.
-        return data.length === 1 ? data[0] : data;
-      },
-      {},
-      108,
-      [{ displayGroup: 'Statistical regions', areas }],
-    );
-    const response = await loadIndicatorCsv(
-      args(client, `http://localhost/indicator/${SLUG}/all-data.csv?allAreas=yes`),
-      'all-data',
-    );
-    expect(await response.text()).toContain('A cluster');
-    const batches = client.calls
-      .filter(({ path }) => path.startsWith('/v0/data?'))
-      .map((call) => areaCodes(call));
-    expect(batches.map((codes) => codes.length)).toEqual([20, 1]);
-    expect(batches.flat()).not.toContain('U43072\r\n');
+    expect(csv.split('\n').filter((line) => line.includes(',Area 22,'))).toHaveLength(2);
+    expect(paths(client).filter((path) => path.startsWith('/v0/data?'))).toEqual([
+      '/v0/data?indicator=108&from=2022&to=2022',
+      '/v0/data?indicator=108&from=2023&to=2023',
+    ]);
   });
 
   it("names each area's type beside it in the all-areas download", async () => {
@@ -548,12 +510,11 @@ describe('loadIndicatorCsv', () => {
       groups.flatMap(({ areas }) => areas.map(({ code, name }) => [code, name])),
     );
     const client = api(
-      (call) =>
-        areaCodes(call).map((code) => ({
-          areaCode: code,
-          areaName: names.get(code) ?? '',
-          observations: [observation()],
-        })),
+      [...names].map(([code, name]) => ({
+        areaCode: code,
+        areaName: name,
+        observations: [observation()],
+      })),
       {},
       108,
       groups,
@@ -609,15 +570,12 @@ describe('loadIndicatorCsv', () => {
     expect(lookups.map(areaCodes)).toEqual([['W06000015']]);
   });
 
-  it('labels a code listed under two groups by the first group', async () => {
+  it("labels an area of a type outside the page's groups by its type's name", async () => {
     const client = api(
       [{ areaCode: 'Y00001', areaName: 'Practice', observations: [observation()] }],
       {},
       108,
-      [
-        { displayGroup: 'GP practices', areas: [{ code: 'Y00001', name: 'Practice' }] },
-        { displayGroup: 'PCNs (v. 26/06/25)', areas: [{ code: 'Y00001', name: 'Practice' }] },
-      ],
+      [{ displayGroup: 'GP practices', areas: [{ code: 'Y00001', name: 'Practice' }] }],
     );
     const response = await loadIndicatorCsv(
       args(client, `http://localhost/indicator/${SLUG}/all-data.csv?allAreas=yes`),
@@ -851,21 +809,18 @@ describe('loadIndicatorCsv', () => {
   });
 });
 
-it('rejects an all-areas download body if a later data batch fails', async () => {
-  const areas = Array.from({ length: 23 }, (_, index) => ({
-    code: `E${String(index).padStart(8, '0')}`,
-    name: `Area ${index}`,
-  }));
-  let batches = 0;
+it('rejects an all-areas download body if a later year fails', async () => {
+  let years = 0;
   const failure = new Response(null, { status: 502 });
   const client = api(
     () => {
-      batches += 1;
-      return batches === 2 ? fails(failure) : [];
+      years += 1;
+      return years === 2 ? fails(failure) : [];
     },
     {},
     108,
-    [{ displayGroup: 'Local authorities', areas }],
+    [],
+    [2022, 2023],
   );
   const response = await loadIndicatorCsv(
     args(client, `http://localhost/indicator/${SLUG}/all-data.csv?allAreas=yes`),
@@ -876,9 +831,7 @@ it('rejects an all-areas download body if a later data batch fails', async () =>
 
 it('propagates an initial all-areas API failure before returning an attachment', async () => {
   const failure = new Response(null, { status: 502 });
-  const client = api(fails(failure), {}, 108, [
-    { displayGroup: 'NHS regions', areas: [{ code: 'E40000001', name: 'Region' }] },
-  ]);
+  const client = api(fails(failure));
   await expect(
     loadIndicatorCsv(
       args(client, `http://localhost/indicator/${SLUG}/all-data.csv?allAreas=yes`),

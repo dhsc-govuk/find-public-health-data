@@ -55,6 +55,7 @@ describe('geography loader', () => {
           slug: 'indicator-108',
           name: 'Indicator 108',
           areaTypes: [],
+          periods: { count: 0, earliest: null, latest: null },
           valueNotes: [],
         },
         'GET /v0/areas?indicator=108&area_type=regions': { data: [london] },

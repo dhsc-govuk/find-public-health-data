@@ -3,14 +3,18 @@ import { apiLogin, createTestDb, type TestDb } from '@fphd/db/testing';
 import { request } from '@fphd/express/testing';
 import { publicApiRoutes } from '@fphd/public-api-features';
 import {
+  areaDisplayGroupListSchema,
   type IndicatorAreaData,
   indicatorAreaDataListSchema,
 } from '@fphd/public-api-features/contract';
+import { v0AreaTypeListSchema, v0IndicatorSchema } from '@fphd/public-api-features/v0/contract';
 import { createFakeApiClient } from '@fphd/web-server/testing';
 import express from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { loadAreaData } from './area-data.ts';
+import { areaTypeLabel } from '../geography/groups.ts';
+import { loadAreaData, loadYearOfData } from './area-data.ts';
+import { DISPLAY_GROUP_OF } from './v0-areas.ts';
 
 // Every seeded indicator, with England, a region, unitary authorities and a code no area has.
 const SHORT_IDS = [
@@ -97,4 +101,57 @@ describe('loadAreaData', () => {
 
     expect(comparable(v0)).toEqual(comparable(interim));
   });
+});
+
+describe('loadYearOfData', () => {
+  it.each([108, 241, 92443, 93861])(
+    "gives indicator %i's latest year as the interim all-areas download read it",
+    async (id) => {
+      const { periods } = await api.get(`/v0/indicators/${id}`, v0IndicatorSchema);
+      const year = Number(periods.latest?.toDate.slice(0, 4));
+      const groups = await api.get(
+        `/api/indicators/${id}/areas?scope=all-data`,
+        areaDisplayGroupListSchema,
+      );
+      const groupOf = new Map<string, string>();
+      for (const { displayGroup, areas } of groups) {
+        for (const { code } of areas) if (!groupOf.has(code)) groupOf.set(code, displayGroup);
+      }
+      const codes = [...groupOf.keys()];
+      const interim: IndicatorAreaData[] = [];
+      for (let offset = 0; offset < codes.length; offset += 20) {
+        const batch = codes.slice(offset, offset + 20);
+        interim.push(
+          ...(await api.get(
+            `/api/indicators/${id}/data?${batch.map((code) => `areaCode=${code}`).join('&')}`,
+            indicatorAreaDataListSchema,
+          )),
+        );
+      }
+      const inYear = interim
+        .map((area) => ({
+          ...area,
+          observations: area.observations.filter(({ toDate }) => toDate.startsWith(`${year}`)),
+        }))
+        .filter(({ observations }) => observations.length > 0);
+      const byCode = (a: IndicatorAreaData, b: IndicatorAreaData) =>
+        a.areaCode.localeCompare(b.areaCode);
+
+      const v0 = await loadYearOfData(api, id, year);
+
+      expect(comparable([...v0.data].sort(byCode))).toEqual(comparable(inYear.sort(byCode)));
+      const types = await api.get(
+        `/v0/area-types?slug=${[...new Set(v0.areaTypes.values())].join(',')}`,
+        v0AreaTypeListSchema,
+      );
+      const typeNames = new Map(types.map(({ slug, name }) => [slug, name]));
+      for (const { areaCode } of v0.data) {
+        const type = v0.areaTypes.get(areaCode) ?? '';
+        expect(
+          areaTypeLabel(areaCode, DISPLAY_GROUP_OF[type] ?? typeNames.get(type)),
+          areaCode,
+        ).toBe(areaTypeLabel(areaCode, groupOf.get(areaCode)));
+      }
+    },
+  );
 });

@@ -56,10 +56,14 @@ export type AreaGroups = readonly {
  * areas in the shapes the page reads:
  * - each indicator's `/v0/data`, from observations, with the dimensions and value notes they need
  * - each indicator's area types and `/v0/areas` lists, from its areas by display group
+ * - each indicator's first and last years of data, from `years`
+ *
+ * A row's area type is that of the first display group listing the area, or `regions`.
  */
 export function v0Stubs(
   byIndicator: Readonly<Record<number, AreaDataFor>>,
   areaGroups: Readonly<Record<number, AreaGroups>> = {},
+  years: Readonly<Record<number, readonly [number, number]>> = {},
 ): FakeApiStubs {
   const values = new Map<string, Map<string, Breakdown>>();
   const notes = new Map<string, string>();
@@ -68,78 +72,97 @@ export function v0Stubs(
   // The names of the areas `/v0/data` was asked for, which `/v0/areas` gives back.
   const areaNames = new Map<string, string>();
 
-  const rowsOf = (shortId: number, area: IndicatorAreaData): V0DataRow[] =>
-    area.observations.map((observation) => {
-      const sex = observation.dimensions.find(({ type }) => type === 'Sex');
-      const age = observation.dimensions.find(({ type }) => type === 'Age');
-      const deprivation = observation.dimensions.find(isDeprivation);
-      const custom = observation.dimensions.filter(
-        (breakdown) =>
-          breakdown.type !== 'Sex' && breakdown.type !== 'Age' && !isDeprivation(breakdown),
-      );
-      if (custom.length > 1 || observation.notes.length > 1) {
-        throw new Error('A v0 row has one custom breakdown and one note at most');
-      }
-      if (deprivation) {
-        const byDecile = deprivationSchemes.get(deprivation.type) ?? new Map<number, string>();
-        byDecile.set(deprivation.sortOrder, deprivation.value);
-        deprivationSchemes.set(deprivation.type, byDecile);
-      }
-      for (const breakdown of observation.dimensions) {
-        if (isDeprivation(breakdown)) continue;
-        const slug =
-          breakdown.type === 'Sex' || breakdown.type === 'Age'
-            ? breakdown.type
-            : slugify(breakdown.type);
-        const byValue = values.get(slug) ?? new Map<string, Breakdown>();
-        byValue.set(valueSlug(breakdown), breakdown);
-        values.set(slug, byValue);
-      }
-      const [note] = observation.notes;
-      if (note) notes.set(note.category, note.text);
-      const [other] = custom;
-      return {
-        indicator: { shortId, slug: `indicator-${shortId}`, name: `Indicator ${shortId}` },
-        area: {
-          code: area.areaCode,
-          name: area.areaName,
-          type: 'regions',
-          validFrom: null,
-          validTo: null,
-        },
-        fromDate: observation.fromDate,
-        toDate: observation.toDate,
-        cumulative: observation.periodType?.startsWith('cumulative-quarter-') ?? false,
-        sex: sex === undefined ? null : (valueSlug(sex) as 'm' | 'f'),
-        age: age === undefined ? null : valueSlug(age),
-        ageFrom: age?.ageFrom ?? null,
-        ageUnder: age?.ageUnder ?? null,
-        deprivation: deprivation?.sortOrder ?? null,
-        deprivationGroups: deprivation === undefined ? null : 10,
-        deprivationScheme: deprivation === undefined ? null : slugify(deprivation.type),
-        ethnicity: null,
-        ethnicityScheme: null,
-        socioeconomicGroup: null,
-        socioeconomicGroupScheme: null,
-        religion: null,
-        religionScheme: null,
-        sexuality: null,
-        sexualityScheme: null,
-        category1Type: other === undefined ? null : slugify(other.type),
-        category1: other === undefined ? null : valueSlug(other),
-        value: observation.value,
-        lowerCi95: observation.lowerCi95,
-        upperCi95: observation.upperCi95,
-        lowerCi998: observation.lowerCi998,
-        upperCi998: observation.upperCi998,
-        count: observation.count,
-        numerator: null,
-        denominator: observation.denominator,
-        note: note?.category ?? null,
-        benchmark: { code: null },
-        comparedToBenchmark: null,
-      };
-    });
+  const groupTypeOf = (group: string) => DISPLAY_GROUP_AREA_TYPES[group]?.[0] ?? slugify(group);
+  const typeNames = new Map<string, string>();
+  const typeOf = (shortId: number, code: string) => {
+    const group = (areaGroups[shortId] ?? []).find(({ areas }) =>
+      areas.some((area) => area.code === code),
+    )?.displayGroup;
+    if (group === undefined) return 'regions';
+    typeNames.set(groupTypeOf(group), group);
+    return groupTypeOf(group);
+  };
+
+  const rowsOf = (shortId: number, area: IndicatorAreaData, call: FakeApiCall): V0DataRow[] => {
+    const from = query(call).get('from');
+    const to = query(call).get('to');
+    return area.observations
+      .filter(
+        ({ toDate }) =>
+          (from === null || toDate >= from) && (to === null || toDate.slice(0, 4) <= to),
+      )
+      .map((observation) => {
+        const sex = observation.dimensions.find(({ type }) => type === 'Sex');
+        const age = observation.dimensions.find(({ type }) => type === 'Age');
+        const deprivation = observation.dimensions.find(isDeprivation);
+        const custom = observation.dimensions.filter(
+          (breakdown) =>
+            breakdown.type !== 'Sex' && breakdown.type !== 'Age' && !isDeprivation(breakdown),
+        );
+        if (custom.length > 1 || observation.notes.length > 1) {
+          throw new Error('A v0 row has one custom breakdown and one note at most');
+        }
+        if (deprivation) {
+          const byDecile = deprivationSchemes.get(deprivation.type) ?? new Map<number, string>();
+          byDecile.set(deprivation.sortOrder, deprivation.value);
+          deprivationSchemes.set(deprivation.type, byDecile);
+        }
+        for (const breakdown of observation.dimensions) {
+          if (isDeprivation(breakdown)) continue;
+          const slug =
+            breakdown.type === 'Sex' || breakdown.type === 'Age'
+              ? breakdown.type
+              : slugify(breakdown.type);
+          const byValue = values.get(slug) ?? new Map<string, Breakdown>();
+          byValue.set(valueSlug(breakdown), breakdown);
+          values.set(slug, byValue);
+        }
+        const [note] = observation.notes;
+        if (note) notes.set(note.category, note.text);
+        const [other] = custom;
+        return {
+          indicator: { shortId, slug: `indicator-${shortId}`, name: `Indicator ${shortId}` },
+          area: {
+            code: area.areaCode,
+            name: area.areaName,
+            type: typeOf(shortId, area.areaCode),
+            validFrom: null,
+            validTo: null,
+          },
+          fromDate: observation.fromDate,
+          toDate: observation.toDate,
+          cumulative: observation.periodType?.startsWith('cumulative-quarter-') ?? false,
+          sex: sex === undefined ? null : (valueSlug(sex) as 'm' | 'f'),
+          age: age === undefined ? null : valueSlug(age),
+          ageFrom: age?.ageFrom ?? null,
+          ageUnder: age?.ageUnder ?? null,
+          deprivation: deprivation?.sortOrder ?? null,
+          deprivationGroups: deprivation === undefined ? null : 10,
+          deprivationScheme: deprivation === undefined ? null : slugify(deprivation.type),
+          ethnicity: null,
+          ethnicityScheme: null,
+          socioeconomicGroup: null,
+          socioeconomicGroupScheme: null,
+          religion: null,
+          religionScheme: null,
+          sexuality: null,
+          sexualityScheme: null,
+          category1Type: other === undefined ? null : slugify(other.type),
+          category1: other === undefined ? null : valueSlug(other),
+          value: observation.value,
+          lowerCi95: observation.lowerCi95,
+          upperCi95: observation.upperCi95,
+          lowerCi998: observation.lowerCi998,
+          upperCi998: observation.upperCi998,
+          count: observation.count,
+          numerator: null,
+          denominator: observation.denominator,
+          note: note?.category ?? null,
+          benchmark: { code: null },
+          comparedToBenchmark: null,
+        };
+      });
+  };
 
   const areasFor = (call: FakeApiCall) => {
     const shortId = Number(query(call).get('indicator'));
@@ -173,8 +196,16 @@ export function v0Stubs(
   return {
     'GET /v0/data': (call) => {
       const { shortId, areas, failure } = areasFor(call);
-      return failure ?? { data: areas.flatMap((area) => rowsOf(shortId, area)) };
+      return failure ?? { data: areas.flatMap((area) => rowsOf(shortId, area, call)) };
     },
+    'GET /v0/area-types': (call) => ({
+      data: listParam(call, 'slug').map((slug) => ({
+        slug,
+        name: typeNames.get(slug) ?? slug,
+        hierarchy: null,
+        parentTypes: [],
+      })),
+    }),
     'GET /v0/areas': (call) => {
       const params = query(call);
       const areaType = params.get('area_type');
@@ -245,6 +276,7 @@ export function v0Stubs(
               areaCount: areas.length,
             })),
           ),
+          periods: periodsOf(years[Number(shortId)]),
           valueNotes: [...notes].map(([code, text]) => ({ code, text })),
         }),
       ]),
@@ -381,4 +413,14 @@ export function withAreasFromLookup(stubs: FakeApiStubs): FakeApiStubs {
       region: parent ? { code: parent.parentCode, name: parent.parentName } : null,
     };
   });
+}
+
+function periodsOf(years: readonly [number, number] | undefined) {
+  if (years === undefined) return { count: 0, earliest: null, latest: null };
+  const [first, last] = years;
+  return {
+    count: last - first + 1,
+    earliest: { fromDate: `${first}-01-01`, toDate: `${first}-12-31` },
+    latest: { fromDate: `${last}-01-01`, toDate: `${last}-12-31` },
+  };
 }
