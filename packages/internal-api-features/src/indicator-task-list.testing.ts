@@ -79,6 +79,7 @@ export const completeTaskListDraft: IndicatorTaskListDraft = {
   sponsorsAndStakeholders: 'The national screening committee.',
   hasReviewerComments: false,
   reviewerCommentsDetail: null,
+  qaConfirmed: true,
   hasGoalBenchmark: true,
   goals: [
     {

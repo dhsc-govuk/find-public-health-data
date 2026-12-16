@@ -100,6 +100,7 @@ describe('IndicatorTaskListPage', () => {
       'Metadata',
       'Publishing',
       'Notes for IMRG review (not visible to consumers)',
+      'Team QA check',
     ]);
     expect(group('Data').getAllByRole('listitem')).toHaveLength(6);
     expect(group('Metadata').getAllByRole('listitem')).toHaveLength(8);
@@ -107,6 +108,7 @@ describe('IndicatorTaskListPage', () => {
     expect(
       group('Notes for IMRG review (not visible to consumers)').getAllByRole('listitem'),
     ).toHaveLength(3);
+    expect(group('Team QA check').getAllByRole('listitem')).toHaveLength(1);
   });
 
   it('shows the status the API reports for a task it judges', () => {
@@ -178,6 +180,7 @@ describe('IndicatorTaskListPage', () => {
       'Variance and quality',
       'Justifications',
       'Other comments',
+      'QA confirmation',
     ]);
   });
 
@@ -201,6 +204,7 @@ describe('IndicatorTaskListPage', () => {
     [NOTES, 'Variance and quality', 'variance-and-quality'],
     [NOTES, 'Justifications', 'justifications'],
     [NOTES, 'Other comments', 'other-comments'],
+    ['Team QA check', 'QA confirmation', 'qa-confirmation'],
   ] as const)('links %s: %s to its page, with the status the API reports', (title, name, key) => {
     renderPage({ tasks: { ...taskList.tasks, [key]: 'completed' } });
 
@@ -383,6 +387,21 @@ describe('IndicatorTaskListPage for an update to a live indicator', () => {
 
     expect(statusOf('Metadata', 'Definition and rationale')).toBe('Incomplete');
     expect(statusOf('Data', 'Polarity')).toBe('Changed');
+  });
+
+  it('reads the QA check complete or incomplete, linked whether or not a task changes', () => {
+    renderPage(update);
+
+    expect(statusOf('Team QA check', 'QA confirmation')).toBe('Complete');
+    expect(group('Team QA check').getByRole('link', { name: 'QA confirmation' })).toBeTruthy();
+    cleanup();
+
+    renderPage({
+      ...update,
+      tasks: { ...update.tasks, 'qa-confirmation': 'not_started' },
+    } as Partial<IndicatorTaskList>);
+
+    expect(statusOf('Team QA check', 'QA confirmation')).toBe('Incomplete');
   });
 
   it('offers the update for review once it may be submitted', () => {

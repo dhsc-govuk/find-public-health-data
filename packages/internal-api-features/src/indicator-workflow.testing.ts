@@ -222,8 +222,8 @@ export async function openedUpdate(db: Database, name: string): Promise<OpenedUp
 }
 
 /**
- * Gives an update its publishing date and summary, with `answers` and `lists` saved over the
- * published version's, and returns the `updatedAt` its task list would show. `answers` may give
+ * Gives an update its publishing date, summary and QA check, with `answers` and `lists` saved over
+ * the published version's, and returns the `updatedAt` its task list would show. `answers` may give
  * the update a summary of its own.
  */
 export async function answerUpdate(
@@ -239,6 +239,7 @@ export async function answerUpdate(
     {
       scheduledPublishAt: new Date('2030-06-01T08:30:00Z'),
       updateSummary: 'Changed the polarity.',
+      qaConfirmed: true,
       ...answers,
     },
     lists,

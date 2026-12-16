@@ -230,10 +230,16 @@ const AGE_TYPE_LABELS = {
   other: 'Other',
 };
 
-/** Each task an update can change through a section page, and how its answers are shown. */
+/**
+ * Each task an update can change through a section page, and how its answers are shown. The QA
+ * check is not a change to the indicator, so it is not shown.
+ */
 const CHANGED_SECTIONS: Readonly<
   Record<
-    Exclude<IndicatorTaskKey, 'name' | 'data-table' | 'publishing-date' | 'update-summary'>,
+    Exclude<
+      IndicatorTaskKey,
+      'name' | 'data-table' | 'publishing-date' | 'update-summary' | 'qa-confirmation'
+    >,
     ChangedSection
   >
 > = {
@@ -422,6 +428,7 @@ function taskParts(
       return [{ kind: 'data_values_replaced', count: replacedValues }];
     case 'publishing-date':
     case 'update-summary':
+    case 'qa-confirmation':
       return [];
     default:
       return sectionParts(CHANGED_SECTIONS[task], published, submitted, names);
@@ -483,6 +490,7 @@ function changeableFields(task: IndicatorTaskKey): readonly string[] {
       return SUMMARY_FIELDS;
     case 'data-table':
     case 'publishing-date':
+    case 'qa-confirmation':
       return [];
     default:
       return Object.keys(CHANGED_SECTIONS[task].fields);
