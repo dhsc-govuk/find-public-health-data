@@ -8,6 +8,13 @@ import {
 import type { ApiClient } from '@fphd/web-server/api-client';
 import { publicGeographyGroups, sourceGeographyGroup } from './groups.ts';
 
+/** An indicator's areas by display group, filtered as the picker asks. */
+export type IndicatorAreaGroups = (filters: {
+  displayGroup?: string;
+  limit?: number;
+  search?: string;
+}) => Promise<{ displayGroup: string; areas: { code: string; name: string }[] }[]>;
+
 export interface GeographyOptions {
   query: string;
   level: string;
@@ -19,37 +26,31 @@ export interface GeographyOptions {
 async function loadGeographyPreviews(
   api: ApiClient,
   levels: string[],
-  indicator?: string,
+  indicatorAreas?: IndicatorAreaGroups,
   publicOnly = false,
 ): Promise<NonNullable<GeographyOptions['previews']>> {
   if (levels.length === 0) return [];
   const sourceLevels = [...new Set(levels.map(sourceGeographyGroup))];
   const query = sourceLevels.map((name) => `displayGroup=${encodeURIComponent(name)}`).join('&');
-  const groups = await api.get(
-    indicator
-      ? `/api/indicators/${encodeURIComponent(indicator)}/areas?limit=${MAX_AREA_PREVIEW}`
-      : `/api/areas?${query}&limit=${MAX_AREA_PREVIEW}`,
-    areaDisplayGroupListSchema,
-  );
+  const groups = indicatorAreas
+    ? await indicatorAreas({ limit: MAX_AREA_PREVIEW })
+    : await api.get(`/api/areas?${query}&limit=${MAX_AREA_PREVIEW}`, areaDisplayGroupListSchema);
   const previews = groups.map(({ displayGroup, areas }) => ({ name: displayGroup, areas }));
   return publicOnly
-    ? publicPreviews(api, previews, indicator)
+    ? publicPreviews(api, previews, indicatorAreas)
     : previews.filter((group) => levels.includes(group.name));
 }
 
 async function publicPreviews(
   api: ApiClient,
   groups: GeographyOptions['groups'],
-  indicator?: string,
+  indicatorAreas?: IndicatorAreaGroups,
 ) {
   let complete = groups;
   if (groups.some((group) => group.name === 'Local authorities')) {
-    const local = await api.get(
-      indicator
-        ? `/api/indicators/${encodeURIComponent(indicator)}/areas?displayGroup=Local%20authorities`
-        : '/api/areas?displayGroup=Local%20authorities',
-      areaDisplayGroupListSchema,
-    );
+    const local = indicatorAreas
+      ? await indicatorAreas({ displayGroup: 'Local authorities' })
+      : await api.get('/api/areas?displayGroup=Local%20authorities', areaDisplayGroupListSchema);
     complete = [
       ...groups.filter((group) => group.name !== 'Local authorities'),
       ...local.map(({ displayGroup, areas }) => ({ name: displayGroup, areas })),
@@ -66,12 +67,12 @@ export async function findGeographyGroups(
   {
     query = '',
     level = '',
-    indicator,
+    indicatorAreas,
     publicOnly = false,
   }: {
     query?: string;
     level?: string;
-    indicator?: string | undefined;
+    indicatorAreas?: IndicatorAreaGroups | undefined;
     publicOnly?: boolean | undefined;
   },
 ): Promise<GeographyOptions['groups']> {
@@ -83,15 +84,14 @@ export async function findGeographyGroups(
           .filter((group) => !level || group.name === level)
           .map((group) => ({ ...group, areas: group.areas.slice(0, MAX_AREA_PREVIEW) }))
       : groups;
-  if (indicator) {
-    const params = new URLSearchParams({ limit: String(MAX_AREA_PREVIEW) });
-    if (sourceLevel) params.set('displayGroup', sourceLevel);
-    if (publicOnly && sourceLevel === 'Local authorities') params.delete('limit');
-    if (query.trim()) params.set('q', query.trim().slice(0, MAX_AREA_NAME_LENGTH));
-    const groups = await api.get(
-      `/api/indicators/${encodeURIComponent(indicator)}/areas?${params}`,
-      areaDisplayGroupListSchema,
-    );
+  if (indicatorAreas) {
+    const search = query.trim().slice(0, MAX_AREA_NAME_LENGTH);
+    const groups = await indicatorAreas({
+      ...(sourceLevel ? { displayGroup: sourceLevel } : {}),
+      // The public local authority tiers are filtered from the whole list, so it isn't cut short.
+      ...(publicOnly && sourceLevel === 'Local authorities' ? {} : { limit: MAX_AREA_PREVIEW }),
+      ...(search ? { search } : {}),
+    });
     return present(groups.map(({ displayGroup, areas }) => ({ name: displayGroup, areas })));
   }
   if (level) {
@@ -123,7 +123,7 @@ export async function loadGeographyOptions(
   params: URLSearchParams,
   levels: string[],
   scope: {
-    indicator?: string | undefined;
+    indicatorAreas?: IndicatorAreaGroups | undefined;
     previews?: { displayGroup: string; areas: { code: string; name: string }[] }[] | undefined;
     publicOnly?: boolean | undefined;
   } = {},
@@ -138,12 +138,12 @@ export async function loadGeographyOptions(
         ? publicPreviews(
             api,
             scope.previews.map(({ displayGroup, areas }) => ({ name: displayGroup, areas })),
-            scope.indicator,
+            scope.indicatorAreas,
           )
         : Promise.resolve(
             scope.previews.map(({ displayGroup, areas }) => ({ name: displayGroup, areas })),
           )
-      : loadGeographyPreviews(api, levels, scope.indicator, scope.publicOnly)
+      : loadGeographyPreviews(api, levels, scope.indicatorAreas, scope.publicOnly)
   ).catch(() => {
     // The picker can still fetch a level when it expands if its page preview failed.
     return [];
@@ -159,7 +159,7 @@ export async function loadGeographyOptions(
       findGeographyGroups(api, {
         query,
         level,
-        indicator: scope.indicator,
+        indicatorAreas: scope.indicatorAreas,
         publicOnly: scope.publicOnly,
       }),
     ]);

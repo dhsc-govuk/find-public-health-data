@@ -38,20 +38,38 @@ describe('geography loader', () => {
     });
   });
 
-  it('answers displayGroup requests with the same areas shape as level requests', async () => {
-    const api = createFakeApiClient({
-      'GET /api/indicators/indicator-108/areas': [
-        { displayGroup: 'Statistical regions', areas: [{ code: 'E12000007', name: 'London' }] },
-      ],
-    });
-    const response = await loadGeography(
-      loaderArgs(
-        api,
-        'http://localhost/geographies?displayGroup=Statistical%20regions&indicator=indicator-108',
-      ),
-    );
-    expect(await response.json()).toEqual({ areas: [{ code: 'E12000007', name: 'London' }] });
-  });
+  it.each(['108', 'indicator-108'])(
+    "answers an indicator's display group with the areas v0 lists, for indicator %s",
+    async (indicator) => {
+      const london = {
+        code: 'E12000007',
+        name: 'London',
+        type: 'regions',
+        validFrom: null,
+        validTo: null,
+        parents: [],
+      };
+      const api = createFakeApiClient({
+        'GET /v0/indicators/indicator-108': {
+          shortId: 108,
+          slug: 'indicator-108',
+          name: 'Indicator 108',
+          areaTypes: [],
+          valueNotes: [],
+        },
+        'GET /v0/areas?indicator=108&area_type=regions': { data: [london] },
+      });
+
+      const response = await loadGeography(
+        loaderArgs(
+          api,
+          `http://localhost/geographies?displayGroup=Statistical%20regions&indicator=${indicator}`,
+        ),
+      );
+
+      expect(await response.json()).toEqual({ areas: [{ code: 'E12000007', name: 'London' }] });
+    },
+  );
 
   it('answers an unknown level with no areas', async () => {
     const api = createFakeApiClient({ 'GET /api/areas': [{ displayGroup: 'Nope', areas: [] }] });

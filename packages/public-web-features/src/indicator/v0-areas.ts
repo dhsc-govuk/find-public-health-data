@@ -52,6 +52,8 @@ export interface IndicatorAreaFilters {
   limit?: number;
   /** Each area's parent of this type, such as `Regions (statistical)`. */
   parentType?: string;
+  /** Only areas whose name has these words, or whose code starts with them. */
+  search?: string;
 }
 
 // Spaces and punctuation are ignored, as the database's collation ignores them, so the page keeps
@@ -82,8 +84,10 @@ export async function indicatorDisplayGroups(api: ApiClient, shortId: number): P
 export async function loadIndicatorAreas(
   api: ApiClient,
   shortId: number,
-  { displayGroup, limit, parentType }: IndicatorAreaFilters = {},
+  { displayGroup, limit, parentType, search }: IndicatorAreaFilters = {},
 ): Promise<AreaDisplayGroup[]> {
+  // v0 refuses search text of one character.
+  if (search !== undefined && search.trim().length < 2) return [];
   const groups =
     displayGroup === undefined
       ? await indicatorDisplayGroups(api, shortId)
@@ -97,7 +101,10 @@ export async function loadIndicatorAreas(
       const found = new Map<string, V0AreaSummary>();
       const lists = await Promise.all(
         (DISPLAY_GROUP_AREA_TYPES[group] ?? []).map((type) =>
-          api.get(`/v0/areas?indicator=${shortId}&area_type=${type}`, v0AreaListSchema),
+          api.get(
+            `/v0/areas?indicator=${shortId}&area_type=${type}${search === undefined ? '' : `&q=${encodeURIComponent(search.trim())}`}`,
+            v0AreaListSchema,
+          ),
         ),
       );
       for (const area of lists.flat()) found.set(area.code, area);

@@ -92,6 +92,25 @@ describe('loadIndicatorAreas', () => {
     },
   );
 
+  it.each([
+    [241, 'north'],
+    [241, 'shire'],
+    [108, 'bury'],
+    [92443, 'lon'],
+  ])('finds the areas the interim route finds for indicator %i and %s', async (id, search) => {
+    const interim = await api.get(
+      `/api/indicators/${id}/areas?q=${encodeURIComponent(search)}`,
+      areaDisplayGroupListSchema,
+    );
+
+    const v0 = await loadIndicatorAreas(api, id, { search });
+
+    expectSameAreas(
+      v0,
+      interim.filter(({ displayGroup }) => SHOWN.includes(displayGroup)),
+    );
+  });
+
   it('keeps the first areas of each group by name', async () => {
     const all = await loadIndicatorAreas(api, 241);
 

@@ -250,7 +250,10 @@ export async function loadIndicatorData(
   const areaLevels = requestedLevels.filter((level) => displayGroups.includes(level));
   const geographyOptions = includePageData
     ? await loadGeographyOptions(api, url.searchParams, displayGroups, {
-        indicator: singlePage ? routeDetail?.slug : undefined,
+        indicatorAreas:
+          singlePage && routeDetail
+            ? (filters) => loadIndicatorAreas(api, routeDetail.shortId, filters)
+            : undefined,
         previews: indicatorGroups,
         publicOnly: singlePage,
       })
