@@ -1,7 +1,7 @@
-import { schema } from '@fphd/db';
 import { INDICATOR_STATUSES } from '@fphd/utils/indicator-status';
 import { INDICATOR_STEPS } from '@fphd/utils/indicator-step';
 import { INDICATOR_SUBMISSION_STATUSES } from '@fphd/utils/indicator-submission-status';
+import { INDICATOR_VERSION_STATUSES } from '@fphd/utils/indicator-version-status';
 import { UPDATE_DECISIONS } from '@fphd/utils/update-decision';
 import { describe, expect, it } from 'vitest';
 
@@ -10,6 +10,7 @@ import {
   carriesReviewers,
   type IndicatorWorkflowContext,
   nextState,
+  updateDecisionsAfter,
 } from './indicator-workflow.ts';
 
 /**
@@ -18,7 +19,7 @@ import {
  * including none.
  */
 const ALL_CONTEXTS: IndicatorWorkflowContext[] = INDICATOR_STATUSES.flatMap((indicatorStatus) =>
-  schema.INDICATOR_VERSION_STATUSES.flatMap((versionStatus) =>
+  INDICATOR_VERSION_STATUSES.flatMap((versionStatus) =>
     [false, true].flatMap((isLocked) =>
       [null, ...INDICATOR_SUBMISSION_STATUSES].flatMap((latestSubmissionStatus) =>
         [null, ...UPDATE_DECISIONS].map((latestUpdateDecision) => ({
@@ -403,5 +404,34 @@ describe('allowedSteps', () => {
 
     expect(contexts.length).toBeGreaterThan(0);
     expect(contexts.flatMap((context) => allowedSteps(context))).toEqual([]);
+  });
+});
+
+describe('updateDecisionsAfter', () => {
+  it.each(['submit', 'resubmit'] as const)(
+    '%s starts a submission with no decision, whatever the last one had',
+    (step) => {
+      for (const latestUpdateDecision of UPDATE_DECISIONS) {
+        expect(updateDecisionsAfter({ ...updateSentBack, latestUpdateDecision }, step)).toEqual([
+          null,
+        ]);
+      }
+    },
+  );
+
+  it.each([
+    ['send_update_to_imrg', ['imrg_review']],
+    ['request_update_revisions', ['request_revisions']],
+    ['approve_update', ['publish_with_history', 'publish_without_history']],
+  ] as const)('%s records %j on the submission', (step, decisions) => {
+    expect(updateDecisionsAfter(submittedUpdate, step)).toEqual(decisions);
+  });
+
+  it.each(
+    INDICATOR_STEPS.filter(
+      (step) => !['submit', 'resubmit', ...UPDATE_DECISION_STEPS].includes(step),
+    ),
+  )('%s leaves the decision as it was', (step) => {
+    expect(updateDecisionsAfter(updateInReview, step)).toEqual(['imrg_review']);
   });
 });

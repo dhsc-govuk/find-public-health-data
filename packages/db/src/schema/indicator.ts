@@ -17,6 +17,10 @@ import {
   type IndicatorDisclosureControl,
 } from '@fphd/utils/disclosure-control';
 import {
+  INDICATOR_VERSION_STATUSES,
+  type IndicatorVersionStatus,
+} from '@fphd/utils/indicator-version-status';
+import {
   ROLLING_FREQUENCIES,
   TIME_PERIODS,
   type TimePeriod,
@@ -84,10 +88,6 @@ import {
 import { team } from './team.ts';
 import { uploadBatch } from './upload.ts';
 import { audit } from './user.ts';
-
-export const INDICATOR_VERSION_STATUSES = ['draft', 'scheduled', 'published'] as const;
-
-export type IndicatorVersionStatus = (typeof INDICATOR_VERSION_STATUSES)[number];
 
 /**
  * The statuses of the version a publisher works on, until it is published: an indicator has at

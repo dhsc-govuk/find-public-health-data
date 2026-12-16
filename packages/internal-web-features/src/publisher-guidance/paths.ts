@@ -1,4 +1,5 @@
 import type { DataTableReferenceList } from '@fphd/internal-api-features/contract';
+import type { IndicatorStatus } from '@fphd/utils/indicator-status';
 
 const PUBLISHER_GUIDANCE_PATH = '/publish/guidance';
 
@@ -70,4 +71,15 @@ export function publisherGuidancePath(anchor: GuidanceAnchor): string {
 /** Where a publisher downloads one list of the reference data a data table must match. */
 export function referenceDataPath(list: DataTableReferenceList): string {
   return `${PUBLISHER_GUIDANCE_PATH}/reference-data/${list}`;
+}
+
+/** The last part of each workflow diagram page's path, by the indicators the diagram follows. */
+export const WORKFLOW_DIAGRAM_SLUGS = {
+  new: 'new-indicator',
+  live: 'update',
+} as const satisfies Readonly<Record<IndicatorStatus, string>>;
+
+/** The page that shows a workflow diagram at the full width of the window. */
+export function workflowDiagramPath(indicatorStatus: IndicatorStatus): string {
+  return `${PUBLISHER_GUIDANCE_PATH}/workflow-diagram/${WORKFLOW_DIAGRAM_SLUGS[indicatorStatus]}`;
 }

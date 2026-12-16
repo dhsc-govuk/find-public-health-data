@@ -117,6 +117,10 @@ export default withRouteIds([
           '../../../packages/internal-web-features/src/publisher-guidance/reference-data-route.ts',
         ),
         route(
+          'publish/guidance/workflow-diagram/:diagram',
+          '../../../packages/internal-web-features/src/publisher-guidance/workflow-diagram-route.tsx',
+        ),
+        route(
           'publish/indicators/new/team',
           '../../../packages/internal-web-features/src/indicator-team/route.tsx',
         ),

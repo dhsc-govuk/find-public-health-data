@@ -1,3 +1,4 @@
+import type { IndicatorVersionStatus } from '@fphd/utils/indicator-version-status';
 import { SLUG_MAX_LENGTH } from '@fphd/utils/slug';
 import { UPDATE_FREQUENCIES } from '@fphd/utils/update-frequency';
 import { eq, sql } from 'drizzle-orm';
@@ -9,7 +10,6 @@ import {
   classification,
   dataProvider,
   IMPORTED_INDICATOR_TEAM_ID,
-  type IndicatorVersionStatus,
   indicator,
   indicatorVersion,
   indicatorVersionClassification,
