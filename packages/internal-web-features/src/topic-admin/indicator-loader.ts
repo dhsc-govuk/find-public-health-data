@@ -151,8 +151,8 @@ export interface UntagIndicatorPageData {
 }
 
 /**
- * The indicator to untag, named as the Indicators tab names it. One the topic no longer has,
- * because another admin has untagged it, goes back to the tab, which shows where things stand.
+ * The indicator to untag, named as the Indicators tab names it. If another admin has already
+ * untagged it, the page goes back to the tab, which shows where things stand.
  */
 export async function loadUntagIndicator({
   context: ctx,
