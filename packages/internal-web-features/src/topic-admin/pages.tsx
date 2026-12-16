@@ -19,6 +19,7 @@ import {
 
 import { VERSION_FIELD } from '../edit-version.ts';
 import { StatusTag } from '../status-tag/status-tag.tsx';
+import { PageContentTab } from './content-pages.tsx';
 import {
   CONFIRM_STATUS_FIELD,
   REMOVE_SUBTOPIC_FIELD,
@@ -34,6 +35,7 @@ import type {
   TopicAdminSummary,
   TopicOverview,
 } from './loader.ts';
+import type { PageContentRow } from './page-content-rows.ts';
 import {
   liveTopicPath,
   NEW_TOPIC_PATH,
@@ -187,12 +189,14 @@ export function TopicOverviewPage({
   indicators,
   taggedCount,
   search,
+  pageContent,
   notification,
 }: {
   topic: TopicOverview;
   indicators: readonly TopicTaggedIndicator[];
   taggedCount: number;
   search: string;
+  pageContent: readonly PageContentRow[];
   notification?: string | undefined;
 }) {
   return (
@@ -228,6 +232,11 @@ export function TopicOverviewPage({
                   topicId={topic.id}
                 />
               ),
+            },
+            {
+              id: 'page-content',
+              label: 'Page content',
+              content: <PageContentTab rows={pageContent} topicId={topic.id} />,
             },
           ]}
           paramKey="tab"

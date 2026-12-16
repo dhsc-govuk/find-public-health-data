@@ -47,6 +47,24 @@ describe('loadTopics', () => {
     expect(result).toEqual(topics);
   });
 
+  it("describes each topic by its overview summary's first paragraph, as plain text", async () => {
+    const api = createFakeApiClient({
+      'GET /api/topics': [
+        {
+          slug: 'a-topic',
+          title: 'A Topic',
+          description: 'All about [a topic](https://www.gov.uk/a-topic).\n\nMore about it.',
+          createdAt: '2024-01-01T00:00:00.000Z',
+          updatedAt: '2024-01-02T00:00:00.000Z',
+        },
+      ],
+    });
+
+    const [topic] = await loadTopics(loaderArgs(api));
+
+    expect(topic?.description).toBe('All about a topic.');
+  });
+
   it('propagates the failure the client raises rather than returning a partial page', async () => {
     const api = createFakeApiClient({
       'GET /api/topics': fails(new Response('Bad Gateway', { status: 502 })),
@@ -94,10 +112,10 @@ function topicStubs(
       updatedAt: '2026-01-02T00:00:00.000Z',
       highlightedShortIds,
       content: {
-        overviewIntro: 'About topic A.',
-        highlightIntro: 'Highlights.',
-        highlightPoints: [],
-        moreInformation: { intro: 'More information.', sections: [] },
+        officialStatistics: null,
+        reports: null,
+        regionalAndLocal: '- [Explorer](https://example.com/explorer)',
+        otherInformation: null,
       },
     },
     [`GET ${topicPath}/trends`]: {
@@ -340,6 +358,16 @@ describe('loadTopic', () => {
       expect(paths(api).filter((path) => path.startsWith('/api/indicator-data?'))).toHaveLength(2);
     },
   );
+  it("renders the topic's overview summary and page content as Markdown, a field with none as null", async () => {
+    const page = await loadTopicPage(loaderArgs(topicApi(), { slug: 'topic-a' }));
+
+    expect(page.pageContent.summary?.markdownHtml).toBe('<p class="govuk-body">About topic A</p>');
+    expect(page.pageContent.regionalAndLocal?.markdownHtml).toContain(
+      '<a href="https://example.com/explorer" class="govuk-link">Explorer</a>',
+    );
+    expect(page.pageContent.officialStatistics).toBeNull();
+  });
+
   it.each(['?tab-topic=publications', '?tab-topic=invalid'])(
     'loads only the topic content for %s',
     async (query) => {

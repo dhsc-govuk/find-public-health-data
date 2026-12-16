@@ -33,6 +33,7 @@ const PAGE_SPECS: Readonly<Record<string, string>> = {
   '/dashboard/indicators/:id/review/update-approval': 'indicator-review-response.spec.ts',
   '/dashboard/indicators/:id/review/revisions': 'indicator-review-response.spec.ts',
   '/publish/guidance': 'publisher-guidance.spec.ts',
+  '/publish/guidance/workflow-diagram/:diagram': 'publisher-guidance.spec.ts',
   '/publish/indicators/new/team': 'indicator-team.spec.ts',
   '/publish/indicators/new': 'indicator-name.spec.ts',
   '/publish/indicators/:id/name': 'indicator-name.spec.ts',
@@ -74,6 +75,7 @@ const PAGE_SPECS: Readonly<Record<string, string>> = {
   '/manage/topics/:id/indicators/tag': 'manage-topics.spec.ts',
   '/manage/topics/:id/indicators/:indicatorId/untag': 'manage-topics.spec.ts',
   '/manage/topics/:id/indicators/:indicatorId/highlight': 'manage-topics.spec.ts',
+  '/manage/topics/:id/page-content/:field': 'manage-topics.spec.ts',
   '/*': 'not-found.spec.ts',
 };
 

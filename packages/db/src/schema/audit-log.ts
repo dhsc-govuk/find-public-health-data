@@ -25,6 +25,8 @@ export const AUDIT_ACTIONS = [
   // Highlighting belongs to the topic alone, so it is recorded only there.
   'topic.indicator_highlighted',
   'topic.indicator_unhighlighted',
+  // An edit to one field of the topic's page content, its overview summary included.
+  'topic.page_content_changed',
   'subtopic.created',
   'subtopic.updated',
   'subtopic.deleted',

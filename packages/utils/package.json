@@ -77,6 +77,12 @@
       "types": "./src/indicator-submission-status.ts",
       "default": "./dist/indicator-submission-status.js"
     },
+    "./indicator-version-status": {
+      "browser": "./src/indicator-version-status.ts",
+      "development": "./src/indicator-version-status.ts",
+      "types": "./src/indicator-version-status.ts",
+      "default": "./dist/indicator-version-status.js"
+    },
     "./indicator-step": {
       "browser": "./src/indicator-step.ts",
       "development": "./src/indicator-step.ts",

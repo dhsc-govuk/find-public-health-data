@@ -1,10 +1,10 @@
-import type { schema } from '@fphd/db';
 import type { IndicatorStatus } from '@fphd/utils/indicator-status';
 import { INDICATOR_STEPS, type IndicatorStep } from '@fphd/utils/indicator-step';
 import type { IndicatorSubmissionStatus } from '@fphd/utils/indicator-submission-status';
+import type { IndicatorVersionStatus } from '@fphd/utils/indicator-version-status';
 import type { UpdateDecision } from '@fphd/utils/update-decision';
 
-type VersionStatus = schema.IndicatorVersionStatus;
+type VersionStatus = IndicatorVersionStatus;
 
 /**
  * What the workflow reads to decide which steps are open: whether the indicator has been
@@ -40,6 +40,10 @@ interface StepEntry {
     updateDecisions?: readonly (UpdateDecision | null)[];
   };
   leadsTo: IndicatorWorkflowState;
+  /** Whether the step starts a new submission, which has no update decision yet. */
+  startsSubmission?: true;
+  /** The core team's decisions on an update, one of which the step records on its submission. */
+  recordsUpdateDecisions?: readonly UpdateDecision[];
   /**
    * The indicator statuses for which the step's new submission takes over the latest submission's
    * reviewers. If any are carried onto it, the new submission goes straight to 'in_review' instead
@@ -78,6 +82,7 @@ const STEPS: Readonly<Record<IndicatorStep, StepEntry>> = {
       submissionStatuses: [null, 'withdrawn'],
     },
     leadsTo: { versionStatus: 'draft', submissionStatus: 'submitted', isLocked: true },
+    startsSubmission: true,
   },
   // The publisher can withdraw a submission until reviewers are assigned to it. A resubmission that
   // carries its reviewers over starts in 'in_review', so it cannot be withdrawn.
@@ -95,17 +100,20 @@ const STEPS: Readonly<Record<IndicatorStep, StepEntry>> = {
   send_update_to_imrg: {
     from: UPDATE_DECISION_FROM,
     leadsTo: { versionStatus: 'draft', submissionStatus: 'submitted', isLocked: true },
+    recordsUpdateDecisions: ['imrg_review'],
   },
   // Asking for revisions ends the submission and unlocks the draft, as a reviewer's feedback does.
   request_update_revisions: {
     from: UPDATE_DECISION_FROM,
     leadsTo: { versionStatus: 'draft', submissionStatus: 'changes_requested', isLocked: false },
+    recordsUpdateDecisions: ['request_revisions'],
   },
   // Approving an update for publishing without IMRG review ends the submission as approved, and
   // keeps the draft locked, ready to schedule.
   approve_update: {
     from: UPDATE_DECISION_FROM,
     leadsTo: { versionStatus: 'draft', submissionStatus: 'approved', isLocked: true },
+    recordsUpdateDecisions: ['publish_with_history', 'publish_without_history'],
   },
   // Assigns the first reviewers to a submission, or changes them: a new indicator's, or an
   // update's once the core team has sent it to IMRG.
@@ -146,6 +154,7 @@ const STEPS: Readonly<Record<IndicatorStep, StepEntry>> = {
     },
     leadsTo: { versionStatus: 'draft', submissionStatus: 'submitted', isLocked: true },
     carriesReviewersFor: ['new'],
+    startsSubmission: true,
   },
   // An admin confirms the publication date of an approved new indicator or update, and the
   // version becomes scheduled.
@@ -234,4 +243,26 @@ export function carriesReviewers(step: IndicatorStep, indicatorStatus: Indicator
 /** The steps open in this context, without checking which user may take them. */
 export function allowedSteps(context: IndicatorWorkflowContext): IndicatorStep[] {
   return INDICATOR_STEPS.filter((step) => isOpen(STEPS[step], context));
+}
+
+/**
+ * The core team's decisions on a submitted update that taking `step` records, according to the
+ * step table. Empty for a step that records none.
+ */
+export function recordedUpdateDecisions(step: IndicatorStep): readonly UpdateDecision[] {
+  return STEPS[step].recordsUpdateDecisions ?? [];
+}
+
+/**
+ * The core team's decisions that the latest submission may have once `step` is taken. A step that
+ * starts a new submission leaves no decision. A step that records a decision leaves one of those it
+ * records. Every other step leaves the decision as it was.
+ */
+export function updateDecisionsAfter(
+  context: IndicatorWorkflowContext,
+  step: IndicatorStep,
+): readonly (UpdateDecision | null)[] {
+  if (STEPS[step].startsSubmission) return [null];
+  const recorded = recordedUpdateDecisions(step);
+  return recorded.length > 0 ? recorded : [context.latestUpdateDecision];
 }

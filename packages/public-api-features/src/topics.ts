@@ -3,8 +3,7 @@ import { ENGLAND_AREA_CODE } from '@fphd/utils/observation-series';
 import { SLUG_MAX_LENGTH, SLUG_PATTERN } from '@fphd/utils/slug';
 import { Router } from 'express';
 
-import { pickAreaCodes, type TopicSummary } from './contract.ts';
-import { contentForTopic } from './topic-content.ts';
+import { pickAreaCodes, type TopicDetail, type TopicSummary } from './contract.ts';
 
 function toSummary({ slug, title, description, createdAt, updatedAt }: Topic): TopicSummary {
   return {
@@ -51,16 +50,17 @@ export function topicsRouter(topics: Repositories['topics']): Router {
       return;
     }
 
-    const [subtopics, highlightedShortIds] = await Promise.all([
+    const [subtopics, highlightedShortIds, content] = await Promise.all([
       topics.listSubtopics(topic.slug),
       topics.listHighlights(topic.slug),
+      topics.findContent(topic.slug),
     ]);
     response.status(200).json({
       ...toSummary(topic),
       subtopics,
       highlightedShortIds,
-      content: contentForTopic(topic.id),
-    });
+      content,
+    } satisfies TopicDetail);
   });
 
   router.get('/api/topics/:slug/trends', async (request, response) => {

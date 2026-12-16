@@ -25,9 +25,9 @@ import {
   type TagIndicatorsPageData,
   UNTAG_FIELD,
 } from './indicator-loader.ts';
-import { INDICATOR_SEARCH_PARAM } from './loader.ts';
 import {
   highlightIndicatorPath,
+  INDICATOR_SEARCH_PARAM,
   tagIndicatorsPath,
   topicOverviewPath,
   untagIndicatorPath,

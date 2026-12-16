@@ -730,6 +730,126 @@ test.describe("a topic's indicators", () => {
   });
 });
 
+const PAGE_CONTENT_TAB_URL = /\/manage\/topics\/[0-9a-f-]{36}\?tab=page-content$/;
+
+function pageContentTable(page: Page) {
+  return page.getByRole('table', { name: 'Page content' });
+}
+
+/** Saves `text` as the field's content from the Page content tab of the open overview. */
+async function editPageContent(page: Page, label: string, text: string) {
+  await page.getByRole('link', { name: `Edit ${label}` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible();
+  await page.getByLabel(label).fill(text);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(PAGE_CONTENT_TAB_URL);
+}
+
+test.describe("a topic's page content", () => {
+  test('says a new topic has none yet', async ({ page }) => {
+    await createTopic(page, `No content ${uniqueSlug()}`);
+
+    await page.getByRole('tab', { name: 'Page content' }).click();
+
+    const table = pageContentTable(page);
+    await expect(table.getByRole('rowheader')).toHaveText([
+      'Overview summary',
+      'Official statistics releases',
+      'Reports',
+      'Regional and local information',
+      'Other information',
+    ]);
+    await expect(table.getByText('No content added')).toHaveCount(5);
+  });
+
+  test('saves Markdown, shows it as the public page will, and clears it', async ({ page }) => {
+    await createTopic(page, `Content ${uniqueSlug()}`);
+    await page.getByRole('tab', { name: 'Page content' }).click();
+
+    await editPageContent(
+      page,
+      'Overview summary',
+      'Read [the guidance](https://www.gov.uk/guidance).\n\n- First point\n- Second point',
+    );
+
+    await expect(page.getByText('Page content updated')).toBeVisible();
+    const summary = pageContentTable(page).getByRole('row', { name: /^Overview summary/ });
+    await expect(summary.getByRole('link', { name: 'the guidance' })).toHaveAttribute(
+      'href',
+      'https://www.gov.uk/guidance',
+    );
+    await expect(summary.getByRole('listitem')).toHaveText(['First point', 'Second point']);
+
+    await editPageContent(page, 'Overview summary', '');
+
+    await expect(page.getByText('Page content updated')).toBeVisible();
+    await expect(summary.getByText('No content added')).toBeVisible();
+  });
+
+  test('reports a save that changes nothing', async ({ page }) => {
+    await createTopic(page, `Unchanged content ${uniqueSlug()}`);
+    await page.getByRole('tab', { name: 'Page content' }).click();
+
+    await editPageContent(page, 'Reports', '');
+
+    await expect(page.getByText('No changes were made')).toBeVisible();
+  });
+
+  test('rejects content that is too long, keeping what was typed', async ({ page }) => {
+    await createTopic(page, `Long content ${uniqueSlug()}`);
+    await page.getByRole('tab', { name: 'Page content' }).click();
+    const typed = 'a'.repeat(10_001);
+
+    await page.getByRole('link', { name: 'Edit Reports' }).click();
+    await page.getByLabel('Reports').fill(typed);
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await expectErrorSummaryReady(page);
+    await expect(page.getByRole('alert')).toContainText(
+      'Reports must be 10,000 characters or fewer',
+    );
+    await expect(page.getByLabel('Reports')).toHaveValue(typed);
+  });
+
+  test('returns to the tab on Cancel and from the back link', async ({ page }) => {
+    await createTopic(page, `Cancelled content ${uniqueSlug()}`);
+    await page.getByRole('tab', { name: 'Page content' }).click();
+
+    await page.getByRole('link', { name: 'Edit Reports' }).click();
+    await page.getByRole('link', { name: 'Cancel' }).click();
+    await expect(page).toHaveURL(PAGE_CONTENT_TAB_URL);
+
+    await page.getByRole('link', { name: 'Edit Reports' }).click();
+    await page.getByRole('link', { name: 'Back', exact: true }).click();
+    await expect(page).toHaveURL(PAGE_CONTENT_TAB_URL);
+  });
+
+  test('answers a field the topic does not have with the not-found page', async ({ page }) => {
+    await createTopic(page, `Unknown field ${uniqueSlug()}`);
+
+    await page.goto(`${new URL(page.url()).pathname}/page-content/description`);
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+  });
+
+  test('has no WCAG 2.2 AA violations on the tab and the edit page, unanswered and rejected', async ({
+    page,
+  }, testInfo) => {
+    await createTopic(page, `Scan content ${uniqueSlug()}`);
+    await page.getByRole('tab', { name: 'Page content' }).click();
+    await editPageContent(page, 'Reports', '- [A report](https://www.gov.uk/a-report)');
+    await expectNoAccessibilityViolations(page, testInfo);
+
+    await page.getByRole('link', { name: 'Edit Reports' }).click();
+    await expectNoAccessibilityViolations(page, testInfo);
+
+    await page.getByLabel('Reports').fill('a'.repeat(11_000));
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expectErrorSummaryReady(page);
+    await expectNoAccessibilityViolations(page, testInfo);
+  });
+});
+
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
@@ -786,5 +906,19 @@ test.describe('without JavaScript', () => {
     await expect(indicatorsTable(page)).toContainText(TAGGED);
 
     await untag(page);
+  });
+
+  test("edits a topic's page content", async ({ page }) => {
+    await createTopic(page, `No script content ${uniqueSlug()}`);
+
+    await page.getByRole('link', { name: 'Edit Other information' }).click();
+    await page.getByLabel('Other information').fill('Some other information.');
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await expect(page).toHaveURL(PAGE_CONTENT_TAB_URL);
+    await expect(page.getByText('Page content updated')).toBeVisible();
+    await expect(
+      pageContentTable(page).getByRole('row', { name: /^Other information/ }),
+    ).toContainText('Some other information.');
   });
 });

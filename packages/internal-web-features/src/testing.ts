@@ -5,6 +5,8 @@ import {
   type IndicatorTaskStatus,
   type IndicatorTaskStatuses,
   indicatorTaskKeySchema,
+  TOPIC_CONTENT_FIELDS,
+  type TopicContentItem,
 } from '@fphd/internal-api-features/contract';
 import type { FakeApiAnswer, FakeApiCall } from '@fphd/web-server/testing';
 
@@ -15,6 +17,13 @@ export const RELATED_GUIDANCE_LINK = 'Related guidance for this section (opens i
 
 /** A well-formed version, as the API would return one. */
 export const SHOWN_VERSION = 'a'.repeat(64);
+
+/** A topic's page content as its overview answers it with nothing added, at `SHOWN_VERSION`. */
+export const NO_PAGE_CONTENT: TopicContentItem[] = TOPIC_CONTENT_FIELDS.map((field) => ({
+  field,
+  text: '',
+  version: SHOWN_VERSION,
+}));
 
 /** The version the API gives a section once it has saved it. */
 export const SAVED_VERSION = 'b'.repeat(64);

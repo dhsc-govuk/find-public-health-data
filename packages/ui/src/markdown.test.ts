@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type MarkdownHtml, renderMarkdown } from './markdown.ts';
+import { type MarkdownHtml, markdownFirstParagraph, renderMarkdown } from './markdown.ts';
 
 const html = (text: string, size?: 'm' | 's') => renderMarkdown(text, size).markdownHtml;
 
@@ -117,5 +117,48 @@ describe('renderMarkdown', () => {
     const forged: MarkdownHtml = { markdownHtml: '<script>alert(1)</script>' };
 
     expect(forged.markdownHtml).toContain('script');
+  });
+});
+
+describe('markdownFirstParagraph', () => {
+  it('takes the first paragraph alone', () => {
+    expect(markdownFirstParagraph('The first paragraph.\n\nThe second paragraph.')).toBe(
+      'The first paragraph.',
+    );
+  });
+
+  it("keeps a link's text and drops its address", () => {
+    expect(
+      markdownFirstParagraph('See [the guidance](https://www.gov.uk/guidance) for more.'),
+    ).toBe('See the guidance for more.');
+  });
+
+  it('drops emphasis and other marks, keeping their text', () => {
+    expect(markdownFirstParagraph('A **bold** and _quiet_ `coded` m^3^ NO~2~ line')).toBe(
+      'A bold and quiet coded m3 NO2 line',
+    );
+  });
+
+  it("joins the paragraph's lines with a space", () => {
+    expect(markdownFirstParagraph('One line\nand the next')).toBe('One line and the next');
+  });
+
+  it('decodes character references and leaves raw HTML as the text it is', () => {
+    expect(markdownFirstParagraph('Fish &amp; chips <b>here</b>')).toBe('Fish & chips <b>here</b>');
+  });
+
+  it('passes over a list or a table that comes first', () => {
+    expect(markdownFirstParagraph('- first point\n- second point\n\nThe paragraph.')).toBe(
+      'The paragraph.',
+    );
+    expect(markdownFirstParagraph('1. one\n2. two')).toBe('');
+    expect(markdownFirstParagraph('| A |\n| - |\n| b |\n\nAfter the table.')).toBe(
+      'After the table.',
+    );
+  });
+
+  it('is empty for text with no paragraph', () => {
+    expect(markdownFirstParagraph('')).toBe('');
+    expect(markdownFirstParagraph('   \n\n  ')).toBe('');
   });
 });

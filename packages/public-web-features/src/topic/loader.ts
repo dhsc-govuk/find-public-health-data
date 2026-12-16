@@ -26,6 +26,7 @@ import {
 } from './data.ts';
 import { narrowsTopicIndicators, topicDataKey, topicSort } from './filters.ts';
 import { topicOverviewModel } from './overview-model.ts';
+import { topicPageContent } from './page-content.ts';
 import { topicAreaTableModel, topicDataTableModel } from './table-models.ts';
 
 export type { TopicDetail, TopicSummary } from '@fphd/public-api-features/contract';
@@ -34,11 +35,18 @@ export type { TopicDetail, TopicSummary } from '@fphd/public-api-features/contra
 const BACKFILLED_HIGHLIGHTS = 4;
 
 /**
- * Kept free of any @fphd/ui import so it can be unit-tested without the jsdom/SSR
- * environment the GOV.UK component library needs.
+ * Kept free of the GOV.UK components in @fphd/ui so it can be unit-tested without the jsdom/SSR
+ * environment they need. Its React-free `@fphd/ui/markdown` entry is the exception.
+ *
+ * The listed topics' helper is imported when the loader runs, as the search page's loader imports
+ * it, because a module both imported and loaded on demand stays in the bundle that imports it.
  */
 export async function loadTopics({ context }: LoaderFunctionArgs) {
-  return context.get(apiContext).get('/api/topics', topicSummaryListSchema);
+  const [topics, { listedTopics }] = await Promise.all([
+    context.get(apiContext).get('/api/topics', topicSummaryListSchema),
+    import('./listed-topics.ts'),
+  ]);
+  return listedTopics(topics);
 }
 
 export async function loadTopicPage(args: LoaderFunctionArgs) {
@@ -135,6 +143,7 @@ export async function loadTopicPage(args: LoaderFunctionArgs) {
     : await Promise.allSettled([overview, content, areas]);
   return {
     topic,
+    pageContent: topicPageContent(topic),
     overview: completed?.[0].status === 'fulfilled' ? completed[0].value : overview,
     content: completed?.[1].status === 'fulfilled' ? completed[1].value : content,
     areas: completed?.[2].status === 'fulfilled' ? completed[2].value : areas,

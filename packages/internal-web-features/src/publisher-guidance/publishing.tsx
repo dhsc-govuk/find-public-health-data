@@ -1,9 +1,39 @@
-import { WarningText } from '@fphd/ui';
+import { A, WarningText } from '@fphd/ui';
+import type { IndicatorStatus } from '@fphd/utils/indicator-status';
 import {
   hasUpdateFrequencyReason,
   UPDATE_FREQUENCIES,
   UPDATE_FREQUENCY_LABELS,
 } from '@fphd/utils/update-frequency';
+
+import { workflowDiagramPath } from './paths.ts';
+import { WorkflowDiagramImage } from './workflow-diagram-image.tsx';
+
+/** What each diagram follows, as its link names it. */
+const WORKFLOW_DIAGRAM_LINK_SUBJECTS = {
+  new: 'new indicator',
+  live: 'update',
+} as const satisfies Readonly<Record<IndicatorStatus, string>>;
+
+/**
+ * The workflow diagram drawn from the step table. It is shrunk to fit the column, so a link opens a
+ * page that shows it at the full width of the window.
+ */
+function WorkflowDiagram({ indicatorStatus }: { indicatorStatus: IndicatorStatus }) {
+  return (
+    <figure className="fphd-workflow-diagram">
+      <WorkflowDiagramImage
+        className="fphd-workflow-diagram__image"
+        indicatorStatus={indicatorStatus}
+      />
+      <figcaption className="govuk-body-s">
+        <A href={workflowDiagramPath(indicatorStatus)}>
+          Open the {WORKFLOW_DIAGRAM_LINK_SUBJECTS[indicatorStatus]} diagram at full size
+        </A>
+      </figcaption>
+    </figure>
+  );
+}
 
 export function UpdateFrequency() {
   return (
@@ -51,6 +81,7 @@ export function PublishingDate() {
 export function NewIndicatorsReview() {
   return (
     <>
+      <WorkflowDiagram indicatorStatus="new" />
       <p className="govuk-body">
         When you submit a new indicator for review, it will be assigned to 2 reviewers. They will
         check through the indicator and its metadata and can then either:
@@ -100,6 +131,7 @@ export function NewIndicatorsReview() {
 export function UpdatesReview() {
   return (
     <>
+      <WorkflowDiagram indicatorStatus="live" />
       <WarningText>
         In private beta, update uploads currently replace the indicator’s whole data table. To add
         new data or revise some values, you need to upload the complete correct file.

@@ -143,6 +143,7 @@ export async function importCoreData({ sql, logger }: CommandContext): Promise<v
   const {
     topics,
     subtopics,
+    topicContent,
     ciMethods,
     classifications,
     dataProviders,
@@ -191,6 +192,7 @@ export async function importCoreData({ sql, logger }: CommandContext): Promise<v
       { id: row.id, topicId: row.topicId, slug: row.slug },
       'Subtopic in the database but absent from the file; left in place',
     );
+  logger.info({ ...topicContent }, 'Topic content imported');
   for (const topic of topics.orphaned) {
     logger.warn(
       { id: topic.id, slug: topic.slug },

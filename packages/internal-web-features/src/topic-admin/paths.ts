@@ -56,7 +56,24 @@ export function highlightIndicatorPath(id: string, indicatorId: string): string 
   return `${topicOverviewPath(id)}/indicators/${encodeURIComponent(indicatorId)}/highlight`;
 }
 
+/** The overview with its Page content tab selected, where the page content edit pages return to. */
+export function pageContentTabPath(id: string): string {
+  return `${topicOverviewPath(id)}?tab=page-content`;
+}
+
+/** The edit page of one field of the topic's page content, named by its address. */
+export function editPageContentPath(id: string, field: string): string {
+  return `${topicOverviewPath(id)}/page-content/${encodeURIComponent(field)}`;
+}
+
 /** The topic's page on the public site, which the internal app also serves. */
 export function liveTopicPath(slug: string): string {
   return `/topics/${encodeURIComponent(slug)}`;
 }
+
+/**
+ * The Indicators tab's search box, which sends its words as `q`. It lives here, not in the
+ * loader, so the tab's page can use it without bringing the loader, and the Markdown renderer
+ * the loader imports, into the browser's code.
+ */
+export const INDICATOR_SEARCH_PARAM = 'q';

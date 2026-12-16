@@ -15,8 +15,11 @@ const { indicatorVersionSubmission } = schema;
 
 export type DecideUpdateResult = IndicatorStepResult<'changed'>;
 
-/** The workflow step each decision takes. Both publish decisions approve the update. */
-const DECISION_STEPS: Readonly<Record<UpdateDecision, IndicatorStep>> = {
+/**
+ * The workflow step each decision takes. Both publish decisions approve the update. A unit test
+ * checks this against the decisions the step table says each step records.
+ */
+export const DECISION_STEPS: Readonly<Record<UpdateDecision, IndicatorStep>> = {
   imrg_review: 'send_update_to_imrg',
   request_revisions: 'request_update_revisions',
   publish_with_history: 'approve_update',

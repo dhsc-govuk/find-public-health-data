@@ -124,6 +124,13 @@ import {
   updateSubtopic,
 } from './subtopic-repository.ts';
 import { listTagOptions } from './tag-repository.ts';
+import type { TopicContentField } from './topic-content-contract.ts';
+import {
+  getTopicContent,
+  type TopicContentRow,
+  type UpdateTopicContentResult,
+  updateTopicContent,
+} from './topic-content-repository.ts';
 import {
   type HighlightIndicatorResult,
   listTaggableIndicators,
@@ -218,6 +225,16 @@ export interface InternalTopicRepository {
     highlighted: boolean,
     actor: Actor,
   ): Promise<HighlightIndicatorResult>;
+  /** Every field of the topic's page content. Undefined when there is no such topic. */
+  findContent(topicId: string): Promise<TopicContentRow | undefined>;
+  /** Saves one field of the topic's page content, unless that field has changed since. */
+  updateContent(
+    topicId: string,
+    field: TopicContentField,
+    text: string,
+    actor: Actor,
+    precondition: EditPrecondition<string>,
+  ): Promise<UpdateTopicContentResult>;
 }
 
 /** The publisher's view of indicators: every status, unlike the public repository. */
@@ -521,6 +538,9 @@ export function createInternalRepositories(db: Database): InternalRepositories {
         untagIndicator(db, topicId, indicatorId, actor),
       setIndicatorHighlighted: (topicId, indicatorId, highlighted, actor) =>
         setIndicatorHighlighted(db, topicId, indicatorId, highlighted, actor),
+      findContent: (topicId) => getTopicContent(db, topicId),
+      updateContent: (topicId, field, text, actor, precondition) =>
+        updateTopicContent(db, topicId, field, text, actor, precondition),
     },
     users: {
       recordSignIn: (signIn) => recordSignIn(db, signIn),

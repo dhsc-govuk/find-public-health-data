@@ -279,6 +279,7 @@ describe('the public role', () => {
     'observation_series',
     'observation_series_batch',
     'area_category',
+    'topic_content',
   ])('is refused a direct read of %s', async (relation) => {
     await expect(member.unsafe(`SELECT 1 FROM public.${relation} LIMIT 1`)).rejects.toMatchObject({
       code: '42501',

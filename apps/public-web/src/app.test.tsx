@@ -8,6 +8,7 @@ import {
   TopicsRoute,
 } from '@fphd/public-web-features';
 import { serviceName } from '@fphd/ui';
+import { renderMarkdown } from '@fphd/ui/markdown';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { createRoutesStub, Meta } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -112,6 +113,13 @@ describe('public application routes', () => {
             Component: TopicRoute,
             loader: () => ({
               topic,
+              pageContent: {
+                summary: renderMarkdown(topic.description),
+                officialStatistics: null,
+                reports: null,
+                regionalAndLocal: null,
+                otherInformation: null,
+              },
               content: null,
             }),
           },
