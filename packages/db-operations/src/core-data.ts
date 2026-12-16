@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -38,7 +39,7 @@ import {
   readReferenceData,
 } from './reference-core-data.ts';
 import { parseSubtopicsFile, upsertSubtopics } from './subtopic-core-data.ts';
-import { type UpsertResult, upsertTopics } from './topic-import.ts';
+import { insertTopics, type UpsertResult } from './topic-import.ts';
 
 const { valueType } = schema;
 
@@ -93,11 +94,27 @@ export async function importCoreData(sql: postgres.Sql): Promise<CoreDataImport>
   const referenceRecords = readReferenceData();
   const geographyManifest = readGeographyManifest();
   const db = createDbFromClient(sql);
+  // The geography manifest holds each file's SHA-256, so the digest covers the geography too.
+  const digest = createHash('sha256')
+    .update(
+      JSON.stringify([
+        topicRecords,
+        subtopicRecords,
+        ciMethodRecords,
+        classificationRecords,
+        dataProviderRecords,
+        valueTypeRecords,
+        comparatorMethodRecords,
+        referenceRecords,
+        geographyManifest,
+      ]),
+    )
+    .digest('hex');
 
-  return {
+  const imported: CoreDataImport = {
     references: await importReferenceCoreData(sql, referenceRecords),
     geography: await importGeographyCoreData(sql, geographyManifest),
-    topics: await upsertTopics(db, topicRecords),
+    topics: await insertTopics(db, topicRecords),
     subtopics: await upsertSubtopics(db, subtopicRecords),
     ciMethods: await upsertCiMethods(db, ciMethodRecords),
     classifications: await upsertClassifications(db, classificationRecords),
@@ -105,6 +122,12 @@ export async function importCoreData(sql: postgres.Sql): Promise<CoreDataImport>
     valueTypes: await upsertOrderedNames(db, valueType, valueTypeRecords),
     comparatorMethods: await upsertComparatorMethods(db, comparatorMethodRecords),
   };
+  await sql`
+    INSERT INTO core_data_version (id, digest) VALUES (true, ${digest})
+    ON CONFLICT (id) DO UPDATE SET digest = excluded.digest, imported_at = now()
+    WHERE core_data_version.digest IS DISTINCT FROM excluded.digest
+  `;
+  return imported;
 }
 
 interface CoreDataCounts {

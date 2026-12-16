@@ -39,12 +39,13 @@ export const topicAdminSummarySchema = z.object({
   title: z.string().min(1),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  /** The display name of whoever last changed the topic. */
+  lastEditedBy: z.string(),
 });
 
 export const topicAdminSummaryListSchema = z.array(topicAdminSummarySchema);
 
 export const topicAdminDetailSchema = topicAdminSummarySchema.extend({
-  description: z.string(),
   /** A hash of the editable fields. A save sends it back to show it saw the latest values. */
   version: editVersionSchema,
 });
@@ -55,15 +56,15 @@ export const topicAdminDetailWithLinkCountSchema = topicAdminDetailSchema.extend
 });
 
 /**
- * What the topic form asks for, with the messages it shows. Values are trimmed before they are
- * measured. The topic's slug comes from its name, so the name is held to the slug rule here.
+ * What the add and rename forms ask for, with the messages they show. The name is trimmed before
+ * it is measured. The topic's slug comes from its name, so the name is held to the slug rule here.
  * Whether another topic has used the slug is left to the database, which reports it on the name.
  */
 export const topicUpdateSchema = z.object({
   title: z
     .string()
     .trim()
-    .min(1, 'Enter a topic name')
+    .min(1, 'Enter the name of the topic')
     .superRefine((title, ctx) => {
       const problem = slugProblem(title);
 
@@ -71,24 +72,26 @@ export const topicUpdateSchema = z.object({
         ctx.addIssue({ code: 'custom', message: SLUG_PROBLEM_MESSAGES[problem] });
       }
     }),
-  description: z.string().trim().min(1, 'Enter a description'),
 });
 
 /** The message for a name whose slug another topic carries, or carried before a rename. */
 export const TOPIC_NAME_TAKEN = 'Enter a different name, another topic has used this one';
 
-export const topicFieldSchema = z.enum(['title', 'description']);
+export const topicFieldSchema = z.enum(['title']);
 
 export const topicFieldErrorsSchema = z.partialRecord(topicFieldSchema, z.string());
 
+/** A topic as a create or rename returns it. Whoever made the write is its last editor. */
+export const topicWrittenSchema = topicAdminDetailSchema.omit({ lastEditedBy: true });
+
 export const topicCreateResponseSchema = z.object({
-  topic: topicAdminDetailSchema,
+  topic: topicWrittenSchema,
 });
 
 export const topicUpdateResponseSchema = z.object({
   /** False when the submission matched the stored topic, so nothing was written. */
   changed: z.boolean(),
-  topic: topicAdminDetailSchema,
+  topic: topicWrittenSchema,
 });
 
 /**
@@ -111,6 +114,7 @@ export const topicDeleteErrorSchema = z.object({ error: z.literal('in_use') });
 
 export type TopicAdminSummary = z.infer<typeof topicAdminSummarySchema>;
 export type TopicAdminDetail = z.infer<typeof topicAdminDetailSchema>;
+export type TopicWritten = z.infer<typeof topicWrittenSchema>;
 export type TopicAdminDetailWithLinkCount = z.infer<typeof topicAdminDetailWithLinkCountSchema>;
 export type TopicField = z.infer<typeof topicFieldSchema>;
 export type TopicFieldErrors = z.infer<typeof topicFieldErrorsSchema>;

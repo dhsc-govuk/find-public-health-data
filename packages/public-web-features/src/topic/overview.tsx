@@ -42,7 +42,9 @@ export function TopicOverview({
       <TopicGeographies search={search} path={`/topics/${topic.slug}`} tab="overview" />
     </GridColumn>
   );
-  const intro = <p className="govuk-body">{topic.content?.overviewIntro ?? topic.description}</p>;
+  // A topic added in the admin has no description until it is given page content.
+  const introText = topic.content?.overviewIntro ?? topic.description;
+  const intro = introText ? <p className="govuk-body">{introText}</p> : null;
   // An area with no data for any of the topic's indicators has no figures to show.
   if (unavailableArea)
     return (

@@ -11,6 +11,7 @@ import {
   createTopic,
   deleteTopic,
   getTopicById,
+  listTopicsWithEditor,
   updateTopic,
 } from './topic-repository.ts';
 
@@ -42,8 +43,16 @@ async function givenTopic() {
   return record;
 }
 
+async function displayNameOf(userId: string): Promise<string | undefined> {
+  const [user] = await db
+    .select({ name: schema.appUser.displayName })
+    .from(schema.appUser)
+    .where(eq(schema.appUser.id, userId));
+  return user?.name;
+}
+
 /** The topic renamed, with the slug the new name gives. */
-function renamed(topic: { title: string; slug: string; description: string }) {
+function renamed(topic: { title: string; slug: string }) {
   return { ...topic, title: `${topic.title} renamed`, slug: `${topic.slug}-renamed` };
 }
 
@@ -78,6 +87,19 @@ describe('getTopicById', () => {
     expect(await getTopicById(db, topic.id)).toMatchObject(topic);
   });
 
+  it('names whoever last changed the topic, not whoever created it', async () => {
+    const topic = await givenTopic();
+    const changed = await updateTopic(db, topic.id, renamed(topic), AS_ACTOR);
+    if (!changed.ok) throw new Error('Rename refused');
+
+    const lastEditedBy = await displayNameOf(ACTOR);
+    expect(lastEditedBy).not.toBe(await displayNameOf(OTHER_ACTOR));
+    expect(await getTopicById(db, topic.id)).toMatchObject({ lastEditedBy });
+    expect((await listTopicsWithEditor(db)).find(({ id }) => id === topic.id)).toMatchObject({
+      lastEditedBy,
+    });
+  });
+
   it('returns undefined for an unknown id', async () => {
     expect(await getTopicById(db, UNKNOWN_ID)).toBeUndefined();
   });
@@ -87,7 +109,6 @@ describe('updateTopic', () => {
   const editableFields: [string, Partial<Awaited<ReturnType<typeof givenTopic>>>][] = [
     ['title', { title: 'A renamed topic' }],
     ['title and slug', { title: 'A renamed topic', slug: 'a-renamed-topic' }],
-    ['description', { description: 'A rewritten description.' }],
   ];
 
   it.each(editableFields)(
@@ -122,9 +143,7 @@ describe('updateTopic', () => {
   });
 
   it('reports an unknown id rather than throwing', async () => {
-    expect(
-      await updateTopic(db, UNKNOWN_ID, { slug: 's', title: 't', description: 'd' }, AS_ACTOR),
-    ).toEqual({
+    expect(await updateTopic(db, UNKNOWN_ID, { slug: 's', title: 't' }, AS_ACTOR)).toEqual({
       ok: false,
       reason: 'not_found',
     });
@@ -155,11 +174,11 @@ describe('updateTopic', () => {
     const result = await updateTopic(
       db,
       topic.id,
-      { ...topic, slug: 'not-from-the-name', description: 'New words.' },
+      { ...topic, slug: 'not-from-the-name' },
       AS_ACTOR,
     );
 
-    expect(result).toMatchObject({ ok: true, changed: true, topic: { slug: topic.slug } });
+    expect(result).toMatchObject({ ok: true, changed: false, topic: { slug: topic.slug } });
     expect(await slugsOf(topic.id)).toEqual([topic.slug]);
   });
 
@@ -227,16 +246,8 @@ describe('updateTopic', () => {
 });
 
 describe('createTopic', () => {
-  it('inserts a topic, letting the database mint the id and both timestamps', async () => {
-    const result = await createTopic(
-      db,
-      {
-        slug: 'a-new-topic',
-        title: 'A new topic',
-        description: 'Freshly created.',
-      },
-      AS_ACTOR,
-    );
+  it('inserts a topic with no description, letting the database mint the id and both timestamps', async () => {
+    const result = await createTopic(db, { slug: 'a-new-topic', title: 'A new topic' }, AS_ACTOR);
 
     expect(result).toMatchObject({
       ok: true,
@@ -262,7 +273,6 @@ describe('createTopic', () => {
       {
         slug: existing.slug,
         title: 'Different title',
-        description: 'Different description.',
       },
       AS_ACTOR,
     );
@@ -273,7 +283,7 @@ describe('createTopic', () => {
   it('records the new topic slug among those it has carried', async () => {
     const result = await createTopic(
       db,
-      { slug: 'a-recorded-topic', title: 'A recorded topic', description: 'Recorded.' },
+      { slug: 'a-recorded-topic', title: 'A recorded topic' },
       AS_ACTOR,
     );
 
@@ -285,11 +295,7 @@ describe('createTopic', () => {
     const other = await givenTopic();
     await updateTopic(db, other.id, renamed(other), AS_ACTOR);
 
-    const result = await createTopic(
-      db,
-      { slug: other.slug, title: 'Different title', description: 'Different description.' },
-      AS_ACTOR,
-    );
+    const result = await createTopic(db, { slug: other.slug, title: 'Different title' }, AS_ACTOR);
 
     expect(result).toEqual({ ok: false, reason: 'slug_taken' });
     expect(await db.$client`SELECT 1 FROM topic WHERE title = 'Different title'`).toHaveLength(0);
@@ -313,7 +319,7 @@ describe('the audit log of topic writes', () => {
   it('records a created topic, every field after, under the request', async () => {
     const result = await createTopic(
       db,
-      { slug: 'audited-create', title: 'Audited create', description: 'Recorded.' },
+      { slug: 'audited-create', title: 'Audited create' },
       IN_REQUEST,
     );
     if (!result.ok) throw new Error('created no topic');
@@ -328,7 +334,7 @@ describe('the audit log of topic writes', () => {
           id: { before: null, after: result.topic.id },
           slug: { before: null, after: 'audited-create' },
           title: { before: null, after: 'Audited create' },
-          description: { before: null, after: 'Recorded.' },
+          description: { before: null, after: '' },
         },
       },
     ]);
@@ -378,7 +384,7 @@ describe('the audit log of topic writes', () => {
 
   it('records nothing for an unknown topic', async () => {
     await deleteTopic(db, UNKNOWN_ID, AS_ACTOR);
-    await updateTopic(db, UNKNOWN_ID, { slug: 's', title: 't', description: 'd' }, AS_ACTOR);
+    await updateTopic(db, UNKNOWN_ID, { slug: 's', title: 't' }, AS_ACTOR);
 
     expect(await auditEntriesFor(db, UNKNOWN_ID)).toEqual([]);
   });
@@ -391,7 +397,7 @@ describe('the audit log of topic writes', () => {
       updateTopic(db, topic.id, { ...topic, title: 'Never kept' }, unrecordable),
     ).rejects.toThrow();
     await expect(
-      createTopic(db, { slug: 'never-kept', title: 'Never kept', description: 'x' }, unrecordable),
+      createTopic(db, { slug: 'never-kept', title: 'Never kept' }, unrecordable),
     ).rejects.toThrow();
 
     expect(await getTopicById(db, topic.id)).toMatchObject(topic);
@@ -399,25 +405,16 @@ describe('the audit log of topic writes', () => {
   });
 
   it('answers who changed a topic and what it said before, from the log alone', async () => {
-    const created = await createTopic(
-      db,
-      { slug: 'history', title: 'History', description: 'First words.' },
-      AS_ACTOR,
-    );
+    const created = await createTopic(db, { slug: 'history', title: 'History' }, AS_ACTOR);
     if (!created.ok) throw new Error('created no topic');
     const { id } = created.topic;
     await updateTopic(
       db,
       id,
-      { slug: 'history', title: 'History', description: 'Second words.' },
+      { slug: 'a-history', title: 'A history' },
       { userId: OTHER_ACTOR, requestId: null },
     );
-    await updateTopic(
-      db,
-      id,
-      { slug: 'history', title: 'A history', description: 'Second words.' },
-      AS_ACTOR,
-    );
+    await updateTopic(db, id, { slug: 'the-history', title: 'The history' }, AS_ACTOR);
 
     const history = (await auditEntriesFor(db, id)).map(({ actorId, action, changes }) => ({
       actorId,
@@ -430,12 +427,18 @@ describe('the audit log of topic writes', () => {
       {
         actorId: OTHER_ACTOR,
         action: 'topic.updated',
-        changes: { description: { before: 'First words.', after: 'Second words.' } },
+        changes: {
+          slug: { before: 'history', after: 'a-history' },
+          title: { before: 'History', after: 'A history' },
+        },
       },
       {
         actorId: ACTOR,
         action: 'topic.updated',
-        changes: { title: { before: 'History', after: 'A history' } },
+        changes: {
+          slug: { before: 'a-history', after: 'the-history' },
+          title: { before: 'A history', after: 'The history' },
+        },
       },
     ]);
   });
@@ -479,7 +482,6 @@ describe('the topic write surface', () => {
         {
           slug: 'internal-api-create',
           title: 'Internal API create',
-          description: 'Created by the API role.',
         },
         AS_ACTOR,
       );
@@ -500,6 +502,14 @@ describe('the topic write surface', () => {
           'internal-api-create',
           'internal-api-renamed',
         ]);
+        // The dashboard and overview read who last changed a topic through the same login.
+        expect(await getTopicById(apiDb, created.topic.id)).toMatchObject({
+          title: 'Internal API renamed',
+          lastEditedBy: expect.any(String),
+        });
+        expect(
+          (await listTopicsWithEditor(apiDb)).find(({ id }) => id === created.topic.id),
+        ).toMatchObject({ lastEditedBy: expect.any(String) });
         expect(await deleteTopic(apiDb, created.topic.id, AS_ACTOR)).toEqual({ ok: true });
         expect(await slugsOf(created.topic.id)).toEqual([]);
         expect(await auditEntriesFor(apiDb, created.topic.id)).toMatchObject([

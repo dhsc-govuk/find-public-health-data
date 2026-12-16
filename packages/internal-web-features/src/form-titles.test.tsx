@@ -47,8 +47,8 @@ import * as updateFrequency from './indicator-update-frequency/route.tsx';
 import * as updateSummary from './indicator-update-summary/route.tsx';
 import * as valueTypeAndUnits from './indicator-value-type-and-units/route.tsx';
 import * as varianceAndQuality from './indicator-variance-and-quality/route.tsx';
-import * as editTopic from './topic-admin/edit-route.tsx';
 import * as newTopic from './topic-admin/new-route.tsx';
+import * as renameTopic from './topic-admin/rename-route.tsx';
 
 interface FormRoute {
   default: ComponentType;
@@ -70,7 +70,7 @@ const topic = {
   id: '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b',
   title: 'Smoking',
   slug: 'smoking',
-  description: 'About smoking.',
+  version: 'a'.repeat(64),
 };
 
 /** A section's form with nothing answered, as its loader gives it for a new draft. */
@@ -382,16 +382,16 @@ const forms: {
   {
     name: 'new topic',
     route: newTopic,
-    pageTitle: 'Add a topic',
+    pageTitle: 'What is the name of the topic?',
     rejected: {
       values: topic,
       fieldErrors: { title: 'Enter a different name, another topic has used this one' },
     },
   },
   {
-    name: 'edit topic',
-    route: editTopic,
-    pageTitle: 'Edit topic',
+    name: 'rename topic',
+    route: renameTopic,
+    pageTitle: 'Change topic name',
     loaderData: { topic },
     rejected: {
       values: topic,

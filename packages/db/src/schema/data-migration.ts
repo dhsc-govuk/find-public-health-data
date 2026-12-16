@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   jsonb,
@@ -62,5 +63,23 @@ export const dataMigrationHeldRow = pgTable(
   (t) => [
     primaryKey({ columns: [t.tableName, t.rowId] }),
     index('data_migration_held_row_indicator_id_idx').on(t.indicatorId),
+  ],
+);
+
+/**
+ * A digest of the core data files last imported, in one row. Area levels, area validity and the
+ * public dimension names change by deploy rather than by publication, so the public API's cache
+ * version includes it.
+ */
+export const coreDataVersion = pgTable(
+  'core_data_version',
+  {
+    id: boolean().primaryKey().default(true),
+    digest: text().notNull(),
+    importedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('core_data_version_one_row', sql`${t.id}`),
+    check('core_data_version_sha256_check', sql`${t.digest} ~ '^[a-f0-9]{64}$'`),
   ],
 );

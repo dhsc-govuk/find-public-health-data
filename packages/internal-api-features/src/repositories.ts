@@ -1,7 +1,7 @@
 import type { Readable } from 'node:stream';
 import type { IndicatorListScope } from '@fphd/auth/permissions';
 
-import { type Database, listTopics, publishedViews, type Topic } from '@fphd/db';
+import type { Database } from '@fphd/db';
 import type { Actor } from '@fphd/db/audit-log';
 import type { IndicatorStepResult } from '@fphd/internal-workflow';
 
@@ -120,8 +120,10 @@ import {
   type DeleteTopicResult,
   deleteTopic,
   getTopicById,
+  listTopicsWithEditor,
   type TopicRow,
   type TopicUpdate,
+  type TopicWithEditor,
   type UpdateTopicResult,
   updateTopic,
 } from './topic-repository.ts';
@@ -135,10 +137,10 @@ import {
 } from './user-repository.ts';
 import { listValueTypeAndUnitOptions } from './value-type-and-unit-repository.ts';
 
-/** The publisher's topic surface: the public listing plus the writes only `internal_api` makes. */
+/** The topic admin's reads, with who last changed each topic, and the writes only `internal_api` makes. */
 export interface InternalTopicRepository {
-  list(): Promise<Topic[]>;
-  findById(id: string): Promise<TopicRow | undefined>;
+  list(): Promise<TopicWithEditor[]>;
+  findById(id: string): Promise<TopicWithEditor | undefined>;
   countLinkedIndicators(id: string): Promise<number>;
   create(values: TopicUpdate, actor: Actor): Promise<CreateTopicResult>;
   /** Saves the topic, unless it has changed since the form was shown. */
@@ -434,7 +436,7 @@ export function createInternalRepositories(db: Database): InternalRepositories {
       listOptions: () => listTagOptions(db),
     },
     topics: {
-      list: () => listTopics(db, publishedViews),
+      list: () => listTopicsWithEditor(db),
       findById: (id) => getTopicById(db, id),
       countLinkedIndicators: (id) => countLinkedIndicators(db, id),
       create: (values, actor) => createTopic(db, values, actor),

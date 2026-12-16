@@ -69,6 +69,19 @@ describe('internal API', () => {
     expect(response.status).toBe(404);
     expect(findTableData).toHaveBeenCalledWith([108], ['E92000001']);
   });
+  it('mounts the v0 public surface', async () => {
+    const listGroups = vi
+      .fn()
+      .mockResolvedValue({ topics: [], classifications: [], valueTypes: [], sources: [] });
+    const dataVersion = vi.fn().mockResolvedValue('v1');
+    const response = await request(
+      createTestApp(createFakeRepositories({ reference: { listGroups, dataVersion } })),
+    ).get('/v0/topics');
+
+    expect(response.status).toBe(200);
+    expect(listGroups).toHaveBeenCalled();
+  });
+
   it('keeps the public surface open', async () => {
     const response = await request(app).get('/api');
 
@@ -634,9 +647,12 @@ describe('internal API', () => {
             id: '00000000-0000-7000-8000-000000000001',
             slug: 'topic-a',
             title: 'Topic A',
-            description: 'All about topic A.',
+            description: '',
             createdAt: new Date('2024-01-01T00:00:00.000Z'),
             updatedAt: new Date('2024-01-02T00:00:00.000Z'),
+            createdBy: '00000000-0000-7000-8000-0000000000aa',
+            updatedBy: '00000000-0000-7000-8000-0000000000aa',
+            lastEditedBy: 'Alex Morgan',
           },
         ],
       },

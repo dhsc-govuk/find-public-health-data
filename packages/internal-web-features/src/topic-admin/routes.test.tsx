@@ -4,22 +4,38 @@ import { describe, expect, it } from 'vitest';
 import { SHOWN_VERSION } from '../testing.ts';
 import { handle as deleteHandle } from './delete-route.tsx';
 import type { TopicAdminDetailWithLinkCount } from './loader.ts';
+import { handle as overviewHandle, meta as overviewMeta } from './overview-route.tsx';
+import { handle as renameHandle } from './rename-route.tsx';
 
 const topic: TopicAdminDetailWithLinkCount = {
   id: '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b',
   slug: 'smoking',
   createdAt: '2026-08-01T09:30:00.000Z',
   title: 'Smoking',
-  description: 'About smoking.',
+  lastEditedBy: 'Alex Morgan',
   linkedIndicatorCount: 0,
   updatedAt: '2026-09-01T09:30:00.000Z',
   version: SHOWN_VERSION,
 };
 
 describe('the topic admin routes', () => {
-  it('links back to editing the topic from above the delete confirmation', () => {
-    if (typeof deleteHandle.backHref !== 'function') throw new Error('back link needs the loader');
+  it('titles the overview after the topic, or plainly when it could not load', () => {
+    const meta = overviewMeta as (args: { loaderData: unknown }) => { title: string }[];
 
-    expect(deleteHandle.backHref({ topic })).toBe(`/manage/topics/${topic.id}`);
+    expect(meta({ loaderData: { topic } })[0]?.title).toMatch(/^Smoking - /);
+    expect(meta({ loaderData: undefined })[0]?.title).toMatch(/^Topic - /);
+  });
+
+  it('links back to the topics from above the overview', () => {
+    expect(overviewHandle).toEqual({ backHref: '/manage/topics', backText: 'Back to topics' });
+  });
+
+  it.each([
+    ['rename form', renameHandle],
+    ['delete confirmation', deleteHandle],
+  ])('links back to the topic from above the %s', (_page, handle) => {
+    if (typeof handle.backHref !== 'function') throw new Error('back link needs the loader');
+
+    expect(handle.backHref({ topic })).toBe(`/manage/topics/${topic.id}`);
   });
 });

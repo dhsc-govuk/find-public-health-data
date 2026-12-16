@@ -19,13 +19,14 @@ import { SHOWN_VERSION } from '../testing.ts';
 import {
   createTopic,
   deleteTopic,
+  loadAdminTopic,
   loadAdminTopics,
   loadAdminTopicToDelete,
   loadAdminTopicToEdit,
   saveTopic,
   TOPIC_CHANGED,
 } from './loader.ts';
-import { deleteTopicPath, editTopicPath, TOPICS_ADMIN_PATH } from './paths.ts';
+import { deleteTopicPath, TOPICS_ADMIN_PATH, topicOverviewPath } from './paths.ts';
 
 const flashStorage = createFlashSessionStorage({
   audience: 'internal',
@@ -37,11 +38,13 @@ const topic = {
   id: '00000000-0000-7000-8000-000000000001',
   slug: 'air-quality',
   title: 'Air quality',
-  description: 'About air quality.',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-02T00:00:00.000Z',
   version: SHOWN_VERSION,
 };
+
+/** The topic as its own pages read it, with whoever last changed it. */
+const detail = { ...topic, lastEditedBy: 'Alex Morgan' };
 
 /** The topic as the list answers it, without what only its own page shows. */
 const listed = {
@@ -50,12 +53,13 @@ const listed = {
   title: topic.title,
   createdAt: topic.createdAt,
   updatedAt: topic.updatedAt,
+  lastEditedBy: detail.lastEditedBy,
 };
 
-/** The topic as its edit and delete pages read it, with the count that decides a delete. */
-const unlinked = { ...topic, linkedIndicatorCount: 0 };
+/** The topic as its overview and delete pages read it, with the count that decides a delete. */
+const unlinked = { ...detail, linkedIndicatorCount: 0 };
 
-const valid = { title: 'Air quality', description: 'About air quality.' };
+const valid = { title: 'Air quality' };
 
 const TOPICS = '/api/internal/topics';
 const TOPIC = `/api/internal/topics/${topic.id}` as const;
@@ -84,7 +88,7 @@ async function run<T>(
   handler: (args: never) => Promise<T>,
   { context, cookie, method = 'GET', body, params = {} }: RunOptions,
 ): Promise<{ outcome: T; response: Response }> {
-  const request = new Request(`https://internal.test${editTopicPath(topic.id)}`, {
+  const request = new Request(`https://internal.test${topicOverviewPath(topic.id)}`, {
     method,
     ...(body === undefined ? {} : { body: new URLSearchParams(body) }),
     ...(cookie === undefined ? {} : { headers: { Cookie: cookie } }),
@@ -138,9 +142,9 @@ describe('loadAdminTopics', () => {
   });
 });
 
-describe('loadAdminTopicToEdit', () => {
+describe('loadAdminTopic', () => {
   it('fetches the topic by id', async () => {
-    const { outcome } = await run(loadAdminTopicToEdit, {
+    const { outcome } = await run(loadAdminTopic, {
       context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: unlinked })),
       params: { id: topic.id },
     });
@@ -156,7 +160,27 @@ describe('loadAdminTopicToEdit', () => {
     ['no segment at all', {}],
   ])('answers %s with a 404 rather than calling the API', async (_case, params) => {
     await expect(
-      run(loadAdminTopicToEdit, { context: createContext(createFakeApiClient()), params }),
+      run(loadAdminTopic, { context: createContext(createFakeApiClient()), params }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('loadAdminTopicToEdit', () => {
+  it('fetches the topic by id for the rename form', async () => {
+    const { outcome } = await run(loadAdminTopicToEdit, {
+      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: unlinked })),
+      params: { id: topic.id },
+    });
+
+    expect(outcome.topic).toEqual(detail);
+  });
+
+  it('answers a malformed id with a 404 rather than calling the API', async () => {
+    await expect(
+      run(loadAdminTopicToEdit, {
+        context: createContext(createFakeApiClient()),
+        params: { id: 'not-a-uuid' },
+      }),
     ).rejects.toMatchObject({ status: 404 });
   });
 });
@@ -176,7 +200,7 @@ describe('saveTopic', () => {
 
     expect(outcome).toEqual({
       values: { ...valid, title: '' },
-      fieldErrors: { title: 'Enter a topic name' },
+      fieldErrors: { title: 'Enter the name of the topic' },
       version: SHOWN_VERSION,
     });
   });
@@ -189,17 +213,17 @@ describe('saveTopic', () => {
     expect(api.calls[0]?.body).toEqual({ ...valid, version: SHOWN_VERSION });
   });
 
-  // Redirecting rather than rendering is what stops a refresh re-submitting, and addressing
-  // the redirect by id is what keeps a rename, which changes the slug, from moving the publisher.
+  // Redirecting rather than rendering is what stops a refresh re-submitting, and the overview is
+  // addressed by id, which a rename, though it changes the slug, leaves alone.
   it.each([true, false])(
-    'redirects back to the same edit page when changed is %s',
+    "redirects to the topic's overview when changed is %s",
     async (changed) => {
       const api = createFakeApiClient({ [`PUT ${TOPIC}`]: { changed, topic } });
 
       const { response } = await save(createContext(api), valid);
 
       expect(response.status).toBe(302);
-      expect(response.headers.get('Location')).toBe(editTopicPath(topic.id));
+      expect(response.headers.get('Location')).toBe(topicOverviewPath(topic.id));
       expect(response.headers.get('Set-Cookie')).toContain('fphd-internal-flash=');
     },
   );
@@ -208,8 +232,8 @@ describe('saveTopic', () => {
     [
       'a rejected submission',
       400,
-      { error: 'validation_failed', fieldErrors: { description: 'Enter a description' } },
-      { description: 'Enter a description' },
+      { error: 'validation_failed', fieldErrors: { title: 'Enter the name of the topic' } },
+      { title: 'Enter the name of the topic' },
     ],
     [
       'a name another topic has used',
@@ -279,11 +303,11 @@ describe('createTopic', () => {
 
     expect(outcome).toEqual({
       values: { ...valid, title: '' },
-      fieldErrors: { title: 'Enter a topic name' },
+      fieldErrors: { title: 'Enter the name of the topic' },
     });
   });
 
-  it('posts the trimmed values, then redirects to the new topic with a flash', async () => {
+  it("posts the trimmed name, then redirects to the new topic's overview with a flash", async () => {
     const api = createFakeApiClient({ [`POST ${TOPICS}`]: { topic } });
 
     const { response } = await create(createContext(api), {
@@ -293,7 +317,7 @@ describe('createTopic', () => {
 
     expect(api.calls[0]?.body).toEqual(valid);
     expect(response.status).toBe(302);
-    expect(response.headers.get('Location')).toBe(editTopicPath(topic.id));
+    expect(response.headers.get('Location')).toBe(topicOverviewPath(topic.id));
     expect(response.headers.get('Set-Cookie')).toContain('fphd-internal-flash=');
   });
 
@@ -386,14 +410,14 @@ describe('deleteTopic', () => {
 });
 
 describe('the message a create or delete leaves for the page it redirects to', () => {
-  it('tells the new topic edit page that the topic was created', async () => {
+  it("tells the new topic's overview that the topic was created", async () => {
     const { response } = await run(createTopic, {
       context: createContext(createFakeApiClient({ [`POST ${TOPICS}`]: { topic } })),
       method: 'POST',
       body: valid,
     });
 
-    const { outcome } = await run(loadAdminTopicToEdit, {
+    const { outcome } = await run(loadAdminTopic, {
       context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: unlinked })),
       cookie: cookieFrom(response),
       params: { id: topic.id },
@@ -427,7 +451,7 @@ describe('the message a save leaves for the page it redirects to', () => {
       params: { id: topic.id },
     });
 
-    const { outcome } = await run(loadAdminTopicToEdit, {
+    const { outcome } = await run(loadAdminTopic, {
       context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: unlinked })),
       cookie: cookieFrom(response),
       params: { id: topic.id },
@@ -436,8 +460,8 @@ describe('the message a save leaves for the page it redirects to', () => {
     return outcome.notification;
   }
 
-  it('says the topic was updated when something changed', async () => {
-    expect(await messageAfter(true)).toBe('Topic updated');
+  it('says the topic was renamed when the name changed', async () => {
+    expect(await messageAfter(true)).toBe('Topic renamed');
   });
 
   it('says nothing changed when the submission matched what was stored', async () => {
