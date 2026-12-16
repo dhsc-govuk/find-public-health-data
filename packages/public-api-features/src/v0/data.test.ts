@@ -230,7 +230,7 @@ describe('GET /v0/data', () => {
     server.close();
   });
 
-  it('closes the cursor when the client goes away while the route reads the areas', async () => {
+  it('runs no query when the client goes away while the route reads the areas', async () => {
     let release = () => {};
     const areasRead = new Promise<void>((resolve) => {
       release = resolve;
@@ -245,15 +245,18 @@ describe('GET /v0/data', () => {
         validTo: null,
       }));
     });
-    let closed = false;
+    const read = vi.fn();
     const stream = vi.fn(async function* (): AsyncGenerator<DataRowRecord[]> {
-      try {
-        while (true) yield [row];
-      } finally {
-        closed = true;
-      }
+      read();
+      yield [row];
     });
     const server = createTestApp(stream, { find }).listen(0);
+    let responseClosed = false;
+    server.on('request', (_request, response: NodeJS.EventEmitter) => {
+      response.on('close', () => {
+        responseClosed = true;
+      });
+    });
     await once(server, 'listening');
     const { port } = server.address() as AddressInfo;
 
@@ -261,9 +264,11 @@ describe('GET /v0/data', () => {
     client.on('error', () => {});
     await vi.waitFor(() => expect(find).toHaveBeenCalled());
     client.destroy();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.waitFor(() => expect(responseClosed).toBe(true));
     release();
-    await vi.waitFor(() => expect(closed).toBe(true));
+    await vi.waitFor(() => expect(stream).toHaveBeenCalled());
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(read).not.toHaveBeenCalled();
     server.close();
   });
 

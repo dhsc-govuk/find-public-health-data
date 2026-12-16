@@ -414,9 +414,11 @@ async function streamRows(
   format: Format,
   batches: AsyncIterable<DataRowRecord[]>,
 ): Promise<void> {
+  // A client that left while the route read what it needed before streaming never starts the
+  // query, as the cursor opens on the first read.
+  if (response.destroyed) return;
   const iterator = batches[Symbol.asyncIterator]();
-  // The client may have left while the route read what it needed before streaming.
-  let closed = response.destroyed;
+  let closed = false;
   response.on('close', () => {
     closed = true;
   });
