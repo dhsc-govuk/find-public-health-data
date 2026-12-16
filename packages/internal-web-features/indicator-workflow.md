@@ -31,7 +31,6 @@ stateDiagram-v2
   draft_locked_in_review --> draft_unlocked_changes_requested : Reviewer: Review response<br/>(Pre-IMRG meeting feedback)
   draft_locked_in_review --> draft_unlocked_changes_requested : Reviewer: Review response<br/>(IMRG decision: Minor or<br/>major revisions needed)
   draft_locked_in_review --> draft_locked_approved : Reviewer: Review response<br/>(IMRG decision: Approved)
-  draft_unlocked_changes_requested --> draft_locked_submitted : Publisher: Respond to<br/>revisions, then resubmit<br/>If none of its reviewers can<br/>review it again
   draft_unlocked_changes_requested --> draft_locked_in_review : Publisher: Respond to<br/>revisions, then resubmit<br/>Goes back to the same<br/>reviewers
   draft_locked_approved --> scheduled_locked_approved : Core team: Confirm<br/>publication date
   scheduled_locked_approved --> scheduled_locked_approved : Core team: Change<br/>publication date

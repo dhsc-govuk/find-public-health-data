@@ -177,7 +177,7 @@ function stateLines(
  * submitted, are drawn as one box. An update starts and ends at the published indicator, which the
  * publisher updates from its overview. Starting an update and discarding a draft are outside the step
  * table, so they are drawn here: a discarded new indicator is deleted, and a discarded update leaves
- * the published indicator as it was.
+ * the published indicator as it was. A resubmission that no earlier reviewer may review is left out.
  */
 export function workflowDiagram(indicatorStatus: IndicatorStatus): Diagram {
   const graph = workflowGraph(indicatorStatus);
@@ -236,7 +236,10 @@ export function workflowDiagram(indicatorStatus: IndicatorStatus): Diagram {
   });
 
   const contexts = new Map(graph.nodes.map(({ id, context }) => [id, context]));
-  for (const arrow of graph.arrows) {
+  // A resubmission that carries none of its reviewers, because none of them may review it again,
+  // waits for the IMRG manager to assign reviewers. It is rare, and the box it reaches already says
+  // so, so the diagram leaves the arrow out and shows only the usual way back to review.
+  for (const arrow of graph.arrows.filter(({ reviewersCarried }) => reviewersCarried !== false)) {
     const from = contexts.get(arrow.from);
     if (from === undefined) throw new Error(`no state ${arrow.from}`);
 
@@ -244,8 +247,6 @@ export function workflowDiagram(indicatorStatus: IndicatorStatus): Diagram {
     const [firstLine, ...otherLines] = action;
     const lines = [`${actor}: ${firstLine}`, ...otherLines];
     if (arrow.reviewersCarried === true) lines.push('Goes back to the same', 'reviewers');
-    if (arrow.reviewersCarried === false)
-      lines.push('If none of its reviewers can', 'review it again');
     draw({ from: stateOf(arrow.from), to: stateOf(arrow.to), step: arrow.step, lines });
   }
 

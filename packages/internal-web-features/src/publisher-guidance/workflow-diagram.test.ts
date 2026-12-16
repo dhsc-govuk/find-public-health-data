@@ -91,14 +91,10 @@ describe('a new indicator', () => {
     ]);
   });
 
-  it('resubmits to the same reviewers when they can review it again, or for new ones', () => {
+  it('resubmits to the same reviewers, leaving out the rare resubmission none of them may review', () => {
     const resubmits = arrowsOf(newIndicator, 'resubmit');
 
     expect(resubmits.map((arrow) => [linesOf(newIndicator, arrow.to), labelOf(arrow)])).toEqual([
-      [
-        ['Status: <b>Pending review</b>', 'Waiting for reviewers'],
-        'Publisher: Respond to revisions, then resubmit If none of its reviewers can review it again',
-      ],
       [
         ['Status: <b>Pending review</b>', 'Reviewers assigned'],
         'Publisher: Respond to revisions, then resubmit Goes back to the same reviewers',
