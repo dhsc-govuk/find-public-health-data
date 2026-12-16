@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -128,6 +128,30 @@ describe('TagIndicatorsPage', () => {
     expect(screen.getByRole('button', { name: 'Add indicator' }).getAttribute('value')).toBe(
       addIntent(),
     );
+  });
+
+  it('starts the picker empty again once the list changes', async () => {
+    const enhancedPicker = () =>
+      waitFor(() => {
+        const combobox = screen.getByRole('combobox', { name: 'Add an indicator' });
+        if (!(combobox instanceof HTMLInputElement)) throw new Error('Not enhanced yet');
+        return combobox;
+      });
+    const { rerender } = renderInRouter(
+      <TagIndicatorsPage {...page} values={{ ...NO_TAGS, addIndicator: asthma.id }} />,
+    );
+    expect((await enhancedPicker()).value).toBe('Asthma admissions');
+
+    rerender(
+      <MemoryRouter>
+        <TagIndicatorsPage
+          {...page}
+          values={{ ...NO_TAGS, tags: [{ indicatorId: asthma.id, subtopicId: null }] }}
+        />
+      </MemoryRouter>,
+    );
+
+    await waitFor(async () => expect((await enhancedPicker()).value).toBe(''));
   });
 
   it('asks no sub-topic question for a topic without sub-topics', () => {
