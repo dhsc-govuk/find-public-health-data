@@ -270,6 +270,17 @@ export function workflowMermaid(indicatorStatus: IndicatorStatus): string {
 }
 
 /**
+ * The Mermaid settings each diagram in the Markdown file starts with. Mermaid wraps a box's text at
+ * 200 pixels by default, which breaks the lines the generator wrote. A wrapping width wider than
+ * any line keeps each line whole. The SVG renderer never wraps, so the SVGs leave this out.
+ */
+const MARKDOWN_MERMAID_CONFIG = `---
+config:
+  flowchart:
+    wrappingWidth: 600
+---`;
+
+/**
  * The Markdown file of the workflow diagrams, one for a new indicator and one for an update. Its
  * prose is wrapped as Biome wraps Markdown at 100 columns. Otherwise Biome rewraps the committed
  * file and the drift test then fails against this template.
@@ -289,12 +300,14 @@ SVG image beside this file, which the publisher guidance shows.
 ## New indicator
 
 \`\`\`mermaid
+${MARKDOWN_MERMAID_CONFIG}
 ${workflowMermaid('new')}
 \`\`\`
 
 ## Update to a live indicator
 
 \`\`\`mermaid
+${MARKDOWN_MERMAID_CONFIG}
 ${workflowMermaid('live')}
 \`\`\`
 `;

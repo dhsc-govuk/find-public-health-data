@@ -12,6 +12,11 @@ SVG image beside this file, which the publisher guidance shows.
 ## New indicator
 
 ```mermaid
+---
+config:
+  flowchart:
+    wrappingWidth: 600
+---
 stateDiagram-v2
   state "Status: <b>Incomplete</b><br/>Publisher can edit" as draft_unlocked_none
   state "Status: <b>Pending review</b><br/>Waiting for reviewers" as draft_locked_submitted
@@ -42,6 +47,11 @@ stateDiagram-v2
 ## Update to a live indicator
 
 ```mermaid
+---
+config:
+  flowchart:
+    wrappingWidth: 600
+---
 stateDiagram-v2
   state "Status: <b>Update incomplete</b><br/>Publisher can edit" as draft_unlocked_none
   state "Status: <b>Update pending decision</b>" as draft_locked_submitted_none
