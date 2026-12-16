@@ -67,6 +67,25 @@ export const dataMigrationHeldRow = pgTable(
 );
 
 /**
+ * Immutable record of each full snapshot that brought held indicators back in line. It shares its
+ * increment's migration id, so it has no row in `data_migration`, but it changes published data.
+ */
+export const dataMigrationCatchUp = pgTable(
+  'data_migration_catch_up',
+  {
+    migrationId: text()
+      .notNull()
+      .references(() => dataMigration.id),
+    packageSha256: text().notNull(),
+    appliedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.migrationId, t.appliedAt] }),
+    check('data_migration_catch_up_sha256_check', sql`${t.packageSha256} ~ '^[a-f0-9]{64}$'`),
+  ],
+);
+
+/**
  * A digest of the core data files last imported, in one row. Area levels, area validity and the
  * public dimension names change by deploy rather than by publication, so the public API's cache
  * version includes it.

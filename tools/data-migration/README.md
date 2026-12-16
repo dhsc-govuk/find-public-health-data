@@ -447,7 +447,8 @@ Archive that snapshot as it is and apply it like any package: it has the increme
 which tells the importer to rebuild only the held indicators no publisher is working on any more,
 and nothing else. The result lists them as `caughtUp`. An increment's `readyToCatchUp` says which
 held indicators were ready when it was applied. One whose publisher has published their own version
-stays held.
+stays held. Each snapshot that catches an indicator up is recorded in `data_migration_catch_up`,
+which also makes the public API's clients fetch the data again.
 
 ## Apply and verify
 

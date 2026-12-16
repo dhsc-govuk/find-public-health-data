@@ -295,6 +295,14 @@ async function nameOf(versionId: string) {
   return row?.name;
 }
 
+/** The part of the public API's data version, and so of its ETags, that loading a package changes. */
+async function publicVersion() {
+  const [row] = await db.sql<{ version: string }[]>`
+    SELECT applied_at::text AS version FROM published.data_migration_version
+  `;
+  return row?.version;
+}
+
 describe('catching up held indicators', () => {
   it('leaves an indicator as it would be had nobody drafted it', async () => {
     await firstRelease();
@@ -667,6 +675,25 @@ describe('catching up held indicators', () => {
 
     expect(await thirdSnapshot()).toMatchObject({ applied: false, caughtUp: [] });
     expect(await contents()).toEqual(before);
+  });
+
+  it('changes the public API data version only when an indicator catches up', async () => {
+    await firstRelease();
+    const draft = await startDraft();
+    await secondRelease();
+    await thirdRelease();
+    const held = await publicVersion();
+
+    await thirdSnapshot();
+    expect(await publicVersion()).toBe(held);
+
+    await discard(draft);
+    await thirdSnapshot();
+    const caughtUp = await publicVersion();
+    expect(caughtUp).not.toBe(held);
+
+    await thirdSnapshot();
+    expect(await publicVersion()).toBe(caughtUp);
   });
 
   it('refuses the snapshot of a release that is not the last one loaded', async () => {

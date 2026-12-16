@@ -233,6 +233,12 @@ export async function applyDataMigration(
     }
     await lockOutPublishers(tx);
     const { caughtUp, changes } = await catchUpHeldIndicators(tx, directory, manifest, report);
+    if (caughtUp.length > 0) {
+      await tx`
+        INSERT INTO data_migration_catch_up (migration_id, package_sha256)
+        VALUES (${manifest.migration_id}, ${packageSha256})
+      `;
+    }
     return { applied: caughtUp.length > 0, changes, caughtUp, ...(await readHeldIndicators(tx)) };
   }
   if (existing) {
