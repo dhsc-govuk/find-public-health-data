@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   justificationsSection,
   otherCommentsSection,
+  qaConfirmationSection,
   varianceAndQualitySection,
 } from './contract.ts';
 import type { IndicatorSectionColumns } from './indicator-section.ts';
@@ -65,6 +66,7 @@ const UNFLAGGED_FIELDS = [
   ...varianceAndQualitySection.fields.options,
   ...justificationsSection.fields.options,
   ...otherCommentsSection.fields.options,
+  ...qaConfirmationSection.fields.options,
 ];
 
 const columns = Object.keys(schema.indicatorVersion).filter((key) => key !== 'enableRLS');

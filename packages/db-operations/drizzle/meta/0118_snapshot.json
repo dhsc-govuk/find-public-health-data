@@ -1,5 +1,5 @@
 {
-  "id": "a4b53b7e-df32-4d8c-9619-075c2064c3ee",
+  "id": "18d31fe1-bba5-4887-a359-7c1ec2a32acc",
   "prevId": "ffc1f503-1ceb-4584-bfe5-cfdf7be5c710",
   "version": "7",
   "dialect": "postgresql",
@@ -666,121 +666,6 @@
           "value": "\"data_migration\".\"package_sha256\" ~ '^[a-f0-9]{64}$'"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.data_migration_held_indicator": {
-      "name": "data_migration_held_indicator",
-      "schema": "",
-      "columns": {
-        "indicator_id": {
-          "name": "indicator_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "since_migration_id": {
-          "name": "since_migration_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "held_at": {
-          "name": "held_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "data_migration_held_indicator_indicator_id_indicator_id_fk": {
-          "name": "data_migration_held_indicator_indicator_id_indicator_id_fk",
-          "tableFrom": "data_migration_held_indicator",
-          "tableTo": "indicator",
-          "columnsFrom": [
-            "indicator_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.data_migration_held_row": {
-      "name": "data_migration_held_row",
-      "schema": "",
-      "columns": {
-        "table_name": {
-          "name": "table_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "row_id": {
-          "name": "row_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "indicator_id": {
-          "name": "indicator_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "data_migration_held_row_indicator_id_idx": {
-          "name": "data_migration_held_row_indicator_id_idx",
-          "columns": [
-            {
-              "expression": "indicator_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "data_migration_held_row_indicator_id_indicator_id_fk": {
-          "name": "data_migration_held_row_indicator_id_indicator_id_fk",
-          "tableFrom": "data_migration_held_row",
-          "tableTo": "indicator",
-          "columnsFrom": [
-            "indicator_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "data_migration_held_row_table_name_row_id_pk": {
-          "name": "data_migration_held_row_table_name_row_id_pk",
-          "columns": [
-            "table_name",
-            "row_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.dimension_type": {
@@ -2232,6 +2117,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "qa_confirmed": {
+          "name": "qa_confirmed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created_at": {
           "name": "created_at",
