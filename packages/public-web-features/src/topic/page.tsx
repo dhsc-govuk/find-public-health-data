@@ -1,4 +1,4 @@
-import { GridColumn, GridRow, Tabs } from '@fphd/ui';
+import { GridColumn, GridRow, Markdown, Tabs } from '@fphd/ui';
 import { Link, useLocation } from 'react-router';
 import { DataSection, useDataReady } from '../data-section.tsx';
 import { SearchFilterPane } from '../search/filter-pane.tsx';
@@ -14,7 +14,7 @@ import { TopicSubtopicFilter } from './subtopic-filter.tsx';
 type TopicData = Awaited<ReturnType<typeof loadTopicPage>>;
 
 export function TopicPage(data: TopicData) {
-  const { topic, content, overview, areas } = data;
+  const { topic, pageContent, content, overview, areas } = data;
   const contentReady = useDataReady([overview, content, areas]);
   const location = useLocation();
   const path = `/topics/${topic.slug}`;
@@ -52,9 +52,13 @@ export function TopicPage(data: TopicData) {
               <DataSection label="overview" resolve={overview}>
                 {(overview) =>
                   overview ? (
-                    <TopicOverview topic={topic} overview={overview} />
-                  ) : topic.description ? (
-                    <p className="govuk-body">{topic.description}</p>
+                    <TopicOverview
+                      overview={overview}
+                      summary={pageContent.summary}
+                      topic={topic}
+                    />
+                  ) : pageContent.summary ? (
+                    <Markdown html={pageContent.summary} />
                   ) : null
                 }
               </DataSection>
@@ -151,7 +155,7 @@ export function TopicPage(data: TopicData) {
             id: 'topic-publications',
             param: 'publications',
             label: 'More information',
-            content: <TopicMoreInformation content={topic.content} />,
+            content: <TopicMoreInformation content={pageContent} topic={topic} />,
           },
         ]}
       />

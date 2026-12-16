@@ -673,6 +673,27 @@ describe('internal API', () => {
     expect(asPublisher.status).toBe(403);
   });
 
+  it("mounts a topic's page content writes behind the admin role", async () => {
+    const internalRepositories = createFakeInternalRepositories({
+      topics: { updateContent: async () => ({ ok: true, changed: false }) },
+    });
+    const app = createTestApp(createFakeRepositories(), internalRepositories);
+    const path = '/api/internal/topics/00000000-0000-7000-8000-000000000001/content/reports';
+    const body = { version: '0'.repeat(64), content: '' };
+
+    const asAdmin = await request(app)
+      .put(path)
+      .set('Authorization', await authorization(['data-publisher', 'core-admin']))
+      .send(body);
+    const asPublisher = await request(app)
+      .put(path)
+      .set('Authorization', await authorization(['data-publisher']))
+      .send(body);
+
+    expect(asAdmin.status).toBe(200);
+    expect(asPublisher.status).toBe(403);
+  });
+
   it('serves the public topics surface without a session', async () => {
     const repositories = createFakeRepositories({
       topics: {

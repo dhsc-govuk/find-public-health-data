@@ -34,6 +34,9 @@ src/
                       classifications, data providers, value types, comparator methods
                       and upload reference data)
   topic-import.ts     insertTopics, the topics half of the core data import
+  topic-content-core-data.ts
+                      insertTopicContent — a topic's page content, inserted for a topic
+                      that has none
   legacy-sources.ts   Maps Fingertips' numerator and denominator sources onto the providers
   indicator-topic-import.ts
                       applyIndicatorTopics — the indicator relationship files
@@ -110,6 +113,10 @@ without changing the primary key. Rows in the database but absent from the file 
 left alone, never deleted. Re-runs are true no-ops (`updated_at` untouched), so the import is safe
 to run repeatedly, in any environment. The import writes as the Core data import system user. It
 records nothing in the audit log, which is for changes made through the service.
+
+`topic-content.json` holds the page content a topic's More information tab shows. A topic's overview
+summary is its `description` in `topics.json`. Topic content is only ever inserted, for a topic with
+no content row, so a re-run keeps whatever a topic manager has since saved or cleared.
 
 Lookups a publisher chooses from are core data under the service's own names, with fixed ids, so
 every environment holds the same rows and data migration packages, the seed among them, can name

@@ -1,4 +1,4 @@
-import { GridColumn, GridRow, SummaryList, Tag } from '@fphd/ui';
+import { GridColumn, GridRow, Markdown, type MarkdownHtml, SummaryList, Tag } from '@fphd/ui';
 import { indicatorPath } from '@fphd/utils/indicator-path';
 import { Link } from 'react-router';
 import { Sparkline } from '../indicator/charts/sparkline.tsx';
@@ -31,9 +31,12 @@ function HighlightValue({ unit, value }: { unit: string | null; value: number })
 
 export function TopicOverview({
   topic,
+  summary,
   overview,
 }: {
   topic: TopicData['topic'];
+  /** The topic's overview summary, which introduces the tab. */
+  summary: MarkdownHtml | null;
   overview: Overview;
 }) {
   const { search, trends, area, unavailableArea, highlights } = overview;
@@ -42,9 +45,8 @@ export function TopicOverview({
       <TopicGeographies search={search} path={`/topics/${topic.slug}`} tab="overview" />
     </GridColumn>
   );
-  // A topic added in the admin has no description until it is given page content.
-  const introText = topic.content?.overviewIntro ?? topic.description;
-  const intro = introText ? <p className="govuk-body">{introText}</p> : null;
+  // A topic added in the admin has no overview summary until it is given one.
+  const intro = summary === null ? null : <Markdown html={summary} />;
   // An area with no data for any of the topic's indicators has no figures to show.
   if (unavailableArea)
     return (
@@ -122,16 +124,6 @@ export function TopicOverview({
           </Link>
         </p>
         <h2 className="govuk-heading-l">Highlighted indicators</h2>
-        {topic.content ? (
-          <>
-            <p className="govuk-body">{topic.content.highlightIntro}</p>
-            <ul className="govuk-list govuk-list--bullet">
-              {topic.content.highlightPoints.map((point) => (
-                <li key={point}>{point}</li>
-              ))}
-            </ul>
-          </>
-        ) : null}
         <div className="fphd-topic-highlight-grid">
           {highlights.map((highlight) => (
             <article className="fphd-topic-highlight" key={highlight.shortId}>

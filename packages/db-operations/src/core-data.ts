@@ -39,7 +39,8 @@ import {
   readReferenceData,
 } from './reference-core-data.ts';
 import { insertSubtopics, parseSubtopicsFile } from './subtopic-core-data.ts';
-import { insertTopics, type UpsertResult } from './topic-import.ts';
+import { insertTopicContent, parseTopicContentFile } from './topic-content-core-data.ts';
+import { insertTopics, type UpsertResult, type UpsertSummary } from './topic-import.ts';
 
 const { valueType } = schema;
 
@@ -47,6 +48,7 @@ const { valueType } = schema;
 // package root alongside data/.
 const topicsFile = fileURLToPath(new URL('../data/topics.json', import.meta.url));
 const subtopicsFile = fileURLToPath(new URL('../data/subtopics.json', import.meta.url));
+const topicContentFile = fileURLToPath(new URL('../data/topic-content.json', import.meta.url));
 const ciMethodsFile = fileURLToPath(new URL('../data/ci-methods.json', import.meta.url));
 const classificationsFile = fileURLToPath(new URL('../data/classifications.json', import.meta.url));
 const dataProvidersFile = fileURLToPath(new URL('../data/data-providers.json', import.meta.url));
@@ -60,6 +62,7 @@ export interface CoreDataImport {
   geography: GeographyCoreDataImport;
   topics: UpsertResult;
   subtopics: Awaited<ReturnType<typeof insertSubtopics>>;
+  topicContent: UpsertSummary;
   ciMethods: CiMethodUpsertResult;
   classifications: ClassificationUpsertResult;
   dataProviders: DataProviderUpsertResult;
@@ -83,6 +86,9 @@ export async function importCoreData(sql: postgres.Sql): Promise<CoreDataImport>
   const topicIds = new Set(topicRecords.map(({ id }) => id));
   if (subtopicRecords.some(({ topicId }) => !topicIds.has(topicId)))
     throw new Error('Subtopics name an unknown topic');
+  const topicContentRecords = parseTopicContentFile(readJson(topicContentFile));
+  if (topicContentRecords.some(({ topicId }) => !topicIds.has(topicId)))
+    throw new Error('Topic content names an unknown topic');
   const ciMethodRecords = parseCiMethodsFile(readJson(ciMethodsFile));
   const classificationRecords = parseClassificationsFile(readJson(classificationsFile));
   const dataProviderRecords = parseDataProvidersFile(readJson(dataProvidersFile));
@@ -116,6 +122,7 @@ export async function importCoreData(sql: postgres.Sql): Promise<CoreDataImport>
     geography: await importGeographyCoreData(sql, geographyManifest),
     topics: await insertTopics(db, topicRecords),
     subtopics: await insertSubtopics(db, subtopicRecords),
+    topicContent: await insertTopicContent(db, topicContentRecords),
     ciMethods: await upsertCiMethods(db, ciMethodRecords),
     classifications: await upsertClassifications(db, classificationRecords),
     dataProviders: await upsertDataProviders(db, dataProviderRecords),

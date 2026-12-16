@@ -11,6 +11,7 @@ import { editVersionSchema } from './edit-version-contract.ts';
 import { flaggableTaskKeySchema, reviewResponseKindSchema } from './review-response-contract.ts';
 import { revisionKindSchema } from './revision-response-contract.ts';
 import { shortText } from './text-contract.ts';
+import { topicContentItemSchema } from './topic-content-contract.ts';
 
 /**
  * The wire contract for the internal API, shared by its routers and the internal web app's
@@ -64,9 +65,13 @@ export const subtopicAdminSchema = z.object({
   version: editVersionSchema,
 });
 
-/** The topic's overview: the topic and its sub-topics by name. */
+/**
+ * The topic's overview: the topic, its sub-topics by name, and each field of its page content in
+ * the order the Page content tab lists them.
+ */
 export const topicOverviewSchema = topicAdminDetailSchema.extend({
   subtopics: z.array(subtopicAdminSchema),
+  pageContent: z.array(topicContentItemSchema),
 });
 
 /**
@@ -731,4 +736,5 @@ export * from './review-response-contract.ts';
 export * from './reviewer-notes-contract.ts';
 export * from './revision-response-contract.ts';
 export * from './sign-ins-contract.ts';
+export * from './topic-content-contract.ts';
 export * from './update-decision-contract.ts';

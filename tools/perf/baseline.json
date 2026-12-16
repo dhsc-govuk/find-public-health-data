@@ -66,16 +66,16 @@
     "bytes": 44698
   },
   "internal-web /topics/mortality-and-life-expectancy?tab-topic=areas": {
-    "statements": 50,
-    "buffers": 2671,
+    "statements": 51,
+    "buffers": 2674,
     "rows": 1336,
-    "bytes": 172857
+    "bytes": 173438
   },
   "internal-web /topics/mortality-and-life-expectancy?tab-topic=data": {
-    "statements": 50,
-    "buffers": 2671,
+    "statements": 51,
+    "buffers": 2674,
     "rows": 1336,
-    "bytes": 172854
+    "bytes": 173435
   },
   "public-api /api/areas/search?q=leeds": {
     "statements": 1,
@@ -192,33 +192,33 @@
     "bytes": 176970
   },
   "public-web /topics/mortality-and-life-expectancy/table.csv?tab-topic=areas": {
-    "statements": 24,
-    "buffers": 1435,
+    "statements": 25,
+    "buffers": 1438,
     "rows": 620,
     "bytes": 4542
   },
   "public-web /topics/mortality-and-life-expectancy?tab-topic=areas": {
-    "statements": 50,
-    "buffers": 2671,
+    "statements": 51,
+    "buffers": 2674,
     "rows": 1336,
-    "bytes": 171250
+    "bytes": 171709
   },
   "public-web /topics/mortality-and-life-expectancy?tab-topic=data": {
-    "statements": 50,
-    "buffers": 2671,
+    "statements": 51,
+    "buffers": 2683,
     "rows": 1336,
-    "bytes": 171247
+    "bytes": 171706
   },
   "public-web /topics/mortality-and-life-expectancy?tab-topic=data&sort=period-desc": {
-    "statements": 50,
-    "buffers": 2595,
+    "statements": 51,
+    "buffers": 2598,
     "rows": 1345,
-    "bytes": 173243
+    "bytes": 173704
   },
   "public-web /topics/mortality-and-life-expectancy?tab-topic=data&sort=trend-desc": {
-    "statements": 54,
-    "buffers": 2697,
+    "statements": 55,
+    "buffers": 2700,
     "rows": 1355,
-    "bytes": 173336
+    "bytes": 173797
   }
 }

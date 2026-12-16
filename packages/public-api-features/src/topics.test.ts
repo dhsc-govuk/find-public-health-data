@@ -15,9 +15,6 @@ const topicA: Topic = {
   updatedAt: new Date('2024-01-02T00:00:00.000Z'),
 };
 
-/** The diabetes topic's id in the core data import, which its reviewed content is keyed by. */
-const DIABETES_ID = '019f93b8-2b47-75d0-b03a-edb8e3fdd4b8';
-
 const topicB: Topic = {
   id: '00000000-0000-7000-8000-000000000002',
   slug: 'topic-b',
@@ -25,6 +22,13 @@ const topicB: Topic = {
   description: 'All about topic B.',
   createdAt: new Date('2024-02-01T00:00:00.000Z'),
   updatedAt: new Date('2024-02-02T00:00:00.000Z'),
+};
+
+const NO_CONTENT = {
+  officialStatistics: null,
+  reports: null,
+  regionalAndLocal: null,
+  otherInformation: null,
 };
 
 // The router alone, on a bare Express app: these tests cover its responses, not what
@@ -77,13 +81,14 @@ describe('GET /api/topics/:slug', () => {
       findBySlug: async () => topicA,
       listSubtopics: async () => [],
       listHighlights: async () => [],
+      findContent: async () => NO_CONTENT,
     });
 
     const response = await request(app).get('/api/topics/topic-a');
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
-      content: null,
+      content: NO_CONTENT,
       subtopics: [],
       highlightedShortIds: [],
       slug: 'topic-a',
@@ -99,6 +104,7 @@ describe('GET /api/topics/:slug', () => {
       findBySlug: async () => topicA,
       listSubtopics: async () => [],
       listHighlights: async () => [],
+      findContent: async () => NO_CONTENT,
     });
 
     const response = await request(app).get('/api/topics/topic-a');
@@ -124,6 +130,7 @@ describe('GET /api/topics/:slug', () => {
       },
       listSubtopics: async () => [],
       listHighlights: async () => [],
+      findContent: async () => NO_CONTENT,
     });
 
     const variant = await request(app).get('/api/topics/Topic-A');
@@ -143,6 +150,7 @@ describe('GET /api/topics/:slug', () => {
         asked = slug;
         return [93995, 241];
       },
+      findContent: async () => NO_CONTENT,
     });
 
     const response = await request(app).get('/api/topics/topic-a');
@@ -151,43 +159,28 @@ describe('GET /api/topics/:slug', () => {
     expect(asked).toBe('topic-a');
   });
 
-  it('serves reviewed diabetes overview and publication links', async () => {
+  it("serves the topic's page content, as the repository reads it", async () => {
+    let asked: string | undefined;
+    const content = {
+      officialStatistics: '- [Topic A release](https://www.gov.uk/government/statistics/topic-a)',
+      reports: null,
+      regionalAndLocal: null,
+      otherInformation: 'More about topic A.',
+    };
     const app = createTestApp({
-      findBySlug: async () => ({ ...topicA, id: DIABETES_ID, slug: 'diabetes' }),
-      listSubtopics: async () => [{ slug: 'prevalence-and-risk', title: 'Prevalence and risk' }],
-      listHighlights: async () => [],
-    });
-    const response = await request(app).get('/api/topics/diabetes');
-    expect(response.body.subtopics).toEqual([
-      { slug: 'prevalence-and-risk', title: 'Prevalence and risk' },
-    ]);
-    expect(response.body.content.moreInformation.sections[0].links[0].url).toBe(
-      'https://www.gov.uk/government/statistics/diabetes-profile-update-april-2026',
-    );
-  });
-
-  it("keeps a topic's content after a rename, because it follows the topic id", async () => {
-    const app = createTestApp({
-      findBySlug: async () => ({ ...topicA, id: DIABETES_ID, slug: 'diabetes-mellitus' }),
+      findBySlug: async () => topicA,
       listSubtopics: async () => [],
       listHighlights: async () => [],
+      findContent: async (slug) => {
+        asked = slug;
+        return content;
+      },
     });
 
-    const response = await request(app).get('/api/topics/diabetes-mellitus');
+    const response = await request(app).get('/api/topics/Topic-A');
 
-    expect(response.body.content.overviewIntro).toMatch(/^Diabetes is one of/);
-  });
-
-  it('serves no content for another topic, even under the slug diabetes had', async () => {
-    const app = createTestApp({
-      findBySlug: async () => ({ ...topicA, slug: 'diabetes' }),
-      listSubtopics: async () => [],
-      listHighlights: async () => [],
-    });
-
-    const response = await request(app).get('/api/topics/diabetes');
-
-    expect(response.body.content).toBeNull();
+    expect(response.body.content).toEqual(content);
+    expect(asked).toBe('topic-a');
   });
 });
 

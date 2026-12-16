@@ -260,6 +260,7 @@ describe('importCoreData', () => {
         kept: [{ id: 'kept-subtopic-id', topicId: 'topic-id', slug: 'renamed-subtopic' }],
         skipped: [{ id: 'skipped-subtopic-id', topicId: 'topic-id', slug: 'taken-name' }],
       },
+      topicContent: summary,
       ciMethods: { summary, orphaned: [{ id: 'method-id', name: 'A method' }] },
       classifications: { summary, orphaned: [{ id: 'classification-id', slug: 'a-tag' }] },
       dataProviders: {

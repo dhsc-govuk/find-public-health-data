@@ -14,11 +14,13 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
 export const handle = backLinkHandle(TOPICS_ADMIN_PATH, 'Back to topics');
 
 export function TopicOverviewRoute() {
-  const { topic, indicators, taggedCount, search, notification } = useLoaderData<typeof loader>();
+  const { topic, indicators, taggedCount, search, pageContent, notification } =
+    useLoaderData<typeof loader>();
   return (
     <TopicOverviewPage
       indicators={indicators}
       notification={notification}
+      pageContent={pageContent}
       search={search}
       taggedCount={taggedCount}
       topic={topic}

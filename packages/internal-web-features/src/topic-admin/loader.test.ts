@@ -15,7 +15,7 @@ import { RouterContextProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import { FORM_NOT_SAVED } from '../form-refusal.ts';
-import { SHOWN_VERSION } from '../testing.ts';
+import { NO_PAGE_CONTENT, SHOWN_VERSION } from '../testing.ts';
 import { REMOVE_SUBTOPIC_UNANSWERED, statusChangeUnanswered } from './form.ts';
 import {
   changeTopicStatus,
@@ -66,7 +66,7 @@ const listed = {
 };
 
 /** The topic as its overview reads it, with its sub-topics. */
-const overview = { ...detail, subtopics: [] };
+const overview = { ...detail, subtopics: [], pageContent: NO_PAGE_CONTENT };
 
 const subtopic = {
   id: '00000000-0000-7000-8000-000000000002',

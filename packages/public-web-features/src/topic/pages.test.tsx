@@ -222,6 +222,12 @@ async function loadDataTab(query = '') {
         description: '',
         createdAt: '2024-01-01T00:00:00Z',
         updatedAt: '2024-01-01T00:00:00Z',
+        content: {
+          officialStatistics: null,
+          reports: null,
+          regionalAndLocal: null,
+          otherInformation: null,
+        },
       },
       'GET /api/topics/example/trends': {
         total: 1,

@@ -34,6 +34,20 @@ import { searchPageNumber } from './pagination.ts';
 import { DIMENSIONS, type DimensionConfig, PERIOD_PARAMS } from './url.ts';
 
 /**
+ * The topics the search page's Topics tab lists. The search route's loader is built by a factory
+ * the route's component also reaches, so this module is in the browser's bundle too. The listed
+ * topics' Markdown helper is imported only when the loader runs, on the server, which keeps the
+ * Markdown renderer out of that bundle.
+ */
+async function loadListedTopics(api: ApiClient) {
+  const [topics, { listedTopics }] = await Promise.all([
+    api.get('/api/topics', topicSummaryListSchema),
+    import('../topic/listed-topics.ts'),
+  ]);
+  return listedTopics(topics);
+}
+
+/**
  * The search page reads one page of results at a time. A page number that isn't one of the
  * result pages redirects to the nearest that is: the first for anything but a whole number, and
  * the last for one past the end.
@@ -49,7 +63,7 @@ export async function loadSearchPage(args: LoaderFunctionArgs, publicGeographies
         size: args.context.get(searchPageSizeContext),
       },
     }),
-    args.context.get(apiContext).get('/api/topics', topicSummaryListSchema),
+    loadListedTopics(args.context.get(apiContext)),
   ]);
   const page = String(search.searchResult.page ?? 1);
   if (params.has('page') && params.get('page') !== page) {

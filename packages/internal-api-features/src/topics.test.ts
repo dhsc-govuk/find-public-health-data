@@ -35,6 +35,14 @@ const topic: TopicWithEditor = {
 
 const validSubmission = { title: 'Topic A' };
 
+const noContent = {
+  'overview-summary': '',
+  'official-statistics': '',
+  reports: '',
+  'regional-and-local': '',
+  'other-information': '',
+};
+
 const topicVersion = editVersion({ title: validSubmission.title, slug: 'topic-a' });
 
 // The router on the API app, which gives each request its logger and request id.
@@ -220,6 +228,7 @@ describe('GET /api/internal/topics/:id', () => {
     const app = createTestApp({
       findById: async () => topic,
       listSubtopics: async () => [],
+      findContent: async () => noContent,
     });
 
     const response = await request(app)
@@ -235,10 +244,35 @@ describe('GET /api/internal/topics/:id', () => {
     });
   });
 
+  it('returns each field of the page content in order, with the version its edit sends back', async () => {
+    const app = createTestApp({
+      findById: async () => topic,
+      listSubtopics: async () => [],
+      findContent: async () => ({ ...noContent, reports: '- [A report](https://example.com)' }),
+    });
+
+    const response = await request(app)
+      .get(`/api/internal/topics/${topic.id}`)
+      .set('Authorization', await adminAuthorization());
+
+    expect(response.body.pageContent).toEqual([
+      { field: 'overview-summary', text: '', version: editVersion({ content: '' }) },
+      { field: 'official-statistics', text: '', version: editVersion({ content: '' }) },
+      {
+        field: 'reports',
+        text: '- [A report](https://example.com)',
+        version: editVersion({ content: '- [A report](https://example.com)' }),
+      },
+      { field: 'regional-and-local', text: '', version: editVersion({ content: '' }) },
+      { field: 'other-information', text: '', version: editVersion({ content: '' }) },
+    ]);
+  });
+
   it('returns the standard not-found body for an unknown id', async () => {
     const app = createTestApp({
       findById: async () => undefined,
       listSubtopics: async () => [],
+      findContent: async () => undefined,
     });
     const response = await request(app)
       .get('/api/internal/topics/00000000-0000-7000-8000-0000000000ff')
@@ -517,6 +551,7 @@ describe("the topic's sub-topics", () => {
     const app = createTestApp({
       findById: async () => topic,
       listSubtopics: async () => [subtopic],
+      findContent: async () => noContent,
     });
 
     const response = await request(app)

@@ -298,6 +298,10 @@ export default withRouteIds([
           'manage/topics/:id/indicators/:indicatorId/highlight',
           '../../../packages/internal-web-features/src/topic-admin/highlight-indicator-route.tsx',
         ),
+        route(
+          'manage/topics/:id/page-content/:field',
+          '../../../packages/internal-web-features/src/topic-admin/edit-page-content-route.tsx',
+        ),
       ]),
     ]),
     route('*', '../../../packages/ui/src/not-found-route.tsx'),
