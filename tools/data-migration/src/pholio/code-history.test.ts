@@ -36,14 +36,17 @@ describe('parseCodeHistory', () => {
     );
   });
 
-  it.each(['31/02/2023 00:00', '99/99/2024', '01/04/2023 00:00 and more'])(
-    'stops on %s, which is no day the calendar has',
-    (date) => {
-      expect(() =>
-        parseCodeHistory(`${header}E10000006,Cumbria,01/01/2009 00:00,${date},terminated\n`),
-      ).toThrow("E10000006's TERM_DATE");
-    },
-  );
+  it.each([
+    '31/02/2023 00:00',
+    '99/99/2024',
+    '01/04/2023 99:99:99',
+    '31/03/2023 24:00',
+    '01/04/2023 00:00 and more',
+  ])('stops on %s, which is no day the calendar has', (date) => {
+    expect(() =>
+      parseCodeHistory(`${header}E10000006,Cumbria,01/01/2009 00:00,${date},terminated\n`),
+    ).toThrow("E10000006's TERM_DATE");
+  });
 
   it('stops on a file without the columns it reads, or without codes', () => {
     expect(() => parseCodeHistory('CODE,NAME\nE1,A\n')).toThrow('no GEOGCD column');

@@ -17,10 +17,11 @@ export interface CodeValidity {
  */
 function isoDate(value: string, column: string, code: string): string | null {
   if (value.trim() === '') return null;
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})( \d{2}:\d{2}(:\d{2})?)?$/.exec(value.trim());
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})(?: (\d{2}:\d{2}(?::\d{2})?))?$/.exec(value.trim());
   const iso = match && `${match[3]}-${match[2]}-${match[1]}`;
-  const time = iso ? Date.parse(`${iso}T00:00:00Z`) : Number.NaN;
-  // A day past the month's end rolls over into the next month, so it doesn't read back the same.
+  const time = iso ? Date.parse(`${iso}T${match?.[4] ?? '00:00'}Z`) : Number.NaN;
+  // A day past the month's end, or 24:00, rolls over into the next day, so it doesn't read back
+  // the same. A time such as 99:99 doesn't parse at all.
   if (!iso || Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== iso) {
     throw new Error(`${code}'s ${column} is '${value}', not a dd/mm/yyyy date`);
   }
