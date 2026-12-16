@@ -30,13 +30,10 @@ async function rename(page: Page, title: string) {
   await page.getByRole('button', { name: 'Continue' }).click();
 }
 
-// Seeded indicators link to it, so it can never be deleted and no spec here changes it.
-const LINKED_TOPIC = 'Diabetes';
-
-async function openLinkedTopic(page: Page) {
-  await page.goto('/manage/topics');
-  await page.getByRole('link', { name: LINKED_TOPIC, exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: LINKED_TOPIC })).toBeVisible();
+/** Publishes the draft whose overview is open, so it has a public page. */
+async function publish(page: Page) {
+  await page.getByRole('button', { name: 'Publish topic' }).click();
+  await expect(page.getByText('Topic published')).toBeVisible();
 }
 
 test.use({ storageState: ADMIN.storageState });
@@ -47,7 +44,7 @@ test.describe('the topic dashboard', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Topics' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Cancer', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add a topic' })).toBeVisible();
-    for (const heading of ['Topic', 'Last edited', 'Last edited by']) {
+    for (const heading of ['Topic', 'Last edited', 'Last edited by', 'Status']) {
       await expect(page.getByRole('columnheader', { name: heading, exact: true })).toBeVisible();
     }
   });
@@ -149,16 +146,15 @@ test.describe('adding a topic', () => {
     await expect(page.getByText('Topic created')).toHaveCount(0);
   });
 
-  test('lists the new topic and publishes it', async ({ page }) => {
+  test('lists the new topic as a draft', async ({ page }) => {
     const slug = uniqueSlug();
     await createTopic(page, `Listed ${slug}`);
 
     await page.getByRole('link', { name: 'Back to topics' }).click();
     await expect(page).toHaveURL('/manage/topics');
-    await expect(page.getByRole('link', { name: `Listed ${slug}` })).toBeVisible();
-
-    await page.goto(`/topics/listed-${slug}`);
-    await expect(page.getByRole('heading', { level: 1, name: `Listed ${slug}` })).toBeVisible();
+    await expect(page.getByRole('row', { name: new RegExp(`Listed ${slug}`) })).toContainText(
+      'Draft',
+    );
   });
 });
 
@@ -189,6 +185,7 @@ test.describe('renaming a topic', () => {
   test('moves the public page and redirects its old address to it', async ({ page }) => {
     const slug = uniqueSlug();
     await createTopic(page, `Before ${slug}`);
+    await publish(page);
 
     await rename(page, `After ${slug}`);
     await expect(page.getByText('Topic renamed')).toBeVisible();
@@ -289,83 +286,139 @@ test.describe('renaming a topic', () => {
   });
 });
 
-test.describe('deleting a topic', () => {
-  test('asks for confirmation, then removes the topic from the dashboard', async ({ page }) => {
+const RETIRE_QUESTION = (title: string) => `Are you sure you want to retire the topic '${title}'?`;
+const UNRETIRE_QUESTION = (title: string) =>
+  `Are you sure you want to unretire the topic '${title}'?`;
+
+/** Answers the retire or unretire question, which returns to the overview. */
+async function answerStatusChange(page: Page, link: string, answer: string) {
+  await page.getByRole('link', { name: link }).click();
+  await page.getByLabel(answer).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(OVERVIEW_URL);
+}
+
+/**
+ * The overview's status tag. Matched as the tag, not by its text: the text match finds the
+ * innermost element, which is the tag's hidden "Topic status: " prefix without the status.
+ */
+function statusTag(page: Page) {
+  return page.locator('.govuk-tag', { hasText: /^Topic status: / });
+}
+
+test.describe('publishing a topic', () => {
+  test('starts a new topic as a draft, hidden from the public until it is published', async ({
+    page,
+  }) => {
     const slug = uniqueSlug();
-    await createTopic(page, `Delete ${slug}`);
-
-    await page.getByRole('link', { name: 'Delete topic' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Delete topic' })).toBeVisible();
-    await expect(page.getByText(`Are you sure you want to delete Delete ${slug}?`)).toBeVisible();
-    await page.getByRole('button', { name: 'Delete topic' }).click();
-
-    await expect(page).toHaveURL('/manage/topics');
-    await expect(page.getByText('Topic deleted')).toBeVisible();
-    await expect(page.getByRole('link', { name: `Delete ${slug}` })).toHaveCount(0);
-
-    const response = await page.goto(`/topics/delete-${slug}`);
-    expect(response?.status()).toBe(404);
-  });
-
-  test('can be cancelled', async ({ page }) => {
-    const slug = uniqueSlug();
-    await createTopic(page, `Keep ${slug}`);
+    await createTopic(page, `Draft ${slug}`);
     const overviewUrl = page.url();
 
-    await page.getByRole('link', { name: 'Delete topic' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Delete topic' })).toBeVisible();
-    await page.getByRole('link', { name: 'Cancel' }).click();
+    await expect(statusTag(page)).toHaveText('Topic status: Draft');
+    await expect(page.getByRole('link', { name: 'View live topic page' })).toHaveCount(0);
+    expect((await page.goto(`/topics/draft-${slug}`))?.status()).toBe(404);
+
+    await page.goto(overviewUrl);
+    await page.getByRole('button', { name: 'Publish topic' }).click();
 
     await expect(page).toHaveURL(overviewUrl);
-    await expect(page.getByRole('heading', { level: 1, name: `Keep ${slug}` })).toBeVisible();
+    await expect(page.getByText('Topic published')).toBeVisible();
+    await expect(statusTag(page)).toHaveText('Topic status: Live');
+    await expect(page.getByRole('button', { name: 'Publish topic' })).toHaveCount(0);
+
+    await page.getByRole('link', { name: 'View live topic page' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: `Draft ${slug}` })).toBeVisible();
   });
 
-  test('has no WCAG 2.2 AA violations', async ({ page }, testInfo) => {
-    const slug = uniqueSlug();
-    await createTopic(page, `Scan delete ${slug}`);
-    await page.getByRole('link', { name: 'Delete topic' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Delete topic' })).toBeVisible();
+  test('has no WCAG 2.2 AA violations on a draft overview', async ({ page }, testInfo) => {
+    await createTopic(page, `Scan draft ${uniqueSlug()}`);
     await expectNoAccessibilityViolations(page, testInfo);
   });
 });
 
-test.describe('a topic that indicators link to', () => {
-  test('has no Delete topic link on the overview, and says why', async ({ page }) => {
-    await openLinkedTopic(page);
+test.describe('retiring a topic', () => {
+  test('retires a live topic, hiding its public page, and unretires it', async ({ page }) => {
+    const slug = uniqueSlug();
+    const title = `Retire ${slug}`;
+    await createTopic(page, title);
+    await publish(page);
+    const overviewUrl = page.url();
 
-    await expect(page.getByText(/^\d+ indicators? (is|are) linked to this topic\./)).toBeVisible();
+    await page.getByRole('link', { name: 'Retire topic' }).click();
     await expect(
-      page.getByText(/You cannot delete a topic while indicators are linked to it\./),
+      page.getByRole('heading', { level: 1, name: RETIRE_QUESTION(title) }),
     ).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Delete topic' })).toHaveCount(0);
+    await page.getByLabel('Yes, retire').check();
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(page).toHaveURL(overviewUrl);
+    await expect(page.getByText('Topic retired')).toBeVisible();
+    await expect(statusTag(page)).toHaveText('Topic status: Retired');
+    await expect(page.getByRole('link', { name: 'View live topic page' })).toHaveCount(0);
+    expect((await page.goto(`/topics/retire-${slug}`))?.status()).toBe(404);
+
+    await page.goto(overviewUrl);
+    await page.getByRole('link', { name: 'Unretire topic' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: UNRETIRE_QUESTION(title) }),
+    ).toBeVisible();
+    await page.getByLabel('Yes, unretire').check();
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(page.getByText('Topic unretired')).toBeVisible();
+    await expect(statusTag(page)).toHaveText('Topic status: Live');
+    await page.goto(`/topics/retire-${slug}`);
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   });
 
-  test('explains on the delete page why it cannot be deleted', async ({ page }) => {
-    await openLinkedTopic(page);
+  test('keeps the topic live on No', async ({ page }) => {
+    await createTopic(page, `Not retired ${uniqueSlug()}`);
+    await publish(page);
 
-    await page.goto(`${page.url()}/delete`);
+    await answerStatusChange(page, 'Retire topic', 'No, do not retire');
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Delete topic' })).toBeVisible();
-    await expect(
-      page.getByText(
-        new RegExp(`^You cannot delete ${LINKED_TOPIC} because \\d+ indicators? (is|are) linked`),
-      ),
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Delete topic' })).toHaveCount(0);
-
-    await page.getByRole('link', { name: 'Return to topic' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: LINKED_TOPIC })).toBeVisible();
+    await expect(statusTag(page)).toHaveText('Topic status: Live');
+    await expect(page.getByText('Topic retired')).toHaveCount(0);
   });
 
-  test('has no WCAG 2.2 AA violations on the overview', async ({ page }, testInfo) => {
-    await openLinkedTopic(page);
+  test('lists the topic as retired on the dashboard', async ({ page }) => {
+    const title = `Listed retired ${uniqueSlug()}`;
+    await createTopic(page, title);
+    await publish(page);
+    await answerStatusChange(page, 'Retire topic', 'Yes, retire');
+
+    await page.goto('/manage/topics');
+    await expect(page.getByRole('row', { name: new RegExp(title) })).toContainText('Retired');
+  });
+
+  test('has no WCAG 2.2 AA violations on the question, unanswered', async ({ page }, testInfo) => {
+    await createTopic(page, `Scan retire ${uniqueSlug()}`);
+    await publish(page);
+    await page.getByRole('link', { name: 'Retire topic' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await expectErrorSummaryReady(page);
+    await expect(page.getByRole('alert')).toContainText(
+      'Select whether you want to retire this topic',
+    );
+    await expect(page).toHaveTitle(/^Error: /);
     await expectNoAccessibilityViolations(page, testInfo);
   });
 
-  test('has no WCAG 2.2 AA violations on the delete page', async ({ page }, testInfo) => {
-    await openLinkedTopic(page);
-    await page.goto(`${page.url()}/delete`);
-    await expect(page.getByText(/^You cannot delete/)).toBeVisible();
+  test('has no WCAG 2.2 AA violations on a retired overview and the unretire question', async ({
+    page,
+  }, testInfo) => {
+    const title = `Scan unretire ${uniqueSlug()}`;
+    await createTopic(page, title);
+    await publish(page);
+    await answerStatusChange(page, 'Retire topic', 'Yes, retire');
+    await expect(statusTag(page)).toHaveText('Topic status: Retired');
+    await expectNoAccessibilityViolations(page, testInfo);
+
+    await page.getByRole('link', { name: 'Unretire topic' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: UNRETIRE_QUESTION(title) }),
+    ).toBeVisible();
     await expectNoAccessibilityViolations(page, testInfo);
   });
 });
@@ -512,7 +565,7 @@ test.describe("a topic's sub-topics", () => {
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('creates, renames and deletes a topic', async ({ page }) => {
+  test('creates, renames, publishes and retires a topic', async ({ page }) => {
     const slug = uniqueSlug();
     await createTopic(page, `No script ${slug}`);
 
@@ -523,12 +576,12 @@ test.describe('without JavaScript', () => {
       page.getByRole('heading', { level: 1, name: `Renamed no script ${slug}` }),
     ).toBeVisible();
 
-    await page.getByRole('link', { name: 'Delete topic' }).click();
-    await page.getByRole('button', { name: 'Delete topic' }).click();
+    await publish(page);
+    await expect(statusTag(page)).toHaveText('Topic status: Live');
 
-    await expect(page).toHaveURL('/manage/topics');
-    await expect(page.getByText('Topic deleted')).toBeVisible();
-    await expect(page.getByRole('link', { name: `Renamed no script ${slug}` })).toHaveCount(0);
+    await answerStatusChange(page, 'Retire topic', 'Yes, retire');
+    await expect(page.getByText('Topic retired')).toBeVisible();
+    await expect(statusTag(page)).toHaveText('Topic status: Retired');
   });
 
   test('adds, renames and removes a sub-topic', async ({ page }) => {

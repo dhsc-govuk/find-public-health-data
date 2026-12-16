@@ -37,7 +37,6 @@ import {
   withdrawSubmission,
 } from './indicator-workflow-repository.ts';
 import { holdOpen, lockWaitedOn } from './scheduled-publication.testing.ts';
-import { createTopic, deleteTopic } from './topic-repository.ts';
 import { decideUpdate } from './update-decision-repository.ts';
 
 const testDb = await createTestDb({ template: 'core' });
@@ -58,7 +57,6 @@ const {
   indicatorVersionTopic,
   observation,
   observationDimension,
-  topic,
   uploadBatch,
 } = schema;
 
@@ -330,33 +328,6 @@ describe('discardDraft of a new indicator', () => {
     expect(again).not.toHaveProperty('repeated');
     const row = await findIndicatorHistory(db, id);
     expect(row && historyEntries(row).map(({ kind }) => kind)).toEqual(['created']);
-  });
-
-  it('leaves a topic only it was linked to free to delete', async () => {
-    const { indicatorId, versionId } = await newDraft(db, 'The only one under its topic');
-    const created = await createTopic(
-      db,
-      { title: 'A short-lived topic', slug: 'a-short-lived-topic' },
-      AS_ADMIN,
-    );
-    if (!created.ok) throw new Error(`could not create the topic: ${created.reason}`);
-    await updateIndicatorDraft(
-      db,
-      indicatorId,
-      'tagging',
-      {},
-      { topicIds: [created.topic.id] },
-      AS_ACTOR,
-    );
-    expect(await deleteTopic(internalDb, created.topic.id, AS_ADMIN)).toEqual({
-      ok: false,
-      reason: 'in_use',
-    });
-
-    await discardShown(indicatorId, versionId);
-
-    expect(await deleteTopic(internalDb, created.topic.id, AS_ADMIN)).toEqual({ ok: true });
-    expect(await db.$count(topic, eq(topic.id, created.topic.id))).toBe(0);
   });
 });
 

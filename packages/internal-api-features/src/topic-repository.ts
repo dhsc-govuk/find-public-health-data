@@ -1,11 +1,10 @@
 import { type Database, schema } from '@fphd/db';
-import { type Actor, changesBetween, listChanges, recordAudit } from '@fphd/db/audit-log';
-import { asc, countDistinct, eq, getTableColumns, sql } from 'drizzle-orm';
+import { type Actor, type AuditAction, changesBetween, recordAudit } from '@fphd/db/audit-log';
+import { asc, eq, getTableColumns, sql } from 'drizzle-orm';
 
 import type { EditPrecondition } from './edit-version.ts';
-import { violatesConstraint } from './indicator-repository-sql.ts';
 
-const { appUser, indicatorVersion, indicatorVersionTopic, subtopic, topic, topicSlug } = schema;
+const { appUser, topic, topicSlug } = schema;
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -42,7 +41,20 @@ export type UpdateTopicResult =
   | { ok: false; reason: 'not_found' | 'slug_taken' }
   | { ok: false; reason: 'changed'; version: string };
 
-export type DeleteTopicResult = { ok: true } | { ok: false; reason: 'not_found' | 'in_use' };
+export type TopicStatus = 'draft' | 'live' | 'retired';
+
+/** A draft until published, then live until retired. Only a live topic is on the public site. */
+export function topicStatus({ publishedAt, retiredAt }: TopicRow): TopicStatus {
+  if (publishedAt === null) return 'draft';
+  return retiredAt === null ? 'live' : 'retired';
+}
+
+/** The moves between statuses. No topic goes back to being a draft. */
+export type TopicStatusChange = 'publish' | 'retire' | 'unretire';
+
+export type ChangeTopicStatusResult =
+  | { ok: true; topic: TopicRow; changed: boolean }
+  | { ok: false; reason: 'not_found' | 'not_allowed' };
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -73,17 +85,6 @@ function isUniqueViolation(error: unknown): boolean {
   }
 
   return false;
-}
-
-/** Indicators with any version, draft or published, linked to the topic: what blocks a delete. */
-export async function countLinkedIndicators(db: Database, id: string): Promise<number> {
-  const [row] = await db
-    .select({ count: countDistinct(indicatorVersion.indicatorId) })
-    .from(indicatorVersionTopic)
-    .innerJoin(indicatorVersion, eq(indicatorVersion.id, indicatorVersionTopic.indicatorVersionId))
-    .where(eq(indicatorVersionTopic.topicId, id));
-
-  return row?.count ?? 0;
 }
 
 function matches(current: TopicRow, update: TopicUpdate): boolean {
@@ -156,7 +157,7 @@ export async function updateTopic(
 
 /**
  * The database mints the id (UUIDv7) and both timestamps. The add topic form asks only for the
- * name, so a new topic's description is empty.
+ * name, so a new topic's description is empty. A new topic is a draft until it is published.
  */
 export async function createTopic(
   db: Database,
@@ -193,44 +194,71 @@ export async function createTopic(
   }
 }
 
-/** The foreign key from `indicator_version_topic` refuses a linked topic, publications included. */
-export async function deleteTopic(
+/**
+ * The status each move starts from and ends in, and what it sets. Publishing a draft and
+ * unretiring a retired topic both make it live; only a live topic can be retired.
+ */
+const STATUS_MOVES = {
+  publish: {
+    from: 'draft',
+    to: 'live',
+    action: 'topic.published',
+    set: { publishedAt: sql`now()` },
+  },
+  unretire: { from: 'retired', to: 'live', action: 'topic.unretired', set: { retiredAt: null } },
+  retire: { from: 'live', to: 'retired', action: 'topic.retired', set: { retiredAt: sql`now()` } },
+} as const satisfies Record<
+  TopicStatusChange,
+  {
+    from: TopicStatus;
+    to: TopicStatus;
+    action: AuditAction;
+    set: Partial<Record<'publishedAt' | 'retiredAt', unknown>>;
+  }
+>;
+
+/**
+ * Makes the move. A topic already where the move ends is left as it is, so a second submit
+ * changes nothing. A topic anywhere else but where the move starts is refused, so a page shown
+ * before someone else moved the topic cannot make a different move, such as a stale Publish
+ * unretiring a topic retired since. The row lock keeps two moves at once from both reading the
+ * old status.
+ */
+export async function changeTopicStatus(
   db: Database,
   id: string,
+  change: TopicStatusChange,
   actor: Actor,
-): Promise<DeleteTopicResult> {
-  try {
-    return await db.transaction(async (tx) => {
-      const [current] = await tx
-        .select({ id: topic.id })
-        .from(topic)
-        .where(eq(topic.id, id))
-        .for('update');
-      if (current === undefined) return { ok: false, reason: 'not_found' };
-      const subtopics = await tx
-        .select({ id: subtopic.id })
-        .from(subtopic)
-        .where(eq(subtopic.topicId, id));
-      const [deleted] = await tx.delete(topic).where(eq(topic.id, id)).returning();
+): Promise<ChangeTopicStatusResult> {
+  return db.transaction(async (tx) => {
+    const [current] = await tx.select().from(topic).where(eq(topic.id, id)).for('update');
 
-      await recordAudit(tx, actor, [
-        {
-          action: 'topic.deleted',
-          entityId: id,
-          changes: {
-            ...changesBetween(deleted ?? null, null),
-            ...(subtopics.length
-              ? listChanges({ subtopicIds: subtopics.map(({ id }) => id) }, { subtopicIds: [] })
-              : {}),
-          },
-        },
-      ]);
+    if (current === undefined) return { ok: false, reason: 'not_found' };
 
-      return { ok: true };
-    });
-  } catch (error) {
-    if (violatesConstraint(error, 'indicator_version_topic_topic_fk'))
-      return { ok: false, reason: 'in_use' };
-    throw error;
-  }
+    const status = topicStatus(current);
+    const move = STATUS_MOVES[change];
+
+    if (status === move.to) return { ok: true, topic: current, changed: false };
+    if (status !== move.from) return { ok: false, reason: 'not_allowed' };
+
+    const [updated] = await tx
+      .update(topic)
+      .set({
+        ...move.set,
+        updatedAt: sql`greatest(now(), ${topic.updatedAt} + interval '1 millisecond')`,
+        updatedBy: actor.userId,
+      })
+      .where(eq(topic.id, id))
+      .returning();
+
+    if (updated === undefined) {
+      throw new Error(`changeTopicStatus locked topic ${id} but updated no row`);
+    }
+
+    await recordAudit(tx, actor, [
+      { action: move.action, entityId: id, changes: changesBetween(current, updated) },
+    ]);
+
+    return { ok: true, topic: updated, changed: true };
+  });
 }

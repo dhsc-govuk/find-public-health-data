@@ -158,7 +158,7 @@ function TopicPicker({
         labelHeading="h2"
         name="addTopic"
         onChange={selected.onChange}
-        options={selectOptions(options.topics)}
+        options={selectOptions(options.topics.filter(({ live }) => live))}
       />
       {selected.hides(subtopics.length === 0) ? null : (
         <Button className="fphd-add-button" name="intent" value={addIntent('topicIds')}>

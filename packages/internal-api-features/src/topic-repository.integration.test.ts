@@ -7,11 +7,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { editVersion } from './edit-version.ts';
 import {
-  countLinkedIndicators,
+  changeTopicStatus,
   createTopic,
-  deleteTopic,
   getTopicById,
   listTopicsWithEditor,
+  topicStatus,
   updateTopic,
 } from './topic-repository.ts';
 
@@ -38,7 +38,7 @@ async function givenTopic() {
 
   await db
     .insert(schema.topic)
-    .values({ ...record, createdBy: OTHER_ACTOR, updatedBy: OTHER_ACTOR });
+    .values({ ...record, publishedAt: new Date(), createdBy: OTHER_ACTOR, updatedBy: OTHER_ACTOR });
   await db.insert(schema.topicSlug).values({ slug: record.slug, topicId: record.id });
   return record;
 }
@@ -246,12 +246,12 @@ describe('updateTopic', () => {
 });
 
 describe('createTopic', () => {
-  it('inserts a topic with no description, letting the database mint the id and both timestamps', async () => {
+  it('inserts a draft topic with no description, letting the database mint the id and both timestamps', async () => {
     const result = await createTopic(db, { slug: 'a-new-topic', title: 'A new topic' }, AS_ACTOR);
 
     expect(result).toMatchObject({
       ok: true,
-      topic: { slug: 'a-new-topic', title: 'A new topic' },
+      topic: { slug: 'a-new-topic', title: 'A new topic', publishedAt: null, retiredAt: null },
     });
 
     if (result.ok) {
@@ -302,16 +302,112 @@ describe('createTopic', () => {
   });
 });
 
-describe('deleteTopic', () => {
-  it('deletes a topic and reports success', async () => {
-    const topic = await givenTopic();
+/** A topic the admin has just added, which is a draft until published. */
+async function givenDraft() {
+  const topic = await givenTopic();
+  await db.update(schema.topic).set({ publishedAt: null }).where(eq(schema.topic.id, topic.id));
+  return topic;
+}
 
-    expect(await deleteTopic(db, topic.id, AS_ACTOR)).toEqual({ ok: true });
-    expect(await getTopicById(db, topic.id)).toBeUndefined();
+async function statusOf(id: string) {
+  const row = await getTopicById(db, id);
+  if (row === undefined) throw new Error(`no topic ${id}`);
+  return topicStatus(row);
+}
+
+describe('changeTopicStatus', () => {
+  it('publishes a draft, retires it, and unretires it, each as the actor', async () => {
+    const topic = await givenDraft();
+    expect(await statusOf(topic.id)).toBe('draft');
+
+    expect(await changeTopicStatus(db, topic.id, 'publish', AS_ACTOR)).toMatchObject({
+      ok: true,
+      changed: true,
+      topic: { publishedAt: expect.any(Date), retiredAt: null, updatedBy: ACTOR },
+    });
+    expect(await statusOf(topic.id)).toBe('live');
+
+    expect(await changeTopicStatus(db, topic.id, 'retire', AS_ACTOR)).toMatchObject({
+      ok: true,
+      changed: true,
+      topic: { retiredAt: expect.any(Date) },
+    });
+    expect(await statusOf(topic.id)).toBe('retired');
+
+    expect(await changeTopicStatus(db, topic.id, 'unretire', AS_ACTOR)).toMatchObject({
+      ok: true,
+      changed: true,
+      topic: { publishedAt: expect.any(Date), retiredAt: null },
+    });
+    expect(await statusOf(topic.id)).toBe('live');
+  });
+
+  it('keeps the first publication time when a retired topic is unretired', async () => {
+    const topic = await givenTopic();
+    const before = await getTopicById(db, topic.id);
+
+    await changeTopicStatus(db, topic.id, 'retire', AS_ACTOR);
+    await changeTopicStatus(db, topic.id, 'unretire', AS_ACTOR);
+
+    expect((await getTopicById(db, topic.id))?.publishedAt).toEqual(before?.publishedAt);
+  });
+
+  it('changes nothing for a topic already at the status asked for', async () => {
+    const topic = await givenTopic();
+    const before = await getTopicById(db, topic.id);
+
+    expect(await changeTopicStatus(db, topic.id, 'publish', AS_ACTOR)).toMatchObject({
+      ok: true,
+      changed: false,
+    });
+    expect((await getTopicById(db, topic.id))?.updatedAt).toEqual(before?.updatedAt);
+    expect(await auditEntriesFor(db, topic.id)).toEqual([]);
+  });
+
+  it('refuses a publish of a topic retired since the page was shown, leaving it retired', async () => {
+    const topic = await givenTopic();
+    await changeTopicStatus(db, topic.id, 'retire', AS_ACTOR);
+
+    expect(await changeTopicStatus(db, topic.id, 'publish', AS_ACTOR)).toEqual({
+      ok: false,
+      reason: 'not_allowed',
+    });
+    expect(await statusOf(topic.id)).toBe('retired');
+  });
+
+  it('refuses to unretire a draft, which only publishing makes live', async () => {
+    const topic = await givenDraft();
+
+    expect(await changeTopicStatus(db, topic.id, 'unretire', AS_ACTOR)).toEqual({
+      ok: false,
+      reason: 'not_allowed',
+    });
+    expect(await statusOf(topic.id)).toBe('draft');
+  });
+
+  it('refuses to retire a draft', async () => {
+    const topic = await givenDraft();
+
+    expect(await changeTopicStatus(db, topic.id, 'retire', AS_ACTOR)).toEqual({
+      ok: false,
+      reason: 'not_allowed',
+    });
+    expect(await statusOf(topic.id)).toBe('draft');
   });
 
   it('reports an unknown id rather than throwing', async () => {
-    expect(await deleteTopic(db, UNKNOWN_ID, AS_ACTOR)).toEqual({ ok: false, reason: 'not_found' });
+    expect(await changeTopicStatus(db, UNKNOWN_ID, 'publish', AS_ACTOR)).toEqual({
+      ok: false,
+      reason: 'not_found',
+    });
+  });
+
+  it('is refused by the database for a topic retired without being published', async () => {
+    const topic = await givenDraft();
+
+    await expect(
+      db.update(schema.topic).set({ retiredAt: new Date() }).where(eq(schema.topic.id, topic.id)),
+    ).rejects.toThrow();
   });
 });
 
@@ -364,26 +460,37 @@ describe('the audit log of topic writes', () => {
     expect(await auditEntriesFor(db, topic.id)).toEqual([]);
   });
 
-  it('records a deleted topic, every field before', async () => {
-    const topic = await givenTopic();
+  it('records a publish, retire and unretire, each with the time it set or cleared', async () => {
+    const topic = await givenDraft();
 
-    await deleteTopic(db, topic.id, AS_ACTOR);
+    await changeTopicStatus(db, topic.id, 'publish', AS_ACTOR);
+    await changeTopicStatus(db, topic.id, 'retire', AS_ACTOR);
+    await changeTopicStatus(db, topic.id, 'unretire', AS_ACTOR);
 
     expect(await auditEntriesFor(db, topic.id)).toEqual([
       expect.objectContaining({
-        action: 'topic.deleted',
-        changes: {
-          id: { before: topic.id, after: null },
-          slug: { before: topic.slug, after: null },
-          title: { before: topic.title, after: null },
-          description: { before: topic.description, after: null },
-        },
+        action: 'topic.published',
+        changes: expect.objectContaining({
+          publishedAt: { before: null, after: expect.any(String) },
+        }),
+      }),
+      expect.objectContaining({
+        action: 'topic.retired',
+        changes: expect.objectContaining({
+          retiredAt: { before: null, after: expect.any(String) },
+        }),
+      }),
+      expect.objectContaining({
+        action: 'topic.unretired',
+        changes: expect.objectContaining({
+          retiredAt: { before: expect.any(String), after: null },
+        }),
       }),
     ]);
   });
 
   it('records nothing for an unknown topic', async () => {
-    await deleteTopic(db, UNKNOWN_ID, AS_ACTOR);
+    await changeTopicStatus(db, UNKNOWN_ID, 'publish', AS_ACTOR);
     await updateTopic(db, UNKNOWN_ID, { slug: 's', title: 't' }, AS_ACTOR);
 
     expect(await auditEntriesFor(db, UNKNOWN_ID)).toEqual([]);
@@ -458,14 +565,16 @@ describe('the topic write surface', () => {
     }
   });
 
-  it('lets internal_api insert and delete a topic', async () => {
+  it('lets internal_api insert a topic but not delete one, as retiring replaces deleting', async () => {
     const client = testDb.connect({ login: apiLogin('internal_api') });
 
     try {
       await expect(
         client`INSERT INTO topic (slug, title, description, created_by, updated_by) VALUES ('granted-insert', 'Granted insert', 'x', ${ACTOR}, ${ACTOR})`,
       ).resolves.toBeDefined();
-      await expect(client`DELETE FROM topic WHERE slug = 'granted-insert'`).resolves.toBeDefined();
+      await expect(client`DELETE FROM topic WHERE slug = 'granted-insert'`).rejects.toThrow(
+        /permission denied/,
+      );
     } finally {
       await client.end();
     }
@@ -473,7 +582,7 @@ describe('the topic write surface', () => {
 
   // Connected as internal_api rather than the owner, which can write anything whatever the
   // statement names: this is what proves the app's own write path works under the grants.
-  it('creates, renames and deletes through the repository connected as internal_api', async () => {
+  it('creates, renames, publishes and retires through the repository connected as internal_api', async () => {
     const apiDb = testDb.connectDb({ login: apiLogin('internal_api') });
 
     try {
@@ -510,25 +619,23 @@ describe('the topic write surface', () => {
         expect(
           (await listTopicsWithEditor(apiDb)).find(({ id }) => id === created.topic.id),
         ).toMatchObject({ lastEditedBy: expect.any(String) });
-        expect(await deleteTopic(apiDb, created.topic.id, AS_ACTOR)).toEqual({ ok: true });
-        expect(await slugsOf(created.topic.id)).toEqual([]);
+        expect(await changeTopicStatus(apiDb, created.topic.id, 'publish', AS_ACTOR)).toMatchObject(
+          {
+            ok: true,
+            changed: true,
+          },
+        );
+        expect(await changeTopicStatus(apiDb, created.topic.id, 'retire', AS_ACTOR)).toMatchObject({
+          ok: true,
+          changed: true,
+        });
         expect(await auditEntriesFor(apiDb, created.topic.id)).toMatchObject([
           { action: 'topic.created' },
           { action: 'topic.updated' },
-          { action: 'topic.deleted' },
+          { action: 'topic.published' },
+          { action: 'topic.retired' },
         ]);
       }
-    } finally {
-      await apiDb.$client.end();
-    }
-  });
-
-  it('counts linked indicators connected as internal_api', async () => {
-    const topic = await givenTopic();
-    const apiDb = testDb.connectDb({ login: apiLogin('internal_api') });
-
-    try {
-      expect(await countLinkedIndicators(apiDb, topic.id)).toBe(0);
     } finally {
       await apiDb.$client.end();
     }

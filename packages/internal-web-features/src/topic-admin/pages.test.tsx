@@ -8,26 +8,27 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { SHOWN_VERSION } from '../testing.ts';
-import { REMOVE_SUBTOPIC_UNANSWERED } from './form.ts';
+import { REMOVE_SUBTOPIC_UNANSWERED, statusChangeUnanswered } from './form.ts';
 import {
-  DeleteTopicPage,
   NewSubtopicPage,
   NewTopicPage,
   RemoveSubtopicPage,
   RenameSubtopicPage,
   RenameTopicPage,
+  StatusChangePage,
   TopicDashboardPage,
   TopicOverviewPage,
   topicOverviewHeading,
 } from './pages.tsx';
 import {
-  deleteTopicPath,
   NEW_TOPIC_PATH,
   newSubtopicPath,
   removeSubtopicPath,
   renameSubtopicPath,
   renameTopicPath,
+  retireTopicPath,
   topicOverviewPath,
+  unretireTopicPath,
 } from './paths.ts';
 
 afterEach(cleanup);
@@ -37,10 +38,10 @@ const topic = {
   slug: 'smoking',
   createdAt: '2026-08-01T09:30:00.000Z',
   title: 'Smoking',
+  status: 'live' as const,
   // 23:30 UTC on the 4th is 00:30 on the 5th in London, the display zone, not the server's.
   updatedAt: '2026-08-04T23:30:00.000Z',
   lastEditedBy: 'Alex Morgan',
-  linkedIndicatorCount: 0,
   version: SHOWN_VERSION,
   subtopics: [],
 };
@@ -72,7 +73,7 @@ describe('TopicDashboardPage', () => {
     renderInRouter(<TopicDashboardPage topics={[topic]} />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Topics' })).toBeTruthy();
-    for (const heading of ['Topic', 'Last edited', 'Last edited by']) {
+    for (const heading of ['Topic', 'Last edited', 'Last edited by', 'Status']) {
       expect(screen.getByRole('columnheader', { name: heading })).toBeTruthy();
     }
   });
@@ -86,11 +87,20 @@ describe('TopicDashboardPage', () => {
     expect(button.className).toContain('govuk-button--success');
   });
 
-  it('shows the message a delete left behind', () => {
-    renderInRouter(<TopicDashboardPage notification="Topic deleted" topics={[topic]} />);
+  it.each([
+    ['draft', 'Draft', 'govuk-tag--grey'],
+    ['live', 'Live', 'govuk-tag--teal'],
+    ['retired', 'Retired', 'govuk-tag--grey'],
+  ] as const)(
+    "tags a %s topic's status, which the column already names",
+    (status, label, colour) => {
+      renderInRouter(<TopicDashboardPage topics={[{ ...topic, status }]} />);
 
-    expect(screen.getByText('Topic deleted')).toBeTruthy();
-  });
+      const tag = screen.getByText(label, { selector: '.govuk-tag' });
+      expect(tag.className).toContain(colour);
+      expect(tag.textContent).toBe(label);
+    },
+  );
 });
 
 describe('TopicOverviewPage', () => {
@@ -103,36 +113,53 @@ describe('TopicOverviewPage', () => {
     );
   });
 
-  it('offers to rename the topic and to view its live page', () => {
+  it("tags the topic's status under its heading, named for a screen reader", () => {
+    renderInRouter(<TopicOverviewPage topic={{ ...topic, status: 'draft' }} />);
+
+    expect(screen.getByText('Draft', { selector: '.govuk-tag' }).textContent).toBe(
+      'Topic status: Draft',
+    );
+  });
+
+  it('offers a live topic its rename, retire and live page', () => {
     renderInRouter(<TopicOverviewPage topic={topic} />);
 
     expect(screen.getByRole('link', { name: 'Rename topic' }).getAttribute('href')).toBe(
       renameTopicPath(topic.id),
     );
+    expect(screen.getByRole('link', { name: 'Retire topic' }).getAttribute('href')).toBe(
+      retireTopicPath(topic.id),
+    );
     expect(screen.getByRole('link', { name: 'View live topic page' }).getAttribute('href')).toBe(
       '/topics/smoking',
     );
+    expect(screen.queryByRole('button', { name: 'Publish topic' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Unretire topic' })).toBeNull();
   });
 
-  it('offers to delete a topic no indicator links to', () => {
-    renderInRouter(<TopicOverviewPage topic={topic} />);
+  it('publishes a draft from a plain form on the overview, which has no live page yet', () => {
+    renderInRouter(<TopicOverviewPage topic={{ ...topic, status: 'draft' }} />);
 
-    expect(screen.getByRole('link', { name: 'Delete topic' }).getAttribute('href')).toBe(
-      deleteTopicPath(topic.id),
+    const button = screen.getByRole('button', { name: 'Publish topic' });
+    expect(button.className).toContain('govuk-button--success');
+    expect(button.closest('form')?.getAttribute('method')).toBe('post');
+    expect(button.closest('form')?.getAttribute('action')).toBe(topicOverviewPath(topic.id));
+    expect(button.getAttribute('data-prevent-double-click')).toBe('true');
+    expect(screen.getByRole('link', { name: 'Rename topic' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'View live topic page' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Retire topic' })).toBeNull();
+  });
+
+  it('offers a retired topic its rename and unretire, and no live page', () => {
+    renderInRouter(<TopicOverviewPage topic={{ ...topic, status: 'retired' }} />);
+
+    expect(screen.getByRole('link', { name: 'Unretire topic' }).getAttribute('href')).toBe(
+      unretireTopicPath(topic.id),
     );
-  });
-
-  it.each([
-    [1, '1 indicator is linked to this topic.'],
-    [3, '3 indicators are linked to this topic.'],
-  ])('shows %i linked and says why there is no Delete topic link', (count, sentence) => {
-    renderInRouter(<TopicOverviewPage topic={{ ...topic, linkedIndicatorCount: count }} />);
-
-    expect(screen.getByText(new RegExp(`^${sentence}`))).toBeTruthy();
-    expect(
-      screen.getByText(/You cannot delete a topic while indicators are linked to it/),
-    ).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Delete topic' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Rename topic' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'View live topic page' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Retire topic' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Publish topic' })).toBeNull();
   });
 
   it('shows the message a create or rename left behind', () => {
@@ -233,6 +260,31 @@ describe('RemoveSubtopicPage', () => {
     expect(
       screen.getByRole('link', { name: REMOVE_SUBTOPIC_UNANSWERED }).getAttribute('href'),
     ).toBe(`#${(screen.getByRole('radio', { name: 'Yes, remove' }) as HTMLInputElement).id}`);
+  });
+});
+
+describe('StatusChangePage', () => {
+  it.each(['retire', 'unretire'] as const)(
+    'asks, as its heading, whether to %s the topic',
+    (change) => {
+      renderInRouter(<StatusChangePage change={change} topic={topic} />);
+
+      const question = `Are you sure you want to ${change} the topic 'Smoking'?`;
+      expect(screen.getByRole('heading', { level: 1, name: question })).toBeTruthy();
+      expect(screen.getByRole('radio', { name: `Yes, ${change}` })).toBeTruthy();
+      expect(screen.getByRole('radio', { name: `No, do not ${change}` })).toBeTruthy();
+      expect(document.title).toBe(`${question} - ${serviceName} - GOV.UK`);
+    },
+  );
+
+  it('links the unanswered error to the first answer', () => {
+    const error = statusChangeUnanswered('retire');
+    renderInRouter(<StatusChangePage change="retire" error={error} topic={topic} />);
+
+    expect(error).toBe('Select whether you want to retire this topic');
+    expect(screen.getByRole('link', { name: error }).getAttribute('href')).toBe(
+      `#${(screen.getByRole('radio', { name: 'Yes, retire' }) as HTMLInputElement).id}`,
+    );
   });
 });
 
@@ -339,50 +391,5 @@ describe('RenameTopicPage', () => {
     expect(
       screen.getByRole('button', { name: 'Continue' }).getAttribute('data-prevent-double-click'),
     ).toBe('true');
-  });
-});
-
-describe('DeleteTopicPage', () => {
-  function renderDeletePage(linkedIndicatorCount = 0) {
-    return renderInRouter(<DeleteTopicPage topic={{ ...topic, linkedIndicatorCount }} />);
-  }
-
-  it('names the topic being deleted and warns it cannot be undone', () => {
-    renderDeletePage();
-
-    expect(screen.getByRole('heading', { name: 'Delete topic' })).toBeTruthy();
-    expect(screen.getByText('Smoking', { selector: 'strong' })).toBeTruthy();
-    expect(screen.getByText(/This cannot be undone/)).toBeTruthy();
-  });
-
-  it('confirms with a warning button in a plain form', () => {
-    renderDeletePage();
-
-    const button = screen.getByRole('button', { name: 'Delete topic' });
-
-    expect(button.className).toContain('govuk-button--warning');
-    expect(button.closest('form')?.getAttribute('method')).toBe('post');
-    expect(button.closest('form')?.hasAttribute('action')).toBe(false);
-    expect(button.getAttribute('data-prevent-double-click')).toBe('true');
-  });
-
-  it('offers a way back to the topic', () => {
-    renderDeletePage();
-
-    expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe(
-      topicOverviewPath(topic.id),
-    );
-  });
-
-  it('explains that a linked topic cannot be deleted, offering no button', () => {
-    renderDeletePage(2);
-
-    expect(screen.getByText(/You cannot delete/).textContent).toBe(
-      'You cannot delete Smoking because 2 indicators are linked to it.',
-    );
-    expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Return to topic' }).getAttribute('href')).toBe(
-      topicOverviewPath(topic.id),
-    );
   });
 });

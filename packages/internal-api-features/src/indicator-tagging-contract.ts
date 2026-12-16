@@ -6,9 +6,13 @@ import { shortText } from './text-contract.ts';
 /** One tag a publisher may choose: a topic or a classification. */
 export const tagOptionSchema = z.object({ id: z.uuid(), name: z.string().min(1) });
 
-/** Every tag the tagging page offers, each list in the order the page shows it. */
+/**
+ * Every tag the tagging page offers, each list in the order the page shows it. Every topic is
+ * listed, so a link to one that is no longer live still has its name, but the page offers only
+ * live topics to add.
+ */
 export const tagOptionsSchema = z.object({
-  topics: z.array(tagOptionSchema),
+  topics: z.array(tagOptionSchema.extend({ live: z.boolean() })),
   subtopics: z.array(tagOptionSchema.extend({ topicId: z.uuid() })),
   indicatorTypes: z.array(tagOptionSchema),
   frameworks: z.array(tagOptionSchema),

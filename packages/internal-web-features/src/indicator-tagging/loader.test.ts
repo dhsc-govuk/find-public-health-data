@@ -22,8 +22,8 @@ const riskFactor = '019fa38f-073f-764e-9ac6-1c4d03b10007';
 
 const options: TagOptions = {
   topics: [
-    { id: cancer, name: 'Cancer' },
-    { id: dental, name: 'Dental and oral health' },
+    { id: cancer, name: 'Cancer', live: true },
+    { id: dental, name: 'Dental and oral health', live: true },
   ],
   subtopics: [
     { id: allCancers, name: 'All cancers', topicId: cancer },
@@ -245,6 +245,26 @@ describe('submitTagging', () => {
     });
   });
 
+  it('asks for a topic when the one sent is not live, as the page does not offer it', async () => {
+    const retired = '019fa38f-073f-764e-9ac6-1c4d03b10008';
+    const api = apiWith({
+      [`GET ${tagsPath}`]: {
+        ...options,
+        topics: [...options.topics, { id: retired, name: 'Retired', live: false }],
+      },
+    });
+
+    const outcome = await submit(
+      [
+        ['addTopic', retired],
+        ['intent', addIntent('topicIds')],
+      ],
+      api,
+    );
+
+    expect(outcome).toMatchObject({ fieldErrors: { addTopic: 'Select a topic' } });
+  });
+
   it('keeps the measure type chosen when a tag is added', async () => {
     const outcome = await submit([
       ['indicatorTypeIds', type],
@@ -319,6 +339,21 @@ describe('submitTagging', () => {
       version: SHOWN_VERSION,
     });
     expect(outcome).toSatisfy(isRedirectToTaskList);
+  });
+
+  it('refuses on Continue a chosen topic that is no longer live', async () => {
+    const retired = '019fa38f-073f-764e-9ac6-1c4d03b10008';
+    const api = apiWith({
+      [`GET ${tagsPath}`]: {
+        ...options,
+        topics: [...options.topics, { id: retired, name: 'Retired', live: false }],
+      },
+    });
+
+    const outcome = await submit([...answered, ['addTopic', retired]], api);
+
+    expect(outcome).toMatchObject({ fieldErrors: { addTopic: 'Select a topic' } });
+    expect(savedNothing(api)).toBe(true);
   });
 
   it('refuses on Continue a topic chosen without the subtopic it needs', async () => {

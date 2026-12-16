@@ -12,34 +12,29 @@ import {
   TOPIC_NAME_TAKEN,
   type TopicAdminDetail,
   type TopicAdminSummary,
-  type TopicDeleteError,
   type TopicOverview,
+  type TopicStatusError,
   type TopicWritten,
   toFieldErrors,
   topicFieldSchema,
   topicIdSchema,
+  topicStatusUpdateSchema,
   topicUpdateSchema,
 } from './contract.ts';
 import { editVersion } from './edit-version.ts';
 import type { InternalTopicRepository } from './repositories.ts';
 import type { SubtopicRow } from './subtopic-repository.ts';
-import type { TopicRow, TopicWithEditor } from './topic-repository.ts';
+import { type TopicRow, type TopicWithEditor, topicStatus } from './topic-repository.ts';
 
-function toSummary({
-  id,
-  slug,
-  title,
-  createdAt,
-  updatedAt,
-  lastEditedBy,
-}: TopicWithEditor): TopicAdminSummary {
+function toSummary(topic: TopicWithEditor): TopicAdminSummary {
   return {
-    id,
-    slug,
-    title,
-    createdAt: createdAt.toISOString(),
-    updatedAt: updatedAt.toISOString(),
-    lastEditedBy,
+    id: topic.id,
+    slug: topic.slug,
+    title: topic.title,
+    status: topicStatus(topic),
+    createdAt: topic.createdAt.toISOString(),
+    updatedAt: topic.updatedAt.toISOString(),
+    lastEditedBy: topic.lastEditedBy,
   };
 }
 
@@ -53,6 +48,7 @@ function toWritten(topic: TopicRow): TopicWritten {
     id: topic.id,
     slug: topic.slug,
     title: topic.title,
+    status: topicStatus(topic),
     createdAt: topic.createdAt.toISOString(),
     updatedAt: topic.updatedAt.toISOString(),
     version: topicVersion(topic),
@@ -138,9 +134,8 @@ export function internalTopicsRouter(
       return;
     }
 
-    const [topic, linkedIndicatorCount, subtopics] = await Promise.all([
+    const [topic, subtopics] = await Promise.all([
       topics.findById(id.data),
-      topics.countLinkedIndicators(id.data),
       topics.listSubtopics(id.data),
     ]);
 
@@ -151,7 +146,6 @@ export function internalTopicsRouter(
 
     response.status(200).json({
       ...toDetail(topic),
-      linkedIndicatorCount,
       subtopics: subtopics.map(toSubtopic),
     } satisfies TopicOverview);
   });
@@ -208,28 +202,42 @@ export function internalTopicsRouter(
     response.status(200).json({ changed: result.changed, topic: toWritten(result.topic) });
   });
 
-  router.delete('/api/internal/topics/:id', requireManager, async (request, response) => {
+  router.put('/api/internal/topics/:id/status', requireManager, async (request, response) => {
     const id = topicIdSchema.safeParse(request.params.id);
 
     if (!id.success) {
-      response.status(400).json({ error: 'invalid_id' });
+      response.status(400).json({ error: 'invalid_id' } satisfies TopicStatusError);
       return;
     }
 
-    const result = await topics.delete(id.data, requireApiActor(request, response));
+    const submission = topicStatusUpdateSchema.safeParse(request.body);
+
+    if (!submission.success) {
+      response.status(400).json({ error: 'validation_failed' } satisfies TopicStatusError);
+      return;
+    }
+
+    const result = await topics.changeStatus(
+      id.data,
+      submission.data.change,
+      requireApiActor(request, response),
+    );
 
     if (!result.ok) {
-      if (result.reason === 'in_use') {
-        response.status(409).json({ error: 'in_use' } satisfies TopicDeleteError);
+      if (result.reason === 'not_found') {
+        response.status(404).json({ error: 'not_found' });
         return;
       }
 
-      response.status(404).json({ error: 'not_found' });
+      response.status(409).json({ error: 'not_allowed' } satisfies TopicStatusError);
       return;
     }
 
-    request.log.info({ topicId: id.data }, 'Topic deleted');
-    response.status(204).end();
+    request.log.info(
+      { topicId: id.data, change: submission.data.change, changed: result.changed },
+      'Topic status changed',
+    );
+    response.status(200).json({ changed: result.changed, topic: toWritten(result.topic) });
   });
 
   router.post('/api/internal/topics/:id/subtopics', requireManager, async (request, response) => {
