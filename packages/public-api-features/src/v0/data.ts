@@ -414,7 +414,8 @@ async function streamRows(
   batches: AsyncIterable<DataRowRecord[]>,
 ): Promise<void> {
   const iterator = batches[Symbol.asyncIterator]();
-  let closed = false;
+  // The client may have left while the route read what it needed before streaming.
+  let closed = response.destroyed;
   response.on('close', () => {
     closed = true;
   });

@@ -230,6 +230,43 @@ describe('GET /v0/data', () => {
     server.close();
   });
 
+  it('closes the cursor when the client goes away while the route reads the areas', async () => {
+    let release = () => {};
+    const areasRead = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const find = vi.fn(async ({ codes }: AreaFilters) => {
+      await areasRead;
+      return (codes ?? []).map((code) => ({
+        code,
+        name: code,
+        level: 'counties-and-unitary-authorities',
+        validFrom: null,
+        validTo: null,
+      }));
+    });
+    let closed = false;
+    const stream = vi.fn(async function* (): AsyncGenerator<DataRowRecord[]> {
+      try {
+        while (true) yield [row];
+      } finally {
+        closed = true;
+      }
+    });
+    const server = createTestApp(stream, { find }).listen(0);
+    await once(server, 'listening');
+    const { port } = server.address() as AddressInfo;
+
+    const client = get(`http://localhost:${port}/v0/data?area=E06000047&include=siblings`);
+    client.on('error', () => {});
+    await vi.waitFor(() => expect(find).toHaveBeenCalled());
+    client.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    release();
+    await vi.waitFor(() => expect(closed).toBe(true));
+    server.close();
+  });
+
   it('stops reading rows when the client goes away', async () => {
     let read = 0;
     let closed = false;
