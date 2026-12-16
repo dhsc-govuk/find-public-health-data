@@ -70,7 +70,7 @@ stateDiagram-v2
   draft_locked_submitted_none --> draft_unlocked_changes_requested : Core team: Confirm update<br/>decision (Request revisions)
   draft_locked_submitted_none --> draft_locked_approved : Core team: Confirm update<br/>decision (Publish)
   draft_locked_submitted_imrg_review --> draft_unlocked_none : Publisher: Withdraw<br/>submission
-  draft_locked_submitted_imrg_review --> draft_locked_in_review_imrg_review : IMRG manager: Assign<br/>reviewer to update
+  draft_locked_submitted_imrg_review --> draft_locked_in_review_imrg_review : IMRG manager: Assign<br/>reviewer to indicator
   draft_unlocked_changes_requested --> draft_locked_submitted_none : Publisher: Respond to<br/>requested revisions, then<br/>resubmit
   draft_locked_approved --> scheduled_locked_approved : Core team: Confirm<br/>publication date
   draft_locked_in_review_imrg_review --> draft_locked_in_review_imrg_review : IMRG manager: Change<br/>reviewer for this update

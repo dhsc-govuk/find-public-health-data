@@ -50,7 +50,8 @@ interface ActionInput {
  * Each step as the person who takes it meets it: their role, and the button or answer that takes
  * the step, as the lines the arrow's label is drawn on. The role starts the first line. The roles
  * follow `STEP_PERMISSIONS` in `@fphd/internal-api-features`, and the words follow the indicator
- * overview's Actions tab and the review response pages.
+ * overview's Actions tab and the review response pages, except where the guidance words a step
+ * differently for publishers, such as assigning a reviewer to an update.
  */
 const ACTIONS: Readonly<
   Record<IndicatorStep, (input: ActionInput) => { actor: Actor; action: readonly string[] }>
@@ -78,7 +79,7 @@ const ACTIONS: Readonly<
     if (first) {
       return {
         actor: 'IMRG manager',
-        action: live ? ['Assign', 'reviewer to update'] : ['Assign', 'reviewers to indicator'],
+        action: live ? ['Assign', 'reviewer to indicator'] : ['Assign', 'reviewers to indicator'],
       };
     }
     return {

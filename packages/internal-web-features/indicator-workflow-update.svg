@@ -25,7 +25,7 @@ decision (Publish)" points="637.6193000000001,76.9 637.6193000000001,195.5 1132.
 <polyline class="edge" data-from="draft_locked_submitted_imrg_review" data-to="draft_unlocked_none" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Publisher: Withdraw
 submission" points="430.8320500000002,285.3 430.8320500000002,333.3 407.7603333333333,333.3 407.7603333333333,445.83333333333337 248.17425000000003,445.83333333333337 248.17425000000003,784.6000000000001" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
 <polyline class="edge" data-from="draft_locked_submitted_imrg_review" data-to="draft_locked_in_review_imrg_review" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="IMRG manager: Assign
-reviewer to update" points="503.35438333333354,285.3 503.35438333333354,333.3 576.03525,333.3 576.03525,439.90000000000003" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
+reviewer to indicator" points="503.35438333333354,285.3 503.35438333333354,333.3 576.03525,333.3 576.03525,439.90000000000003" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
 <polyline class="edge" data-from="draft_unlocked_changes_requested" data-to="draft_locked_submitted_none" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Publisher: Respond to
 requested revisions, then
 resubmit" points="824.6428000000001,702.0000000000001 824.6428000000001,612.3000000000001 964.1872500000002,612.3000000000001 964.1872500000002,207.5 605.0563000000001,207.5 605.0563000000001,76.9" fill="none" stroke="#505a5f" stroke-width="1" marker-end="url(#arrowhead)" />
@@ -82,9 +82,9 @@ submission">
   <text x="407.5113333333333" y="362.6" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="407.5113333333333" dy="-3.3000000000000007">Publisher: Withdraw</tspan><tspan x="407.5113333333333" dy="14.3">submission</tspan></text>
 </g>
 <g class="edge-label" data-from="draft_locked_submitted_imrg_review" data-to="draft_locked_in_review_imrg_review" data-label="IMRG manager: Assign
-reviewer to update">
+reviewer to indicator">
   <rect x="514.03525" y="340.3" width="123.97600000000003" height="44.6" rx="2" ry="2" fill="#ffffff" stroke="#b1b4b6" stroke-width="1" />
-  <text x="576.0232500000001" y="362.6" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="576.0232500000001" dy="-3.3000000000000007">IMRG manager: Assign</tspan><tspan x="576.0232500000001" dy="14.3">reviewer to update</tspan></text>
+  <text x="576.0232500000001" y="362.6" text-anchor="middle" font-size="11" font-weight="400" fill="#505a5f"><tspan x="576.0232500000001" dy="-3.3000000000000007">IMRG manager: Assign</tspan><tspan x="576.0232500000001" dy="14.3">reviewer to indicator</tspan></text>
 </g>
 <g class="edge-label" data-from="draft_unlocked_changes_requested" data-to="draft_locked_submitted_none" data-label="Publisher: Respond to
 requested revisions, then
