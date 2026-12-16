@@ -341,6 +341,21 @@ describe('submitTagging', () => {
     expect(outcome).toSatisfy(isRedirectToTaskList);
   });
 
+  it('refuses on Continue a chosen topic that is no longer live', async () => {
+    const retired = '019fa38f-073f-764e-9ac6-1c4d03b10008';
+    const api = apiWith({
+      [`GET ${tagsPath}`]: {
+        ...options,
+        topics: [...options.topics, { id: retired, name: 'Retired', live: false }],
+      },
+    });
+
+    const outcome = await submit([...answered, ['addTopic', retired]], api);
+
+    expect(outcome).toMatchObject({ fieldErrors: { addTopic: 'Select a topic' } });
+    expect(savedNothing(api)).toBe(true);
+  });
+
   it('refuses on Continue a topic chosen without the subtopic it needs', async () => {
     const api = apiWith();
 
