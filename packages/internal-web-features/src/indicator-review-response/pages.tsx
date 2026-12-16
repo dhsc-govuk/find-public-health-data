@@ -234,8 +234,9 @@ export function UpdateApprovalPage({
 const REVISIONS_TITLE = 'What needs to be revised or clarified?';
 
 /**
- * The groups tasks are flagged from: the draft's task list groups, without the notes for
- * reviewers. An update's Publishing group ends with its update summary.
+ * The groups tasks are flagged from: the draft's task list groups, without the tasks a reviewer
+ * cannot flag, which are the notes for reviewers and the QA check. An update's Publishing group
+ * ends with its update summary.
  */
 function flagGroups(isUpdate: boolean) {
   return taskGroups(isUpdate)

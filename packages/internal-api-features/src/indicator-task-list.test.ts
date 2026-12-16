@@ -77,6 +77,13 @@ describe('indicatorTaskList', () => {
     expect(indicatorTaskList(source).tasks[key]).toBe('not_started');
   });
 
+  it('holds submission back while the QA check is unticked, which its form accepts', () => {
+    const state = indicatorTaskList(withDraft({ ...complete, qaConfirmed: false }));
+
+    expect(state.tasks['qa-confirmation']).toBe('not_started');
+    expect(state.canSubmit).toBe(false);
+  });
+
   it.each([
     ['not started before an upload', {}, 'not_started'],
     [
