@@ -1116,7 +1116,6 @@ export function topicPageTests() {
     const sections = panel.locator('.fphd-topic-more-information');
     await expect(sections.getByRole('heading', { level: 2 })).toHaveText([
       'Official statistical information on GOV.UK',
-      'Regional and local information',
       'Other information',
     ]);
     await expect(
@@ -1124,7 +1123,6 @@ export function topicPageTests() {
         'Find official statistics releases and statistical commentaries about diabetes data published on GOV.UK.',
       ),
     ).toBeVisible();
-    await expect(panel.getByRole('link', { name: 'Health of the region explorer' })).toBeVisible();
     await expect(
       panel.getByRole('link', { name: 'Diabetes official statistical release, April 2026' }),
     ).toHaveAttribute(

@@ -30,7 +30,7 @@ SELECT
   '- [Diabetes official statistical release, April 2026](https://www.gov.uk/government/statistics/diabetes-profile-update-april-2026)
 - [Diabetes official statistical release, March 2025](https://www.gov.uk/government/statistics/diabetes-profile-update-march-2025)',
   NULL,
-  '- [Health of the region explorer](https://app.powerbi.com/view?r=eyJrIjoiZDkwZGU1MzctNDRhOC00NDVlLTk0ODEtNjQwOGVhMGExY2YyIiwidCI6ImVlNGUxNDk5LTRhMzUtNGIyZS1hZDQ3LTVmM2NmOWRlODY2NiIsImMiOjh9) (Power BI dashboard, May 2026)',
+  NULL,
   '- [Diabetes on GOV.UK](https://www.gov.uk/health-and-social-care/diabetes)'
 FROM topic
 WHERE id = '019f93b8-2b47-75d0-b03a-edb8e3fdd4b8'
