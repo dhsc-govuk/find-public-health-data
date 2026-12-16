@@ -21,6 +21,11 @@ function arrowsOf({ arrows }: Diagram, step: string) {
   return arrows.filter((arrow) => arrow.step === step);
 }
 
+/** An arrow's label as one line, whatever lines it is broken into. */
+function labelOf({ lines }: { lines: readonly string[] }): string {
+  return lines.join(' ');
+}
+
 it('matches the committed diagram file', async () => {
   expect(
     await readFile(DIAGRAM_FILE, 'utf8'),
@@ -61,7 +66,8 @@ describe('a new indicator', () => {
         step: 'discard',
         lines: [
           'Publisher: Discard draft',
-          'If it was never submitted, or each submission was withdrawn',
+          'If it has not been submitted,',
+          'or has been withdrawn',
         ],
       },
     ]);
@@ -80,7 +86,7 @@ describe('a new indicator', () => {
       'or <b>Major revisions needed</b>',
       'Publisher can edit',
     ]);
-    expect(arrowsOf(newIndicator, 'request_changes').map(({ lines }) => lines[0])).toEqual([
+    expect(arrowsOf(newIndicator, 'request_changes').map(labelOf)).toEqual([
       'Reviewer: Review response (IMRG decision: Minor or major revisions needed)',
     ]);
   });
@@ -88,12 +94,15 @@ describe('a new indicator', () => {
   it('resubmits to the same reviewers when they can review it again, or for new ones', () => {
     const resubmits = arrowsOf(newIndicator, 'resubmit');
 
-    expect(resubmits.map(({ to, lines }) => [linesOf(newIndicator, to), lines[1]])).toEqual([
+    expect(resubmits.map((arrow) => [linesOf(newIndicator, arrow.to), labelOf(arrow)])).toEqual([
       [
         ['Status: <b>Pending review</b>', 'Waiting for reviewers'],
-        'If none of its reviewers can review it again',
+        'Publisher: Respond to revisions, then resubmit If none of its reviewers can review it again',
       ],
-      [['Status: <b>Pending review</b>', 'Reviewers assigned'], 'Goes back to the same reviewers'],
+      [
+        ['Status: <b>Pending review</b>', 'Reviewers assigned'],
+        'Publisher: Respond to revisions, then resubmit Goes back to the same reviewers',
+      ],
     ]);
   });
 });
@@ -121,9 +130,7 @@ describe('an update', () => {
     expect(linesOf(update, submitted?.to ?? '')).toEqual([
       'Status: <b>Update pending decision</b>',
     ]);
-    expect(
-      update.arrows.filter(({ from }) => from === submitted?.to).map(({ lines }) => lines[0]),
-    ).toEqual([
+    expect(update.arrows.filter(({ from }) => from === submitted?.to).map(labelOf)).toEqual([
       'Publisher: Withdraw submission',
       'Core team: Confirm update decision (IMRG review)',
       'Core team: Confirm update decision (Request revisions)',

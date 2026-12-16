@@ -20,7 +20,11 @@ interface DiagramState {
   lines: readonly string[];
 }
 
-/** An arrow in the diagram: who takes the step, what they do, and when it applies. */
+/**
+ * An arrow in the diagram: who takes the step, what they do, and when it applies. Its label is
+ * drawn on the lines given, which are broken by hand. The renderer draws each line as written, and
+ * long lines overlap the labels of the arrows beside them, so each line is kept short.
+ */
 interface DiagramArrow {
   from: string;
   to: string;
@@ -44,68 +48,74 @@ interface ActionInput {
 
 /**
  * Each step as the person who takes it meets it: their role, and the button or answer that takes
- * the step. The roles follow `STEP_PERMISSIONS` in `@fphd/internal-api-features`, and the words
- * follow the indicator overview's Actions tab and the review response pages.
+ * the step, as the lines the arrow's label is drawn on. The role starts the first line. The roles
+ * follow `STEP_PERMISSIONS` in `@fphd/internal-api-features`, and the words follow the indicator
+ * overview's Actions tab and the review response pages.
  */
 const ACTIONS: Readonly<
-  Record<IndicatorStep, (input: ActionInput) => { actor: Actor; action: string }>
+  Record<IndicatorStep, (input: ActionInput) => { actor: Actor; action: readonly string[] }>
 > = {
   submit: ({ indicatorStatus }) => ({
     actor: 'Publisher',
-    action: indicatorStatus === 'live' ? 'Submit for review' : 'Submit for approval',
+    action: indicatorStatus === 'live' ? ['Submit for review'] : ['Submit for', 'approval'],
   }),
-  withdraw: () => ({ actor: 'Publisher', action: 'Withdraw submission' }),
+  withdraw: () => ({ actor: 'Publisher', action: ['Withdraw', 'submission'] }),
   send_update_to_imrg: () => ({
     actor: 'Core team',
-    action: 'Confirm update decision (IMRG review)',
+    action: ['Confirm update', 'decision (IMRG review)'],
   }),
   request_update_revisions: () => ({
     actor: 'Core team',
-    action: 'Confirm update decision (Request revisions)',
+    action: ['Confirm update', 'decision (Request revisions)'],
   }),
-  approve_update: () => ({ actor: 'Core team', action: 'Confirm update decision (Publish)' }),
+  approve_update: () => ({
+    actor: 'Core team',
+    action: ['Confirm update', 'decision (Publish)'],
+  }),
   assign_reviewers: ({ indicatorStatus, from }) => {
     const first = from.latestSubmissionStatus === 'submitted';
     const live = indicatorStatus === 'live';
     if (first) {
       return {
         actor: 'IMRG manager',
-        action: live ? 'Assign reviewer to update' : 'Assign reviewers to indicator',
+        action: live ? ['Assign', 'reviewer to update'] : ['Assign', 'reviewers to indicator'],
       };
     }
     return {
       actor: 'IMRG manager',
-      action: live ? 'Change reviewer for this update' : 'Change reviewers for this indicator',
+      action: live
+        ? ['Change', 'reviewer for this update']
+        : ['Change', 'reviewers for this indicator'],
     };
   },
   give_feedback: ({ indicatorStatus }) => ({
     actor: 'Reviewer',
     action:
       indicatorStatus === 'live'
-        ? 'Review response (Update cannot be published yet)'
-        : 'Review response (Pre-IMRG meeting feedback)',
+        ? ['Review response', '(Update cannot be published', 'yet)']
+        : ['Review response', '(Pre-IMRG meeting feedback)'],
   }),
   request_changes: () => ({
     actor: 'Reviewer',
-    action: 'Review response (IMRG decision: Minor or major revisions needed)',
+    action: ['Review response', '(IMRG decision: Minor or', 'major revisions needed)'],
   }),
   approve: ({ indicatorStatus }) => ({
     actor: 'Reviewer',
     action:
       indicatorStatus === 'live'
-        ? 'Review response (Update can be published)'
-        : 'Review response (IMRG decision: Approved)',
+        ? ['Review response', '(Update can be published)']
+        : ['Review response', '(IMRG decision: Approved)'],
   }),
   resubmit: ({ indicatorStatus }) => ({
     actor: 'Publisher',
     action:
       indicatorStatus === 'live'
-        ? 'Respond to requested revisions, then resubmit'
-        : 'Respond to revisions, then resubmit',
+        ? ['Respond to', 'requested revisions, then', 'resubmit']
+        : ['Respond to', 'revisions, then resubmit'],
   }),
-  schedule: () => ({ actor: 'Core team', action: 'Confirm publication date' }),
-  change_publication_date: () => ({ actor: 'Core team', action: 'Change publication date' }),
-  publish: () => ({ actor: 'Automatic', action: 'Publish on the confirmed date' }),
+  schedule: () => ({ actor: 'Core team', action: ['Confirm', 'publication date'] }),
+  change_publication_date: () => ({ actor: 'Core team', action: ['Change', 'publication date'] }),
+  publish: () => ({ actor: 'Automatic', action: ['Publish on the', 'confirmed date'] }),
 };
 
 /** The responses a reviewer's step records, or none for any other step. */
@@ -221,10 +231,7 @@ export function workflowDiagram(indicatorStatus: IndicatorStatus): Diagram {
     from: stateOf(first.id),
     to: discardedTo,
     step: 'discard',
-    lines: [
-      'Publisher: Discard draft',
-      'If it was never submitted, or each submission was withdrawn',
-    ],
+    lines: ['Publisher: Discard draft', 'If it has not been submitted,', 'or has been withdrawn'],
   });
 
   const contexts = new Map(graph.nodes.map(({ id, context }) => [id, context]));
@@ -233,33 +240,15 @@ export function workflowDiagram(indicatorStatus: IndicatorStatus): Diagram {
     if (from === undefined) throw new Error(`no state ${arrow.from}`);
 
     const { actor, action } = ACTIONS[arrow.step]({ indicatorStatus, from });
-    const lines = [`${actor}: ${action}`];
-    if (arrow.reviewersCarried === true) lines.push('Goes back to the same reviewers');
+    const [firstLine, ...otherLines] = action;
+    const lines = [`${actor}: ${firstLine}`, ...otherLines];
+    if (arrow.reviewersCarried === true) lines.push('Goes back to the same', 'reviewers');
     if (arrow.reviewersCarried === false)
-      lines.push('If none of its reviewers can review it again');
+      lines.push('If none of its reviewers can', 'review it again');
     draw({ from: stateOf(arrow.from), to: stateOf(arrow.to), step: arrow.step, lines });
   }
 
   return { states: [...states.values()], arrows: [...arrows.values()], start };
-}
-
-/** The longest line of an arrow's label, in characters, before it wraps. */
-const LABEL_WIDTH = 28;
-
-/**
- * An arrow's label wrapped at word breaks. Long labels laid out on one line overlap the labels of
- * the arrows beside them, so each line is wrapped to keep the labels narrow.
- */
-function wrapped(lines: readonly string[]): string[] {
-  return lines.flatMap((line) => {
-    const wrappedLines: string[] = [];
-    for (const word of line.split(' ')) {
-      const last = wrappedLines.at(-1);
-      if (last === undefined || `${last} ${word}`.length > LABEL_WIDTH) wrappedLines.push(word);
-      else wrappedLines[wrappedLines.length - 1] = `${last} ${word}`;
-    }
-    return wrappedLines;
-  });
 }
 
 /** A Mermaid state diagram. A box with no arrows out of it ends the diagram. */
@@ -270,7 +259,7 @@ function mermaidDiagram({ states, arrows, start }: Diagram): string {
     'stateDiagram-v2',
     ...states.map(({ id, lines }) => `  state "${lines.join('<br/>')}" as ${id}`),
     `  [*] --> ${start}`,
-    ...arrows.map(({ from, to, lines }) => `  ${from} --> ${to} : ${wrapped(lines).join('<br/>')}`),
+    ...arrows.map(({ from, to, lines }) => `  ${from} --> ${to} : ${lines.join('<br/>')}`),
     ...ends.map(({ id }) => `  ${id} --> [*]`),
   ].join('\n');
 }
