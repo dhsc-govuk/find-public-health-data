@@ -133,7 +133,7 @@ catalog:
   undici: 8.12.4
   # TypeScript 7 drops the compiler API that tools/e2e-coverage parses source files with.
   typescript: 6.0.3
-  vite: 8.3.6
+  vite: 8.3.7
   vitest: 5.1.0
   yaml: 2.9.1
   zod: 4.6.7
