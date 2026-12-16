@@ -46,6 +46,56 @@ function withoutIndicators(
 }
 
 /**
+ * Puts the topics an indicator has now in place of the package's, where an admin has tagged or
+ * untagged it from a topic's page. Such a change goes straight onto the version the migration wrote
+ * and leaves its author as it was, so the audit log is the only record that a publisher made it.
+ * The rest of the indicator still follows the source. Call it once publishers are locked out, and
+ * before any row is written.
+ */
+export async function keepAdminTopics(
+  tx: postgres.TransactionSql,
+  relationships: DataMigrationRelationships,
+): Promise<DataMigrationRelationships> {
+  const rows = await tx<{ shortId: number; topicId: string | null; subtopicId: string | null }[]>`
+    SELECT migrated.short_id AS "shortId", t.topic_id AS "topicId", s.subtopic_id AS "subtopicId"
+    FROM (
+      SELECT DISTINCT ON (i.id) i.short_id, v.id AS version_id
+      FROM indicator i
+      JOIN indicator_version v ON v.indicator_id = i.id AND v.status = 'published'
+        AND v.created_by = ${MIGRATION_USER_ID} AND v.updated_by = ${MIGRATION_USER_ID}
+      WHERE EXISTS (
+        SELECT 1 FROM audit_log a
+        WHERE a.entity_type = 'indicator' AND a.entity_id = i.id::text
+          AND a.action IN ('indicator.tagged_from_topic', 'indicator.untagged_from_topic')
+      )
+      ORDER BY i.id, v.published_at DESC, v.id DESC
+    ) migrated
+    LEFT JOIN indicator_version_topic t ON t.indicator_version_id = migrated.version_id
+    LEFT JOIN indicator_version_subtopic s
+      ON s.indicator_version_id = t.indicator_version_id AND s.topic_id = t.topic_id
+    WHERE migrated.short_id = ANY (${tx.array([...relationships.indicators])}::integer[])
+  `;
+  if (rows.length === 0) return relationships;
+  const retagged = new Set(rows.map(({ shortId }) => shortId));
+  const fromPackage = ({ fingertipsId }: { fingertipsId: number }) => !retagged.has(fingertipsId);
+  const topics = new Map(
+    rows.flatMap(({ shortId, topicId }) =>
+      topicId ? [[`${shortId}:${topicId}`, { fingertipsId: shortId, topicId }] as const] : [],
+    ),
+  );
+  return {
+    ...relationships,
+    indicatorTopics: [...relationships.indicatorTopics.filter(fromPackage), ...topics.values()],
+    indicatorSubtopics: [
+      ...relationships.indicatorSubtopics.filter(fromPackage),
+      ...rows.flatMap(({ shortId, topicId, subtopicId }) =>
+        topicId && subtopicId ? [{ fingertipsId: shortId, topicId, subtopicId }] : [],
+      ),
+    ],
+  };
+}
+
+/**
  * Records the held indicators whose topics, tags or update date the package changes, as these are
  * in no table's rows for withholdPublisherRows to record. They are compared with the version the
  * migration last wrote: a publisher's own version says nothing about what the source changed.

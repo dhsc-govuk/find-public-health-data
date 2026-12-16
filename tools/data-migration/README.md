@@ -442,6 +442,11 @@ the indicators that missed a change in `data_migration_held_indicator` and lists
 They stay held in later increments, because an increment only holds what changed since the one
 before.
 
+Tagging or untagging an indicator from a topic's page does not hold it. Its topics and subtopics
+then stay as the admin left them in every later package, and the rest of it follows Fingertips. The
+importer finds these indicators through the audit log, so clearing that log would let the next
+package replace their topics.
+
 A held indicator catches up from the prepared full snapshot the last increment was built from.
 Archive that snapshot as it is and apply it like any package: it has the increment's migration ID,
 which tells the importer to rebuild only the held indicators no publisher is working on any more,

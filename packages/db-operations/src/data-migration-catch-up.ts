@@ -7,6 +7,7 @@ import type { BaselineManifest } from './data-migration-manifest.ts';
 import { stageReadyIndicators } from './data-migration-publisher-work.ts';
 import {
   applyRelationships,
+  keepAdminTopics,
   readMigrationRelationships,
 } from './data-migration-relationship-import.ts';
 import { applyLegacySources } from './data-migration-sources.ts';
@@ -49,7 +50,10 @@ export async function catchUpHeldIndicators(
   const caughtUp = ready.map(({ shortId }) => shortId);
   const ids = ready.map(({ id }) => id);
 
-  const relationships = await readMigrationRelationships(directory, manifest);
+  const relationships = await keepAdminTopics(
+    tx,
+    await readMigrationRelationships(directory, manifest),
+  );
   await stageReferenceMaps(tx, directory, manifest, report);
   await tx`
     CREATE TEMP TABLE migration_former_data_source ON COMMIT DROP AS

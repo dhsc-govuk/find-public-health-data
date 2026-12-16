@@ -295,6 +295,48 @@ async function nameOf(versionId: string) {
   return row?.name;
 }
 
+/** Tags and untags the indicator as a topic's Indicators tab does, on every version it has. */
+async function retag({ add, remove }: { add?: string; remove?: string }) {
+  if (add) {
+    await db.sql`
+      INSERT INTO indicator_version_topic (indicator_version_id, topic_id)
+      SELECT id, ${add} FROM indicator_version WHERE indicator_id = ${INDICATOR_ID}
+    `;
+    await recordRetag('indicator.tagged_from_topic');
+  }
+  if (remove) {
+    await db.sql`
+      DELETE FROM indicator_version_topic t USING indicator_version v
+      WHERE v.id = t.indicator_version_id AND v.indicator_id = ${INDICATOR_ID}
+        AND t.topic_id = ${remove}
+    `;
+    await recordRetag('indicator.untagged_from_topic');
+  }
+}
+
+async function recordRetag(action: string) {
+  await db.sql`
+    INSERT INTO audit_log (actor_id, action, entity_type, entity_id, changes)
+    VALUES (${PUBLISHER}, ${action}, 'indicator', ${INDICATOR_ID}, '{}')
+  `;
+}
+
+async function subtopicElsewhere() {
+  const [row] = await db.sql<{ id: string; topicId: string }[]>`
+    SELECT id, topic_id AS "topicId" FROM subtopic WHERE topic_id <> ${db.topicId} ORDER BY id LIMIT 1
+  `;
+  if (!row) throw new Error('Missing core subtopic');
+  return row;
+}
+
+async function placements() {
+  return db.sql`
+    SELECT t.topic_id AS topic, s.subtopic_id AS subtopic FROM indicator_version_topic t
+    LEFT JOIN indicator_version_subtopic s USING (indicator_version_id, topic_id)
+    WHERE t.indicator_version_id = ${VERSION_ID} ORDER BY 1, 2
+  `;
+}
+
 /** The part of the public API's data version, and so of its ETags, that loading a package changes. */
 async function publicVersion() {
   const [row] = await db.sql<{ version: string }[]>`
@@ -710,5 +752,65 @@ describe('catching up held indicators', () => {
       'is from another export',
     );
     expect(await nameOf(VERSION_ID)).toBe('First name');
+  });
+});
+
+describe('topics an admin changed from a topic page', () => {
+  it('keeps a tag and its subtopic, and still takes the data', async () => {
+    const { id: subtopicId, topicId } = await subtopicElsewhere();
+    await firstRelease();
+    await retag({ add: topicId });
+    await db.sql`
+      INSERT INTO indicator_version_subtopic (indicator_version_id, topic_id, subtopic_id)
+      VALUES (${VERSION_ID}, ${topicId}, ${subtopicId})
+    `;
+    const tagged = await placements();
+    expect(tagged).toHaveLength(2);
+
+    const result = await secondRelease();
+
+    expect(result.heldIndicators).toEqual([]);
+    expect(await nameOf(VERSION_ID)).toBe('Second name');
+    expect(await placements()).toEqual(tagged);
+  });
+
+  it('does not put back a topic an admin removed', async () => {
+    const { topicId } = await subtopicElsewhere();
+    await firstRelease();
+    await retag({ add: topicId, remove: db.topicId });
+
+    await secondRelease();
+
+    expect(await placements()).toEqual([{ topic: topicId, subtopic: null }]);
+  });
+
+  it('does not hold a drafted indicator for a change the admin made', async () => {
+    const { topicId } = await subtopicElsewhere();
+    await firstRelease();
+    await startDraft();
+    await retag({ add: topicId });
+
+    const result = await apply({
+      relationships: covering([108, 109]),
+      upserts: await references(),
+    });
+
+    expect(result.heldIndicators).toEqual([]);
+  });
+
+  it('keeps them when the indicator catches up', async () => {
+    const { topicId } = await subtopicElsewhere();
+    await firstRelease();
+    const draft = await startDraft();
+    await secondRelease();
+    await thirdRelease();
+    await retag({ add: topicId, remove: db.topicId });
+    await db.sql`DELETE FROM indicator_version_topic WHERE indicator_version_id = ${draft}`;
+    await discard(draft);
+
+    expect((await thirdSnapshot()).caughtUp).toEqual([108]);
+
+    expect(await nameOf(VERSION_ID)).toBe('Third name');
+    expect(await placements()).toEqual([{ topic: topicId, subtopic: null }]);
   });
 });

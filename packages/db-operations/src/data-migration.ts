@@ -21,6 +21,7 @@ import {
 import {
   applyRelationships,
   holdChangedRelationships,
+  keepAdminTopics,
   readMigrationRelationships,
 } from './data-migration-relationship-import.ts';
 import { applyLegacySources } from './data-migration-sources.ts';
@@ -270,7 +271,10 @@ export async function applyDataMigration(
 
   await lockOutPublishers(tx);
 
-  const relationships = await readMigrationRelationships(directory, manifest);
+  const relationships = await keepAdminTopics(
+    tx,
+    await readMigrationRelationships(directory, manifest),
+  );
   const heldIndicators = manifest.kind === 'incremental' ? await findHeldIndicators(tx) : [];
   await stageReferenceMaps(tx, directory, manifest, report);
   const changes =
