@@ -271,13 +271,14 @@ describe('areas', () => {
 });
 
 describe('GET /v0/data', () => {
+  // The fields as the JSON names them.
   type Row = {
     area: { code: string; type: string };
     sex: string | null;
-    toDate: string;
+    to_date: string;
     benchmark: { code: string | null };
-    comparedToBenchmark: string | null;
-    ageFrom: string | null;
+    compared_to_benchmark: string | null;
+    age_from: string | null;
   };
   const rows = async (query: string): Promise<Row[]> => {
     const response = await getJson(`/v0/data?${query}`);
@@ -297,7 +298,7 @@ describe('GET /v0/data', () => {
   it('gives the latest period only, compared with England', async () => {
     const data = await rows('indicator=108&area_type=regions&latest=1');
 
-    expect(new Set(data.map((row) => row.toDate)).size).toBe(1);
+    expect(new Set(data.map((row) => row.to_date)).size).toBe(1);
     expect(new Set(data.map((row) => row.area.type))).toEqual(new Set(['regions']));
     expect(data.every((row) => row.benchmark.code === 'E92000001')).toBe(true);
   });
@@ -331,7 +332,7 @@ describe('GET /v0/data', () => {
     const none = await rows('indicator=94194&area=E92000001&age_from=P100Y');
 
     expect(data.length).toBeGreaterThan(0);
-    expect(data.every((row) => row.ageFrom !== null)).toBe(true);
+    expect(data.every((row) => row.age_from !== null)).toBe(true);
     expect(none).toEqual([]);
   });
 });
