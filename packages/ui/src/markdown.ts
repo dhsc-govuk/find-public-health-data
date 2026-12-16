@@ -118,12 +118,14 @@ function inlineText(tokens: readonly Token[]): string {
 
 /**
  * The first paragraph of text a user wrote as Markdown, as plain text: a link keeps its text and
- * loses its address, and emphasis and other marks are dropped. Empty when the text has no
- * paragraph. For a short summary, such as a topic's on a list of topics.
+ * loses its address, and emphasis and other marks are dropped. Only a paragraph of its own counts,
+ * not the text of a list item or a table cell, so a summary that opens with a list is described by
+ * the paragraph after it. Empty when the text has no such paragraph. For a short summary, such as
+ * a topic's on a list of topics.
  */
 export function markdownFirstParagraph(text: string): string {
   const tokens = RENDERERS.m.parse(text, {});
-  const start = tokens.findIndex((token) => token.type === 'paragraph_open');
+  const start = tokens.findIndex((token) => token.type === 'paragraph_open' && token.level === 0);
   const inline = start === -1 ? undefined : tokens[start + 1];
 
   return inline?.children ? inlineText(inline.children).replaceAll(/\s+/g, ' ').trim() : '';

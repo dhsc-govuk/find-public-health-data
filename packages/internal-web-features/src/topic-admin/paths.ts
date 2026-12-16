@@ -70,3 +70,10 @@ export function editPageContentPath(id: string, field: string): string {
 export function liveTopicPath(slug: string): string {
   return `/topics/${encodeURIComponent(slug)}`;
 }
+
+/**
+ * The Indicators tab's search box, which sends its words as `q`. It lives here, not in the
+ * loader, so the tab's page can use it without bringing the loader, and the Markdown renderer
+ * the loader imports, into the browser's code.
+ */
+export const INDICATOR_SEARCH_PARAM = 'q';

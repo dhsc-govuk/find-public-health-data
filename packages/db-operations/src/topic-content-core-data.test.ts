@@ -23,6 +23,15 @@ describe('parseTopicContentFile', () => {
     expect(() => parseTopicContentFile([{ topicId: TOPIC_ID, reports: '' }])).toThrow(/Invalid/);
   });
 
+  it('rejects a field longer than the edit page allows', () => {
+    expect(
+      parseTopicContentFile([{ topicId: TOPIC_ID, reports: 'a'.repeat(10_000) }]),
+    ).toHaveLength(1);
+    expect(() =>
+      parseTopicContentFile([{ topicId: TOPIC_ID, reports: 'a'.repeat(10_001) }]),
+    ).toThrow(/Invalid/);
+  });
+
   it('rejects a topic id that is not a version 7 uuid', () => {
     expect(() =>
       parseTopicContentFile([{ topicId: '8b7e4a52-9c1d-4f6e-8a3b-2d5c9e7f1a04' }]),

@@ -80,7 +80,7 @@ describe('updateTopicContent', () => {
       expect(await contentRow(db, topicId)).toBeUndefined();
       expect((await auditEntriesFor(db, topicId)).at(-1)).toMatchObject({
         action: 'topic.page_content_changed',
-        changes: { overviewSummary: { before: null, after: 'About **this** topic.' } },
+        changes: { overviewSummary: { before: '', after: 'About **this** topic.' } },
       });
     },
   );

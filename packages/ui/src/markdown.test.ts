@@ -147,8 +147,14 @@ describe('markdownFirstParagraph', () => {
     expect(markdownFirstParagraph('Fish &amp; chips <b>here</b>')).toBe('Fish & chips <b>here</b>');
   });
 
-  it('takes the first item of a list that comes first', () => {
-    expect(markdownFirstParagraph('- first point\n- second point')).toBe('first point');
+  it('passes over a list or a table that comes first', () => {
+    expect(markdownFirstParagraph('- first point\n- second point\n\nThe paragraph.')).toBe(
+      'The paragraph.',
+    );
+    expect(markdownFirstParagraph('1. one\n2. two')).toBe('');
+    expect(markdownFirstParagraph('| A |\n| - |\n| b |\n\nAfter the table.')).toBe(
+      'After the table.',
+    );
   });
 
   it('is empty for text with no paragraph', () => {

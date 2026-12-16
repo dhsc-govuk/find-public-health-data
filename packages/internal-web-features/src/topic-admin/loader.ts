@@ -37,8 +37,7 @@ import {
   statusChangeUnanswered,
   type TopicFormValues,
 } from './form.ts';
-import { pageContentRows } from './page-content-rows.ts';
-import { subtopicsTabPath, topicOverviewPath } from './paths.ts';
+import { INDICATOR_SEARCH_PARAM, subtopicsTabPath, topicOverviewPath } from './paths.ts';
 
 export type {
   SubtopicAdmin,
@@ -103,9 +102,6 @@ function requireSubtopicId(params: LoaderFunctionArgs['params']): string {
   return id.data;
 }
 
-/** The Indicators tab's search box, which sends its words as `q`. */
-export const INDICATOR_SEARCH_PARAM = 'q';
-
 /** The indicators whose name holds every word of the search, ignoring case. */
 function indicatorsMatching<Indicator extends { name: string }>(
   indicators: readonly Indicator[],
@@ -120,15 +116,20 @@ function indicatorsMatching<Indicator extends { name: string }>(
 
 /**
  * The topic's overview: its status, its last editor, its sub-topics, the indicators tagged to it
- * and its page content. The Indicators tab's search narrows the indicators; `taggedCount` is how many it has in all,
- * so the tab can tell a topic with none from a search that matches none.
+ * and its page content. The Indicators tab's search narrows the indicators; `taggedCount` is how
+ * many it has in all, so the tab can tell a topic with none from a search that matches none.
+ *
+ * The page content's renderer is imported only when the loader runs. Other topic pages import
+ * values from this module, and a static import would bring the Markdown renderer into the
+ * browser's code for every one of them.
  */
 export async function loadAdminTopic({ context, params, request }: LoaderFunctionArgs) {
   const id = requireTopicId(params);
   const api = context.get(apiContext);
-  const [topic, { indicators }] = await Promise.all([
+  const [topic, { indicators }, { pageContentRows }] = await Promise.all([
     api.get(apiPath`/api/internal/topics/${id}`, topicOverviewSchema),
     api.get(apiPath`/api/internal/topics/${id}/indicators`, topicTaggedIndicatorListSchema),
+    import('./page-content-rows.ts'),
   ]);
   const search = new URL(request.url).searchParams.get(INDICATOR_SEARCH_PARAM)?.trim() ?? '';
   const flash = takeFlash(context);

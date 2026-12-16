@@ -189,12 +189,17 @@ export type SubtopicRecord = z.infer<typeof subtopicRecordSchema>;
  * A topic's page content as the core data file supplies it. A field left out has no content.
  * The overview summary is the topic record's description.
  */
+/** The most characters a page content field holds, as the edit page allows. */
+const TOPIC_CONTENT_MAX_LENGTH = 10_000;
+
+const topicContentText = z.string().min(1).max(TOPIC_CONTENT_MAX_LENGTH).optional();
+
 export const topicContentRecordSchema = z.object({
   topicId: z.uuidv7(),
-  officialStatistics: z.string().min(1).optional(),
-  reports: z.string().min(1).optional(),
-  regionalAndLocal: z.string().min(1).optional(),
-  otherInformation: z.string().min(1).optional(),
+  officialStatistics: topicContentText,
+  reports: topicContentText,
+  regionalAndLocal: topicContentText,
+  otherInformation: topicContentText,
 });
 
 export type TopicContentRecord = z.infer<typeof topicContentRecordSchema>;

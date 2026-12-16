@@ -18,9 +18,12 @@ GRANT SELECT ON published.topic_content TO public_api, internal_api;--> statemen
 GRANT SELECT, INSERT, UPDATE ON topic_content TO internal_api;--> statement-breakpoint
 -- Diabetes's page content was written in the public API's code. It moves here, for a database
 -- that already holds the topic. The core data import brings the same content to a new database.
+-- The description changes only while it is still the one the core data import gave it, so an
+-- edit an admin has made is kept.
 UPDATE topic
 SET description = 'Diabetes is one of the most common long-term conditions. More than 3 million people in England have it. Managing and monitoring it well can reduce illness and early death.'
-WHERE id = '019f93b8-2b47-75d0-b03a-edb8e3fdd4b8';--> statement-breakpoint
+WHERE id = '019f93b8-2b47-75d0-b03a-edb8e3fdd4b8'
+  AND description = 'Diabetes prevalence and risk, care and treatment, and complications.';--> statement-breakpoint
 INSERT INTO topic_content (topic_id, official_statistics, reports, regional_and_local, other_information)
 SELECT
   id,

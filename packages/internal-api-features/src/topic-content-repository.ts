@@ -33,6 +33,14 @@ export type UpdateTopicContentResult =
   | { ok: false; reason: 'not_found' }
   | { ok: false; reason: 'changed'; version: string };
 
+/**
+ * A field's text as the database holds it, for the audit log: an empty overview summary is an
+ * empty description, and an empty field of `topic_content` is null.
+ */
+function stored(column: ContentColumn | 'description', text: string): string | null {
+  return column === 'description' || text !== '' ? text : null;
+}
+
 /** The fields a topic's `topic_content` row holds, each null when it has none. */
 async function readContentRow(
   tx: Transaction,
@@ -142,7 +150,7 @@ export async function updateTopicContent(
       {
         action: 'topic.page_content_changed',
         entityId: topicId,
-        changes: { [audited]: { before: current || null, after: text || null } },
+        changes: { [audited]: { before: stored(column, current), after: stored(column, text) } },
       },
     ]);
 

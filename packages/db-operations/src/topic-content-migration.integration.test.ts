@@ -21,6 +21,9 @@ function committed(file: string): unknown {
   return JSON.parse(readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf-8'));
 }
 
+/** Diabetes's description as the core data import gave it before this migration. */
+const IMPORTED_DESCRIPTION = 'Diabetes prevalence and risk, care and treatment, and complications.';
+
 /** Diabetes as the core data files give it: its description and its page content. */
 function diabetesInCoreData() {
   const topic = parseTopicsFile(committed('../data/topics.json')).find(
@@ -64,7 +67,7 @@ describe(`migration ${MIGRATION}`, () => {
     await sql`
       INSERT INTO topic (id, slug, title, description, published_at, created_by, updated_by)
       VALUES
-        (${DIABETES_ID}, 'diabetes', 'Diabetes', 'About diabetes.', now(), ${ACTOR}, ${ACTOR}),
+        (${DIABETES_ID}, 'diabetes', 'Diabetes', ${IMPORTED_DESCRIPTION}, now(), ${ACTOR}, ${ACTOR}),
         (${OTHER_ID}, 'cancer', 'Cancer', 'About cancer.', now(), ${ACTOR}, ${ACTOR})
     `;
 
@@ -87,6 +90,31 @@ describe(`migration ${MIGRATION}`, () => {
 
     expect(rows).toEqual([]);
     expect(other?.description).toBe('About cancer.');
+  });
+});
+
+describe(`migration ${MIGRATION} where an admin has changed Diabetes's description`, () => {
+  let testDb: TestDb;
+
+  beforeAll(async () => {
+    testDb = await createTestDb({ template: 'unmigrated' });
+    await migrateBefore(testDb.sql, MIGRATION);
+    await testDb.sql`
+      INSERT INTO topic (id, slug, title, description, published_at, created_by, updated_by)
+      VALUES (${DIABETES_ID}, 'diabetes', 'Diabetes', 'An admin wrote this.', now(), ${ACTOR}, ${ACTOR})
+    `;
+    await migrateThrough(testDb.sql, MIGRATION);
+  });
+
+  afterAll(async () => {
+    await testDb?.drop();
+  });
+
+  it('keeps their description and still moves the page content', async () => {
+    const { description, content } = await diabetesInDatabase(testDb.sql);
+
+    expect(description).toBe('An admin wrote this.');
+    expect(content).toEqual(diabetesInCoreData().content);
   });
 });
 
