@@ -274,6 +274,8 @@ describe('the public role', () => {
     'current_published_version',
     'observation',
     'data_migration',
+    'data_migration_held_indicator',
+    'data_migration_held_row',
     'observation_series',
     'observation_series_batch',
     'area_category',

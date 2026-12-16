@@ -108,7 +108,7 @@ export function dataMigrationTestDb() {
   const tables = DATA_MIGRATION_TABLES.filter(
     (table) => !DATA_MIGRATION_REFERENCE_TABLES.includes(table),
   );
-  beforeEach(async () => {
+  async function empty() {
     const { database, directory } = ready();
     await database.sql.unsafe(
       `TRUNCATE ${tables.map((table) => `"${table}"`).join(', ')}, data_migration, audit_log CASCADE`,
@@ -116,7 +116,8 @@ export function dataMigrationTestDb() {
     await database.sql`ALTER SEQUENCE indicator_short_id_seq RESTART WITH 100000`;
     await rm(directory, { recursive: true, force: true });
     await mkdir(directory);
-  });
+  }
+  beforeEach(empty);
   afterAll(async () => {
     if (state) await rm(state.directory, { recursive: true, force: true });
     await database?.drop();
@@ -148,6 +149,8 @@ export function dataMigrationTestDb() {
       return ready().lifeStageId;
     },
     apply,
+    /** Empties the database as before each test, for a test that compares two histories. */
+    empty,
     baseline: (options: MigrationFixtureOptions = {}) => apply({ baseline: true, ...options }),
     /** How many sources the fixture's version names. */
     async sourceCount() {

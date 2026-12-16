@@ -9,7 +9,7 @@ import {
 } from './data-migration-copy.ts';
 import { validateMigrationHeader } from './data-migration-header.ts';
 import { dataMigrationKey } from './data-migration-manifest.ts';
-import { upsertStage } from './data-migration-table-import.ts';
+import { withholdPublisherRows } from './data-migration-publisher-work.ts';
 import { remapKeyColumns } from './reference-data-maps.ts';
 
 const { UNPUBLISHED_STATUS_LITERALS } = schema;
@@ -25,11 +25,23 @@ const VERSION_CHILD_TABLES = [
 /** The version child tables only publishers write, with what their rows are called. */
 const PUBLISHER_CHILD_TABLES = [['indicator_version_age_range', 'age ranges']] as const;
 
+/**
+ * Deleted before anything is upserted, children first. A source that replaces an observation or
+ * grouping gives the new one another id, but the values no two rows of the table may share.
+ */
+export const DELETED_FIRST_TABLES: readonly string[] = [
+  'observation_note',
+  'observation_dimension',
+  'observation',
+  'indicator_grouping',
+];
+
 export async function stageDeletes(
   tx: postgres.TransactionSql,
   table: string,
   file: string,
   expected: number,
+  migrationId: string,
   report: DataMigrationProgressReporter,
 ): Promise<void> {
   const stage = `data_migration_delete_${table}`;
@@ -54,15 +66,9 @@ export async function stageDeletes(
   if (Number(staged?.count) !== expected) {
     throw new Error(`${table} staged ${staged?.count ?? 0} deletes; package declares ${expected}`);
   }
-  if (await remapKeyColumns(tx, table, stage)) {
-    // Two package type ids can map to one core row, as when the source drops a note type and
-    // lists another of the same text. The increment then deletes the row under the old id and
-    // upserts it under the new one. The upsert keeps the row, so its delete is dropped here.
-    const matched = key
-      .map((column) => `d.${quoteIdentifiers([column])} = u.${quoteIdentifiers([column])}`)
-      .join(' AND ');
-    await tx.unsafe(`DELETE FROM "${stage}" d USING "${upsertStage(table)}" u WHERE ${matched}`);
-  }
+  // A held row's delete is taken out first, as its package ids may no longer map to anything.
+  await withholdPublisherRows(tx, table, stage, 'delete', migrationId);
+  await remapKeyColumns(tx, table, stage);
 }
 
 export async function prepareVersionDeletes(tx: postgres.TransactionSql): Promise<void> {
@@ -115,8 +121,8 @@ export async function prepareVersionDeletes(tx: postgres.TransactionSql): Promis
   `;
 }
 
-/** Deletes the staged rows, each of which must be in the table. */
-export async function applyDeletes(tx: postgres.TransactionSql, table: string): Promise<void> {
+/** Deletes the staged rows, each of which must be in the table, and returns how many there were. */
+export async function applyDeletes(tx: postgres.TransactionSql, table: string): Promise<number> {
   const stage = `data_migration_delete_${table}`;
   const key = quoteIdentifiers(dataMigrationKey(table));
   const [staged] = await tx.unsafe<{ count: number }[]>(
@@ -147,4 +153,5 @@ export async function applyDeletes(tx: postgres.TransactionSql, table: string): 
   if (result.count !== expected) {
     throw new Error(`${table} deleted ${result.count} rows; ${expected} were staged`);
   }
+  return expected;
 }

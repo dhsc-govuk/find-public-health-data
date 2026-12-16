@@ -81,9 +81,6 @@ export async function createIncremental(
   if (current.migration_id !== migrationId) {
     throw new Error('The incremental migration ID must match its prepared target snapshot');
   }
-  if (current.source.database !== previous.source.database) {
-    throw new Error('Incremental snapshots must come from the same source database');
-  }
   if (new Date(current.source.cutoff_at) <= new Date(previous.source.cutoff_at)) {
     throw new Error('The incremental target cutoff must be newer than its predecessor');
   }
@@ -97,6 +94,9 @@ export async function createIncremental(
       (table) => previous.tables[table]?.sha256 !== current.tables[table]?.sha256,
     );
     const tables: IncrementalManifest['tables'] = {};
+    // A receiver that withheld an observation with its old indicator never had its dimensions and
+    // notes, so one that changes indicator takes them along. The bridge tables come after it.
+    const movedObservations = new Set<string>();
     for (const table of TABLES) {
       const complete = DATA_MIGRATION_REFERENCE_TABLES.includes(table);
       const before = readGzipCsv(join(previousDirectory, `${table}.csv.gz`))[
@@ -113,6 +113,8 @@ export async function createIncremental(
       if (keyIndexes.includes(-1)) {
         throw new Error(`${table} is missing its key columns: ${keyColumns.join(', ')}`);
       }
+      const ownerIndex = table === 'observation' ? afterHeader.indexOf('indicator_id') : -1;
+      const observationIndex = table === 'observation' ? -1 : afterHeader.indexOf('observation_id');
       const keyOf = (row: string[]) => keyIndexes.map((index) => row[index] ?? '');
 
       const upsertFile = `${table}.csv.gz`;
@@ -159,8 +161,12 @@ export async function createIncremental(
             }
             oldRow = await nextOrdered(before, 'previous', keyOf(oldRow));
           } else {
+            if (ownerIndex !== -1 && oldRow[ownerIndex] !== newRow[ownerIndex]) {
+              movedObservations.add(keyOf(newRow)[0] ?? '');
+            }
             if (
               complete ||
+              (observationIndex !== -1 && movedObservations.has(newRow[observationIndex] ?? '')) ||
               (table === 'indicator_version' && referencesChanged) ||
               encodeRow(oldRow, true) !== encodeRow(newRow, true)
             ) {

@@ -431,6 +431,20 @@ Archive and apply that output in the same way as the baseline. Retain each prepa
 until the next increment has been built. Comparing complete ordered snapshots captures inserts,
 corrections and deletions without relying on source update timestamps.
 
+The two snapshots can come from databases with different names, as each restored backup has.
+
+The importer leaves alone any indicator a publisher has worked on and applies the rest. It records
+the indicators that missed a change in `data_migration_held_indicator` and lists them as
+`heldIndicators` in its result. They stay held in later increments, because an increment only holds
+what changed since the one before.
+
+A held indicator catches up from the prepared full snapshot the last increment was built from.
+Archive that snapshot as it is and apply it like any package: it has the increment's migration ID,
+which tells the importer to rebuild only the held indicators no publisher is working on any more,
+and nothing else. The result lists them as `caughtUp`. An increment's `readyToCatchUp` says which
+held indicators were ready when it was applied. One whose publisher has published their own version
+stays held.
+
 ## Apply and verify
 
 Run schema migrations and core topic import before the first live data package:

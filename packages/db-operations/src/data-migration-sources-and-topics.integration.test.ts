@@ -9,7 +9,7 @@ import {
   VERSION_ROW,
 } from './data-migration.testing.ts';
 import { applyDataMigration, type DataMigrationProgress } from './data-migration.ts';
-import { dataMigrationTestDb, PUBLISHER, version } from './data-migration-db.testing.ts';
+import { dataMigrationTestDb, MIGRATED, PUBLISHER, version } from './data-migration-db.testing.ts';
 import { mapLegacySources } from './legacy-sources.ts';
 
 const db = dataMigrationTestDb();
@@ -139,7 +139,9 @@ describe('applyDataMigration', () => {
           applyDataMigration(tx, db.directory, manifest, sha256, (event) => progress.push(event)),
         ),
       ).rejects.toThrow('No mapping for the sources Unknown source');
-      expect(progress.some(({ table }) => table === 'observation')).toBe(false);
+      expect(
+        progress.some(({ table, phase }) => table === 'observation' && phase !== 'delete'),
+      ).toBe(false);
       const [counts] = await db.sql<{ versions: number; migrations: number }[]>`
         SELECT count(*)::int AS versions,
           (SELECT count(*)::int FROM data_migration) AS migrations
@@ -469,7 +471,7 @@ describe('applyDataMigration', () => {
     await baseline();
     const [history] = await db.sql<{ id: string }[]>`
       INSERT INTO indicator_version (indicator_id, status, published_at, name, slug, created_by, updated_by)
-      VALUES (${INDICATOR_ID}, 'published', '2025-01-01', 'History', 'test-indicator', ${PUBLISHER}, ${PUBLISHER}) RETURNING id
+      VALUES (${INDICATOR_ID}, 'published', '2025-01-01', 'History', 'test-indicator', ${MIGRATED}, ${MIGRATED}) RETURNING id
     `;
     if (!history) throw new Error('Missing published history version');
     await db.sql`INSERT INTO indicator_version_topic (indicator_version_id, topic_id) VALUES (${history.id}, ${db.topicId})`;

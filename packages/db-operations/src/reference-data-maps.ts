@@ -140,8 +140,7 @@ export async function remapReferenceColumns(
 
 /**
  * Rewrites the reference columns in a delete stage's key to core ids, so the stage names rows as
- * the tables hold them, and says whether the key had any. Only a bridge's key has one: its
- * dimension type or note type.
+ * the tables hold them. Only a bridge's key has one: its dimension type or note type.
  *
  * A deleted row may name a type that has since left the source's lists, and so has no row in this
  * package. Its id is kept when core data holds a row with that id, since core rows that came from
@@ -153,7 +152,7 @@ export async function remapKeyColumns(
   tx: postgres.TransactionSql,
   table: string,
   stage: string,
-): Promise<boolean> {
+): Promise<void> {
   const mapped = dataMigrationKey(table).flatMap((column) => {
     const reference = references[table]?.[column];
     return reference === undefined ? [] : [[column, reference] as const];
@@ -171,7 +170,6 @@ export async function remapKeyColumns(
       );
     }
   }
-  return mapped.length > 0;
 }
 
 export function needsReferenceMapping(table: string): boolean {

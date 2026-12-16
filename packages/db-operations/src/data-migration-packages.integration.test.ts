@@ -359,12 +359,10 @@ describe('applyDataMigration', () => {
       ready();
       await held;
     });
-    let rejected: Promise<void> | undefined;
+    let applying: ReturnType<typeof apply> | undefined;
     try {
       await acquired;
-      rejected = expect(apply({ upserts: { indicator_version: version() } })).rejects.toThrow(
-        'conflicts with FPHD publisher work on indicators: 108',
-      );
+      applying = apply({ upserts: { indicator_version: version() } });
       await vi.waitFor(async () => {
         const [lock] = await observer<{ waiting: boolean }[]>`
           SELECT EXISTS (SELECT 1 FROM pg_locks WHERE relation = 'indicator_version'::regclass
@@ -374,17 +372,17 @@ describe('applyDataMigration', () => {
       });
       release();
       await writing;
-      await rejected;
+      expect((await applying).heldIndicators).toEqual([108]);
       expect(await db.sql`SELECT status FROM indicator_version WHERE id = ${VERSION_ID}`).toEqual([
         { status: 'draft' },
       ]);
       expect(await db.sql`SELECT count(*)::int AS count FROM data_migration`).toEqual([
-        { count: 1 },
+        { count: 2 },
       ]);
     } finally {
       release();
       await writing;
-      await rejected;
+      await applying;
       await publisher.end();
       await observer.end();
     }

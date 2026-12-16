@@ -76,6 +76,7 @@ async function snapshot(
   time: string,
   rows: Partial<Record<string, string[][]>>,
   headers: Partial<Record<string, string[]>> = {},
+  database = 'source',
 ): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'fphd-migration-test-'));
   directories.push(directory);
@@ -105,7 +106,7 @@ async function snapshot(
       source: {
         system: 'fingertips',
         environment: 'live',
-        database: 'source',
+        database,
         snapshot_at: time,
         cutoff_at: time,
       },
@@ -183,6 +184,42 @@ describe('createIncremental', () => {
     expect(await records(join(output, 'data_source.deletes.csv.gz'))).toEqual([['id'], [removed]]);
   });
 
+  it('compares backups restored under different database names', async () => {
+    const [kept, added] = ['1', '2'].map((key) => deterministicUuid('data_source', key)).sort();
+    const previous = await snapshot(
+      'baseline-1',
+      '2026-10-29T10:00:00Z',
+      { data_source: [[kept as string, 'Kept']] },
+      {},
+      'PHOLIO_LIVE_B_291026',
+    );
+    const current = await snapshot(
+      'increment-2',
+      '2026-11-27T10:00:00Z',
+      {
+        data_source: [
+          [kept as string, 'Kept'],
+          [added as string, 'Added'],
+        ],
+      },
+      {},
+      'PHOLIO_LIVE_A_271126',
+    );
+    const output = await outputDirectory();
+
+    await createIncremental(previous, current, output, 'increment-2');
+
+    const manifest = incrementalManifestSchema.parse(
+      JSON.parse(await readFile(join(output, 'manifest.json'), 'utf8')),
+    );
+    expect(manifest.source.database).toBe('PHOLIO_LIVE_A_271126');
+    expect(await records(join(output, 'data_source.csv.gz'))).toEqual([
+      ['id', 'name'],
+      [added, 'Added'],
+    ]);
+    expect(manifest.tables.data_source?.deletes.rows).toBe(0);
+  });
+
   it('carries the tables the importer reads whole in full, with no deletes', async () => {
     const [kept, removed] = ['1', '2'].map((key) => deterministicUuid('ci_method', key)).sort();
     const previous = await snapshot('baseline-1', '2026-09-20T10:00:00Z', {
@@ -240,6 +277,65 @@ describe('createIncremental', () => {
     expect(await records(join(output, 'observation_dimension.deletes.csv.gz'))).toEqual([
       ['observation_id', 'dimension_type_id'],
       [first, age],
+    ]);
+  });
+
+  it('resends the dimensions and notes of an observation that moves to another indicator', async () => {
+    const [moved, kept] = ['1', '2'].map((key) => deterministicUuid('observation', key)).sort() as [
+      string,
+      string,
+    ];
+    const [from, to, type, value, note] = [1, 2, 3, 4, 5].map(() => randomUUID()) as [
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+    const headers = { observation: ['id', 'indicator_id'] };
+    const bridges = {
+      observation_dimension: [
+        [moved, value, type],
+        [kept, value, type],
+      ],
+      observation_note: [
+        [moved, note],
+        [kept, note],
+      ],
+    };
+    const previous = await snapshot(
+      'baseline-1',
+      '2026-09-20T10:00:00Z',
+      {
+        ...bridges,
+        observation: [
+          [moved, from],
+          [kept, from],
+        ],
+      },
+      headers,
+    );
+    const current = await snapshot(
+      'increment-2',
+      '2026-09-21T10:00:00Z',
+      {
+        ...bridges,
+        observation: [
+          [moved, to],
+          [kept, from],
+        ],
+      },
+      headers,
+    );
+    const output = await outputDirectory();
+
+    await createIncremental(previous, current, output, 'increment-2');
+
+    expect((await records(join(output, 'observation_dimension.csv.gz'))).slice(1)).toEqual([
+      [moved, value, type],
+    ]);
+    expect((await records(join(output, 'observation_note.csv.gz'))).slice(1)).toEqual([
+      [moved, note],
     ]);
   });
 

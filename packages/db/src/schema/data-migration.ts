@@ -1,5 +1,16 @@
 import { sql } from 'drizzle-orm';
-import { check, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  check,
+  index,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+import { indicator } from './indicator.ts';
 
 export const DATA_MIGRATION_KINDS = ['baseline', 'incremental'] as const;
 
@@ -19,5 +30,37 @@ export const dataMigration = pgTable(
   (t) => [
     check('data_migration_kind_check', sql`${t.kind} IN ('baseline', 'incremental')`),
     check('data_migration_sha256_check', sql`${t.packageSha256} ~ '^[a-f0-9]{64}$'`),
+  ],
+);
+
+/**
+ * Indicators an increment left alone because a publisher had worked on them. Each increment holds
+ * only what changed since the one before, so an indicator that missed one stays held: applying a
+ * later one to it would build on rows it never received.
+ */
+export const dataMigrationHeldIndicator = pgTable('data_migration_held_indicator', {
+  indicatorId: uuid()
+    .primaryKey()
+    .references(() => indicator.id, { onDelete: 'cascade' }),
+  sinceMigrationId: text().notNull(),
+  heldAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * New rows withheld with their indicator. A later increment can change or delete one by its id
+ * alone, and this is then the only record of whose it is.
+ */
+export const dataMigrationHeldRow = pgTable(
+  'data_migration_held_row',
+  {
+    tableName: text().notNull(),
+    rowId: uuid().notNull(),
+    indicatorId: uuid()
+      .notNull()
+      .references(() => indicator.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tableName, t.rowId] }),
+    index('data_migration_held_row_indicator_id_idx').on(t.indicatorId),
   ],
 );

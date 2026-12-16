@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import { createDbFromTransaction, schema } from '@fphd/db';
+import { createDbFromTransaction } from '@fphd/db';
 import type postgres from 'postgres';
 
 import { MIGRATION_USER_ID } from './data-migration-actors.ts';
@@ -11,8 +11,6 @@ import {
   parseDataMigrationRelationships,
 } from './data-migration-relationships.ts';
 import { applyIndicatorTopics } from './indicator-topic-import.ts';
-
-const { UNPUBLISHED_STATUS_LITERALS } = schema;
 
 export async function readMigrationRelationships(
   directory: string,
@@ -27,48 +25,45 @@ export async function readMigrationRelationships(
   return relationships;
 }
 
-export async function assertMigrationPublisherWorkUnchanged(
-  tx: postgres.TransactionSql,
+function withoutIndicators(
   relationships: DataMigrationRelationships,
-): Promise<void> {
-  const conflicts = await tx<{ shortId: number }[]>`
-    SELECT i.short_id AS "shortId" FROM indicator i
-    WHERE i.short_id = ANY (${tx.array(relationships.indicators)}::integer[])
-      AND EXISTS (
-        SELECT 1 FROM indicator_version v
-        WHERE v.indicator_id = i.id AND (
-          v.status IN (${tx.unsafe(UNPUBLISHED_STATUS_LITERALS)}) OR (
-            v.id IN (SELECT id FROM current_published_version)
-            AND (v.created_by IS DISTINCT FROM ${MIGRATION_USER_ID}
-              OR v.updated_by IS DISTINCT FROM ${MIGRATION_USER_ID})
-          )
-        )
-      )
-    ORDER BY i.short_id
-  `;
-  if (conflicts.length > 0) {
-    throw new Error(
-      `Data migration conflicts with FPHD publisher work on indicators: ${conflicts.map(({ shortId }) => shortId).join(', ')}. Resolve drafts or publisher publications before retrying`,
-    );
-  }
+  excluded: ReadonlySet<number>,
+): DataMigrationRelationships {
+  const kept = ({ fingertipsId }: { fingertipsId: number }) => !excluded.has(fingertipsId);
+  return {
+    ...relationships,
+    indicators: relationships.indicators.filter((id) => !excluded.has(id)),
+    indicatorTopics: relationships.indicatorTopics.filter(kept),
+    indicatorSubtopics: relationships.indicatorSubtopics.filter(kept),
+    indicatorClassifications: relationships.indicatorClassifications.filter(kept),
+    areaContextIndicators: relationships.areaContextIndicators.filter((id) => !excluded.has(id)),
+    indicatorDataUpdatedAt: Object.fromEntries(
+      Object.entries(relationships.indicatorDataUpdatedAt).filter(
+        ([id]) => !excluded.has(Number(id)),
+      ),
+    ),
+  };
 }
 
 export async function applyRelationships(
   tx: postgres.TransactionSql,
-  manifest: DataMigrationManifest,
-  relationships: DataMigrationRelationships,
+  kind: DataMigrationManifest['kind'],
+  packageRelationships: DataMigrationRelationships,
+  heldIndicators: readonly number[],
   report: DataMigrationProgressReporter,
 ): Promise<void> {
   report({ table: 'indicator_relationships', phase: 'relationships', state: 'started' });
+  const relationships = withoutIndicators(packageRelationships, new Set(heldIndicators));
   const published = await tx<{ shortId: number; versionId: string }[]>`
     SELECT i.short_id AS "shortId", current.id AS "versionId"
     FROM indicator i JOIN current_published_version current ON current.indicator_id = i.id
     JOIN indicator_version v ON v.id = current.id
     WHERE v.created_by = ${MIGRATION_USER_ID} AND v.updated_by = ${MIGRATION_USER_ID}
+      AND i.short_id <> ALL (${tx.array([...heldIndicators])}::integer[])
     ORDER BY i.short_id
   `;
   const sourceIndicators =
-    manifest.kind === 'baseline'
+    kind === 'baseline'
       ? await tx<{ shortId: number }[]>`SELECT short_id AS "shortId" FROM indicator`
       : await tx<{ shortId: number }[]>`
         SELECT short_id AS "shortId" FROM data_migration_upsert_indicator
@@ -152,7 +147,7 @@ export async function applyRelationships(
     JOIN current_published_version current ON current.indicator_id = i.id
     JOIN indicator_version v ON v.id = current.id
     WHERE v.created_by = ${MIGRATION_USER_ID} AND v.updated_by = ${MIGRATION_USER_ID}
-      AND i.short_id <> ALL (${tx.array(relationships.areaContextIndicators)}::integer[])
+      AND i.short_id <> ALL (${tx.array([...relationships.areaContextIndicators, ...heldIndicators])}::integer[])
       AND NOT EXISTS (
       SELECT 1 FROM indicator_version_topic t
       WHERE t.indicator_version_id = current.id
