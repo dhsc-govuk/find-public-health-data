@@ -179,7 +179,7 @@ export async function loadUntagIndicator({
 export const UNTAG_FIELD = 'untag';
 export const UNTAG_UNANSWERED = 'Select yes or no';
 export const UNTAG_LAST_TOPIC =
-  "This is the indicator's only topic. Tag it to another topic before untagging it from this one";
+  "This is the indicator's only live topic. Tag it to another live topic before untagging it from this one";
 
 export interface UntagIndicatorFailure {
   fieldErrors: { untag: string };
