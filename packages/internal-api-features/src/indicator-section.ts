@@ -1,6 +1,6 @@
-import { type RequestAuthenticator, requireApiActor } from '@fphd/api-server';
-import { canEditIndicator } from '@fphd/auth/permissions';
-import { Router } from 'express';
+import { type RequestAuthenticator, requireApiActor, requireApiSession } from '@fphd/api-server';
+import { canEditIndicator, type IndicatorAccess, type SessionUser } from '@fphd/auth/permissions';
+import { type Response, Router } from 'express';
 
 import { type IndicatorTaskKey, indicatorSectionFieldErrors } from './contract.ts';
 import { editVersion } from './edit-version.ts';
@@ -160,9 +160,11 @@ type DraftState = IndicatorDraftStateRow & { draft: IndicatorDraft };
 
 /**
  * For a section whose questions depend on the draft's answer to another section, as the
- * calculation's depend on the value type. The GET returns `contextOf` beside the answers, so the
- * page can ask the right questions. The PUT judges the answers with `sectionFor` that context,
- * read from the draft as it is saved, never from the form.
+ * calculation's depend on the value type, or on who is answering, as the QA check's do. The GET
+ * returns `contextOf` beside the answers, so the page can ask the right questions. The PUT reads
+ * the draft as it is saved, works out the context from it, the signed-in user and the indicator's
+ * access as its guard read it, and judges the answers with `sectionFor` that context and draft.
+ * Nothing in the context comes from the form.
  */
 export interface IndicatorSectionDraftContext<
   Context extends object,
@@ -172,8 +174,11 @@ export interface IndicatorSectionDraftContext<
   ErrorField extends string,
   Answers,
 > {
-  contextOf(state: DraftState): Context;
-  sectionFor(context: Context): IndicatorSection<Field, Values, Input, ErrorField, Answers>;
+  contextOf(state: DraftState, user: SessionUser, indicator: IndicatorAccess): Context;
+  sectionFor(
+    context: Context,
+    state: DraftState,
+  ): IndicatorSection<Field, Values, Input, ErrorField, Answers>;
 }
 
 /** The path of a section's GET and PUT, such as `/api/internal/indicators/:id/justifications`. */
@@ -216,8 +221,12 @@ export function indicatorSectionRouter<
   const requireEditor = requireIndicatorAccess(session, indicators, canEditIndicator);
   const path = indicatorSectionPath(section.key);
   const versionOf = (draft: IndicatorSectionDraft) => editVersion(columns.fromDraft(draft));
-  const withVersion = (state: DraftState) => ({
-    ...draftContext?.contextOf(state),
+  const withVersion = (state: DraftState, response: Response) => ({
+    ...draftContext?.contextOf(
+      state,
+      requireApiSession(response),
+      guardedIndicator(response).access,
+    ),
     answers: columns.fromDraft(state.draft),
     version: versionOf(state.draft),
   });
@@ -237,11 +246,11 @@ export function indicatorSectionRouter<
       return;
     }
 
-    response.status(200).json(withVersion({ ...row, draft: row.draft }));
+    response.status(200).json(withVersion({ ...row, draft: row.draft }, response));
   });
 
   router.put(path, requireEditor, async (request, response) => {
-    const { id } = guardedIndicator(response);
+    const { id, access } = guardedIndicator(response);
 
     const save = indicatorSectionSaveSchema.safeParse(request.body);
 
@@ -250,6 +259,7 @@ export function indicatorSectionRouter<
       return;
     }
 
+    const actor = requireApiActor(request, response);
     let judgedBy = section;
 
     if (draftContext !== undefined) {
@@ -259,7 +269,11 @@ export function indicatorSectionRouter<
         response.status(404).json({ error: row ? 'no_draft' : 'not_found' });
         return;
       }
-      judgedBy = draftContext.sectionFor(draftContext.contextOf({ ...row, draft: row.draft }));
+      const state = { ...row, draft: row.draft };
+      judgedBy = draftContext.sectionFor(
+        draftContext.contextOf(state, requireApiSession(response), access),
+        state,
+      );
     }
 
     // Async, because a section's API-side schema may check an answer against a lookup.
@@ -279,7 +293,6 @@ export function indicatorSectionRouter<
       return;
     }
 
-    const actor = requireApiActor(request, response);
     const attributes = columns.toAttributes(submission.data);
     const lists = columns.toLists?.(submission.data) ?? {};
     const result = await indicators.updateDraft(id, section.key, attributes, lists, actor, {
@@ -311,7 +324,7 @@ export function indicatorSectionRouter<
       { indicatorId: row.id, shortId: row.shortId, section: section.key },
       'Indicator section saved',
     );
-    response.status(200).json(withVersion({ ...row, draft: row.draft }));
+    response.status(200).json(withVersion({ ...row, draft: row.draft }, response));
   });
 
   return router;

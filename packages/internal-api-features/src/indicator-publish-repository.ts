@@ -66,6 +66,8 @@ export async function createDraftFromPublished(
             // Each update summarises its own changes.
             updateSummary: null,
             updateSummaryForReviewers: null,
+            // Each update has its own QA check.
+            qaConfirmed: false,
             createdBy: actor.userId,
             updatedBy: actor.userId,
           })

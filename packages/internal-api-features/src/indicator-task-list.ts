@@ -155,17 +155,20 @@ function taskStatuses(draft: IndicatorTaskListDraft): IndicatorTaskStatuses {
     ages: complete(agesSection, agesColumns),
     tagging: complete(taggingSection, taggingColumns),
     'update-summary': complete(updateSummarySection, updateSummaryColumns),
+    // An unticked box is a saved answer, so the check is complete only once it is ticked.
+    'qa-confirmation': draft.qaConfirmed ? 'completed' : 'not_started',
   };
 }
 
 /**
  * The tasks an update compares with the published version, and the answers each compares. Every
- * update answers the publishing date and the update summary afresh, so neither is compared. The
- * data table is changed once the draft has a table of its own in place of the published one.
+ * update answers the publishing date, the update summary and the QA check afresh, so none of them
+ * is compared. The data table is changed once the draft has a table of its own in place of the
+ * published one.
  */
 const COMPARED_ANSWERS: Readonly<
   Record<
-    Exclude<IndicatorTaskKey, 'publishing-date' | 'update-summary'>,
+    Exclude<IndicatorTaskKey, 'publishing-date' | 'update-summary' | 'qa-confirmation'>,
     (version: IndicatorTaskAnswers) => unknown
   >
 > = {

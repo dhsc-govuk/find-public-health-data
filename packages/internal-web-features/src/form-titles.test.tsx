@@ -12,6 +12,7 @@ import {
   periodTypeSection,
   polaritySection,
   publishingDateSection,
+  qaConfirmationSection,
   updateFrequencySection,
   updateSummarySection,
   valueTypeAndUnitsSection,
@@ -39,6 +40,7 @@ import * as overview from './indicator-overview/route.tsx';
 import * as periodType from './indicator-period-type/route.tsx';
 import * as polarity from './indicator-polarity/route.tsx';
 import * as publishingDate from './indicator-publishing-date/route.tsx';
+import * as qaConfirmation from './indicator-qa-confirmation/route.tsx';
 import * as sexGenderAndEthnicity from './indicator-sex-gender-and-ethnicity/route.tsx';
 import * as tagging from './indicator-tagging/route.tsx';
 import * as updateFrequency from './indicator-update-frequency/route.tsx';
@@ -293,6 +295,14 @@ const forms: {
     updateSummarySection,
     'What is the summary of this update?',
     { updateSummary: 'Enter a summary of this update' },
+  ),
+  sectionForm(
+    'QA confirmation',
+    qaConfirmation,
+    qaConfirmationSection,
+    'Have you done a QA check for this indicator?',
+    { qaConfirmed: 'You created this indicator, so a different team member must do the QA check' },
+    { isUpdate: false },
   ),
   {
     name: 'policy goals',

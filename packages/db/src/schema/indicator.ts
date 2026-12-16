@@ -374,6 +374,11 @@ export const indicatorVersion = pgTable(
     // starts without them.
     updateSummary: text(),
     updateSummaryForReviewers: text(),
+    // Team QA check
+    // Whether a team member other than the one who created this version has ticked that they
+    // did a QA check of it. Each version is checked afresh, so a draft opened from a published
+    // version starts unticked.
+    qaConfirmed: boolean().notNull().default(false),
     // The writer of a version is always known: a publisher, or the system user of an import.
     ...audit,
   },

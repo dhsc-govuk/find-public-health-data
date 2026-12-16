@@ -23,6 +23,15 @@ describe('refusalOf', () => {
     ).toEqual({ error: 'validation_failed', fields: ['name', 'sourceId'] });
   });
 
+  it('names the parameters a public API problem lists, without the reasons', () => {
+    expect(
+      refusalOf(400, {
+        error: 'invalid_parameter',
+        invalid_params: [{ name: 'from', reason: 'must be a date that exists' }, { name: 'q' }],
+      }),
+    ).toEqual({ error: 'invalid_parameter', fields: ['from', 'q'] });
+  });
+
   it('gives the error code alone when the answer names no fields', () => {
     expect(refusalOf(409, { error: 'changed', version: 'abc' })).toEqual({ error: 'changed' });
     expect(refusalOf(400, { error: 'validation_failed', fieldErrors: {} })).toEqual({

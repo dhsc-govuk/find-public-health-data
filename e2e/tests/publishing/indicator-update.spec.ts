@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { expectNoAccessibilityViolations } from '../support/accessibility.ts';
 import { addReviewer, assignReviewers } from '../support/assign-reviewers.ts';
+import { confirmQaCheck } from '../support/complete-draft.ts';
 import { expectErrorSummaryReady, expectHydrated } from '../support/govuk-frontend.ts';
 import { historyEntries, historyToday, openHistory } from '../support/history.ts';
 import {
@@ -19,7 +20,13 @@ import {
   waitForPublication,
 } from '../support/published-indicator.ts';
 import { asUser } from '../support/review-response.ts';
-import { ADMIN, IMRG_MANAGER, IMRG_REVIEWER, PUBLISHER } from '../support/sign-in.ts';
+import {
+  ADMIN,
+  IMRG_MANAGER,
+  IMRG_REVIEWER,
+  PUBLISHER,
+  SECOND_TEAM_A_PUBLISHER,
+} from '../support/sign-in.ts';
 import { answerTo } from '../support/summary-list.ts';
 import { ukDateInDays } from '../support/uk-date-time.ts';
 
@@ -79,7 +86,8 @@ async function savePolarity(page: Page, answer: string, id = indicator.id) {
 
 /**
  * Starts an update of the live indicator as the publisher, changes its polarity, and its name
- * when given one, gives it a publishing date and a summary, and submits it for review.
+ * when given one, gives it a publishing date and a summary, has a teammate do the QA check, and
+ * submits it for review.
  */
 async function submitUpdate(page: Page, id: string, { rename }: { rename?: string } = {}) {
   await page.goto(overviewPath(id));
@@ -103,6 +111,8 @@ async function submitUpdate(page: Page, id: string, { rename }: { rename?: strin
   await date.getByLabel('Year', { exact: true }).fill(String(new Date().getFullYear() + 2));
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(taskListPath(id));
+  await confirmQaCheck(page, id, SECOND_TEAM_A_PUBLISHER);
+  await page.goto(taskListPath(id));
   await page.getByRole('button', { name: 'Submit for review' }).click();
   await expect(page).toHaveURL(overviewPath(id));
 }
@@ -403,6 +413,58 @@ test('on an update the publishing date page asks "When should this update be pub
 
   await expect(page).toHaveURL(taskListPath());
   await expect(taskStatus(page, 'Publishing date')).toHaveText('Complete');
+});
+
+test('the QA confirmation reads "Incomplete" on an update, though the live indicator was checked, and asks "Have you done a QA check for this update?"', async ({
+  page,
+}, testInfo) => {
+  await page.goto(taskListPath());
+  await expect(taskStatus(page, 'QA confirmation')).toHaveText('Incomplete');
+
+  await page.getByRole('link', { name: 'QA confirmation', exact: true }).click();
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Have you done a QA check for this update?' }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('You must be a different team member to the one who created this update'),
+  ).toBeVisible();
+  await expect(page.getByLabel('Yes', { exact: true })).not.toBeChecked();
+  await expectNoAccessibilityViolations(page, testInfo);
+});
+
+test('the publisher who started the update is told "You created this update, so a different team member must do the QA check"', async ({
+  page,
+}) => {
+  await page.goto(`/publish/indicators/${indicator.id}/qa-confirmation`);
+  await page.getByLabel('Yes', { exact: true }).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await expect(
+    page.getByRole('alert').getByRole('link', {
+      name: 'You created this update, so a different team member must do the QA check',
+    }),
+  ).toBeVisible();
+});
+
+test('an update is not offered for review until a teammate has done the QA check, which then reads "Complete"', async ({
+  browser,
+  page,
+}) => {
+  await page.goto(taskListPath());
+  await expect(taskStatus(page, 'Publishing date')).toHaveText('Complete');
+  await expect(page.getByRole('button', { name: 'Submit for review' })).toHaveCount(0);
+
+  await asUser(browser, SECOND_TEAM_A_PUBLISHER, async (teammate) => {
+    await teammate.goto(`/publish/indicators/${indicator.id}/qa-confirmation`);
+    await teammate.getByLabel('Yes', { exact: true }).check();
+    await teammate.getByRole('button', { name: 'Continue' }).click();
+    await expect(teammate).toHaveURL(taskListPath());
+  });
+
+  await page.goto(taskListPath());
+  await expect(taskStatus(page, 'QA confirmation')).toHaveText('Complete');
+  await expect(page.getByRole('button', { name: 'Submit for review' })).toBeVisible();
 });
 
 test('a task saved back to its live answers reads "Unchanged" again', async ({ page }) => {
