@@ -19,11 +19,7 @@ import {
 const { indicatorVersionSubtopic, indicatorVersionTopic, subtopic } = schema;
 
 async function newTopic(db: Database, slug: string): Promise<string> {
-  const created = await createTopic(
-    db,
-    { slug, title: `Topic ${slug}`, description: `About ${slug}.` },
-    AS_ACTOR,
-  );
+  const created = await createTopic(db, { slug, title: `Topic ${slug}` }, AS_ACTOR);
   if (!created.ok) throw new Error(`createTopic refused ${slug}`);
   return created.topic.id;
 }

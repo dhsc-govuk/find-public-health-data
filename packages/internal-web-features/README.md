@@ -8,7 +8,7 @@ The pages, route modules and loaders that only `internal-web` mounts. They cover
   starting an update
 - review: assigning reviewers, reviewers' responses, the core team's decision on an update and the
   publication date
-- the publisher guidance, the sign-in pages, topic administration and the manage-data landing page
+- the publisher guidance, the sign-in pages and topic administration
 
 Loaders call the internal API through the `ApiClient` in `@fphd/web-server/api-context` and check
 its responses against `@fphd/internal-api-features/contract`.

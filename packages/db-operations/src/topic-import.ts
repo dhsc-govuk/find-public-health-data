@@ -1,5 +1,5 @@
 import { type Database, schema } from '@fphd/db';
-import { inArray, sql } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 
 const { SYSTEM_USER_IDS, topic, topicSlug } = schema;
 
@@ -20,6 +20,27 @@ export function findOrphanedTopics(
   const recordIds = new Set(records.map((record) => record.id));
 
   return existingTopics.filter((topic) => !recordIds.has(topic.id));
+}
+
+/**
+ * Topics in both the file and the database whose name, slug or description differ: an admin's
+ * edit, which the import keeps. Reported so a fix to the file that does not land is seen.
+ */
+export function findKeptTopics(
+  records: schema.TopicRecord[],
+  existingTopics: ExistingTopic[],
+): ExistingTopic[] {
+  const recordsById = new Map(records.map((record) => [record.id, record]));
+
+  return existingTopics.filter((topic) => {
+    const record = recordsById.get(topic.id);
+    return (
+      record !== undefined &&
+      (record.slug !== topic.slug ||
+        record.title !== topic.title ||
+        record.description !== topic.description)
+    );
+  });
 }
 
 export interface UpsertOutcome {
@@ -49,13 +70,17 @@ export function summarizeUpsert(recordCount: number, outcomes: UpsertOutcome[]):
 export interface UpsertResult {
   summary: UpsertSummary;
   orphaned: ExistingTopic[];
+  /** Topics the file lists that differ in the database, left as they are. */
+  kept: ExistingTopic[];
 }
 
 /**
- * Upserts the given topics, matched on id, as the core data import. Never deletes: a database row
- * absent from the records is reported back via `orphaned`, not removed.
+ * Inserts the given topics that are not in the database yet, matched on id, as the core data
+ * import. A topic already there is left as it is, so an admin's rename survives a re-import.
+ * Never deletes: a database row absent from the records is reported back via `orphaned`, not
+ * removed.
  */
-export async function upsertTopics(
+export async function insertTopics(
   db: Database,
   records: schema.TopicRecord[],
 ): Promise<UpsertResult> {
@@ -70,8 +95,9 @@ export async function upsertTopics(
       .from(topic);
 
     const orphaned = findOrphanedTopics(records, existingTopics);
+    const kept = findKeptTopics(records, existingTopics);
 
-    const outcomes = records.length
+    const inserted = records.length
       ? await tx
           .insert(topic)
           .values(
@@ -81,35 +107,30 @@ export async function upsertTopics(
               updatedBy: SYSTEM_USER_IDS.coreDataImport,
             })),
           )
-          .onConflictDoUpdate({
-            target: topic.id,
-            set: {
-              slug: sql`excluded.slug`,
-              title: sql`excluded.title`,
-              description: sql`excluded.description`,
-              updatedAt: sql`now()`,
-              updatedBy: sql`excluded.updated_by`,
-            },
-            // Only rewrite the row (and bump updatedAt) when the incoming record actually
-            // disagrees with what's stored — otherwise a no-op re-run would still touch every
-            // row's timestamp.
-            setWhere: sql`${topic.slug} IS DISTINCT FROM excluded.slug OR ${topic.title} IS DISTINCT FROM excluded.title OR ${topic.description} IS DISTINCT FROM excluded.description`,
-          })
-          // xmax = 0 is the standard postgres upsert idiom for "this row was just inserted, not
-          // updated" — a fresh tuple has never been superseded, so its xmax is unset.
-          .returning({ id: topic.id, wasInsert: sql<boolean>`xmax = 0` })
+          .onConflictDoNothing({ target: topic.id })
+          .returning({ id: topic.id })
       : [];
 
-    await recordTopicSlugs(tx, records);
+    const insertedIds = new Set(inserted.map(({ id }) => id));
+    await recordTopicSlugs(
+      tx,
+      records.filter(({ id }) => insertedIds.has(id)),
+    );
 
-    return { summary: summarizeUpsert(records.length, outcomes), orphaned };
+    return {
+      summary: summarizeUpsert(
+        records.length,
+        inserted.map(({ id }) => ({ id, wasInsert: true })),
+      ),
+      orphaned,
+      kept,
+    };
   });
 }
 
 /**
- * Adds each imported topic's slug to the slugs it has carried, so a rename in the import keeps
- * the old address working. A slug another topic has carried stops the import, because that
- * topic's old links would otherwise land on this one.
+ * Adds each newly imported topic's slug to the slugs it has carried. A slug another topic has
+ * carried stops the import, because that topic's old links would otherwise land on this one.
  */
 async function recordTopicSlugs(tx: Transaction, records: schema.TopicRecord[]): Promise<void> {
   if (!records.length) return;

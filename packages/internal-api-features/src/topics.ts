@@ -1,6 +1,5 @@
 import { type RequestAuthenticator, requireApiActor, requireUser } from '@fphd/api-server';
 import { canManage } from '@fphd/auth/permissions';
-import type { Topic } from '@fphd/db';
 import { slugify } from '@fphd/utils/slug';
 import { Router } from 'express';
 
@@ -12,6 +11,7 @@ import {
   type TopicAdminSummary,
   type TopicDeleteError,
   type TopicUpdate,
+  type TopicWritten,
   toFieldErrors,
   topicFieldSchema,
   topicIdSchema,
@@ -19,24 +19,44 @@ import {
 } from './contract.ts';
 import { editVersion } from './edit-version.ts';
 import type { InternalTopicRepository } from './repositories.ts';
+import type { TopicRow, TopicWithEditor } from './topic-repository.ts';
 
-function toSummary({ id, slug, title, createdAt, updatedAt }: Topic): TopicAdminSummary {
+function toSummary({
+  id,
+  slug,
+  title,
+  createdAt,
+  updatedAt,
+  lastEditedBy,
+}: TopicWithEditor): TopicAdminSummary {
   return {
     id,
     slug,
     title,
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
+    lastEditedBy,
   };
 }
 
-/** The version of the fields the topic form edits, which a save must send back. */
-function topicVersion({ title, slug, description }: Topic): string {
-  return editVersion({ title, slug, description });
+/** The version of the fields the rename form edits, which a save must send back. */
+function topicVersion({ title, slug }: TopicRow): string {
+  return editVersion({ title, slug });
 }
 
-function toDetail(topic: Topic): TopicAdminDetail {
-  return { ...toSummary(topic), description: topic.description, version: topicVersion(topic) };
+function toWritten(topic: TopicRow): TopicWritten {
+  return {
+    id: topic.id,
+    slug: topic.slug,
+    title: topic.title,
+    createdAt: topic.createdAt.toISOString(),
+    updatedAt: topic.updatedAt.toISOString(),
+    version: topicVersion(topic),
+  };
+}
+
+function toDetail(topic: TopicWithEditor): TopicAdminDetail {
+  return { ...toWritten(topic), lastEditedBy: topic.lastEditedBy };
 }
 
 /** The topic's address comes from its name. The form's schema has refused a name that yields none. */
@@ -47,8 +67,8 @@ function withSlug(submission: TopicUpdate) {
 const SLUG_TAKEN = { error: 'slug_taken', fieldErrors: { title: TOPIC_NAME_TAKEN } } as const;
 
 /**
- * The admin's view of topics: the same rows the public API serves, plus the ids a write
- * needs to address. Mounted only by `internal-api`; `public-api` must 404 every path here.
+ * The admin's view of topics, with the ids a write needs to address and who last changed each
+ * one. Mounted only by `internal-api`; `public-api` must 404 every path here.
  */
 export function internalTopicsRouter(
   topics: InternalTopicRepository,
@@ -83,7 +103,7 @@ export function internalTopicsRouter(
     }
 
     request.log.info({ topicId: result.topic.id }, 'Topic created');
-    response.status(201).json({ topic: toDetail(result.topic) });
+    response.status(201).json({ topic: toWritten(result.topic) });
   });
 
   router.get('/api/internal/topics/:id', requireManager, async (request, response) => {
@@ -159,7 +179,7 @@ export function internalTopicsRouter(
     }
 
     request.log.info({ topicId: result.topic.id, changed: result.changed }, 'Topic updated');
-    response.status(200).json({ changed: result.changed, topic: toDetail(result.topic) });
+    response.status(200).json({ changed: result.changed, topic: toWritten(result.topic) });
   });
 
   router.delete('/api/internal/topics/:id', requireManager, async (request, response) => {

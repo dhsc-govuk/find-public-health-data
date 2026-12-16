@@ -30,14 +30,13 @@ function card(
   observations: IndicatorObservation[],
   detail: Partial<SelectedIndicator['detail']>,
   overview: Partial<Props['overview']> = {},
+  description = 'About diabetes',
 ) {
   const entry = selected();
   const html = renderToStaticMarkup(
     <MemoryRouter>
       <TopicOverview
-        topic={
-          { slug: 'diabetes', title: 'Diabetes', description: 'About diabetes' } as Props['topic']
-        }
+        topic={{ slug: 'diabetes', title: 'Diabetes', description } as Props['topic']}
         overview={{
           search: EMPTY_SEARCH_STATE as Props['overview']['search'],
           trends: TRENDS,
@@ -299,4 +298,22 @@ it('says the chosen area has no indicators, and shows nothing else, when it has 
   expect(doc.querySelector('.fphd-topic-trend-counts')).toBeNull();
   expect(doc.body.textContent).not.toMatch(/View all diabetes indicators|Highlighted indicators/);
   expect(doc.querySelector('.fphd-topic-highlight')).toBeNull();
+});
+
+it('introduces the overview with the description', () => {
+  const doc = card([observation(1)], {});
+
+  expect(doc.querySelector('.fphd-topic-overview p.govuk-body')?.textContent).toBe(
+    'About diabetes',
+  );
+});
+
+it('leaves out the introduction for a topic with no description', () => {
+  const doc = card([observation(1)], {}, {}, '');
+
+  expect(
+    [...doc.querySelectorAll('.fphd-topic-overview p.govuk-body')].filter(
+      (paragraph) => paragraph.textContent === '',
+    ),
+  ).toEqual([]);
 });

@@ -8,8 +8,15 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { SHOWN_VERSION } from '../testing.ts';
-import { AdminTopicsPage, DeleteTopicPage, EditTopicPage, NewTopicPage } from './pages.tsx';
-import { deleteTopicPath, editTopicPath, NEW_TOPIC_PATH, TOPICS_ADMIN_PATH } from './paths.ts';
+import {
+  DeleteTopicPage,
+  NewTopicPage,
+  RenameTopicPage,
+  TopicDashboardPage,
+  TopicOverviewPage,
+  topicOverviewHeading,
+} from './pages.tsx';
+import { deleteTopicPath, NEW_TOPIC_PATH, renameTopicPath, topicOverviewPath } from './paths.ts';
 
 afterEach(cleanup);
 
@@ -18,154 +25,78 @@ const topic = {
   slug: 'smoking',
   createdAt: '2026-08-01T09:30:00.000Z',
   title: 'Smoking',
-  description: 'About smoking.',
-  updatedAt: '2026-09-01T09:30:00.000Z',
+  // 23:30 UTC on the 4th is 00:30 on the 5th in London, the display zone, not the server's.
+  updatedAt: '2026-08-04T23:30:00.000Z',
+  lastEditedBy: 'Alex Morgan',
   linkedIndicatorCount: 0,
   version: SHOWN_VERSION,
 };
 
-// The page's links read router state, so it renders inside a router.
-function renderPage(linkedIndicatorCount = 0) {
-  return render(
-    <MemoryRouter>
-      <DeleteTopicPage topic={{ ...topic, linkedIndicatorCount }} />
-    </MemoryRouter>,
-  );
-}
-
-function renderEditPage(linkedIndicatorCount: number) {
-  return render(
-    <MemoryRouter>
-      <EditTopicPage
-        linkedIndicatorCount={linkedIndicatorCount}
-        topicId={topic.id}
-        values={values}
-        version={SHOWN_VERSION}
-      />
-    </MemoryRouter>,
-  );
-}
-
-const values = { title: 'Smoking', description: 'About smoking.' };
-
+// The pages' links read router state, so they render inside a router.
 function renderInRouter(page: ReactNode) {
   return render(<MemoryRouter>{page}</MemoryRouter>);
 }
 
-describe('AdminTopicsPage', () => {
-  // 23:30 UTC on the 4th is 00:30 on the 5th in London, the display zone, not the server's.
-  const summary = { ...topic, updatedAt: '2026-08-04T23:30:00.000Z' };
-
-  it('links each topic name to its edit page and shows when it last changed', () => {
-    renderInRouter(<AdminTopicsPage topics={[summary]} />);
+describe('TopicDashboardPage', () => {
+  it('links each topic name to its overview and shows when and by whom it last changed', () => {
+    renderInRouter(<TopicDashboardPage topics={[topic]} />);
 
     expect(screen.getByRole('link', { name: 'Smoking' }).getAttribute('href')).toBe(
-      editTopicPath(topic.id),
+      topicOverviewPath(topic.id),
     );
     expect(screen.getByText('5 Aug 2026')).toBeTruthy();
+    expect(screen.getByText('Alex Morgan')).toBeTruthy();
   });
 
-  it('names the columns a publisher needs', () => {
-    renderInRouter(<AdminTopicsPage topics={[summary]} />);
+  it('heads the page and its columns as the prototype does', () => {
+    renderInRouter(<TopicDashboardPage topics={[topic]} />);
 
-    for (const heading of ['Topic name', 'Slug', 'Last updated']) {
+    expect(screen.getByRole('heading', { level: 1, name: 'Topics' })).toBeTruthy();
+    for (const heading of ['Topic', 'Last edited', 'Last edited by']) {
       expect(screen.getByRole('columnheader', { name: heading })).toBeTruthy();
     }
   });
 
   it('offers a way to add a topic', () => {
-    renderInRouter(<AdminTopicsPage topics={[summary]} />);
+    renderInRouter(<TopicDashboardPage topics={[topic]} />);
 
     // The GOV.UK button component renders an anchor with role="button", not a plain link.
-    expect(screen.getByRole('button', { name: 'Add a topic' }).getAttribute('href')).toBe(
-      NEW_TOPIC_PATH,
-    );
+    const button = screen.getByRole('button', { name: 'Add a topic' });
+    expect(button.getAttribute('href')).toBe(NEW_TOPIC_PATH);
+    expect(button.className).toContain('govuk-button--success');
   });
 
-  it('shows the message a create or delete left behind', () => {
-    renderInRouter(<AdminTopicsPage notification="Topic deleted" topics={[summary]} />);
+  it('shows the message a delete left behind', () => {
+    renderInRouter(<TopicDashboardPage notification="Topic deleted" topics={[topic]} />);
 
     expect(screen.getByText('Topic deleted')).toBeTruthy();
   });
 });
 
-describe('NewTopicPage', () => {
-  it('starts from an empty form that posts back to the same URL', () => {
-    const { container } = renderInRouter(<NewTopicPage />);
+describe('TopicOverviewPage', () => {
+  it('heads the page with the topic and says when and by whom it last changed', () => {
+    renderInRouter(<TopicOverviewPage topic={topic} />);
 
-    expect(screen.getByLabelText('Topic name').getAttribute('value')).toBe('');
-    expect(screen.getByLabelText('Description').textContent).toBe('');
-
-    const form = container.querySelector('form');
-    expect(form?.getAttribute('method')).toBe('post');
-    expect(form?.hasAttribute('action')).toBe(false);
-    expect(screen.getByRole('button', { name: 'Create topic' })).toBeTruthy();
-  });
-
-  it('keeps what was typed and shows field errors when a create is rejected', () => {
-    renderInRouter(<NewTopicPage fieldErrors={{ title: TOPIC_NAME_TAKEN }} values={values} />);
-
-    expect(screen.getByLabelText('Topic name').getAttribute('value')).toBe('Smoking');
-    expect(screen.getByRole('alert').textContent).toContain(TOPIC_NAME_TAKEN);
-  });
-
-  it('titles the document after the page', () => {
-    render(
-      <MemoryRouter>
-        <NewTopicPage />
-      </MemoryRouter>,
+    expect(screen.getByRole('heading', { level: 1, name: 'Smoking' })).toBeTruthy();
+    expect(screen.getByText(/^Last edited/).textContent).toBe(
+      'Last edited 5 August 2026 by Alex Morgan',
     );
-
-    expect(document.title).toBe(`Add a topic - ${serviceName} - GOV.UK`);
   });
 
-  it('starts the title with "Error: " when the submission is rejected', () => {
-    render(
-      <MemoryRouter>
-        <NewTopicPage fieldErrors={{ title: 'Enter a topic name' }} values={values} />
-      </MemoryRouter>,
+  it('offers to rename the topic and to view its live page', () => {
+    renderInRouter(<TopicOverviewPage topic={topic} />);
+
+    expect(screen.getByRole('link', { name: 'Rename topic' }).getAttribute('href')).toBe(
+      renameTopicPath(topic.id),
     );
-
-    expect(document.title).toBe(`Error: Add a topic - ${serviceName} - GOV.UK`);
-  });
-});
-
-describe('EditTopicPage', () => {
-  it('titles the document after the page', () => {
-    render(
-      <MemoryRouter>
-        <EditTopicPage
-          linkedIndicatorCount={0}
-          topicId={topic.id}
-          values={values}
-          version={SHOWN_VERSION}
-        />
-      </MemoryRouter>,
+    expect(screen.getByRole('link', { name: 'View live topic page' }).getAttribute('href')).toBe(
+      '/topics/smoking',
     );
-
-    expect(document.title).toBe(`Edit topic - ${serviceName} - GOV.UK`);
-  });
-
-  it('starts the title with "Error: " when the save is rejected', () => {
-    render(
-      <MemoryRouter>
-        <EditTopicPage
-          fieldErrors={{ title: TOPIC_NAME_TAKEN }}
-          linkedIndicatorCount={0}
-          topicId={topic.id}
-          values={values}
-          version={SHOWN_VERSION}
-        />
-      </MemoryRouter>,
-    );
-
-    expect(document.title).toBe(`Error: Edit topic - ${serviceName} - GOV.UK`);
   });
 
   it('offers to delete a topic no indicator links to', () => {
-    renderEditPage(0);
+    renderInRouter(<TopicOverviewPage topic={topic} />);
 
-    expect(screen.getByText('No indicators are linked to this topic.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Delete topic' }).getAttribute('href')).toBe(
       deleteTopicPath(topic.id),
     );
@@ -175,7 +106,7 @@ describe('EditTopicPage', () => {
     [1, '1 indicator is linked to this topic.'],
     [3, '3 indicators are linked to this topic.'],
   ])('shows %i linked and says why there is no Delete topic link', (count, sentence) => {
-    renderEditPage(count);
+    renderInRouter(<TopicOverviewPage topic={{ ...topic, linkedIndicatorCount: count }} />);
 
     expect(screen.getByText(new RegExp(`^${sentence}`))).toBeTruthy();
     expect(
@@ -184,119 +115,132 @@ describe('EditTopicPage', () => {
     expect(screen.queryByRole('link', { name: 'Delete topic' })).toBeNull();
   });
 
+  it('shows the message a create or rename left behind', () => {
+    renderInRouter(<TopicOverviewPage notification="Topic renamed" topic={topic} />);
+
+    expect(screen.getByText('Topic renamed')).toBeTruthy();
+  });
+
+  it('shows no notification banner when there is nothing to report', () => {
+    const { container } = renderInRouter(<TopicOverviewPage topic={topic} />);
+
+    expect(container.querySelector('.govuk-notification-banner')).toBeNull();
+  });
+});
+
+describe('topicOverviewHeading', () => {
+  it("is the topic's name, or a plain heading when the loader failed", () => {
+    expect(topicOverviewHeading({ topic })).toBe('Smoking');
+    expect(topicOverviewHeading(undefined)).toBe('Topic');
+  });
+});
+
+describe('NewTopicPage', () => {
+  it('asks for the name in its heading, with an empty form that posts back to the same URL', () => {
+    const { container } = renderInRouter(<NewTopicPage />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'What is the name of the topic?' }),
+    ).toBeTruthy();
+    expect(screen.getByLabelText('What is the name of the topic?').getAttribute('value')).toBe('');
+
+    const form = container.querySelector('form');
+    expect(form?.getAttribute('method')).toBe('post');
+    expect(form?.hasAttribute('action')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+  });
+
+  it('keeps what was typed and shows the error when a create is rejected', () => {
+    renderInRouter(
+      <NewTopicPage fieldErrors={{ title: TOPIC_NAME_TAKEN }} values={{ title: 'Smoking' }} />,
+    );
+
+    expect(screen.getByLabelText('What is the name of the topic?').getAttribute('value')).toBe(
+      'Smoking',
+    );
+    expect(screen.getByRole('alert').textContent).toContain(TOPIC_NAME_TAKEN);
+  });
+
+  it('links the error summary to the field', () => {
+    renderInRouter(
+      <NewTopicPage
+        fieldErrors={{ title: 'Enter the name of the topic' }}
+        values={{ title: '' }}
+      />,
+    );
+
+    const links = [...screen.getByRole('alert').querySelectorAll('a')];
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['#title-input']);
+  });
+
+  it('titles the document after the question', () => {
+    renderInRouter(<NewTopicPage />);
+
+    expect(document.title).toBe(`What is the name of the topic? - ${serviceName} - GOV.UK`);
+  });
+
+  it('starts the title with "Error: " when the submission is rejected', () => {
+    renderInRouter(
+      <NewTopicPage
+        fieldErrors={{ title: 'Enter the name of the topic' }}
+        values={{ title: '' }}
+      />,
+    );
+
+    expect(document.title).toBe(`Error: What is the name of the topic? - ${serviceName} - GOV.UK`);
+  });
+});
+
+describe('RenameTopicPage', () => {
+  it('asks for the new name, pre-filled with the current one', () => {
+    renderInRouter(<RenameTopicPage topic={topic} />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Change topic name' })).toBeTruthy();
+    expect(screen.getByLabelText('Change topic name').getAttribute('value')).toBe('Smoking');
+    expect(document.title).toBe(`Change topic name - ${serviceName} - GOV.UK`);
+  });
+
   it('sends back the version of the topic it was shown', () => {
-    const { container } = renderEditPage(0);
+    const { container } = renderInRouter(<RenameTopicPage topic={topic} />);
 
     expect(container.querySelector<HTMLInputElement>('input[name="version"]')?.value).toBe(
       SHOWN_VERSION,
     );
   });
 
-  it('pre-fills the form, asks for no slug and offers a way back to the list', () => {
-    renderEditPage(0);
-
-    expect(screen.getByLabelText('Topic name').getAttribute('value')).toBe('Smoking');
-    expect(screen.queryByLabelText('Slug')).toBeNull();
-    expect(screen.getByLabelText('Description').textContent).toBe('About smoking.');
-    expect(screen.getByRole('link', { name: 'Return to topic list' }).getAttribute('href')).toBe(
-      TOPICS_ADMIN_PATH,
-    );
-  });
-
-  it('submits back to the same URL with a plain form, so it works without JavaScript', () => {
-    const { container } = renderEditPage(0);
-
-    const form = container.querySelector('form');
-    expect(form?.getAttribute('method')).toBe('post');
-    expect(form?.hasAttribute('action')).toBe(false);
-  });
-
-  it('shows the success message the save left behind', () => {
-    renderInRouter(
-      <EditTopicPage
-        linkedIndicatorCount={0}
-        notification="Topic updated"
-        topicId={topic.id}
-        values={values}
-        version={SHOWN_VERSION}
-      />,
-    );
-
-    expect(screen.getByText('Topic updated')).toBeTruthy();
-  });
-
-  it('shows no notification banner when there is nothing to report', () => {
-    const { container } = renderEditPage(0);
-
-    expect(container.querySelector('.govuk-notification-banner')).toBeNull();
-  });
-
-  it('summarises errors in field order, each linking to its control', () => {
-    renderInRouter(
-      <EditTopicPage
-        linkedIndicatorCount={0}
-        fieldErrors={{ description: 'Enter a description', title: 'Enter a topic name' }}
-        topicId={topic.id}
-        values={{ ...values, title: '', description: '' }}
-        version={SHOWN_VERSION}
-      />,
-    );
-
-    const links = [...screen.getByRole('alert').querySelectorAll('a')];
-
-    expect(links.map((link) => link.textContent)).toEqual([
-      'Enter a topic name',
-      'Enter a description',
-    ]);
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '#title-input',
-      '#description-input',
-    ]);
-  });
-
-  // The message appears twice by design, once in the summary and once against the control, so
-  // this looks for the one the field points at with aria-describedby.
-  it('repeats each message against its own field and keeps what was typed', () => {
+  it('keeps what was typed and the version a rejected rename answered with', () => {
     const { container } = renderInRouter(
-      <EditTopicPage
-        linkedIndicatorCount={0}
-        fieldErrors={{ description: 'Enter a description' }}
-        topicId={topic.id}
-        values={{ ...values, description: '', title: 'A half-finished edit' }}
-        version={SHOWN_VERSION}
+      <RenameTopicPage
+        fieldErrors={{ title: TOPIC_NAME_TAKEN }}
+        topic={topic}
+        values={{ title: 'Cancer' }}
+        version="a-later-version"
       />,
     );
 
-    expect(screen.getByLabelText('Description').getAttribute('aria-describedby')).toContain(
-      'description-error',
+    expect(screen.getByLabelText('Change topic name').getAttribute('value')).toBe('Cancer');
+    expect(container.querySelector<HTMLInputElement>('input[name="version"]')?.value).toBe(
+      'a-later-version',
     );
-    expect(container.querySelector('#description-error')?.textContent).toContain(
-      'Enter a description',
-    );
-    expect(screen.getByLabelText('Topic name').getAttribute('value')).toBe('A half-finished edit');
+    expect(document.title).toBe(`Error: Change topic name - ${serviceName} - GOV.UK`);
   });
 
-  it('debounces Save, so a double click saves the topic once', () => {
-    render(
-      <MemoryRouter>
-        <EditTopicPage
-          linkedIndicatorCount={0}
-          topicId={topic.id}
-          values={values}
-          version={SHOWN_VERSION}
-        />
-      </MemoryRouter>,
-    );
+  it('debounces Continue, so a double click renames the topic once', () => {
+    renderInRouter(<RenameTopicPage topic={topic} />);
 
     expect(
-      screen.getByRole('button', { name: 'Save' }).getAttribute('data-prevent-double-click'),
+      screen.getByRole('button', { name: 'Continue' }).getAttribute('data-prevent-double-click'),
     ).toBe('true');
   });
 });
 
 describe('DeleteTopicPage', () => {
+  function renderDeletePage(linkedIndicatorCount = 0) {
+    return renderInRouter(<DeleteTopicPage topic={{ ...topic, linkedIndicatorCount }} />);
+  }
+
   it('names the topic being deleted and warns it cannot be undone', () => {
-    renderPage();
+    renderDeletePage();
 
     expect(screen.getByRole('heading', { name: 'Delete topic' })).toBeTruthy();
     expect(screen.getByText('Smoking', { selector: 'strong' })).toBeTruthy();
@@ -304,7 +248,7 @@ describe('DeleteTopicPage', () => {
   });
 
   it('confirms with a warning button in a plain form', () => {
-    renderPage();
+    renderDeletePage();
 
     const button = screen.getByRole('button', { name: 'Delete topic' });
 
@@ -314,24 +258,23 @@ describe('DeleteTopicPage', () => {
     expect(button.getAttribute('data-prevent-double-click')).toBe('true');
   });
 
-  it('offers a way back to editing the topic', () => {
-    renderPage();
+  it('offers a way back to the topic', () => {
+    renderDeletePage();
 
     expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe(
-      editTopicPath(topic.id),
+      topicOverviewPath(topic.id),
     );
   });
 
   it('explains that a linked topic cannot be deleted, offering no button', () => {
-    renderPage(2);
+    renderDeletePage(2);
 
-    expect(screen.getByRole('heading', { name: 'Delete topic' })).toBeTruthy();
     expect(screen.getByText(/You cannot delete/).textContent).toBe(
       'You cannot delete Smoking because 2 indicators are linked to it.',
     );
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Return to edit topic' }).getAttribute('href')).toBe(
-      editTopicPath(topic.id),
+    expect(screen.getByRole('link', { name: 'Return to topic' }).getAttribute('href')).toBe(
+      topicOverviewPath(topic.id),
     );
   });
 });

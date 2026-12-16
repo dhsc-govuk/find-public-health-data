@@ -15,27 +15,24 @@ import {
   testAuthenticator,
   testAuthorization,
 } from './testing.ts';
-import type { TopicRow } from './topic-repository.ts';
+import type { TopicWithEditor } from './topic-repository.ts';
 import { internalTopicsRouter } from './topics.ts';
 
-const topic: TopicRow = {
+const topic: TopicWithEditor = {
   id: '00000000-0000-7000-8000-000000000001',
   slug: 'topic-a',
   title: 'Topic A',
-  description: 'All about topic A.',
+  description: '',
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
   updatedAt: new Date('2026-01-02T00:00:00.000Z'),
   createdBy: TEST_USER_ID,
   updatedBy: TEST_USER_ID,
+  lastEditedBy: 'Alex Morgan',
 };
 
-const validSubmission = { title: 'Topic A', description: 'All about topic A.' };
+const validSubmission = { title: 'Topic A' };
 
-const topicVersion = editVersion({
-  title: validSubmission.title,
-  slug: 'topic-a',
-  description: validSubmission.description,
-});
+const topicVersion = editVersion({ title: validSubmission.title, slug: 'topic-a' });
 
 // The router on the API app, which gives each request its logger and request id.
 function createTestApp(
@@ -78,7 +75,7 @@ describe('the internal topics surface', () => {
 });
 
 describe('GET /api/internal/topics', () => {
-  it('lists topics with their ids, as ISO timestamps', async () => {
+  it('lists topics with their ids and last editors, as ISO timestamps', async () => {
     const response = await request(createTestApp({ list: async () => [topic] }))
       .get('/api/internal/topics')
       .set('Authorization', await adminAuthorization());
@@ -91,6 +88,7 @@ describe('GET /api/internal/topics', () => {
         title: 'Topic A',
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-02T00:00:00.000Z',
+        lastEditedBy: 'Alex Morgan',
       },
     ]);
   });
@@ -115,7 +113,6 @@ describe('POST /api/internal/topics', () => {
         id: topic.id,
         slug: 'topic-a',
         title: 'Topic A',
-        description: 'All about topic A.',
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-02T00:00:00.000Z',
         version: topicVersion,
@@ -138,7 +135,7 @@ describe('POST /api/internal/topics', () => {
         user: expect.objectContaining({ id: TEST_USER_ID }),
       }),
     ]);
-    expect(JSON.stringify(lines)).not.toContain('All about topic A');
+    expect(JSON.stringify(lines)).not.toContain('Topic A');
   });
 
   it('trims the submitted values before creating', async () => {
@@ -150,9 +147,9 @@ describe('POST /api/internal/topics', () => {
       },
     });
 
-    await post(app, { title: '  Topic A  ', description: ' A description. ' });
+    await post(app, { title: '  Topic A  ' });
 
-    expect(written).toEqual({ title: 'Topic A', slug: 'topic-a', description: 'A description.' });
+    expect(written).toEqual({ title: 'Topic A', slug: 'topic-a' });
   });
 
   it('takes the slug from the name and ignores any slug sent', async () => {
@@ -164,7 +161,7 @@ describe('POST /api/internal/topics', () => {
       },
     });
 
-    await post(app, { title: 'Sexual & reproductive health', slug: 'chosen', description: 'A.' });
+    await post(app, { title: 'Sexual & reproductive health', slug: 'chosen' });
 
     expect(written).toMatchObject({ slug: 'sexual-reproductive-health' });
   });
@@ -189,7 +186,7 @@ describe('POST /api/internal/topics', () => {
     expect(response.status).toBe(400);
     expect(response.body).toEqual({
       error: 'validation_failed',
-      fieldErrors: { title: 'Enter a topic name' },
+      fieldErrors: { title: 'Enter the name of the topic' },
     });
   });
 
@@ -207,14 +204,14 @@ describe('POST /api/internal/topics', () => {
 
   it('does not reach the repository when the submission is invalid', async () => {
     // Nothing is stubbed, so any repository call throws and the response would be a 500.
-    const response = await post(createTestApp(), { title: '', description: '' });
+    const response = await post(createTestApp(), { title: '' });
 
     expect(response.status).toBe(400);
   });
 });
 
 describe('GET /api/internal/topics/:id', () => {
-  it('returns the topic with its description and how many indicators link to it', async () => {
+  it('returns the topic with its last editor and how many indicators link to it', async () => {
     let counted: string | undefined;
     const app = createTestApp({
       findById: async () => topic,
@@ -231,7 +228,7 @@ describe('GET /api/internal/topics/:id', () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
       id: topic.id,
-      description: 'All about topic A.',
+      lastEditedBy: 'Alex Morgan',
       linkedIndicatorCount: 3,
     });
     expect(counted).toBe(topic.id);
@@ -282,7 +279,6 @@ describe('PUT /api/internal/topics/:id', () => {
         id: topic.id,
         slug: 'topic-a',
         title: 'Topic A',
-        description: 'All about topic A.',
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-02T00:00:00.000Z',
         version: topicVersion,
@@ -306,7 +302,7 @@ describe('PUT /api/internal/topics/:id', () => {
         user: expect.objectContaining({ id: TEST_USER_ID }),
       }),
     ]);
-    expect(JSON.stringify(lines)).not.toContain('All about topic A');
+    expect(JSON.stringify(lines)).not.toContain('Topic A');
   });
 
   it('saves only the topic the form was shown, taking its version from the fields it edits', async () => {
@@ -360,13 +356,9 @@ describe('PUT /api/internal/topics/:id', () => {
       },
     });
 
-    await put(app, { title: '  Topic A  ', description: ' A description. ' });
+    await put(app, { title: '  Topic A  ' });
 
-    expect(written).toEqual({
-      title: 'Topic A',
-      slug: 'topic-a',
-      description: 'A description.',
-    });
+    expect(written).toEqual({ title: 'Topic A', slug: 'topic-a' });
   });
 
   it('updates the topic as the signed-in user', async () => {
@@ -389,7 +381,7 @@ describe('PUT /api/internal/topics/:id', () => {
     expect(response.status).toBe(400);
     expect(response.body).toEqual({
       error: 'validation_failed',
-      fieldErrors: { title: 'Enter a topic name' },
+      fieldErrors: { title: 'Enter the name of the topic' },
     });
   });
 
@@ -423,7 +415,7 @@ describe('PUT /api/internal/topics/:id', () => {
 
   it('does not reach the repository when the submission is invalid', async () => {
     // Nothing is stubbed, so any repository call throws and the response would be a 500.
-    const response = await put(createTestApp(), { title: '', description: '' });
+    const response = await put(createTestApp(), { title: '' });
 
     expect(response.status).toBe(400);
   });

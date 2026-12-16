@@ -53,9 +53,9 @@ export function TopicPage(data: TopicData) {
                 {(overview) =>
                   overview ? (
                     <TopicOverview topic={topic} overview={overview} />
-                  ) : (
+                  ) : topic.description ? (
                     <p className="govuk-body">{topic.description}</p>
-                  )
+                  ) : null
                 }
               </DataSection>
             ),

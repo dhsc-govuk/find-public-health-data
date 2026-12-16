@@ -16,7 +16,7 @@ function navigationFor({
   signedIn: boolean;
 }) {
   return [
-    ...(canManage ? [{ href: href('/manage'), text: 'Manage' }] : []),
+    ...(canManage ? [{ href: href('/manage/topics'), text: 'Topics' }] : []),
     ...(canEditIndicators ? [{ href: href('/publish/guidance'), text: 'Guidance' }] : []),
     { href: href('/sign-in'), text: signedIn ? 'Account' : 'Sign in' },
   ];

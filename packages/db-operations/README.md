@@ -33,7 +33,7 @@ src/
   core-data.ts        importCoreData — loads the required core content (topics, CI methods,
                       classifications, data providers, value types, comparator methods
                       and upload reference data)
-  topic-import.ts     upsertTopics, the topics half of the core data import
+  topic-import.ts     insertTopics, the topics half of the core data import
   legacy-sources.ts   Maps Fingertips' numerator and denominator sources onto the providers
   indicator-topic-import.ts
                       applyIndicatorTopics — the indicator relationship files

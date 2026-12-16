@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { ManageDataPage, SignInLandingPage } from '@fphd/internal-web-features';
+import { SignInLandingPage, TopicDashboardPage } from '@fphd/internal-web-features';
 import { TopicsRoute } from '@fphd/public-web-features';
 import { backLinkHandle, serviceName } from '@fphd/ui';
 import type { RouteConfigEntry } from '@react-router/dev/routes';
@@ -23,6 +23,11 @@ const signedOut = { canEditIndicators: false, canManage: false, signedIn: false 
 const publisher = { canEditIndicators: true, canManage: false, signedIn: true };
 const admin = { canEditIndicators: false, canManage: true, signedIn: true };
 const reviewer = { canEditIndicators: false, canManage: false, signedIn: true };
+
+/** Any page, for tests about the shell around it. */
+function PlaceholderPage() {
+  return <h1 className="govuk-heading-xl">A page</h1>;
+}
 
 describe('internal application routes', () => {
   it('includes the shared public routes', async () => {
@@ -48,14 +53,14 @@ describe('internal application routes', () => {
         path: '/',
         Component: InternalShell,
         loader: () => admin,
-        children: [{ path: 'manage', Component: ManageDataPage }],
+        children: [{ path: 'manage/topics', Component: () => <TopicDashboardPage topics={[]} /> }],
       },
     ]);
 
-    render(<Routes initialEntries={['/manage']} />);
+    render(<Routes initialEntries={['/manage/topics']} />);
 
     expect(await screen.findByText('Beta')).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: 'Manage public health data' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Topics' })).toBeTruthy();
   });
 
   it('asks for feedback at the mailbox from the root loader', async () => {
@@ -76,7 +81,7 @@ describe('internal application routes', () => {
     ).toBe('mailto:feedback@example.com');
   });
 
-  it('hides data management from publishers', async () => {
+  it('hides topic management from publishers', async () => {
     const Routes = createRoutesStub([
       {
         id: 'root',
@@ -90,11 +95,11 @@ describe('internal application routes', () => {
     render(<Routes initialEntries={['/topics']} />);
 
     expect(await screen.findByRole('heading', { name: 'Public health topics' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Manage' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Topics' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Account' })).toBeTruthy();
   });
 
-  it('shows data management to admins', async () => {
+  it('links admins to topic management from the navigation', async () => {
     const Routes = createRoutesStub([
       {
         id: 'root',
@@ -107,7 +112,10 @@ describe('internal application routes', () => {
 
     render(<Routes initialEntries={['/topics']} />);
 
-    expect(await screen.findByRole('link', { name: 'Manage' })).toBeTruthy();
+    const navigation = await screen.findByRole('navigation', { name: 'Menu' });
+    expect(within(navigation).getByRole('link', { name: 'Topics' }).getAttribute('href')).toBe(
+      '/manage/topics',
+    );
   });
 
   it('links publishers to the publisher guidance from the navigation', async () => {
@@ -164,15 +172,15 @@ describe('internal application routes', () => {
         loader: () => publisher,
         children: [
           {
-            path: 'manage',
-            Component: ManageDataPage,
+            path: 'somewhere',
+            Component: PlaceholderPage,
             handle: backLinkHandle('/dashboard'),
           },
         ],
       },
     ]);
 
-    render(<Routes initialEntries={['/manage']} />);
+    render(<Routes initialEntries={['/somewhere']} />);
 
     const backLink = await screen.findByRole('link', { name: 'Back' });
 
@@ -191,7 +199,7 @@ describe('internal application routes', () => {
         children: [
           {
             path: 'dashboard/indicators/:id',
-            Component: ManageDataPage,
+            Component: PlaceholderPage,
             handle: backLinkHandle('/dashboard'),
             loader: () => {
               throw new Response('Not Found', { status: 404 });
@@ -218,7 +226,7 @@ describe('internal application routes', () => {
         children: [
           {
             path: 'dashboard/indicators/:id',
-            Component: ManageDataPage,
+            Component: PlaceholderPage,
             loader: () => {
               throw new Response('Not Found', { status: 404 });
             },
@@ -267,7 +275,7 @@ describe('internal application routes', () => {
 
     expect(await screen.findByRole('link', { name: 'Sign in' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Account' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Manage' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Topics' })).toBeNull();
   });
 
   const PAGE = 'http://localhost/publish/indicators/new';
@@ -284,14 +292,14 @@ describe('internal application routes', () => {
         path: '/',
         Component: InternalShell,
         loader: () => publisher,
-        children: [{ path: 'manage', Component: ManageDataPage }],
+        children: [{ path: 'somewhere', Component: PlaceholderPage }],
       },
     ]);
 
     const listen = vi.spyOn(window, 'addEventListener');
 
-    render(<Routes initialEntries={['/manage']} />);
-    await screen.findByRole('heading', { name: 'Manage public health data' });
+    render(<Routes initialEntries={['/somewhere']} />);
+    await screen.findByRole('heading', { name: 'A page' });
     // React can run the effect that adds the pageshow listener after the heading appears, so wait
     // for the listener before firing the event. Otherwise the event can arrive with no one listening.
     await waitFor(() => expect(listen).toHaveBeenCalledWith('pageshow', expect.any(Function)));
@@ -365,7 +373,7 @@ describe('the role-gated route tables', () => {
     const gated = pathsIn(routes).filter((path) => /^manage(\/|$)/.test(path));
 
     expect(admin?.children?.map((child) => child.path)).toEqual(gated);
-    expect(gated).toContain('manage');
+    expect(gated).toContain('manage/topics');
   });
 
   it('nests the role layouts inside the authenticated one', () => {
@@ -400,7 +408,7 @@ describe('error page titles', () => {
             <ErrorBoundary />
           </>
         ),
-        children: [{ path: 'dashboard/indicators/:id', Component: ManageDataPage, loader }],
+        children: [{ path: 'dashboard/indicators/:id', Component: PlaceholderPage, loader }],
       },
     ]);
   }

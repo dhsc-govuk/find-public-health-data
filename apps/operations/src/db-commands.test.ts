@@ -249,7 +249,11 @@ describe('importCoreData', () => {
   it('names orphaned rows without a name key, which pino would take as the logger name', async () => {
     const summary = { inserted: 0, updated: 0, unchanged: 1 };
     mocks.importCoreData.mockResolvedValue({
-      topics: { summary, orphaned: [{ id: 'topic-id', slug: 'a-topic' }] },
+      topics: {
+        summary,
+        orphaned: [{ id: 'topic-id', slug: 'a-topic' }],
+        kept: [{ id: 'renamed-id', slug: 'renamed-by-an-admin' }],
+      },
       subtopics: { summary, orphaned: [] },
       ciMethods: { summary, orphaned: [{ id: 'method-id', name: 'A method' }] },
       classifications: { summary, orphaned: [{ id: 'classification-id', slug: 'a-tag' }] },
@@ -278,6 +282,7 @@ describe('importCoreData', () => {
     await importCoreData(context);
 
     expect(warn.mock.calls.map(([fields]) => fields)).toEqual([
+      { id: 'renamed-id', slug: 'renamed-by-an-admin' },
       { id: 'topic-id', slug: 'a-topic' },
       { id: 'method-id', methodName: 'A method' },
       { id: 'classification-id', slug: 'a-tag' },
