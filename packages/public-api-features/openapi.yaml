@@ -173,7 +173,9 @@ paths:
 
         - `area` selects areas by code.
         - `area_type` selects every area of a type, at the most recent boundaries each indicator has
-          data for. With `parent`, it selects only those within that area:
+          data for. Where no area of the type has a known start date, as for GP practices, it
+          selects every area with data, including closed ones. With `parent`, it selects only those
+          within that area:
           `area_type=districts-and-unitary-authorities&parent=E12000001` is every district and
           unitary authority in the North East.
         - `boundaries` selects areas as they stood on a date instead.
@@ -188,8 +190,10 @@ paths:
         A period is in range if it ends within it. `from=2020&to=2022` includes the 2020-22 pooled
         period and financial year 2021/22, but not financial year 2022/23, which ends in 2023.
 
-        `latest=5` returns the five most recent periods of each indicator, for each area type. It
-        can be combined with `to`, but not with `from`.
+        `latest=5` returns the five most recent periods of each indicator, for each area type, that
+        have rows the other parameters keep. So `latest=1&sex=f` gives the latest period with
+        figures for females, even if a later one has figures for persons alone. It can be combined
+        with `to`, but not with `from`.
 
         A cumulative value runs from the start of its series, so the full year of a cumulative
         quarterly series has the same dates as that year's own value. `cumulative` tells them apart.
@@ -1382,8 +1386,9 @@ components:
       name: latest
       in: query
       description: |
-        Only the N most recent periods of each indicator, for each area type. `latest=1` is the
-        latest period. Can be combined with `to`, but not with `from`.
+        Only the N most recent periods of each indicator, for each area type, that have rows the
+        other parameters keep. `latest=1` is the latest such period. Can be combined with `to`, but
+        not with `from`.
       schema:
         type: integer
         minimum: 1

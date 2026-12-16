@@ -188,6 +188,15 @@ export function streamData(db: Database, query: DataQuery): AsyncIterable<DataRo
   return run(sql, query, indicatorFilter, levelFilter, sql`SELECT * FROM area_level_of`, selected);
 }
 
+/** The columns of a `DataRowRecord`, as the data query names them. */
+const OUTPUT_COLUMNS = `"shortId", "indicatorSlug", "indicatorName", polarity, "comparatorMethod",
+  "areaCode", "areaName", "areaLevel", "areaValidFrom", "areaValidTo", "fromDate", "toDate",
+  cumulative, sex, age, "ageFrom", "ageUnder", deprivation, "deprivationGroups",
+  "deprivationScheme", ethnicity, "ethnicityScheme", "socioeconomicGroup",
+  "socioeconomicGroupScheme", religion, "religionScheme", sexuality, "sexualityScheme",
+  "category1Type", category1, value, "lowerCi95", "upperCi95", "lowerCi998", "upperCi998", count,
+  numerator, denominator, note, "benchmarkCode", "benchmarkValue"`;
+
 function run(
   sql: postgres.Sql,
   query: DataQuery,
@@ -201,9 +210,19 @@ function run(
 
   if (query.from !== undefined) conditions.push(sql`r.to_date >= ${query.from}::date`);
   if (query.to !== undefined) conditions.push(sql`r.to_date <= ${query.to}::date`);
-  if (query.latest !== undefined) conditions.push(sql`r.period_rank <= ${query.latest}`);
   if (query.deprivationGroups !== undefined) {
     conditions.push(sql`d.deprivation_groups = ${query.deprivationGroups}`);
+  }
+  // latest counts only periods with rows the request keeps. Without filters on the rows, every
+  // period has some, so the periods are ranked before each row's breakdowns are worked out, which
+  // leaves older periods' rows out early. With them, the rows are ranked once filtered.
+  const filtersRows =
+    query.deprivationGroups !== undefined ||
+    query.ageRange !== undefined ||
+    Object.keys(query.filters).length > 0;
+  const keptLatest = filtersRows ? query.latest : undefined;
+  if (query.latest !== undefined && !filtersRows) {
+    conditions.push(sql`r.period_rank <= ${query.latest}`);
   }
   for (const [column, filter] of Object.entries(query.filters) as [
     DataFilterColumn,
@@ -300,6 +319,7 @@ function run(
       JOIN selected s ON s.id = o.area_id AND (s.indicator_id IS NULL OR s.indicator_id = o.indicator_id)
       ${query.to === undefined ? empty : sql`WHERE o.to_date <= ${query.to}::date`}
     )
+    SELECT ${sql.unsafe(OUTPUT_COLUMNS)} FROM (
     SELECT
       ind.short_id AS "shortId",
       ind.slug AS "indicatorSlug",
@@ -330,7 +350,16 @@ function run(
       r.count, r.numerator, r.denominator,
       nt.code AS note,
       bm.code AS "benchmarkCode",
-      b.value AS "benchmarkValue"
+      b.value AS "benchmarkValue",
+      r.period_type AS sort_period_type,
+      r.dimension_key AS sort_dimension_key
+      ${
+        keptLatest === undefined
+          ? empty
+          : sql`, dense_rank() OVER (
+              PARTITION BY r.indicator_id, r.level ORDER BY r.to_date DESC, r.from_date DESC
+            ) AS kept_period_rank`
+      }
     FROM obs r
     JOIN ind ON ind.id = r.indicator_id
     LEFT JOIN LATERAL (
@@ -382,10 +411,12 @@ function run(
      AND b.period_type IS NOT DISTINCT FROM r.period_type
      AND b.dimension_key = r.dimension_key
     WHERE ${conditions.reduce((all, condition) => sql`${all} AND ${condition}`)}
-    ORDER BY ind.short_id, r.area_code, r.from_date, r.to_date, r.period_type NULLS FIRST,
-      d.sex NULLS FIRST, d.age NULLS FIRST, d.deprivation_scheme NULLS FIRST, d.deprivation NULLS FIRST,
-      d.ethnicity_scheme NULLS FIRST, d.ethnicity NULLS FIRST, d.category1_type NULLS FIRST,
-      d.category1 NULLS FIRST, r.dimension_key
+    ) kept
+    ${keptLatest === undefined ? empty : sql`WHERE kept_period_rank <= ${keptLatest}`}
+    ORDER BY "shortId", "areaCode", "fromDate", "toDate", sort_period_type NULLS FIRST,
+      sex NULLS FIRST, age NULLS FIRST, "deprivationScheme" NULLS FIRST, deprivation NULLS FIRST,
+      "ethnicityScheme" NULLS FIRST, ethnicity NULLS FIRST, "category1Type" NULLS FIRST,
+      category1 NULLS FIRST, sort_dimension_key
   `;
 
   return statement.cursor(ROWS_PER_BATCH) as unknown as AsyncIterable<DataRowRecord[]>;
