@@ -502,6 +502,62 @@ describe('catching up held indicators', () => {
     ).rejects.toThrow('would take 1 indicator_grouping rows from another indicator');
   });
 
+  it.each([
+    ['area', 'area staged 1 reference rows; package declares 2'],
+    ['data_source', 'data_source staged 0 rows; package declares 2'],
+  ])('refuses a snapshot whose %s file is short of its manifest', async (table, error) => {
+    await firstRelease();
+    const draft = await startDraft();
+    await secondRelease();
+    await thirdRelease();
+    await discard(draft);
+    const before = await contents();
+
+    await expect(thirdSnapshot({ declaredRows: { [table]: 2 } })).rejects.toThrow(error);
+
+    expect(await contents()).toEqual(before);
+  });
+
+  it('takes a row that moves to a held indicator once that has caught up', async () => {
+    const MOVED = '13131313-1313-7313-8313-131313131313';
+    await firstRelease();
+    await db.sql`
+      INSERT INTO indicator_grouping (id, indicator_id, year_range, period_kind)
+      VALUES (${MOVED}, ${OTHER_INDICATOR_ID}, 3, 'annual')
+    `;
+    const draft = await startDraft();
+    await secondRelease();
+    const move = async () =>
+      apply({
+        ...THIRD,
+        predecessor: 'increment-2',
+        relationships: covering([108, 109]),
+        upserts: {
+          ...(await references()),
+          indicator_grouping: {
+            ...grouping(MOVED),
+            rows: [[MOVED, INDICATOR_ID, null, null, 3, 'annual']],
+          },
+        },
+      });
+    await expect(move()).rejects.toThrow('would move 1 indicator_grouping rows');
+
+    await discard(draft);
+    const second = versions('Second name', null, 6);
+    const snapshot = await thirdSnapshot({
+      migrationId: 'increment-2',
+      cutoffAt: '2026-09-22T10:00:00Z',
+      relationships: covering([108, 109]),
+      upserts: { indicator_version: { ...second, rows: [...second.rows, otherVersion()] } },
+    });
+    expect(snapshot.caughtUp).toEqual([108]);
+
+    expect(await move()).toMatchObject({ applied: true, heldIndicators: [] });
+    expect(await db.sql`SELECT indicator_id FROM indicator_grouping WHERE id = ${MOVED}`).toEqual([
+      { indicator_id: INDICATOR_ID },
+    ]);
+  });
+
   it('keeps track of a withheld row that moves between two held indicators', async () => {
     await firstRelease();
     const draft = await startDraft();

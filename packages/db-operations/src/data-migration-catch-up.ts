@@ -14,6 +14,7 @@ import {
   applyIndicatorVersionRows,
   applyUpserts,
   applyVersionBatchPointers,
+  countStaged,
   upsertStage,
 } from './data-migration-table-import.ts';
 import { applyFingertipsGoals } from './fingertips-goals.ts';
@@ -49,7 +50,7 @@ export async function catchUpHeldIndicators(
   const ids = ready.map(({ id }) => id);
 
   const relationships = await readMigrationRelationships(directory, manifest);
-  await stageReferenceMaps(tx, directory, report);
+  await stageReferenceMaps(tx, directory, manifest, report);
   await tx`
     CREATE TEMP TABLE migration_former_data_source ON COMMIT DROP AS
     SELECT DISTINCT v.data_source_id AS id FROM indicator_version v
@@ -132,6 +133,12 @@ export async function catchUpHeldIndicators(
     'staging data_source',
     { table: 'data_source', phase: 'delete' },
     report,
+  );
+  await countStaged(
+    tx,
+    'migration_current_data_source',
+    { expected: manifest.tables.data_source?.rows },
+    (count, expected) => `data_source staged ${count} rows; package declares ${expected}`,
   );
   await tx`
     CREATE TEMP TABLE data_migration_delete_data_source ON COMMIT DROP AS

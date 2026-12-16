@@ -64,6 +64,8 @@ export interface MigrationFixtureOptions {
   predecessor?: string;
   cutoffAt?: string;
   upserts?: Record<string, CsvFixture>;
+  /** Row counts the manifest declares in place of the ones its files hold. */
+  declaredRows?: Record<string, number>;
   deletes?: Record<string, string[]>;
   deleteHeaders?: Record<string, string[]>;
   deleteRows?: Record<string, number>;
@@ -135,7 +137,12 @@ export async function migrationFixture(
     const file = `${table}.csv.gz`;
     const bytes = gzipSync(csv);
     await writeFile(join(directory, file), bytes);
-    const upserts = { file, rows: rows.length, bytes: bytes.length, sha256: digest(bytes) };
+    const upserts = {
+      file,
+      rows: options.declaredRows?.[table] ?? rows.length,
+      bytes: bytes.length,
+      sha256: digest(bytes),
+    };
     if (options.baseline) {
       tables[table] = upserts;
     } else {

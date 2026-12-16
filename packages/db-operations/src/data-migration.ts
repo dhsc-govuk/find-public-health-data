@@ -266,15 +266,7 @@ export async function applyDataMigration(
 
   const relationships = await readMigrationRelationships(directory, manifest);
   const heldIndicators = manifest.kind === 'incremental' ? await findHeldIndicators(tx) : [];
-  const referenceCounts = await stageReferenceMaps(tx, directory, report);
-  for (const [table, count] of Object.entries(referenceCounts)) {
-    const expected =
-      manifest.kind === 'baseline'
-        ? manifest.tables[table]?.rows
-        : manifest.tables[table]?.upserts.rows;
-    if (count !== expected)
-      throw new Error(`${table} staged ${count} reference rows; package declares ${expected}`);
-  }
+  await stageReferenceMaps(tx, directory, manifest, report);
   const changes =
     manifest.kind === 'baseline'
       ? await applyBaseline(tx, directory, manifest, report)

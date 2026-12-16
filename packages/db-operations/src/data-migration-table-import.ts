@@ -111,11 +111,11 @@ async function stageCoreDataMap(
 export type PackageRows = { expected: number; migrationId: string } | { only: string };
 
 /** Counts the rows staged, which for a whole file must be as many as its manifest declares. */
-async function countStaged(
+export async function countStaged(
   tx: postgres.TransactionSql,
   stage: string,
-  rows: PackageRows,
-  describe: (staged: number, expected: number) => string,
+  rows: { expected: number | undefined } | { only: string },
+  describe: (staged: number, expected: number | undefined) => string,
 ): Promise<number> {
   const [row] = await tx.unsafe<{ count: number }[]>(
     `SELECT count(*)::int AS count FROM "${stage}"`,

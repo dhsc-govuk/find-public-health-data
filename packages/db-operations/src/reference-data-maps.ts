@@ -2,7 +2,7 @@ import type postgres from 'postgres';
 
 import { copyInto, type DataMigrationProgressReporter } from './data-migration-copy.ts';
 import { validateMigrationHeader } from './data-migration-header.ts';
-import { dataMigrationKey } from './data-migration-manifest.ts';
+import { type DataMigrationManifest, dataMigrationKey } from './data-migration-manifest.ts';
 import { CORE_REFERENCE_TABLES, PACKAGE_GEOGRAPHY_TABLES } from './seed-tables.ts';
 
 const matches = {
@@ -30,9 +30,9 @@ const references: Record<string, Record<string, string>> = {
 export async function stageReferenceMaps(
   tx: postgres.TransactionSql,
   directory: string,
+  manifest: DataMigrationManifest,
   report: DataMigrationProgressReporter = () => {},
-): Promise<Record<string, number>> {
-  const counts: Record<string, number> = {};
+): Promise<void> {
   for (const table of [...CORE_REFERENCE_TABLES, ...PACKAGE_GEOGRAPHY_TABLES]) {
     const stage = `core_source_${table}`;
     const file = `${directory}/${table}.csv.gz`;
@@ -53,8 +53,15 @@ export async function stageReferenceMaps(
     const [loaded] = await tx.unsafe<{ count: number }[]>(
       `SELECT count(*)::int AS count FROM "${stage}"`,
     );
-    if (!loaded) throw new Error(`No staging count for ${table}`);
-    counts[table] = loaded.count;
+    const expected =
+      manifest.kind === 'baseline'
+        ? manifest.tables[table]?.rows
+        : manifest.tables[table]?.upserts.rows;
+    if (loaded?.count !== expected) {
+      throw new Error(
+        `${table} staged ${loaded?.count} reference rows; package declares ${expected}`,
+      );
+    }
     if (table === 'area_relationship') continue;
     await tx.unsafe(`
       CREATE TEMP TABLE core_${table}_map ON COMMIT DROP AS
@@ -76,7 +83,6 @@ export async function stageReferenceMaps(
       }
     }
   }
-  return counts;
 }
 
 /** Rewrites the stage's column from the package's ids to the core ids its reference maps give. */
