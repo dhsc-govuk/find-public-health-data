@@ -370,20 +370,20 @@ async function withIncluded(
     }
   }
   if (include.includes('siblings')) {
-    // One read for each parent, however many of its areas were asked for.
-    const families = new Map<string, { level: string; parent: string }>();
+    // One read for each level, however many parents its areas have.
+    const parentsByLevel = new Map<string, Set<string>>();
     for (const area of found) {
       const parentLevels = levels.find(({ slug }) => slug === area.level)?.parentLevels ?? [];
       const parent = (parentsByCode.get(area.code) ?? []).find(
         ({ type }) => type === parentLevels[0],
       );
-      if (parent !== undefined) {
-        families.set(`${area.level} ${parent.code}`, { level: area.level, parent: parent.code });
-      }
+      if (parent === undefined) continue;
+      const codes = parentsByLevel.get(area.level) ?? new Set<string>();
+      parentsByLevel.set(area.level, codes.add(parent.code));
     }
     const on = new Date().toISOString().slice(0, 10);
     const siblings = await Promise.all(
-      [...families.values()].map((family) => areas.find({ ...family, on })),
+      [...parentsByLevel].map(([level, codes]) => areas.find({ level, parent: [...codes], on })),
     );
     for (const sibling of siblings.flat()) all.add(sibling.code);
   }

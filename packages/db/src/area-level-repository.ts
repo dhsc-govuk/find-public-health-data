@@ -34,8 +34,8 @@ export interface AreaFilters {
   codes?: readonly string[];
   /** A level's slug: every area of the level valid on `on`. */
   level?: string;
-  /** An area's code: only areas within it. */
-  parent?: string;
+  /** An area's code, or several: only areas within any of them. */
+  parent?: string | readonly string[];
   /** The date boundaries are taken at, as an ISO date. Areas named by code are found whatever it is. */
   on?: string;
   /** Search text: every word in the area's name, or the start of its code, ignoring case. */
@@ -110,12 +110,13 @@ export async function findAreas(db: DatabaseReader, filters: AreaFilters): Promi
       OR a.code ILIKE ${`${like(filters.search.trim())}%`}
     )`);
   }
-  if (filters.parent !== undefined && filters.parent !== ENGLAND_CODE) {
+  const parents = typeof filters.parent === 'string' ? [filters.parent] : filters.parent;
+  if (parents !== undefined && !parents.includes(ENGLAND_CODE)) {
     conditions.push(sql`a.id IN (
       WITH RECURSIVE descendant(id) AS (
         SELECT r.child_area_id FROM published.area_relationship r
         JOIN published.area p ON p.id = r.parent_area_id
-        WHERE p.code = ${filters.parent}
+        WHERE p.code = ANY(${codesArray(parents)}::text[])
         UNION
         SELECT r.child_area_id FROM published.area_relationship r
         JOIN descendant d ON d.id = r.parent_area_id

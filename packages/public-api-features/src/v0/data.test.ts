@@ -358,6 +358,48 @@ describe('GET /v0/data', () => {
     });
   });
 
+  it('adds the siblings of areas under different parents with one read for their level', async () => {
+    const stream = vi.fn((_query: DataQuery) => batches());
+    const county = (code: string) => ({
+      code,
+      name: code,
+      level: 'counties-and-unitary-authorities',
+      validFrom: null,
+      validTo: null,
+    });
+    const find = vi.fn(async ({ codes, parent }: AreaFilters) =>
+      codes !== undefined
+        ? codes.map(county)
+        : [parent].flat().map((code) => county(`${code}-sibling`)),
+    );
+    const app = createTestApp(stream, {
+      find,
+      listAncestors: async (codes: readonly string[]) =>
+        codes.map((childCode, index) => ({
+          code: `E1200000${index + 1}`,
+          name: `Region ${index + 1}`,
+          level: 'regions',
+          validFrom: null,
+          validTo: null,
+          childCode,
+          depth: 1,
+        })),
+    });
+
+    await request(app).get('/v0/data?area=E06000047,E06000005&include=siblings');
+
+    const siblingReads = find.mock.calls.filter(([filters]) => filters.codes === undefined);
+    expect(siblingReads).toHaveLength(1);
+    expect(siblingReads[0]?.[0]).toMatchObject({
+      level: 'counties-and-unitary-authorities',
+      parent: ['E12000001', 'E12000002'],
+    });
+    expect(stream.mock.calls[0]?.[0].areas).toEqual({
+      kind: 'codes',
+      codes: ['E06000047', 'E06000005', 'E12000001-sibling', 'E12000002-sibling'],
+    });
+  });
+
   it('answers 304 without reading the areas include adds', async () => {
     const path = '/v0/data?area=E06000047&include=parents';
     const { etag } = (await request(createTestApp()).get(path)).headers;

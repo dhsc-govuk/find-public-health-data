@@ -327,6 +327,15 @@ describe('GET /v0/data', () => {
     expect(codes).toEqual(new Set(['E06000047', 'E12000001', 'E92000001']));
   });
 
+  it('adds the siblings of counties in different regions with include=siblings', async () => {
+    const data = await rows('indicator=108&area=E06000047,E06000045&include=siblings&latest=1');
+    const codes = new Set(data.map((row) => row.area.code));
+
+    // County Durham is in the North East, Southampton in the South East.
+    expect(codes).toContain('E06000001');
+    expect(codes).toContain('E06000046');
+  });
+
   it('keeps only age bands within an age range', async () => {
     const data = await rows('indicator=94194&area=E92000001&age_from=P0Y&age_under=P5Y');
     const none = await rows('indicator=94194&area=E92000001&age_from=P100Y');
