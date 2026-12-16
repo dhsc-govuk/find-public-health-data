@@ -74,6 +74,8 @@ describe('the V2 taxonomy import', () => {
     expect(imported.subtopics).toEqual({
       summary: { inserted: 0, updated: 0, unchanged: 87 },
       orphaned: [],
+      kept: [],
+      skipped: [],
     });
     expect(imported.topics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 19 });
   });
@@ -87,6 +89,9 @@ describe('the V2 taxonomy import', () => {
     const imported = await importCoreData(sql);
 
     expect(imported.subtopics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 87 });
+    expect(imported.subtopics.kept).toEqual([
+      { id: child?.id, topicId: expect.any(String), slug: 'dementias', title: 'Dementias' },
+    ]);
     expect(await sql`SELECT slug, title FROM subtopic WHERE id = ${child?.id ?? ''}`).toEqual([
       { slug: 'dementias', title: 'Dementias' },
     ]);
@@ -108,7 +113,10 @@ describe('the V2 taxonomy import', () => {
 
     const imported = await importCoreData(sql);
 
-    expect(imported.subtopics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 87 });
+    expect(imported.subtopics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 86 });
+    expect(imported.subtopics.skipped).toEqual([
+      { id: child?.id, topicId: child?.topic_id, slug: 'dementia', title: child?.title },
+    ]);
     expect(imported.subtopics.orphaned).toMatchObject([{ id: added?.id, slug: 'dementia' }]);
     await sql`DELETE FROM subtopic WHERE id = ${added?.id ?? ''}`;
     await sql`INSERT INTO subtopic (id, topic_id, slug, title) VALUES (${child?.id ?? ''}, ${child?.topic_id ?? ''}, ${child?.slug ?? ''}, ${child?.title ?? ''})`;
