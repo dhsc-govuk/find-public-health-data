@@ -1,3 +1,4 @@
+import { canConfirmQaCheck, type IndicatorAccess, type SessionUser } from '@fphd/auth/permissions';
 import { z } from '@fphd/config/zod';
 import { ukDaysUntil, ukInstant } from '@fphd/utils/uk-time';
 
@@ -19,6 +20,11 @@ import {
   type PublishingDateField,
   publishingDateSection,
   publishingNoticeWeeks,
+  QA_BY_OUTSIDER_MESSAGE,
+  type QaConfirmation,
+  type QaConfirmationField,
+  qaByCreatorMessage,
+  qaConfirmationSection,
   REAL_PUBLISHING_TIME,
   SELECT_VALUE_TYPE,
   SOURCE_NO_LONGER_OFFERED,
@@ -36,6 +42,7 @@ import {
   type ValueTypeAndUnitsField,
   valueTypeAndUnitsSection,
 } from './contract.ts';
+import type { IndicatorDraft, IndicatorDraftStateRow } from './indicator-draft-repository.ts';
 import type { IndicatorSectionDraftContext } from './indicator-section.ts';
 import type {
   ConfidenceIntervalsWithKind,
@@ -282,3 +289,61 @@ export function formatAndSourcesServerSection(
     }),
   };
 }
+
+/** Whether the draft is an update, and why the signed-in user may not change the QA check. */
+interface QaConfirmationContext {
+  isUpdate: boolean;
+  /**
+   * The refusal of a change to the box, or null when the user may change it. Only the indicator's
+   * team may tick or untick it, and the draft's creator may not tick it. Once a colleague has
+   * ticked it, the creator may save the page again or untick it.
+   */
+  changeRefusal: string | null;
+}
+
+/** Why the user may not change the box from its saved answer, or null when they may. */
+function qaChangeRefusal(
+  {
+    draft,
+    indicatorStatus,
+  }: Pick<IndicatorDraftStateRow, 'indicatorStatus'> & {
+    draft: Pick<IndicatorDraft, 'createdBy' | 'qaConfirmed'>;
+  },
+  user: SessionUser,
+  indicator: IndicatorAccess,
+): string | null {
+  if (!canConfirmQaCheck(user, indicator)) return QA_BY_OUTSIDER_MESSAGE;
+  if (!draft.qaConfirmed && draft.createdBy === user.sub) {
+    return qaByCreatorMessage(indicatorStatus === 'live');
+  }
+  return null;
+}
+
+/**
+ * The QA check, refusing any change to the box from outside the indicator's team, and a tick from
+ * the draft's creator. Saving the answer already saved is never refused.
+ */
+export const qaConfirmationDraftContext: IndicatorSectionDraftContext<
+  QaConfirmationContext,
+  QaConfirmationField,
+  QaConfirmation,
+  Record<QaConfirmationField, string>,
+  QaConfirmationField,
+  Record<QaConfirmationField, string | null>
+> = {
+  contextOf: (state, user, indicator) => ({
+    isUpdate: state.indicatorStatus === 'live',
+    changeRefusal: qaChangeRefusal(state, user, indicator),
+  }),
+  sectionFor: ({ changeRefusal }, { draft }) => {
+    if (changeRefusal === null) return qaConfirmationSection;
+    const saved = draft.qaConfirmed ? 'yes' : '';
+    return {
+      ...qaConfirmationSection,
+      schema: qaConfirmationSection.schema.refine(({ qaConfirmed }) => qaConfirmed === saved, {
+        path: ['qaConfirmed'],
+        message: changeRefusal,
+      }),
+    };
+  },
+};

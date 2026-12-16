@@ -69,6 +69,18 @@ export function canEditIndicator(
   );
 }
 
+/**
+ * Whether the user may tick the indicator's Team QA check: a publisher in the team that owns it.
+ * Editing every indicator is not enough, because the check is the team's own. Whether the user
+ * created the draft is judged with the draft.
+ */
+export function canConfirmQaCheck(
+  user: SessionUser,
+  { teamId }: Pick<IndicatorAccess, 'teamId'>,
+): boolean {
+  return holds(user, 'Indicator.Edit') && teamId !== null && user.teams.includes(teamId);
+}
+
 /** Whether the user may submit the indicator's draft for approval. The editors, for now. */
 export function canSubmitIndicator(
   user: SessionUser,

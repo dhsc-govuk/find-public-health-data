@@ -12,6 +12,7 @@ import {
   otherNotesAndCaveatsSection,
   periodTypeSection,
   polaritySection,
+  qaConfirmationSection,
   sexGenderAndEthnicitySection,
   updateFrequencySection,
   updateSummarySection,
@@ -28,6 +29,7 @@ import {
   periodTypeColumns,
   polarityColumns,
   publishingDateColumns,
+  qaConfirmationColumns,
   sexGenderAndEthnicityColumns,
   updateFrequencyColumns,
   updateSummaryColumns,
@@ -46,6 +48,7 @@ import {
   formatAndSourcesServerSection,
   publishingDateDraftContext,
   publishingDateServerSection,
+  qaConfirmationDraftContext,
   taggingServerSection,
   valueTypeAndUnitsServerSection,
 } from './indicator-section-validators.ts';
@@ -133,5 +136,12 @@ export function indicatorSectionsRouter(
     indicatorSectionRouter(indicators, session, agesSection, agesColumns),
     indicatorSectionRouter(indicators, session, taggingServerSection(tags), taggingColumns),
     indicatorSectionRouter(indicators, session, updateSummarySection, updateSummaryColumns),
+    indicatorSectionRouter(
+      indicators,
+      session,
+      qaConfirmationSection,
+      qaConfirmationColumns,
+      qaConfirmationDraftContext,
+    ),
   );
 }
