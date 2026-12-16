@@ -8,11 +8,13 @@
     ".": "./src/index.tsx"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "workflow-diagram": "tsx --conditions=development src/publisher-guidance/write-workflow-diagram.ts"
   },
   "dependencies": {
     "@fphd/auth": "workspace:*",
     "@fphd/internal-api-features": "workspace:*",
+    "@fphd/internal-workflow": "workspace:*",
     "@fphd/ui": "workspace:*",
     "@fphd/utils": "workspace:*",
     "@fphd/web-server": "workspace:*",
@@ -29,10 +31,12 @@
     "@testing-library/react": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "beautiful-mermaid": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-router": "catalog:",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

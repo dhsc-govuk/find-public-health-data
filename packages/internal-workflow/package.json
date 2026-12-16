@@ -9,6 +9,11 @@
       "development": "./src/index.ts",
       "types": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./diagram": {
+      "development": "./src/indicator-workflow-diagram.ts",
+      "types": "./src/indicator-workflow-diagram.ts",
+      "default": "./dist/indicator-workflow-diagram.js"
     }
   },
   "files": [
