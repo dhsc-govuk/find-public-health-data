@@ -1653,7 +1653,7 @@ components:
         whatever the month's or year's length, so `P1M` is shorter than `P5W` but neither shorter
         nor longer than `P30D`. An age band lies within an `age_from` and `age_under` range only if it
         does for every length.
-      pattern: '^P\d+[YMWD]$'
+      pattern: '^P\d{1,4}[YMWD]$'
       examples: [P0Y, P5Y, P28D, P6W]
 
     DimensionFilter:

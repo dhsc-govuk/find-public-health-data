@@ -71,7 +71,8 @@ export const DATA_COLUMNS = [
   'comparedToBenchmark',
 ] as const;
 
-const DURATION = /^P(\d+)([YMWD])$/;
+// Four digits at most, so that adding the largest to a date stays within Postgres's range.
+const DURATION = /^P(\d{1,4})([YMWD])$/;
 const DIMENSION_LIST = /^([a-z0-9]+(-[a-z0-9]+)*)?(,([a-z0-9]+(-[a-z0-9]+)*)?)*$/;
 const DEPRIVATION_LIST = /^(10|[1-9])?(,(10|[1-9])?)*$/;
 const INCLUDES = ['parents', 'siblings', 'statistical-neighbours'] as const;

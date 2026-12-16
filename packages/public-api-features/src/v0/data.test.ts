@@ -383,6 +383,7 @@ describe('GET /v0/data', () => {
     ['age_from=50', 'age_from'],
     ['age_from=P70Y&age_under=P50Y', 'age_under'],
     ['age_from=P1M&age_under=P30D', 'age_under'],
+    ['age_from=P300000Y', 'age_from'],
     ['deprivation=11', 'deprivation'],
     ['deprivation=6&deprivation_groups=5', 'deprivation'],
   ])('refuses %s', async (query, name) => {
