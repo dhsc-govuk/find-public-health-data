@@ -304,6 +304,7 @@ overrides:
 pnpmfileChecksum: sha256-CZAJzV29393EAcq1yVNJqo8Ta+cjp6u6e8Qi/zuta/E=
 
 patchedDependencies:
+  beautiful-mermaid@1.1.3: c38caa5534f8d312b2552cbd32b99e06d522987c73bddbc23f4cce4efebd6e88
   postgres@3.4.9: 07f4aa8d85c9610c78878fb62dcdb4a6107cbf6c18476382bbd1c38330c5ed85
 
 importers:
@@ -1012,7 +1013,7 @@ importers:
         version: 19.3.0(@types/react@19.3.0)
       beautiful-mermaid:
         specifier: 'catalog:'
-        version: 1.1.3
+        version: 1.1.3(patch_hash=c38caa5534f8d312b2552cbd32b99e06d522987c73bddbc23f4cce4efebd6e88)
       jsdom:
         specifier: 'catalog:'
         version: 31.0.0(@noble/hashes@1.8.0)
@@ -6644,7 +6645,7 @@ snapshots:
       is-alphanumerical: 2.0.1
       is-decimal: 2.0.1
 
-  beautiful-mermaid@1.1.3:
+  beautiful-mermaid@1.1.3(patch_hash=c38caa5534f8d312b2552cbd32b99e06d522987c73bddbc23f4cce4efebd6e88):
     dependencies:
       elkjs: 0.11.1
       entities: 7.0.1

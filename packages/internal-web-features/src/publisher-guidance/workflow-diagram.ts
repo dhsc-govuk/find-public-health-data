@@ -252,34 +252,44 @@ export function workflowDiagram(indicatorStatus: IndicatorStatus): Diagram {
   return { states: [...states.values()], arrows: [...arrows.values()], start };
 }
 
-/** A Mermaid state diagram. A box with no arrows out of it ends the diagram. */
-function mermaidDiagram({ states, arrows, start }: Diagram): string {
+/** A non-breaking space, which Mermaid never breaks a line at. */
+const NON_BREAKING_SPACE = '\u00a0';
+
+/**
+ * A Mermaid state diagram. A box with no arrows out of it ends the diagram. With `keepLinesWhole`,
+ * each line's spaces are non-breaking. Mermaid wraps a label at 200 pixels, and GitHub ignores the
+ * setting that widens it, so this keeps each line as the generator wrote it. The SVG renderer never
+ * wraps, so the SVGs keep ordinary spaces.
+ */
+function mermaidDiagram(
+  { states, arrows, start }: Diagram,
+  { keepLinesWhole }: { keepLinesWhole: boolean },
+): string {
   const ends = states.filter(({ id }) => !arrows.some(({ from }) => from === id));
+  const label = (lines: readonly string[]) =>
+    lines
+      .map((line) => (keepLinesWhole ? line.replaceAll(' ', NON_BREAKING_SPACE) : line))
+      .join('<br/>');
 
   return [
     'stateDiagram-v2',
-    ...states.map(({ id, lines }) => `  state "${lines.join('<br/>')}" as ${id}`),
+    ...states.map(({ id, lines }) => `  state "${label(lines)}" as ${id}`),
     `  [*] --> ${start}`,
-    ...arrows.map(({ from, to, lines }) => `  ${from} --> ${to} : ${lines.join('<br/>')}`),
+    ...arrows.map(({ from, to, lines }) => `  ${from} --> ${to} : ${label(lines)}`),
     ...ends.map(({ id }) => `  ${id} --> [*]`),
   ].join('\n');
 }
 
-/** The Mermaid source of the workflow diagram for a new indicator or an update. */
-export function workflowMermaid(indicatorStatus: IndicatorStatus): string {
-  return mermaidDiagram(workflowDiagram(indicatorStatus));
-}
-
 /**
- * The Mermaid settings each diagram in the Markdown file starts with. Mermaid wraps a box's text at
- * 200 pixels by default, which breaks the lines the generator wrote. A wrapping width wider than
- * any line keeps each line whole. The SVG renderer never wraps, so the SVGs leave this out.
+ * The Mermaid source of the workflow diagram for a new indicator or an update. The Markdown file
+ * keeps each line of a label whole, and the SVG renderer is given ordinary spaces.
  */
-const MARKDOWN_MERMAID_CONFIG = `---
-config:
-  flowchart:
-    wrappingWidth: 600
----`;
+export function workflowMermaid(
+  indicatorStatus: IndicatorStatus,
+  options: { keepLinesWhole: boolean } = { keepLinesWhole: false },
+): string {
+  return mermaidDiagram(workflowDiagram(indicatorStatus), options);
+}
 
 /**
  * The Markdown file of the workflow diagrams, one for a new indicator and one for an update. Its
@@ -296,20 +306,19 @@ the service.
 The states and steps come from the step table in \`@fphd/internal-workflow\`. Run
 \`pnpm --filter @fphd/internal-web-features workflow-diagram\` to write this file. A unit test fails
 when the file differs from what the command would write. The same command writes each diagram as an
-SVG image beside this file, which the publisher guidance shows.
+SVG image beside this file, which the publisher guidance shows. The spaces in the diagrams' labels
+are non-breaking, so GitHub draws each line of a label as the generator wrote it.
 
 ## New indicator
 
 \`\`\`mermaid
-${MARKDOWN_MERMAID_CONFIG}
-${workflowMermaid('new')}
+${workflowMermaid('new', { keepLinesWhole: true })}
 \`\`\`
 
 ## Update to a live indicator
 
 \`\`\`mermaid
-${MARKDOWN_MERMAID_CONFIG}
-${workflowMermaid('live')}
+${workflowMermaid('live', { keepLinesWhole: true })}
 \`\`\`
 `;
 }
