@@ -586,6 +586,49 @@ describe('untagIndicator', () => {
     },
   );
 
+  repositoryTest(
+    "leaves a never-published indicator's draft as its publisher tagged it",
+    async ({ db }) => {
+      const topicId = await newTopic(db, 'untag-draft-only');
+      const otherTopicId = await newTopic(db, 'untag-draft-only-kept');
+      const draft = await newDraft(db, 'Untag draft only');
+      await link(db, draft.versionId, topicId);
+      await link(db, draft.versionId, otherTopicId);
+
+      expect(await untagIndicator(db, topicId, draft.indicatorId, AS_ACTOR)).toEqual({
+        ok: true,
+        changed: false,
+      });
+      expect(await topicIdsOf(db, draft.versionId)).toEqual([topicId, otherTopicId].sort());
+      expect(await auditEntriesFor(db, topicId)).not.toContainEqual(
+        expect.objectContaining({ action: 'topic.indicator_untagged' }),
+      );
+      expect(await lastEditorOf(db, topicId)).toBe(FAKE_USER_IDS.imrgManager);
+    },
+  );
+
+  repositoryTest(
+    'leaves a topic that only an open update adds, as the published version does not have it',
+    async ({ db }) => {
+      const topicId = await newTopic(db, 'untag-update-adds');
+      const otherTopicId = await newTopic(db, 'untag-update-adds-kept');
+      const indicator = await indicatorWithUpdate(db, 'Untag update adds');
+      await link(db, indicator.publishedId, otherTopicId);
+      await link(db, indicator.draftId, otherTopicId);
+      await link(db, indicator.draftId, topicId);
+
+      expect(await untagIndicator(db, topicId, indicator.indicatorId, AS_ACTOR)).toEqual({
+        ok: true,
+        changed: false,
+      });
+      expect(await topicIdsOf(db, indicator.publishedId)).toEqual([otherTopicId]);
+      expect(await topicIdsOf(db, indicator.draftId)).toEqual([topicId, otherTopicId].sort());
+      expect(await auditEntriesFor(db, topicId)).not.toContainEqual(
+        expect.objectContaining({ action: 'topic.indicator_untagged' }),
+      );
+    },
+  );
+
   repositoryTest('is not found for a topic that does not exist', async ({ db }) => {
     const indicator = await publishedIndicator(db, 'Untag nowhere');
 
