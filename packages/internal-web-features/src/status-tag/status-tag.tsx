@@ -4,6 +4,7 @@ import type {
   IndicatorStatus,
   IndicatorTaskStatus,
   ReviewResponseKind,
+  TopicStatus,
   UpdateDecision,
 } from '@fphd/internal-api-features/contract';
 import { Tag } from '@fphd/ui';
@@ -22,6 +23,13 @@ interface TagFace {
 const INDICATOR_STATUS: Record<IndicatorStatus, TagFace> = {
   new: { label: 'New', standaloneLabel: 'New indicator', colour: 'blue' },
   live: { label: 'Live', standaloneLabel: 'Live indicator', colour: 'teal' },
+};
+
+// A topic is a draft until published, and a retired topic is hidden from the public site.
+const TOPIC_STATUS: Record<TopicStatus, TagFace> = {
+  draft: { label: 'Draft', colour: 'grey' },
+  live: { label: 'Live', colour: 'teal' },
+  retired: { label: 'Retired', colour: 'grey' },
 };
 
 const DRAFT_STATUS: Record<DraftStatus, TagFace> = {
@@ -142,6 +150,7 @@ export type StatusTagProps = (
   | { type: 'task'; status: IndicatorTaskStatus }
   | { type: 'update-task'; status: UpdateTaskStatus }
   | { type: 'revision'; status: keyof typeof REVISION_STATUS }
+  | { type: 'topic'; status: TopicStatus }
 ) & {
   /**
    * Set false where something else, such as a column header, already names the status: the
@@ -150,10 +159,12 @@ export type StatusTagProps = (
   labelled?: boolean;
 };
 
-// A task's status is already read out with its link, so only the indicator's two are prefixed.
+// A task's status is already read out with its link, so only the indicator's two and a topic's
+// are prefixed.
 const PREFIX: Partial<Record<StatusTagProps['type'], string>> = {
   indicator: 'Indicator status: ',
   publishing: 'Publishing status: ',
+  topic: 'Topic status: ',
 };
 
 function faceOf(props: StatusTagProps): TagFace | string | undefined {
@@ -168,6 +179,8 @@ function faceOf(props: StatusTagProps): TagFace | string | undefined {
       return UPDATE_TASK_STATUS[props.status];
     case 'revision':
       return REVISION_STATUS[props.status];
+    case 'topic':
+      return TOPIC_STATUS[props.status];
   }
 }
 

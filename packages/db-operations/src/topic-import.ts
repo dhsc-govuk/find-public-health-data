@@ -1,5 +1,5 @@
 import { type Database, schema } from '@fphd/db';
-import { inArray } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 
 const { SYSTEM_USER_IDS, topic, topicSlug } = schema;
 
@@ -103,6 +103,8 @@ export async function insertTopics(
           .values(
             records.map((record) => ({
               ...record,
+              // A topic in the core data file is live from the import that adds it.
+              publishedAt: sql`now()`,
               createdBy: SYSTEM_USER_IDS.coreDataImport,
               updatedBy: SYSTEM_USER_IDS.coreDataImport,
             })),

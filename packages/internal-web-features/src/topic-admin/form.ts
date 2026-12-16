@@ -38,6 +38,22 @@ export function parseSubtopicForm(formData: FormData): NameFormResult<SubtopicUp
     : { ok: false, fieldErrors: toFieldErrors(result.error, topicFieldSchema) };
 }
 
+/** The verb a status page asks about, which its question, answers and error all use. */
+export type StatusChange = 'retire' | 'unretire';
+
+export const CONFIRM_STATUS_FIELD = 'confirm';
+
+/** Asked when Continue is pressed on a retire or unretire page with neither answer chosen. */
+export function statusChangeUnanswered(change: StatusChange): string {
+  return `Select whether you want to ${change} this topic`;
+}
+
+/** The answer on a retire or unretire page: yes, no, or nothing chosen. */
+export function readStatusChangeForm(formData: FormData): 'yes' | 'no' | undefined {
+  const answer = formData.get(CONFIRM_STATUS_FIELD);
+  return answer === 'yes' || answer === 'no' ? answer : undefined;
+}
+
 export const REMOVE_SUBTOPIC_FIELD = 'remove';
 
 /** Asked when Continue is pressed on the remove page with neither answer chosen. */

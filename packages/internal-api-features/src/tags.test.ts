@@ -15,7 +15,7 @@ import {
 const path = '/api/internal/tags';
 
 const options: TagOptions = {
-  topics: [{ id: '019fa38f-073f-764e-9ac6-1c4d03b10001', name: 'Alcohol' }],
+  topics: [{ id: '019fa38f-073f-764e-9ac6-1c4d03b10001', name: 'Alcohol', live: true }],
   subtopics: [],
   indicatorTypes: [{ id: '019fa38f-073f-764e-9ac6-1c4d03b10002', name: 'Outcome' }],
   frameworks: [{ id: '019fa38f-073f-764e-9ac6-1c4d03b10004', name: 'Healthy Child' }],

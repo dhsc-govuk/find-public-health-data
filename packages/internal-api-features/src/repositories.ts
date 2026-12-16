@@ -125,14 +125,14 @@ import {
 } from './subtopic-repository.ts';
 import { listTagOptions } from './tag-repository.ts';
 import {
+  type ChangeTopicStatusResult,
   type CreateTopicResult,
-  countLinkedIndicators,
+  changeTopicStatus,
   createTopic,
-  type DeleteTopicResult,
-  deleteTopic,
   getTopicById,
   listTopicsWithEditor,
   type TopicRow,
+  type TopicStatusChange,
   type TopicUpdate,
   type TopicWithEditor,
   type UpdateTopicResult,
@@ -152,7 +152,6 @@ import { listValueTypeAndUnitOptions } from './value-type-and-unit-repository.ts
 export interface InternalTopicRepository {
   list(): Promise<TopicWithEditor[]>;
   findById(id: string): Promise<TopicWithEditor | undefined>;
-  countLinkedIndicators(id: string): Promise<number>;
   create(values: TopicUpdate, actor: Actor): Promise<CreateTopicResult>;
   /** Saves the topic, unless it has changed since the form was shown. */
   update(
@@ -161,7 +160,12 @@ export interface InternalTopicRepository {
     actor: Actor,
     precondition: EditPrecondition<TopicRow>,
   ): Promise<UpdateTopicResult>;
-  delete(id: string, actor: Actor): Promise<DeleteTopicResult>;
+  /** Publishes, retires or unretires the topic. See `changeTopicStatus`. */
+  changeStatus(
+    id: string,
+    change: TopicStatusChange,
+    actor: Actor,
+  ): Promise<ChangeTopicStatusResult>;
   /** The topic's sub-topics, ordered by name. */
   listSubtopics(topicId: string): Promise<SubtopicRow[]>;
   createSubtopic(
@@ -466,10 +470,9 @@ export function createInternalRepositories(db: Database): InternalRepositories {
     topics: {
       list: () => listTopicsWithEditor(db),
       findById: (id) => getTopicById(db, id),
-      countLinkedIndicators: (id) => countLinkedIndicators(db, id),
       create: (values, actor) => createTopic(db, values, actor),
       update: (id, values, actor, precondition) => updateTopic(db, id, values, actor, precondition),
-      delete: (id, actor) => deleteTopic(db, id, actor),
+      changeStatus: (id, change, actor) => changeTopicStatus(db, id, change, actor),
       listSubtopics: (topicId) => listSubtopics(db, topicId),
       createSubtopic: (topicId, values, actor) => createSubtopic(db, topicId, values, actor),
       updateSubtopic: (topicId, subtopicId, values, actor, precondition) =>

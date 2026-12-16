@@ -116,6 +116,19 @@ function withTopicAndSubtopic(values: TaggingPageValues, subtopicId?: string): T
 }
 
 /**
+ * Whether the page offers the topic: only a live topic is offered for adding. A topic the
+ * indicator already has stays on it when it is retired, but can't be added again.
+ */
+function isOffered(options: TagOptions, topicId: string): boolean {
+  return options.topics.some(({ id, live }) => live && id === topicId);
+}
+
+/** The page refusing a topic it does not offer, as if none had been chosen. */
+function topicNotOffered(values: TaggingPageValues): TaggingPageState {
+  return { values, fieldErrors: { addTopic: 'Select a topic' } };
+}
+
+/**
  * The topic chosen, added at once if it has no subtopics. A topic with subtopics stays chosen,
  * so the page asks for one of them, or refuses if one was asked for but not chosen.
  */
@@ -150,7 +163,7 @@ export function withTagAdded(
   const { article, noun, question } = TAG_LIST_DETAILS[list];
 
   if (TOPIC_LISTS.includes(list)) {
-    if (values.addTopic === '') return { values, fieldErrors: { addTopic: 'Select a topic' } };
+    if (!isOffered(options, values.addTopic)) return topicNotOffered(values);
 
     const added = withChosenTopic(values, options, list === 'subtopicIds');
     return 'fieldErrors' in added ? added : { values: added, fieldErrors: {} };
@@ -205,7 +218,8 @@ function withOtherTagsTakenIn(sent: TaggingPageValues): TaggingPageValues {
 
 /**
  * The answers with every tag chosen but not added taken in, except beside a "No". A topic with
- * subtopics is taken in only with one of them. Without one, the page is refused with every other
+ * subtopics is taken in only with one of them, and a topic the page does not offer, such as one
+ * retired since the page was shown, is refused. Without one, the page is refused with every other
  * refusal of the answers beside it, but without asking for a topic, as one is chosen.
  */
 export function withChosenTagsTakenIn(
@@ -213,7 +227,11 @@ export function withChosenTagsTakenIn(
   options: TagOptions,
 ): SectionAnswers<TaggingPageValues, TaggingFormValues> | TaggingPageState {
   const topics =
-    sent.addTopic === '' ? { ...sent, addSubtopic: '' } : withChosenTopic(sent, options, true);
+    sent.addTopic === ''
+      ? { ...sent, addSubtopic: '' }
+      : isOffered(options, sent.addTopic)
+        ? withChosenTopic(sent, options, true)
+        : topicNotOffered(sent);
 
   if ('fieldErrors' in topics) {
     const values = withOtherTagsTakenIn(topics.values);

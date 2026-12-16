@@ -10,8 +10,12 @@ export function renameTopicPath(id: string): string {
   return `${topicOverviewPath(id)}/rename`;
 }
 
-export function deleteTopicPath(id: string): string {
-  return `${topicOverviewPath(id)}/delete`;
+export function retireTopicPath(id: string): string {
+  return `${topicOverviewPath(id)}/retire`;
+}
+
+export function unretireTopicPath(id: string): string {
+  return `${topicOverviewPath(id)}/unretire`;
 }
 
 /** The overview with its Sub-topics tab selected, where the sub-topic pages return to. */

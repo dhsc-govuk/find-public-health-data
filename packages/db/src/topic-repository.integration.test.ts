@@ -1,9 +1,22 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Database } from './client.ts';
-import { publishedViews, SYSTEM_USER_IDS, type TopicRecord, topic, topicSlug } from './schema.ts';
+import {
+  IMPORTED_INDICATOR_TEAM_ID,
+  indicator,
+  indicatorVersion,
+  indicatorVersionSubtopic,
+  indicatorVersionTopic,
+  publishedViews,
+  SYSTEM_USER_IDS,
+  subtopic,
+  type TopicRecord,
+  topic,
+  topicSlug,
+} from './schema.ts';
 import { apiLogin, createTestDb, type TestDb } from './testing.ts';
-import { getTopicBySlug, listTopics } from './topic-repository.ts';
+import { getTopicBySlug, listTopicSubtopics, listTopics } from './topic-repository.ts';
 
 let testDb: TestDb;
 let db: Database;
@@ -22,12 +35,39 @@ const apple: TopicRecord = {
   description: 'Should sort first.',
 };
 
+const hidden = {
+  draft: {
+    id: '00000000-0000-7000-8000-000000000005',
+    slug: 'draft-topic',
+    title: 'Draft topic',
+    description: 'Not published yet.',
+  },
+  retired: {
+    id: '00000000-0000-7000-8000-000000000006',
+    slug: 'retired-topic',
+    title: 'Retired topic',
+    description: 'Published, then retired.',
+  },
+};
+
 // Seeded once for the whole file so no describe depends on another having run first.
 beforeAll(async () => {
   testDb = await createTestDb();
   db = testDb.db;
   await db.insert(topic).values(
     [zebra, apple].map((record) => ({
+      ...record,
+      publishedAt: new Date(),
+      createdBy: SYSTEM_USER_IDS.testSeed,
+      updatedBy: SYSTEM_USER_IDS.testSeed,
+    })),
+  );
+  // A draft and a retired topic, which the public site never shows.
+  await db.insert(topic).values(
+    [
+      { ...hidden.draft, publishedAt: null, retiredAt: null },
+      { ...hidden.retired, publishedAt: new Date(), retiredAt: new Date() },
+    ].map((record) => ({
       ...record,
       createdBy: SYSTEM_USER_IDS.testSeed,
       updatedBy: SYSTEM_USER_IDS.testSeed,
@@ -83,6 +123,66 @@ describe('getTopicBySlug', () => {
 
   it('returns undefined for an unknown slug', async () => {
     expect(await getTopicBySlug(db, publishedViews, 'no-such-topic')).toBeUndefined();
+  });
+});
+
+describe('a topic that is not live', () => {
+  /** An indicator published in the topic and one of its sub-topics, as live as it gets. */
+  async function publishedIn(topicId: string) {
+    const [sub] = await db
+      .insert(subtopic)
+      .values({ topicId, slug: `in-${topicId.slice(-4)}`, title: 'Sub-topic' })
+      .returning();
+    const [identity] = await db
+      .insert(indicator)
+      .values({ teamId: IMPORTED_INDICATOR_TEAM_ID })
+      .returning();
+    if (!sub || !identity) throw new Error('Fixture missing');
+    const [version] = await db
+      .insert(indicatorVersion)
+      .values({
+        indicatorId: identity.id,
+        name: `Indicator in ${topicId}`,
+        slug: `indicator-in-${topicId}`,
+        status: 'published',
+        publishedAt: new Date(),
+        createdBy: SYSTEM_USER_IDS.testSeed,
+        updatedBy: SYSTEM_USER_IDS.testSeed,
+      })
+      .returning();
+    if (!version) throw new Error('Version fixture missing');
+    await db.insert(indicatorVersionTopic).values({ topicId, indicatorVersionId: version.id });
+    await db
+      .insert(indicatorVersionSubtopic)
+      .values({ topicId, subtopicId: sub.id, indicatorVersionId: version.id });
+    return identity.id;
+  }
+
+  it.each(Object.entries(hidden))(
+    'leaves a %s topic, its slugs, sub-topics and indicator links out of the public views',
+    async (_status, record) => {
+      await db.insert(topicSlug).values({ slug: `old-${record.slug}`, topicId: record.id });
+      const indicatorId = await publishedIn(record.id);
+      const { indicatorSubtopic, indicatorTopic, topicSlug: slugs } = publishedViews;
+
+      expect((await listTopics(db, publishedViews)).map(({ id }) => id)).not.toContain(record.id);
+      expect(await getTopicBySlug(db, publishedViews, record.slug)).toBeUndefined();
+      expect(await getTopicBySlug(db, publishedViews, `old-${record.slug}`)).toBeUndefined();
+      expect(await listTopicSubtopics(db, publishedViews, record.slug)).toEqual([]);
+      expect(await db.$count(slugs, eq(slugs.topicId, record.id))).toBe(0);
+      expect(await db.$count(indicatorTopic, eq(indicatorTopic.indicatorId, indicatorId))).toBe(0);
+      expect(
+        await db.$count(indicatorSubtopic, eq(indicatorSubtopic.indicatorId, indicatorId)),
+      ).toBe(0);
+    },
+  );
+
+  it('shows everything again once the topic is live', async () => {
+    const indicatorId = await publishedIn(zebra.id);
+    const { indicatorTopic } = publishedViews;
+
+    expect(await db.$count(indicatorTopic, eq(indicatorTopic.indicatorId, indicatorId))).toBe(1);
+    expect(await listTopicSubtopics(db, publishedViews, zebra.slug)).toHaveLength(1);
   });
 });
 

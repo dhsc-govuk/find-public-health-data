@@ -18,24 +18,31 @@ import {
 } from '@fphd/ui';
 
 import { VERSION_FIELD } from '../edit-version.ts';
-import { REMOVE_SUBTOPIC_FIELD, type TopicFormValues } from './form.ts';
+import { StatusTag } from '../status-tag/status-tag.tsx';
+import {
+  CONFIRM_STATUS_FIELD,
+  REMOVE_SUBTOPIC_FIELD,
+  type StatusChange,
+  type TopicFormValues,
+} from './form.ts';
 import type {
+  StatusChangePageData,
   SubtopicAdmin,
   SubtopicPageData,
   TopicAdminDetail,
-  TopicAdminDetailWithLinkCount,
   TopicAdminSummary,
   TopicOverview,
 } from './loader.ts';
 import {
-  deleteTopicPath,
   liveTopicPath,
   NEW_TOPIC_PATH,
   newSubtopicPath,
   removeSubtopicPath,
   renameSubtopicPath,
   renameTopicPath,
+  retireTopicPath,
   topicOverviewPath,
+  unretireTopicPath,
 } from './paths.ts';
 
 export const TOPICS_HEADING = 'Topics';
@@ -45,10 +52,6 @@ const NEW_SUBTOPIC_HEADING = 'What is the name of the sub-topic?';
 const RENAME_SUBTOPIC_HEADING = 'Change sub-topic name';
 
 const EMPTY_VALUES: TopicFormValues = { title: '' };
-
-function indicatorsLinked(count: number): string {
-  return count === 1 ? '1 indicator is linked' : `${count} indicators are linked`;
-}
 
 function toErrorSummary(fieldErrors: TopicFieldErrors): FieldError[] {
   return fieldErrors.title === undefined ? [] : [{ name: 'title', message: fieldErrors.title }];
@@ -78,41 +81,61 @@ export function TopicDashboardPage({
       </Button>
       <Table
         aria-label="Topics, by name"
-        headings={{ title: 'Topic', updatedAt: 'Last edited', lastEditedBy: 'Last edited by' }}
-        keys={['title', 'updatedAt', 'lastEditedBy']}
+        headings={{
+          title: 'Topic',
+          updatedAt: 'Last edited',
+          lastEditedBy: 'Last edited by',
+          status: 'Status',
+        }}
+        keys={['title', 'updatedAt', 'lastEditedBy', 'status']}
         data={topics.map((topic) => ({
           title: <A href={topicOverviewPath(topic.id)}>{topic.title}</A>,
           updatedAt: <time dateTime={topic.updatedAt}>{formatDate(topic.updatedAt)}</time>,
           lastEditedBy: topic.lastEditedBy,
+          status: <StatusTag labelled={false} status={topic.status} type="topic" />,
         }))}
       />
     </>
   );
 }
 
-function ActionsTab({ topic }: { topic: TopicAdminDetailWithLinkCount }) {
+/**
+ * What can be done with the topic at its status. A draft is published from here, with no page to
+ * confirm it. Only a live topic has a public page, and a live topic is retired, and a retired one
+ * unretired, from a page that asks first.
+ */
+function ActionsTab({ topic }: { topic: TopicOverview }) {
   return (
     <>
       <h2 className="govuk-heading-m">Actions</h2>
+      {topic.status === 'draft' ? (
+        // A plain form, so it works without JavaScript.
+        <form action={topicOverviewPath(topic.id)} method="post">
+          <Button classModifiers="success" type="submit">
+            Publish topic
+          </Button>
+        </form>
+      ) : null}
       <ul className="govuk-list">
         <li>
           <A href={renameTopicPath(topic.id)}>Rename topic</A>
         </li>
-        <li>
-          <A href={liveTopicPath(topic.slug)}>View live topic page</A>
-        </li>
-        {topic.linkedIndicatorCount === 0 ? (
+        {topic.status === 'live' ? (
+          <>
+            <li>
+              <A href={retireTopicPath(topic.id)}>Retire topic</A>
+            </li>
+            <li>
+              <A href={liveTopicPath(topic.slug)}>View live topic page</A>
+            </li>
+          </>
+        ) : null}
+        {topic.status === 'retired' ? (
           <li>
-            <A href={deleteTopicPath(topic.id)}>Delete topic</A>
+            <A href={unretireTopicPath(topic.id)}>Unretire topic</A>
           </li>
         ) : null}
       </ul>
-      {topic.linkedIndicatorCount === 0 ? null : (
-        <p className="govuk-body">
-          {indicatorsLinked(topic.linkedIndicatorCount)} to this topic. You cannot delete a topic
-          while indicators are linked to it.
-        </p>
-      )}
     </>
   );
 }
@@ -172,6 +195,9 @@ export function TopicOverviewPage({
         <h1 className="govuk-heading-xl govuk-!-margin-bottom-2">
           {topicOverviewHeading({ topic })}
         </h1>
+        <p className="govuk-!-margin-bottom-2">
+          <StatusTag status={topic.status} type="topic" />
+        </p>
         <p className="govuk-body govuk-!-margin-bottom-6">
           Last edited <time dateTime={topic.updatedAt}>{formatDate(topic.updatedAt, 'long')}</time>{' '}
           by {topic.lastEditedBy}
@@ -282,39 +308,6 @@ export function RenameTopicPage({
   );
 }
 
-export function DeleteTopicPage({ topic }: { topic: TopicAdminDetailWithLinkCount }) {
-  if (topic.linkedIndicatorCount > 0) {
-    return (
-      <PageIntro title="Delete topic">
-        <p className="govuk-body">
-          You cannot delete <strong>{topic.title}</strong> because{' '}
-          {indicatorsLinked(topic.linkedIndicatorCount)} to it.
-        </p>
-        <p className="govuk-body">
-          <A href={topicOverviewPath(topic.id)}>Return to topic</A>
-        </p>
-      </PageIntro>
-    );
-  }
-
-  return (
-    <PageIntro title="Delete topic">
-      <p className="govuk-body">
-        Are you sure you want to delete <strong>{topic.title}</strong>? This cannot be undone.
-      </p>
-      {/* Plain form so it works without JavaScript; the POST is the confirmation. */}
-      <form method="post">
-        <Button classModifiers="warning" type="submit">
-          Delete topic
-        </Button>
-      </form>
-      <p className="govuk-body">
-        <A href={topicOverviewPath(topic.id)}>Cancel</A>
-      </p>
-    </PageIntro>
-  );
-}
-
 interface NewSubtopicPageProps {
   fieldErrors?: TopicFieldErrors | undefined;
   formError?: string | undefined;
@@ -395,6 +388,47 @@ export function RemoveSubtopicPage({
             options={[
               { value: 'yes', label: 'Yes, remove' },
               { value: 'no', label: 'No, do not remove' },
+            ]}
+          />
+          <Button type="submit">Continue</Button>
+        </form>
+      </GridColumn>
+    </GridRow>
+  );
+}
+
+/** The retire or unretire page's question, which is its h1 and the radios' legend. */
+function statusChangeQuestion(change: StatusChange, topic: { title: string }): string {
+  return `Are you sure you want to ${change} the topic '${topic.title}'?`;
+}
+
+export function StatusChangePage({
+  change,
+  topic,
+  error,
+}: StatusChangePageData & { change: StatusChange; error?: string | undefined }) {
+  const question = statusChangeQuestion(change, topic);
+  const errors: FieldError[] =
+    error === undefined
+      ? []
+      : [{ name: CONFIRM_STATUS_FIELD, message: error, id: firstRadioId(CONFIRM_STATUS_FIELD) }];
+
+  return (
+    <GridRow>
+      <GridColumn width="two-thirds">
+        <DocumentTitle hasErrors={errors.length > 0} pageTitle={question} />
+        <ErrorSummary errors={errors} />
+        {/* A plain form, so it works without JavaScript. */}
+        <form method="post">
+          <Radios
+            error={error}
+            label={question}
+            labelClassModifiers="xl"
+            labelHeading="h1"
+            name={CONFIRM_STATUS_FIELD}
+            options={[
+              { value: 'yes', label: `Yes, ${change}` },
+              { value: 'no', label: `No, do not ${change}` },
             ]}
           />
           <Button type="submit">Continue</Button>

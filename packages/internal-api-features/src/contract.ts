@@ -33,10 +33,14 @@ const SLUG_PROBLEM_MESSAGES: Record<SlugProblem, string> = {
 
 export const topicIdSchema = z.uuid();
 
+/** A draft until it is published, then live until it is retired. Only live topics are public. */
+export const topicStatusSchema = z.enum(['draft', 'live', 'retired']);
+
 export const topicAdminSummarySchema = z.object({
   id: topicIdSchema,
   slug: z.string().min(1),
   title: z.string().min(1),
+  status: topicStatusSchema,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   /** The display name of whoever last changed the topic. */
@@ -50,11 +54,6 @@ export const topicAdminDetailSchema = topicAdminSummarySchema.extend({
   version: editVersionSchema,
 });
 
-/** A topic with the count that decides whether it can be deleted. */
-export const topicAdminDetailWithLinkCountSchema = topicAdminDetailSchema.extend({
-  linkedIndicatorCount: z.number().int().nonnegative(),
-});
-
 export const subtopicIdSchema = z.uuid();
 
 /** A sub-topic as the topic's overview lists it, with the version its rename form sends back. */
@@ -65,8 +64,8 @@ export const subtopicAdminSchema = z.object({
   version: editVersionSchema,
 });
 
-/** The topic's overview: the topic, the count that decides a delete, and its sub-topics by name. */
-export const topicOverviewSchema = topicAdminDetailWithLinkCountSchema.extend({
+/** The topic's overview: the topic and its sub-topics by name. */
+export const topicOverviewSchema = topicAdminDetailSchema.extend({
   subtopics: z.array(subtopicAdminSchema),
 });
 
@@ -123,6 +122,7 @@ export const topicCreateResponseSchema = z.object({
   topic: topicWrittenSchema,
 });
 
+/** A rename's answer, and a status change's, whose topic carries its new status. */
 export const topicUpdateResponseSchema = z.object({
   /** False when the submission matched the stored topic, so nothing was written. */
   changed: z.boolean(),
@@ -147,20 +147,33 @@ export const topicUpdateErrorSchema = z.discriminatedUnion('error', [
 /** Removing a sub-topic answers 204, or 404 when it has gone. It is never refused. */
 export const subtopicDeleteErrorSchema = z.never();
 
-/** The 409 a delete answers while indicators link to the topic. */
-export const topicDeleteErrorSchema = z.object({ error: z.literal('in_use') });
+/**
+ * The move the admin asked for: publish a draft, retire a live topic or unretire a retired one.
+ * Naming the move, not the status it ends in, means a page shown before someone else changed the
+ * topic cannot make a move its admin never saw, such as a stale Publish unretiring a topic.
+ */
+export const topicStatusChangeSchema = z.enum(['publish', 'retire', 'unretire']);
+
+export const topicStatusUpdateSchema = z.object({ change: topicStatusChangeSchema });
+
+/** `not_allowed` is a move the topic's status does not allow, such as retiring a draft. */
+export const topicStatusErrorSchema = z.object({
+  error: z.enum(['invalid_id', 'validation_failed', 'not_allowed']),
+});
 
 export type TopicAdminSummary = z.infer<typeof topicAdminSummarySchema>;
 export type TopicAdminDetail = z.infer<typeof topicAdminDetailSchema>;
 export type TopicWritten = z.infer<typeof topicWrittenSchema>;
-export type TopicAdminDetailWithLinkCount = z.infer<typeof topicAdminDetailWithLinkCountSchema>;
+export type TopicStatus = z.infer<typeof topicStatusSchema>;
+export type TopicStatusChange = z.infer<typeof topicStatusChangeSchema>;
+export type TopicStatusUpdate = z.infer<typeof topicStatusUpdateSchema>;
+export type TopicStatusError = z.infer<typeof topicStatusErrorSchema>;
 export type TopicField = z.infer<typeof topicFieldSchema>;
 export type TopicFieldErrors = z.infer<typeof topicFieldErrorsSchema>;
 export type TopicUpdate = z.infer<typeof topicUpdateSchema>;
 export type TopicCreateResponse = z.infer<typeof topicCreateResponseSchema>;
 export type TopicUpdateResponse = z.infer<typeof topicUpdateResponseSchema>;
 export type TopicUpdateError = z.infer<typeof topicUpdateErrorSchema>;
-export type TopicDeleteError = z.infer<typeof topicDeleteErrorSchema>;
 export type TopicOverview = z.infer<typeof topicOverviewSchema>;
 export type SubtopicAdmin = z.infer<typeof subtopicAdminSchema>;
 export type SubtopicUpdate = z.infer<typeof subtopicUpdateSchema>;

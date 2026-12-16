@@ -650,6 +650,8 @@ describe('internal API', () => {
             description: '',
             createdAt: new Date('2024-01-01T00:00:00.000Z'),
             updatedAt: new Date('2024-01-02T00:00:00.000Z'),
+            publishedAt: new Date('2024-01-01T00:00:00.000Z'),
+            retiredAt: null,
             createdBy: '00000000-0000-7000-8000-0000000000aa',
             updatedBy: '00000000-0000-7000-8000-0000000000aa',
             lastEditedBy: 'Alex Morgan',

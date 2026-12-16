@@ -19,7 +19,7 @@ export const sampleAnswerOptions: SampleAnswerOptions = {
   ],
   dataProviders: [{ ...option('019a0000-0000-7000-8000-000000000006', 'ONS'), sources: [] }],
   tags: {
-    topics: [option('019a0000-0000-7000-8000-000000000007', 'Smoking')],
+    topics: [{ ...option('019a0000-0000-7000-8000-000000000007', 'Smoking'), live: true }],
     subtopics: [
       {
         ...option('019a0000-0000-7000-8000-000000000009', 'Smoking and vaping'),

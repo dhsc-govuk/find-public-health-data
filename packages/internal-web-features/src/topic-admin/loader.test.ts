@@ -16,28 +16,24 @@ import { describe, expect, it } from 'vitest';
 
 import { FORM_NOT_SAVED } from '../form-refusal.ts';
 import { SHOWN_VERSION } from '../testing.ts';
-import { REMOVE_SUBTOPIC_UNANSWERED } from './form.ts';
+import { REMOVE_SUBTOPIC_UNANSWERED, statusChangeUnanswered } from './form.ts';
 import {
+  changeTopicStatus,
   createSubtopic,
   createTopic,
-  deleteTopic,
   loadAdminSubtopic,
   loadAdminTopic,
   loadAdminTopics,
-  loadAdminTopicToDelete,
   loadAdminTopicToEdit,
+  loadTopicStatusChange,
+  publishTopic,
   removeSubtopic,
   SUBTOPIC_CHANGED,
   saveSubtopic,
   saveTopic,
   TOPIC_CHANGED,
 } from './loader.ts';
-import {
-  deleteTopicPath,
-  subtopicsTabPath,
-  TOPICS_ADMIN_PATH,
-  topicOverviewPath,
-} from './paths.ts';
+import { subtopicsTabPath, topicOverviewPath } from './paths.ts';
 
 const flashStorage = createFlashSessionStorage({
   audience: 'internal',
@@ -49,6 +45,7 @@ const topic = {
   id: '00000000-0000-7000-8000-000000000001',
   slug: 'air-quality',
   title: 'Air quality',
+  status: 'live',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-02T00:00:00.000Z',
   version: SHOWN_VERSION,
@@ -62,16 +59,14 @@ const listed = {
   id: topic.id,
   slug: topic.slug,
   title: topic.title,
+  status: topic.status,
   createdAt: topic.createdAt,
   updatedAt: topic.updatedAt,
   lastEditedBy: detail.lastEditedBy,
 };
 
-/** The topic as its overview and delete pages read it, with the count that decides a delete. */
-const linkCounted = { ...detail, linkedIndicatorCount: 0 };
-
 /** The topic as its overview reads it, with its sub-topics. */
-const unlinked = { ...linkCounted, subtopics: [] };
+const overview = { ...detail, subtopics: [] };
 
 const subtopic = {
   id: '00000000-0000-7000-8000-000000000002',
@@ -81,7 +76,7 @@ const subtopic = {
 };
 
 /** The topic's overview with one sub-topic, which the sub-topic pages read. */
-const withSubtopic = { ...unlinked, subtopics: [subtopic] };
+const withSubtopic = { ...overview, subtopics: [subtopic] };
 
 const valid = { title: 'Air quality' };
 
@@ -149,10 +144,10 @@ describe('loadAdminTopics', () => {
   });
 
   it('leaves the flash for the next attempt when the API fails', async () => {
-    const { response: written } = await run(deleteTopic, {
-      context: createContext(createFakeApiClient({ [`DELETE ${TOPIC}`]: noContent })),
+    const { response: written } = await run(createTopic, {
+      context: createContext(createFakeApiClient({ [`POST ${TOPICS}`]: { topic } })),
       method: 'POST',
-      params: { id: topic.id },
+      body: valid,
     });
     const failing = createFakeApiClient({
       [`GET ${TOPICS}`]: fails(new Response('Bad Gateway', { status: 502 })),
@@ -169,11 +164,11 @@ describe('loadAdminTopics', () => {
 describe('loadAdminTopic', () => {
   it('fetches the topic by id', async () => {
     const { outcome } = await run(loadAdminTopic, {
-      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: unlinked })),
+      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: overview })),
       params: { id: topic.id },
     });
 
-    expect(outcome.topic).toEqual(unlinked);
+    expect(outcome.topic).toEqual(overview);
     expect(outcome.notification).toBeUndefined();
   });
 
@@ -192,7 +187,7 @@ describe('loadAdminTopic', () => {
 describe('loadAdminTopicToEdit', () => {
   it('fetches the topic by id for the rename form', async () => {
     const { outcome } = await run(loadAdminTopicToEdit, {
-      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: unlinked })),
+      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: overview })),
       params: { id: topic.id },
     });
 
@@ -375,65 +370,7 @@ describe('createTopic', () => {
   });
 });
 
-describe('loadAdminTopicToDelete', () => {
-  it('fetches the topic by id so the page can name what will go', async () => {
-    const { outcome } = await run(loadAdminTopicToDelete, {
-      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: unlinked })),
-      params: { id: topic.id },
-    });
-
-    expect(outcome.topic).toEqual(linkCounted);
-  });
-
-  it('answers a malformed id with a 404 rather than calling the API', async () => {
-    await expect(
-      run(loadAdminTopicToDelete, {
-        context: createContext(createFakeApiClient()),
-        params: { id: 'not-a-uuid' },
-      }),
-    ).rejects.toMatchObject({ status: 404 });
-  });
-});
-
-describe('deleteTopic', () => {
-  it('deletes by id, then redirects to the list with a flash', async () => {
-    const { response } = await run(deleteTopic, {
-      context: createContext(createFakeApiClient({ [`DELETE ${TOPIC}`]: noContent })),
-      method: 'POST',
-      params: { id: topic.id },
-    });
-
-    expect(response.status).toBe(302);
-    expect(response.headers.get('Location')).toBe(TOPICS_ADMIN_PATH);
-    expect(response.headers.get('Set-Cookie')).toContain('fphd-internal-flash=');
-  });
-
-  it('sends a topic linked since the confirmation loaded back to that page, unflashed', async () => {
-    const api = createFakeApiClient({ [`DELETE ${TOPIC}`]: refused(409, { error: 'in_use' }) });
-
-    const { response } = await run(deleteTopic, {
-      context: createContext(api),
-      method: 'POST',
-      params: { id: topic.id },
-    });
-
-    expect(response.status).toBe(302);
-    expect(response.headers.get('Location')).toBe(deleteTopicPath(topic.id));
-    expect(response.headers.get('Set-Cookie')).toBeNull();
-  });
-
-  it('answers a malformed id with a 404 rather than calling the API', async () => {
-    await expect(
-      run(deleteTopic, {
-        context: createContext(createFakeApiClient()),
-        method: 'POST',
-        params: { id: 'not-a-uuid' },
-      }),
-    ).rejects.toMatchObject({ status: 404 });
-  });
-});
-
-describe('the message a create or delete leaves for the page it redirects to', () => {
+describe('the message a create leaves for the page it redirects to', () => {
   it("tells the new topic's overview that the topic was created", async () => {
     const { response } = await run(createTopic, {
       context: createContext(createFakeApiClient({ [`POST ${TOPICS}`]: { topic } })),
@@ -442,27 +379,12 @@ describe('the message a create or delete leaves for the page it redirects to', (
     });
 
     const { outcome } = await run(loadAdminTopic, {
-      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: unlinked })),
+      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: overview })),
       cookie: cookieFrom(response),
       params: { id: topic.id },
     });
 
     expect(outcome.notification).toBe('Topic created');
-  });
-
-  it('tells the topic list that the topic was deleted', async () => {
-    const { response } = await run(deleteTopic, {
-      context: createContext(createFakeApiClient({ [`DELETE ${TOPIC}`]: noContent })),
-      method: 'POST',
-      params: { id: topic.id },
-    });
-
-    const { outcome } = await run(loadAdminTopics, {
-      context: createContext(createFakeApiClient({ [`GET ${TOPICS}`]: [] })),
-      cookie: cookieFrom(response),
-    });
-
-    expect(outcome.notification).toBe('Topic deleted');
   });
 });
 
@@ -476,7 +398,7 @@ describe('the message a save leaves for the page it redirects to', () => {
     });
 
     const { outcome } = await run(loadAdminTopic, {
-      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: unlinked })),
+      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: overview })),
       cookie: cookieFrom(response),
       params: { id: topic.id },
     });
@@ -497,6 +419,165 @@ const SUBTOPICS = `${TOPIC}/subtopics` as const;
 const SUBTOPIC = `${SUBTOPICS}/${subtopic.id}` as const;
 const subtopicParams = { id: topic.id, subtopicId: subtopic.id };
 
+const STATUS = `${TOPIC}/status` as const;
+
+describe('publishTopic', () => {
+  it('makes the topic live, then shows its overview again with a flash', async () => {
+    const api = createFakeApiClient({ [`PUT ${STATUS}`]: { changed: true, topic } });
+
+    const { response } = await run(publishTopic, {
+      context: createContext(api),
+      method: 'POST',
+      params: { id: topic.id },
+    });
+
+    expect(api.calls).toMatchObject([{ method: 'PUT', path: STATUS, body: { change: 'publish' } }]);
+    expect(response.headers.get('Location')).toBe(topicOverviewPath(topic.id));
+    expect(response.headers.get('Set-Cookie')).toContain('fphd-internal-flash=');
+  });
+
+  it('answers a malformed id with a 404 rather than calling the API', async () => {
+    await expect(
+      run(publishTopic, {
+        context: createContext(createFakeApiClient()),
+        method: 'POST',
+        params: { id: 'not-a-uuid' },
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('loadTopicStatusChange', () => {
+  it.each([
+    ['retire', 'live'],
+    ['unretire', 'retired'],
+  ] as const)('names the topic to %s while it is %s', async (change, status) => {
+    const { outcome } = await run(loadTopicStatusChange(change), {
+      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: { ...detail, status } })),
+      params: { id: topic.id },
+    });
+
+    expect(outcome).toEqual({ topic: { id: topic.id, title: topic.title } });
+  });
+
+  it.each([
+    ['retire', 'retired'],
+    ['retire', 'draft'],
+    ['unretire', 'live'],
+  ] as const)('sends a page to %s a %s topic back to its overview', async (change, status) => {
+    const thrown = await run(loadTopicStatusChange(change), {
+      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: { ...detail, status } })),
+      params: { id: topic.id },
+    }).catch((error: unknown) => error);
+
+    expect(thrown).toBeInstanceOf(Response);
+    expect((thrown as Response).status).toBe(302);
+    expect((thrown as Response).headers.get('Location')).toBe(topicOverviewPath(topic.id));
+  });
+});
+
+describe('changeTopicStatus', () => {
+  function answer(change: 'retire' | 'unretire', api: FakeApiClient, body: Record<string, string>) {
+    return run(changeTopicStatus(change), {
+      context: createContext(api),
+      method: 'POST',
+      body,
+      params: { id: topic.id },
+    });
+  }
+
+  it.each(['retire', 'unretire'] as const)(
+    'on Yes, asks the API to %s the topic and returns to its overview',
+    async (change) => {
+      const api = createFakeApiClient({ [`PUT ${STATUS}`]: { changed: true, topic } });
+
+      const { response } = await answer(change, api, { confirm: 'yes' });
+
+      expect(api.calls).toMatchObject([{ method: 'PUT', path: STATUS, body: { change } }]);
+      expect(response.headers.get('Location')).toBe(topicOverviewPath(topic.id));
+      expect(response.headers.get('Set-Cookie')).toContain('fphd-internal-flash=');
+    },
+  );
+
+  it('returns to the overview on No without calling the API or leaving a flash', async () => {
+    const api = createFakeApiClient();
+
+    const { response } = await answer('retire', api, { confirm: 'no' });
+
+    expect(api.calls).toEqual([]);
+    expect(response.headers.get('Location')).toBe(topicOverviewPath(topic.id));
+    expect(response.headers.get('Set-Cookie')).toBeNull();
+  });
+
+  it('returns to the overview when the status no longer allows the change', async () => {
+    const api = createFakeApiClient({
+      [`PUT ${STATUS}`]: refused(409, { error: 'not_allowed' }),
+    });
+
+    const { response } = await answer('retire', api, { confirm: 'yes' });
+
+    expect(response.headers.get('Location')).toBe(topicOverviewPath(topic.id));
+  });
+
+  it.each(['retire', 'unretire'] as const)(
+    'asks again when neither answer was chosen on the %s page',
+    async (change) => {
+      const { outcome } = await answer(change, createFakeApiClient(), {});
+
+      expect(outcome).toEqual({ fieldErrors: { confirm: statusChangeUnanswered(change) } });
+    },
+  );
+});
+
+describe('the message a status change leaves for the overview', () => {
+  async function messageAfter(response: Response): Promise<string | undefined> {
+    const { outcome } = await run(loadAdminTopic, {
+      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: overview })),
+      cookie: cookieFrom(response),
+      params: { id: topic.id },
+    });
+    return outcome.notification;
+  }
+
+  it.each([
+    ['published', publishTopic, true, 'Topic published'],
+    ['retired', changeTopicStatus('retire'), true, 'Topic retired'],
+    ['unretired', changeTopicStatus('unretire'), true, 'Topic unretired'],
+    ['left as it was', publishTopic, false, 'No changes were made'],
+  ] as const)('says the topic was %s', async (_case, handler, changed, message) => {
+    const { response } = await run(handler as (args: never) => Promise<unknown>, {
+      context: createContext(createFakeApiClient({ [`PUT ${STATUS}`]: { changed, topic } })),
+      method: 'POST',
+      body: { confirm: 'yes' },
+      params: { id: topic.id },
+    });
+
+    expect(await messageAfter(response)).toBe(message);
+  });
+
+  it.each([
+    ['publish', publishTopic],
+    ['retire', changeTopicStatus('retire')],
+    ['unretire', changeTopicStatus('unretire')],
+  ] as const)(
+    'says nothing changed when the topic has moved before a %s',
+    async (_case, handler) => {
+      const { response } = await run(handler as (args: never) => Promise<unknown>, {
+        context: createContext(
+          createFakeApiClient({ [`PUT ${STATUS}`]: refused(409, { error: 'not_allowed' }) }),
+        ),
+        method: 'POST',
+        body: { confirm: 'yes' },
+        params: { id: topic.id },
+      });
+
+      expect(await messageAfter(response)).toBe(
+        "No changes were made because the topic's status has changed",
+      );
+    },
+  );
+});
+
 describe('loadAdminSubtopic', () => {
   it("finds the sub-topic in its topic's overview", async () => {
     const { outcome } = await run(loadAdminSubtopic, {
@@ -510,7 +591,7 @@ describe('loadAdminSubtopic', () => {
   it('answers a sub-topic the topic does not have with a 404', async () => {
     await expect(
       run(loadAdminSubtopic, {
-        context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: unlinked })),
+        context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: overview })),
         params: subtopicParams,
       }),
     ).rejects.toMatchObject({ status: 404 });

@@ -1,10 +1,11 @@
 import { backLinkHandle, formatDocumentTitle } from '@fphd/ui';
 import { type MetaFunction, useLoaderData } from 'react-router';
-import { loadAdminTopic } from './loader.ts';
+import { loadAdminTopic, publishTopic } from './loader.ts';
 import { TopicOverviewPage, topicOverviewHeading } from './pages.tsx';
 import { TOPICS_ADMIN_PATH } from './paths.ts';
 
 export const loader = loadAdminTopic;
+export const action = publishTopic;
 
 export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
   { title: formatDocumentTitle(topicOverviewHeading(loaderData)) },
