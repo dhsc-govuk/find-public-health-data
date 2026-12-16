@@ -51,9 +51,14 @@ export function topicsRouter(topics: Repositories['topics']): Router {
       return;
     }
 
+    const [subtopics, highlightedShortIds] = await Promise.all([
+      topics.listSubtopics(topic.slug),
+      topics.listHighlights(topic.slug),
+    ]);
     response.status(200).json({
       ...toSummary(topic),
-      subtopics: await topics.listSubtopics(topic.slug),
+      subtopics,
+      highlightedShortIds,
       content: contentForTopic(topic.id),
     });
   });

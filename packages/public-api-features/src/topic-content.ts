@@ -12,7 +12,6 @@ const content: Record<string, z.input<typeof topicContentSchema>> = {
   '019f93b8-2b47-75d0-b03a-edb8e3fdd4b8': {
     overviewIntro:
       'Diabetes is one of the most common long-term conditions. More than 3 million people in England have it. Managing and monitoring it well can reduce illness and early death.',
-    highlightedShortIds: [241, 93995, 94262, 94273],
     highlightIntro: 'Highlighted indicators give headline information about:',
     highlightPoints: ['prevalence (number of cases)', 'health service activity', 'health outcomes'],
     moreInformation: {

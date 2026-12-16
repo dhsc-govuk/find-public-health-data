@@ -201,7 +201,7 @@ describe('TopicOverviewPage', () => {
   it('lists the indicators tagged to the topic on an Indicators tab', () => {
     renderInRouter(
       <TopicOverviewPage
-        indicators={[{ id: subtopic.id, name: 'Smoking prevalence' }]}
+        indicators={[{ id: subtopic.id, name: 'Smoking prevalence', highlighted: false }]}
         search=""
         taggedCount={1}
         topic={topic}
@@ -209,7 +209,9 @@ describe('TopicOverviewPage', () => {
     );
 
     expect(
-      screen.getByRole('table', { name: 'Indicators tagged to this topic, by name' }).textContent,
+      screen.getByRole('table', {
+        name: 'Indicators tagged to this topic, highlighted first, then by name',
+      }).textContent,
     ).toContain('Smoking prevalence');
   });
 

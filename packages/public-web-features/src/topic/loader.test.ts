@@ -76,24 +76,14 @@ function tableData(shortId: number) {
 
 /**
  * Answers to a topic page's reads for the topic at `slug`, whose search finds `indicators` and
- * whose overview highlights `highlightedShortIds`. An indicator in `unavailableIds` is
- * not found.
+ * which highlights `highlightedShortIds`.
  */
 function topicStubs(
   indicators: ListedIndicator[] = [],
   highlightedShortIds: number[] = [],
-  unavailableIds: number[] = [],
   slug = 'topic-a',
 ): FakeApiStubs {
   const topicPath = `/api/topics/${encodeURIComponent(slug)}`;
-  const highlighted = Object.fromEntries(
-    highlightedShortIds.map((id) => [
-      `GET /api/indicators/${id}`,
-      unavailableIds.includes(id)
-        ? fails(new Response('Not Found', { status: 404 }))
-        : indicatorDetail(id, { name: 'Indicator', slug: 'indicator' }),
-    ]),
-  );
 
   return {
     [`GET ${topicPath}`]: {
@@ -102,9 +92,9 @@ function topicStubs(
       description: 'About topic A',
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-02T00:00:00.000Z',
+      highlightedShortIds,
       content: {
         overviewIntro: 'About topic A.',
-        highlightedShortIds,
         highlightIntro: 'Highlights.',
         highlightPoints: [],
         moreInformation: { intro: 'More information.', sections: [] },
@@ -146,7 +136,6 @@ function topicStubs(
         })),
       };
     },
-    ...highlighted,
     'GET /api/indicator-data': (call) => query(call).getAll('indicator').map(Number).map(tableData),
   };
 }
@@ -394,24 +383,18 @@ describe('loadTopic', () => {
     expect(result.overview?.selected[0]?.areaData[0]?.observations).toEqual(series.slice(-8));
   });
 
-  it('loads editorial highlights even when they are outside the first search page', async () => {
+  it('shows every highlighted indicator in order, and no others, however many there are', async () => {
+    const highlights = [93995, 92026, 108, 241, 30309];
     const api = topicApi(
-      [{ shortId: 241, name: 'Diabetes prevalence', slug: 'diabetes-prevalence' }],
-      [93995],
+      [
+        { shortId: 241, name: 'Diabetes prevalence', slug: 'diabetes-prevalence' },
+        { shortId: 40501, name: 'Cancer mortality', slug: 'cancer-mortality' },
+      ],
+      highlights,
     );
     const result = await loadTopic(loaderArgs(api, { slug: 'topic-a' }));
-    expect(result.overview?.selected[0]?.detail.shortId).toBe(93995);
-    expect(paths(api)).toContain('/api/indicators/93995');
-  });
-
-  it('skips editorial highlights that are absent from this published dataset', async () => {
-    const api = topicApi(
-      [{ shortId: 241, name: 'Diabetes prevalence', slug: 'diabetes-prevalence' }],
-      [93995],
-      [93995],
-    );
-    const result = await loadTopic(loaderArgs(api, { slug: 'topic-a' }));
-    expect(result.overview?.selected.map(({ detail }) => detail.shortId)).toEqual([241]);
+    expect(result.overview?.selected.map(({ detail }) => detail.shortId)).toEqual(highlights);
+    expect(paths(api).filter((path) => /^\/api\/indicators\/\d+$/.test(path))).toEqual([]);
   });
 
   it('requests the topic by slug', async () => {
@@ -425,7 +408,7 @@ describe('loadTopic', () => {
   it.each([['../internal'], ['../../health']])(
     'escapes a slug of %s so it cannot traverse onto another api route',
     async (slug) => {
-      const api = topicApi([], [], [], slug);
+      const api = topicApi([], [], slug);
 
       await loadTopic(loaderArgs(api, { slug }));
 

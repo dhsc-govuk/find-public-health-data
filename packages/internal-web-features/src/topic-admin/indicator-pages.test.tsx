@@ -6,14 +6,25 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { addIntent, removeIntent } from '../list-form.ts';
-import { TAG_CHOICES_CHANGED, UNTAG_UNANSWERED } from './indicator-loader.ts';
 import {
+  HIGHLIGHT_CHANGE_FIELD,
+  HIGHLIGHT_UNANSWERED,
+  TAG_CHOICES_CHANGED,
+  UNTAG_UNANSWERED,
+} from './indicator-loader.ts';
+import {
+  HighlightIndicatorPage,
   IndicatorsTab,
   TagIndicatorsPage,
   tagIndicatorsHeading,
   UntagIndicatorPage,
 } from './indicator-pages.tsx';
-import { tagIndicatorsPath, topicOverviewPath, untagIndicatorPath } from './paths.ts';
+import {
+  highlightIndicatorPath,
+  tagIndicatorsPath,
+  topicOverviewPath,
+  untagIndicatorPath,
+} from './paths.ts';
 import {
   NO_SUBTOPIC,
   NO_TAGS,
@@ -26,8 +37,16 @@ afterEach(cleanup);
 
 const TOPIC_ID = '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b';
 const topic = { id: TOPIC_ID, title: 'Smoking' };
-const asthma = { id: '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a61', name: 'Asthma admissions' };
-const quitting = { id: '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a62', name: 'Quitting at four weeks' };
+const asthma = {
+  id: '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a61',
+  name: 'Asthma admissions',
+  highlighted: false,
+};
+const quitting = {
+  id: '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a62',
+  name: 'Quitting at four weeks',
+  highlighted: false,
+};
 const cessation = { id: '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a71', title: 'Cessation' };
 
 // The pages' links read router state, so they render inside a router.
@@ -46,25 +65,39 @@ describe('IndicatorsTab', () => {
     expect(screen.queryByRole('search')).toBeNull();
   });
 
-  it('lists the indicators, each with a link to untag it', () => {
+  it('lists the indicators, saying which are highlighted, with links to change that and to untag', () => {
     renderInRouter(
       <IndicatorsTab
-        indicators={[asthma, quitting]}
+        indicators={[{ ...quitting, highlighted: true }, asthma]}
         search=""
         taggedCount={2}
         topicId={TOPIC_ID}
       />,
     );
 
-    const table = screen.getByRole('table', { name: 'Indicators tagged to this topic, by name' });
+    const table = screen.getByRole('table', {
+      name: 'Indicators tagged to this topic, highlighted first, then by name',
+    });
     expect(
       within(table)
         .getAllByRole('columnheader')
         .map((th) => th.textContent),
-    ).toEqual(['Indicator', 'Actions']);
+    ).toEqual(['Indicator', 'Highlighted', 'Actions']);
+    expect(
+      within(table)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => within(row).getByText(/^(Yes|No)$/).textContent),
+    ).toEqual(['Yes', 'No']);
     expect(screen.getByRole('link', { name: 'Untag Asthma admissions' }).getAttribute('href')).toBe(
       untagIndicatorPath(TOPIC_ID, asthma.id),
     );
+    expect(
+      screen.getByRole('link', { name: 'Highlight Asthma admissions' }).getAttribute('href'),
+    ).toBe(highlightIndicatorPath(TOPIC_ID, asthma.id));
+    expect(
+      screen.getByRole('link', { name: 'Unhighlight Quitting at four weeks' }).getAttribute('href'),
+    ).toBe(highlightIndicatorPath(TOPIC_ID, quitting.id));
   });
 
   it('searches with a GET back to the overview that keeps the tab', () => {
@@ -231,6 +264,30 @@ describe('UntagIndicatorPage', () => {
 
   it('says to choose when neither answer was', () => {
     renderInRouter(<UntagIndicatorPage error={UNTAG_UNANSWERED} indicator={asthma} />);
+
+    expect(screen.getByRole('alert').textContent).toContain('Select yes or no');
+  });
+});
+
+describe('HighlightIndicatorPage', () => {
+  it.each([
+    [false, "Do you want to highlight 'Asthma admissions'?", 'highlight'],
+    [true, "Do you want to unhighlight 'Asthma admissions'?", 'unhighlight'],
+  ])('asks, when highlighted is %s, %s', (highlighted, question, change) => {
+    const { container } = renderInRouter(
+      <HighlightIndicatorPage indicator={{ ...asthma, highlighted }} />,
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: question })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Yes' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'No' })).toBeTruthy();
+    expect(
+      container.querySelector<HTMLInputElement>(`input[name="${HIGHLIGHT_CHANGE_FIELD}"]`)?.value,
+    ).toBe(change);
+  });
+
+  it('shows the error when neither answer was chosen', () => {
+    renderInRouter(<HighlightIndicatorPage error={HIGHLIGHT_UNANSWERED} indicator={asthma} />);
 
     expect(screen.getByRole('alert').textContent).toContain('Select yes or no');
   });

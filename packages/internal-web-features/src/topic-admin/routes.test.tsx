@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { SHOWN_VERSION } from '../testing.ts';
+import { handle as highlightIndicatorHandle } from './highlight-indicator-route.tsx';
 import type { TopicAdminDetail } from './loader.ts';
 import { handle as newSubtopicHandle } from './new-subtopic-route.tsx';
 import { handle as overviewHandle, meta as overviewMeta } from './overview-route.tsx';
@@ -68,6 +69,7 @@ describe('the topic admin routes', () => {
   it.each([
     ['tag indicators page', tagIndicatorsHandle],
     ['untag question', untagIndicatorHandle],
+    ['highlight question', highlightIndicatorHandle],
   ])("links back to the topic's indicators from above the %s", (_page, handle) => {
     if (typeof handle.backHref !== 'function') throw new Error('back link needs the loader');
 

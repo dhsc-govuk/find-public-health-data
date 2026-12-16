@@ -1,6 +1,6 @@
 import { type Database, schema } from '@fphd/db';
 import { type Actor, type AuditEntry, recordAudit } from '@fphd/db/audit-log';
-import { and, asc, eq, exists, inArray, notExists, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, notExists, type SQL, sql } from 'drizzle-orm';
 
 import type { Transaction } from './indicator-repository-sql.ts';
 
@@ -13,6 +13,7 @@ const {
   isUnpublished,
   subtopic,
   topic,
+  topicHighlight,
 } = schema;
 
 /** An indicator as the topic's Indicators tab names it: by its published version's name. */
@@ -36,13 +37,22 @@ export type UntagIndicatorResult =
   | { ok: true; changed: boolean }
   | { ok: false; reason: 'not_found' | 'last_topic' };
 
+/** An indicator on the topic's Indicators tab, and whether the topic highlights it. */
+export interface TopicTaggedIndicatorRow extends TopicIndicatorRow {
+  highlighted: boolean;
+}
+
+export type HighlightIndicatorResult =
+  | { ok: true; changed: boolean }
+  | { ok: false; reason: 'not_found' | 'not_tagged' };
+
 async function topicExists(db: Database, topicId: string): Promise<boolean> {
   const [found] = await db.select({ id: topic.id }).from(topic).where(eq(topic.id, topicId));
   return found !== undefined;
 }
 
 /** The topic link of the current published version in the outer query, if it has one. */
-function publishedTopicLink(db: Database, topicId: string) {
+function publishedTopicLink(db: Database | Transaction, topicId: string) {
   return db
     .select({ one: sql`1` })
     .from(indicatorVersionTopic)
@@ -65,17 +75,42 @@ function publishedIndicators(db: Database, where: SQL): Promise<TopicIndicatorRo
 }
 
 /**
- * The indicators tagged to the topic, by their published versions, ordered by name. Undefined when
- * there is no such topic. The tables are read rather than the published views, which leave out a
- * topic that is not live, so the tab lists the same indicators whatever the topic's status.
+ * The indicators tagged to the topic, by their published versions, highlighted ones first and then
+ * by name. Undefined when there is no such topic. The tables are read rather than the published
+ * views, which leave out a topic that is not live, so the tab lists the same indicators whatever
+ * the topic's status.
  */
 export async function listTopicIndicators(
   db: Database,
   topicId: string,
-): Promise<TopicIndicatorRow[] | undefined> {
+): Promise<TopicTaggedIndicatorRow[] | undefined> {
   if (!(await topicExists(db, topicId))) return undefined;
 
-  return publishedIndicators(db, exists(publishedTopicLink(db, topicId)));
+  const highlighted = exists(
+    db
+      .select({ one: sql`1` })
+      .from(topicHighlight)
+      .where(
+        and(
+          eq(topicHighlight.topicId, topicId),
+          eq(topicHighlight.indicatorId, currentPublishedVersion.indicatorId),
+        ),
+      ),
+  );
+  return db
+    .select({
+      id: currentPublishedVersion.indicatorId,
+      name: indicatorVersion.name,
+      highlighted: sql<boolean>`${highlighted}`,
+    })
+    .from(currentPublishedVersion)
+    .innerJoin(indicatorVersion, eq(indicatorVersion.id, currentPublishedVersion.id))
+    .where(exists(publishedTopicLink(db, topicId)))
+    .orderBy(
+      desc(highlighted),
+      asc(indicatorVersion.name),
+      asc(currentPublishedVersion.indicatorId),
+    );
 }
 
 /**
@@ -276,7 +311,6 @@ export async function tagIndicators(
             versionIds.map((indicatorVersionId) => ({ indicatorVersionId, topicId, subtopicId })),
           );
       }
-
       tagged.push(indicatorId);
       entries.push({
         action: 'indicator.tagged_from_topic',
@@ -382,6 +416,12 @@ export async function untagIndicator(
 
     if (unlinked.length === 0) return { ok: true, changed: false };
 
+    // A highlight is of an indicator the topic has, so it goes with the tag.
+    const unhighlighted = await tx
+      .delete(topicHighlight)
+      .where(and(eq(topicHighlight.topicId, topicId), eq(topicHighlight.indicatorId, indicatorId)))
+      .returning({ indicatorId: topicHighlight.indicatorId });
+
     await recordAudit(tx, actor, [
       {
         action: 'indicator.untagged_from_topic',
@@ -395,11 +435,86 @@ export async function untagIndicator(
       {
         action: 'topic.indicator_untagged',
         entityId: topicId,
-        changes: { indicatorId: { before: indicatorId, after: null } },
+        changes: {
+          indicatorId: { before: indicatorId, after: null },
+          highlighted: { before: unhighlighted.length > 0, after: false },
+        },
       },
     ]);
     await touchTopic(tx, topicId, actor);
 
     return { ok: true, changed: true };
   });
+}
+
+/**
+ * Highlights the indicator on the topic's page, or stops highlighting it. Only an indicator whose
+ * published version has the topic can be highlighted; one that is no longer tagged can still be
+ * unhighlighted. There is no limit on how many a topic highlights. Writes on one topic run one at
+ * a time, under its row lock, so an untag cannot slip between the check and the highlight.
+ */
+export async function setIndicatorHighlighted(
+  db: Database,
+  topicId: string,
+  indicatorId: string,
+  highlighted: boolean,
+  actor: Actor,
+): Promise<HighlightIndicatorResult> {
+  return db.transaction(async (tx) => {
+    if (!(await lockTopic(tx, topicId))) return { ok: false, reason: 'not_found' };
+
+    const changed = highlighted
+      ? await highlight(tx, topicId, indicatorId)
+      : await unhighlight(tx, topicId, indicatorId);
+    if (changed === 'not_tagged') return { ok: false, reason: 'not_tagged' };
+    if (!changed) return { ok: true, changed: false };
+
+    await recordAudit(tx, actor, [
+      {
+        action: highlighted ? 'topic.indicator_highlighted' : 'topic.indicator_unhighlighted',
+        entityId: topicId,
+        changes: {
+          indicatorId: {
+            before: highlighted ? null : indicatorId,
+            after: highlighted ? indicatorId : null,
+          },
+        },
+      },
+    ]);
+    await touchTopic(tx, topicId, actor);
+
+    return { ok: true, changed: true };
+  });
+}
+
+async function highlight(
+  tx: Transaction,
+  topicId: string,
+  indicatorId: string,
+): Promise<boolean | 'not_tagged'> {
+  const [tagged] = await tx
+    .select({ one: sql`1` })
+    .from(currentPublishedVersion)
+    .where(
+      and(
+        eq(currentPublishedVersion.indicatorId, indicatorId),
+        exists(publishedTopicLink(tx, topicId)),
+      ),
+    );
+  if (tagged === undefined) return 'not_tagged';
+
+  const inserted = await tx
+    .insert(topicHighlight)
+    .values({ topicId, indicatorId })
+    .onConflictDoNothing()
+    .returning({ indicatorId: topicHighlight.indicatorId });
+  return inserted.length > 0;
+}
+
+async function unhighlight(tx: Transaction, topicId: string, indicatorId: string) {
+  const deleted = await tx
+    .delete(topicHighlight)
+    .where(and(eq(topicHighlight.topicId, topicId), eq(topicHighlight.indicatorId, indicatorId)))
+    .returning({ indicatorId: topicHighlight.indicatorId });
+  return deleted.length > 0;
 }

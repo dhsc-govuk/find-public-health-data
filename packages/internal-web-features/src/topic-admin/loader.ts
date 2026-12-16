@@ -7,16 +7,15 @@ import {
   subtopicUpdateResponseSchema,
   type TopicAdminDetail,
   type TopicField,
-  type TopicIndicator,
   type TopicOverview,
   type TopicStatus,
   topicAdminDetailSchema,
   topicAdminSummaryListSchema,
   topicCreateResponseSchema,
   topicIdSchema,
-  topicIndicatorListSchema,
   topicOverviewSchema,
   topicStatusErrorSchema,
+  topicTaggedIndicatorListSchema,
   topicUpdateErrorSchema,
   topicUpdateResponseSchema,
 } from '@fphd/internal-api-features/contract';
@@ -62,6 +61,8 @@ const FLASH_MESSAGES = {
   'indicator-tagged': 'Indicator tagged',
   'indicators-tagged': 'Indicators tagged',
   'indicator-untagged': 'Indicator untagged',
+  'indicator-highlighted': 'Indicator highlighted',
+  'indicator-unhighlighted': 'Indicator unhighlighted',
 } as const;
 
 export type FlashKey = keyof typeof FLASH_MESSAGES;
@@ -104,10 +105,10 @@ function requireSubtopicId(params: LoaderFunctionArgs['params']): string {
 export const INDICATOR_SEARCH_PARAM = 'q';
 
 /** The indicators whose name holds every word of the search, ignoring case. */
-function indicatorsMatching(
-  indicators: readonly TopicIndicator[],
+function indicatorsMatching<Indicator extends { name: string }>(
+  indicators: readonly Indicator[],
   search: string,
-): TopicIndicator[] {
+): Indicator[] {
   const words = search.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return indicators.filter(({ name }) => {
     const lowered = name.toLocaleLowerCase();
@@ -125,7 +126,7 @@ export async function loadAdminTopic({ context, params, request }: LoaderFunctio
   const api = context.get(apiContext);
   const [topic, { indicators }] = await Promise.all([
     api.get(apiPath`/api/internal/topics/${id}`, topicOverviewSchema),
-    api.get(apiPath`/api/internal/topics/${id}/indicators`, topicIndicatorListSchema),
+    api.get(apiPath`/api/internal/topics/${id}/indicators`, topicTaggedIndicatorListSchema),
   ]);
   const search = new URL(request.url).searchParams.get(INDICATOR_SEARCH_PARAM)?.trim() ?? '';
   const flash = takeFlash(context);

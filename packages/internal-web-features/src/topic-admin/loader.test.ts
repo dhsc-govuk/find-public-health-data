@@ -183,8 +183,16 @@ describe('loadAdminTopic', () => {
   });
 
   const tagged = [
-    { id: '00000000-0000-7000-8000-000000000011', name: 'Asthma admissions, under 19s' },
-    { id: '00000000-0000-7000-8000-000000000012', name: 'Air pollution: fine particulate matter' },
+    {
+      id: '00000000-0000-7000-8000-000000000011',
+      name: 'Asthma admissions, under 19s',
+      highlighted: true,
+    },
+    {
+      id: '00000000-0000-7000-8000-000000000012',
+      name: 'Air pollution: fine particulate matter',
+      highlighted: false,
+    },
   ];
 
   it('lists the indicators tagged to the topic, with how many there are', async () => {

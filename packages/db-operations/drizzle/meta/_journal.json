@@ -883,6 +883,13 @@
       "when": 1797435028054,
       "tag": "0125_topic-membership-audit-actions",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1797437453426,
+      "tag": "0126_topic-highlights",
+      "breakpoints": true
     }
   ]
 }
