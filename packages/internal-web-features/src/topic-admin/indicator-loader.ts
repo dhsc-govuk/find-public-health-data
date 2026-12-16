@@ -155,9 +155,8 @@ export interface TaggedIndicatorPageData {
 }
 
 /**
- * The tagged indicator a page asks about, named as the Indicators tab names it. One the topic no
- * longer has, because another admin has untagged it, goes back to the tab, which shows where
- * things stand.
+ * The tagged indicator a page asks about, named as the Indicators tab names it. If another admin
+ * has already untagged it, the page goes back to the tab, which shows where things stand.
  */
 export async function loadTaggedIndicator({
   context: ctx,

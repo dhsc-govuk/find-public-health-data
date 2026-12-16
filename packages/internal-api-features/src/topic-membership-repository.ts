@@ -253,8 +253,8 @@ async function versionsLinkedTo(
  * published version and on its unpublished version if it has one. Both versions get the same
  * change, so an open update's changes against the published version stay as they were, and the tag
  * survives the update's publication. An indicator whose published version already has the topic
-is already tagged and is left as it is, and so is an unpublished version that already has it,
-with the sub-topics its publisher chose.
+ * is already tagged and is left as it is, and so is an unpublished version that already has it,
+ * with the sub-topics its publisher chose.
  *
  * Refuses the whole list when the topic does not exist, when a sub-topic is not one of the
  * topic's, or when an indicator has never been published.
