@@ -11,14 +11,20 @@ export interface CodeValidity {
 }
 
 /**
- * An ONS Code History Database date, `dd/mm/yyyy hh:mm`, as an ISO date, or null for a blank one.
- * A date in any other form stops the export, as reading it as blank would make an ended code live.
+ * An ONS Code History Database date, `dd/mm/yyyy` with an optional `hh:mm` or `hh:mm:ss`, as an
+ * ISO date, or null for a blank one. Any other value, or a day the calendar doesn't have, stops
+ * the export, as reading it as blank would make an ended code live.
  */
 function isoDate(value: string, column: string, code: string): string | null {
   if (value.trim() === '') return null;
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(value.trim());
-  if (!match) throw new Error(`${code}'s ${column} is '${value}', not dd/mm/yyyy`);
-  return `${match[3]}-${match[2]}-${match[1]}`;
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})( \d{2}:\d{2}(:\d{2})?)?$/.exec(value.trim());
+  const iso = match && `${match[3]}-${match[2]}-${match[1]}`;
+  const time = iso ? Date.parse(`${iso}T00:00:00Z`) : Number.NaN;
+  // A day past the month's end rolls over into the next month, so it doesn't read back the same.
+  if (!iso || Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== iso) {
+    throw new Error(`${code}'s ${column} is '${value}', not a dd/mm/yyyy date`);
+  }
+  return iso;
 }
 
 /**

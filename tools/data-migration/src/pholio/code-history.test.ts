@@ -30,11 +30,20 @@ describe('parseCodeHistory', () => {
   it('stops on a date in another form, rather than reading an ended code as live', () => {
     expect(() =>
       parseCodeHistory(`${header}E10000006,Cumbria,01/01/2009 00:00,31/3/2023,terminated\n`),
-    ).toThrow("E10000006's TERM_DATE is '31/3/2023', not dd/mm/yyyy");
+    ).toThrow("E10000006's TERM_DATE is '31/3/2023', not a dd/mm/yyyy date");
     expect(() => parseCodeHistory(`${header}E10000006,Cumbria,2009-01-01,,terminated\n`)).toThrow(
       "E10000006's OPER_DATE is '2009-01-01'",
     );
   });
+
+  it.each(['31/02/2023 00:00', '99/99/2024', '01/04/2023 00:00 and more'])(
+    'stops on %s, which is no day the calendar has',
+    (date) => {
+      expect(() =>
+        parseCodeHistory(`${header}E10000006,Cumbria,01/01/2009 00:00,${date},terminated\n`),
+      ).toThrow("E10000006's TERM_DATE");
+    },
+  );
 
   it('stops on a file without the columns it reads, or without codes', () => {
     expect(() => parseCodeHistory('CODE,NAME\nE1,A\n')).toThrow('no GEOGCD column');
