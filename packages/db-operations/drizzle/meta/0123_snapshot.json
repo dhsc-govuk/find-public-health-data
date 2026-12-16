@@ -1,5 +1,5 @@
 {
-  "id": "3c55a242-136e-46f5-9173-722f3aa31d38",
+  "id": "17f46d33-dfa4-4b08-b872-3f3616c96772",
   "prevId": "c89b4436-ffa7-45c0-b103-212c9a9e6740",
   "version": "7",
   "dialect": "postgresql",
@@ -109,7 +109,7 @@
       "checkConstraints": {
         "audit_log_action_check": {
           "name": "audit_log_action_check",
-          "value": "\"audit_log\".\"action\" IN ('topic.created', 'topic.updated', 'topic.deleted', 'indicator.draft_created', 'indicator.draft_updated', 'indicator.draft_created_from_published', 'indicator.draft_discarded', 'indicator.data_table_confirmed', 'indicator.submitted', 'indicator.submission_withdrawn', 'indicator.update_sent_to_imrg', 'indicator.update_revisions_requested', 'indicator.update_approved', 'indicator.reviewers_assigned', 'indicator.review_feedback_given', 'indicator.changes_requested', 'indicator.approved', 'indicator.resubmitted', 'indicator.revision_response_updated', 'indicator.publication_scheduled', 'indicator.publication_date_changed', 'indicator.published', 'indicator.review_note_added', 'indicator.review_note_updated', 'upload_batch.loaded', 'upload_batch.refused', 'upload_batch.deleted')"
+          "value": "\"audit_log\".\"action\" IN ('topic.created', 'topic.updated', 'topic.deleted', 'subtopic.created', 'subtopic.updated', 'subtopic.deleted', 'indicator.draft_created', 'indicator.draft_updated', 'indicator.draft_created_from_published', 'indicator.draft_discarded', 'indicator.data_table_confirmed', 'indicator.submitted', 'indicator.submission_withdrawn', 'indicator.update_sent_to_imrg', 'indicator.update_revisions_requested', 'indicator.update_approved', 'indicator.reviewers_assigned', 'indicator.review_feedback_given', 'indicator.changes_requested', 'indicator.approved', 'indicator.resubmitted', 'indicator.revision_response_updated', 'indicator.publication_scheduled', 'indicator.publication_date_changed', 'indicator.published', 'indicator.review_note_added', 'indicator.review_note_updated', 'upload_batch.loaded', 'upload_batch.refused', 'upload_batch.deleted')"
         },
         "audit_log_entity_type_check": {
           "name": "audit_log_entity_type_check",
@@ -708,180 +708,6 @@
           "value": "\"data_migration\".\"package_sha256\" ~ '^[a-f0-9]{64}$'"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.data_migration_catch_up": {
-      "name": "data_migration_catch_up",
-      "schema": "",
-      "columns": {
-        "migration_id": {
-          "name": "migration_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "package_sha256": {
-          "name": "package_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "applied_at": {
-          "name": "applied_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "data_migration_catch_up_migration_id_data_migration_id_fk": {
-          "name": "data_migration_catch_up_migration_id_data_migration_id_fk",
-          "tableFrom": "data_migration_catch_up",
-          "tableTo": "data_migration",
-          "columnsFrom": [
-            "migration_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "data_migration_catch_up_migration_id_applied_at_pk": {
-          "name": "data_migration_catch_up_migration_id_applied_at_pk",
-          "columns": [
-            "migration_id",
-            "applied_at"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "data_migration_catch_up_sha256_check": {
-          "name": "data_migration_catch_up_sha256_check",
-          "value": "\"data_migration_catch_up\".\"package_sha256\" ~ '^[a-f0-9]{64}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.data_migration_held_indicator": {
-      "name": "data_migration_held_indicator",
-      "schema": "",
-      "columns": {
-        "indicator_id": {
-          "name": "indicator_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "since_migration_id": {
-          "name": "since_migration_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "held_at": {
-          "name": "held_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "data_migration_held_indicator_indicator_id_indicator_id_fk": {
-          "name": "data_migration_held_indicator_indicator_id_indicator_id_fk",
-          "tableFrom": "data_migration_held_indicator",
-          "tableTo": "indicator",
-          "columnsFrom": [
-            "indicator_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.data_migration_held_row": {
-      "name": "data_migration_held_row",
-      "schema": "",
-      "columns": {
-        "table_name": {
-          "name": "table_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "row_id": {
-          "name": "row_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "indicator_id": {
-          "name": "indicator_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "data_migration_held_row_indicator_id_idx": {
-          "name": "data_migration_held_row_indicator_id_idx",
-          "columns": [
-            {
-              "expression": "indicator_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "data_migration_held_row_indicator_id_indicator_id_fk": {
-          "name": "data_migration_held_row_indicator_id_indicator_id_fk",
-          "tableFrom": "data_migration_held_row",
-          "tableTo": "indicator",
-          "columnsFrom": [
-            "indicator_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "data_migration_held_row_table_name_row_id_pk": {
-          "name": "data_migration_held_row_table_name_row_id_pk",
-          "columns": [
-            "table_name",
-            "row_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.deprivation_scheme": {

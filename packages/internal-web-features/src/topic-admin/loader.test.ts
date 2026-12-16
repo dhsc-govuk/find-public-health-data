@@ -16,17 +16,28 @@ import { describe, expect, it } from 'vitest';
 
 import { FORM_NOT_SAVED } from '../form-refusal.ts';
 import { SHOWN_VERSION } from '../testing.ts';
+import { REMOVE_SUBTOPIC_UNANSWERED } from './form.ts';
 import {
+  createSubtopic,
   createTopic,
   deleteTopic,
+  loadAdminSubtopic,
   loadAdminTopic,
   loadAdminTopics,
   loadAdminTopicToDelete,
   loadAdminTopicToEdit,
+  removeSubtopic,
+  SUBTOPIC_CHANGED,
+  saveSubtopic,
   saveTopic,
   TOPIC_CHANGED,
 } from './loader.ts';
-import { deleteTopicPath, TOPICS_ADMIN_PATH, topicOverviewPath } from './paths.ts';
+import {
+  deleteTopicPath,
+  subtopicsTabPath,
+  TOPICS_ADMIN_PATH,
+  topicOverviewPath,
+} from './paths.ts';
 
 const flashStorage = createFlashSessionStorage({
   audience: 'internal',
@@ -57,7 +68,20 @@ const listed = {
 };
 
 /** The topic as its overview and delete pages read it, with the count that decides a delete. */
-const unlinked = { ...detail, linkedIndicatorCount: 0 };
+const linkCounted = { ...detail, linkedIndicatorCount: 0 };
+
+/** The topic as its overview reads it, with its sub-topics. */
+const unlinked = { ...linkCounted, subtopics: [] };
+
+const subtopic = {
+  id: '00000000-0000-7000-8000-000000000002',
+  slug: 'pollen',
+  title: 'Pollen',
+  version: SHOWN_VERSION,
+};
+
+/** The topic's overview with one sub-topic, which the sub-topic pages read. */
+const withSubtopic = { ...unlinked, subtopics: [subtopic] };
 
 const valid = { title: 'Air quality' };
 
@@ -358,7 +382,7 @@ describe('loadAdminTopicToDelete', () => {
       params: { id: topic.id },
     });
 
-    expect(outcome.topic).toEqual(unlinked);
+    expect(outcome.topic).toEqual(linkCounted);
   });
 
   it('answers a malformed id with a 404 rather than calling the API', async () => {
@@ -466,5 +490,196 @@ describe('the message a save leaves for the page it redirects to', () => {
 
   it('says nothing changed when the submission matched what was stored', async () => {
     expect(await messageAfter(false)).toBe('No changes were made');
+  });
+});
+
+const SUBTOPICS = `${TOPIC}/subtopics` as const;
+const SUBTOPIC = `${SUBTOPICS}/${subtopic.id}` as const;
+const subtopicParams = { id: topic.id, subtopicId: subtopic.id };
+
+describe('loadAdminSubtopic', () => {
+  it("finds the sub-topic in its topic's overview", async () => {
+    const { outcome } = await run(loadAdminSubtopic, {
+      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: withSubtopic })),
+      params: subtopicParams,
+    });
+
+    expect(outcome).toEqual({ topic: { id: topic.id, title: topic.title }, subtopic });
+  });
+
+  it('answers a sub-topic the topic does not have with a 404', async () => {
+    await expect(
+      run(loadAdminSubtopic, {
+        context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: unlinked })),
+        params: subtopicParams,
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('answers a malformed sub-topic id with a 404 rather than calling the API', async () => {
+    await expect(
+      run(loadAdminSubtopic, {
+        context: createContext(createFakeApiClient()),
+        params: { id: topic.id, subtopicId: 'not-a-uuid' },
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('createSubtopic', () => {
+  function add(api: FakeApiClient, body: Record<string, string>) {
+    return run(createSubtopic, {
+      context: createContext(api),
+      method: 'POST',
+      body,
+      params: { id: topic.id },
+    });
+  }
+
+  it('posts the trimmed name to the topic, then returns to its Sub-topics tab', async () => {
+    const api = createFakeApiClient({ [`POST ${SUBTOPICS}`]: { subtopic } });
+
+    const { response } = await add(api, { title: '  Pollen  ' });
+
+    expect(api.calls[0]?.body).toEqual({ title: 'Pollen' });
+    expect(response.headers.get('Location')).toBe(subtopicsTabPath(topic.id));
+  });
+
+  it('does not call the API for an empty name', async () => {
+    const { outcome } = await add(createFakeApiClient(), { title: ' ' });
+
+    expect(outcome).toEqual({
+      values: { title: ' ' },
+      fieldErrors: { title: 'Enter the name of the sub-topic' },
+    });
+  });
+
+  it('keeps what was typed against the name when the topic has a sub-topic called that', async () => {
+    const message = 'Enter a different name, this topic has a sub-topic called that';
+    const api = createFakeApiClient({
+      [`POST ${SUBTOPICS}`]: refused(409, { error: 'slug_taken', fieldErrors: { title: message } }),
+    });
+
+    const { outcome } = await add(api, { title: 'Pollen' });
+
+    expect(outcome).toMatchObject({ values: { title: 'Pollen' }, fieldErrors: { title: message } });
+  });
+});
+
+describe('saveSubtopic', () => {
+  function save(api: FakeApiClient, body: Record<string, string>) {
+    return run(saveSubtopic, {
+      context: createContext(api),
+      method: 'POST',
+      body: { version: SHOWN_VERSION, ...body },
+      params: subtopicParams,
+    });
+  }
+
+  it('puts the trimmed name with the version the page was shown', async () => {
+    const api = createFakeApiClient({ [`PUT ${SUBTOPIC}`]: { changed: true, subtopic } });
+
+    const { response } = await save(api, { title: ' Pollen count ' });
+
+    expect(api.calls[0]?.body).toEqual({ title: 'Pollen count', version: SHOWN_VERSION });
+    expect(response.headers.get('Location')).toBe(subtopicsTabPath(topic.id));
+  });
+
+  it('keeps what was typed when the sub-topic changed since, to save against its version now', async () => {
+    const version = 'b'.repeat(64);
+    const api = createFakeApiClient({
+      [`PUT ${SUBTOPIC}`]: refused(409, { error: 'changed', version }),
+    });
+
+    const { outcome } = await save(api, { title: 'Pollen count' });
+
+    expect(outcome).toEqual({
+      values: { title: 'Pollen count' },
+      fieldErrors: {},
+      formError: SUBTOPIC_CHANGED,
+      version,
+    });
+  });
+});
+
+describe('removeSubtopic', () => {
+  function answer(api: FakeApiClient, body: Record<string, string>) {
+    return run(removeSubtopic, {
+      context: createContext(api),
+      method: 'POST',
+      body,
+      params: subtopicParams,
+    });
+  }
+
+  it('removes the sub-topic on Yes, then returns to the Sub-topics tab with a flash', async () => {
+    const api = createFakeApiClient({ [`DELETE ${SUBTOPIC}`]: noContent });
+
+    const { response } = await answer(api, { remove: 'yes' });
+
+    expect(api.calls.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      `DELETE ${SUBTOPIC}`,
+    ]);
+    expect(response.headers.get('Location')).toBe(subtopicsTabPath(topic.id));
+    expect(response.headers.get('Set-Cookie')).toContain('fphd-internal-flash=');
+  });
+
+  it('returns to the Sub-topics tab on No without calling the API or leaving a flash', async () => {
+    const api = createFakeApiClient();
+
+    const { response } = await answer(api, { remove: 'no' });
+
+    expect(api.calls).toEqual([]);
+    expect(response.headers.get('Location')).toBe(subtopicsTabPath(topic.id));
+    expect(response.headers.get('Set-Cookie')).toBeNull();
+  });
+
+  it('returns to the Sub-topics tab when the sub-topic has already gone', async () => {
+    const api = createFakeApiClient({
+      [`DELETE ${SUBTOPIC}`]: fails(new Response('Not Found', { status: 404 })),
+    });
+
+    const { response } = await answer(api, { remove: 'yes' });
+
+    expect(response.headers.get('Location')).toBe(subtopicsTabPath(topic.id));
+  });
+
+  it('asks again when neither answer was chosen', async () => {
+    const { outcome } = await answer(createFakeApiClient(), {});
+
+    expect(outcome).toEqual({ fieldErrors: { remove: REMOVE_SUBTOPIC_UNANSWERED } });
+  });
+});
+
+describe('the message a sub-topic change leaves for the Sub-topics tab', () => {
+  async function messageAfter(response: Response): Promise<string | undefined> {
+    const { outcome } = await run(loadAdminTopic, {
+      context: createContext(createFakeApiClient({ [`GET ${TOPIC}`]: withSubtopic })),
+      cookie: cookieFrom(response),
+      params: { id: topic.id },
+    });
+    return outcome.notification;
+  }
+
+  it.each([
+    ['added', createSubtopic, `POST ${SUBTOPICS}`, { subtopic }, 'Sub-topic added'],
+    ['renamed', saveSubtopic, `PUT ${SUBTOPIC}`, { changed: true, subtopic }, 'Sub-topic renamed'],
+    [
+      'left as it was',
+      saveSubtopic,
+      `PUT ${SUBTOPIC}`,
+      { changed: false, subtopic },
+      'No changes were made',
+    ],
+    ['removed', removeSubtopic, `DELETE ${SUBTOPIC}`, noContent, 'Sub-topic removed'],
+  ] as const)('says the sub-topic was %s', async (_case, handler, call, answered, message) => {
+    const { response } = await run(handler as (args: never) => Promise<unknown>, {
+      context: createContext(createFakeApiClient({ [call]: answered })),
+      method: 'POST',
+      body: { title: 'Pollen', version: SHOWN_VERSION, remove: 'yes' },
+      params: subtopicParams,
+    });
+
+    expect(await messageAfter(response)).toBe(message);
   });
 });

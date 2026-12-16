@@ -5,27 +5,35 @@ import {
   DocumentTitle,
   ErrorSummary,
   type FieldError,
+  firstRadioId,
   formatDate,
   GridColumn,
   GridRow,
   NotificationBanner,
   PageIntro,
+  Radios,
   Table,
   Tabs,
   TextInput,
 } from '@fphd/ui';
 
 import { VERSION_FIELD } from '../edit-version.ts';
-import type { TopicFormValues } from './form.ts';
+import { REMOVE_SUBTOPIC_FIELD, type TopicFormValues } from './form.ts';
 import type {
+  SubtopicAdmin,
+  SubtopicPageData,
   TopicAdminDetail,
   TopicAdminDetailWithLinkCount,
   TopicAdminSummary,
+  TopicOverview,
 } from './loader.ts';
 import {
   deleteTopicPath,
   liveTopicPath,
   NEW_TOPIC_PATH,
+  newSubtopicPath,
+  removeSubtopicPath,
+  renameSubtopicPath,
   renameTopicPath,
   topicOverviewPath,
 } from './paths.ts';
@@ -33,6 +41,8 @@ import {
 export const TOPICS_HEADING = 'Topics';
 const NEW_TOPIC_HEADING = 'What is the name of the topic?';
 const RENAME_TOPIC_HEADING = 'Change topic name';
+const NEW_SUBTOPIC_HEADING = 'What is the name of the sub-topic?';
+const RENAME_SUBTOPIC_HEADING = 'Change sub-topic name';
 
 const EMPTY_VALUES: TopicFormValues = { title: '' };
 
@@ -107,6 +117,42 @@ function ActionsTab({ topic }: { topic: TopicAdminDetailWithLinkCount }) {
   );
 }
 
+function SubtopicsTab({ topicId, subtopics }: { topicId: string; subtopics: SubtopicAdmin[] }) {
+  return (
+    <>
+      <h2 className="govuk-heading-m">Sub-topics</h2>
+      <p className="govuk-body">
+        <A href={newSubtopicPath(topicId)}>Add a sub-topic</A>
+      </p>
+      {subtopics.length === 0 ? (
+        <p className="govuk-body">This topic has no sub-topics yet.</p>
+      ) : (
+        <Table
+          aria-label="Sub-topics, by name"
+          headings={{ title: 'Sub-topic', actions: 'Actions' }}
+          keys={['title', 'actions']}
+          data={subtopics.map((subtopic) => ({
+            title: subtopic.title,
+            actions: (
+              <>
+                <A href={renameSubtopicPath(topicId, subtopic.id)}>
+                  {'Edit '}
+                  <span className="govuk-visually-hidden">{subtopic.title}</span>
+                </A>{' '}
+                |{' '}
+                <A href={removeSubtopicPath(topicId, subtopic.id)}>
+                  {'Remove '}
+                  <span className="govuk-visually-hidden">{subtopic.title}</span>
+                </A>
+              </>
+            ),
+          }))}
+        />
+      )}
+    </>
+  );
+}
+
 /** The overview's h1 and title: the topic's name, or a plain heading when the loader failed. */
 export function topicOverviewHeading(data?: { topic: { title: string } }): string {
   return data?.topic.title ?? 'Topic';
@@ -116,7 +162,7 @@ export function TopicOverviewPage({
   topic,
   notification,
 }: {
-  topic: TopicAdminDetailWithLinkCount;
+  topic: TopicOverview;
   notification?: string | undefined;
 }) {
   return (
@@ -131,7 +177,14 @@ export function TopicOverviewPage({
           by {topic.lastEditedBy}
         </p>
         <Tabs
-          items={[{ id: 'actions', label: 'Actions', content: <ActionsTab topic={topic} /> }]}
+          items={[
+            { id: 'actions', label: 'Actions', content: <ActionsTab topic={topic} /> },
+            {
+              id: 'subtopics',
+              label: 'Sub-topics',
+              content: <SubtopicsTab subtopics={topic.subtopics} topicId={topic.id} />,
+            },
+          ]}
           paramKey="tab"
         />
       </GridColumn>
@@ -259,5 +312,94 @@ export function DeleteTopicPage({ topic }: { topic: TopicAdminDetailWithLinkCoun
         <A href={topicOverviewPath(topic.id)}>Cancel</A>
       </p>
     </PageIntro>
+  );
+}
+
+interface NewSubtopicPageProps {
+  fieldErrors?: TopicFieldErrors | undefined;
+  formError?: string | undefined;
+  values?: TopicFormValues | undefined;
+}
+
+export function NewSubtopicPage({
+  fieldErrors = {},
+  formError,
+  values = EMPTY_VALUES,
+}: NewSubtopicPageProps) {
+  return (
+    <TopicNameForm
+      fieldErrors={fieldErrors}
+      formError={formError}
+      heading={NEW_SUBTOPIC_HEADING}
+      values={values}
+    />
+  );
+}
+
+interface RenameSubtopicPageProps {
+  fieldErrors?: TopicFieldErrors | undefined;
+  formError?: string | undefined;
+  subtopic: SubtopicAdmin;
+  /** What was typed into a rejected rename, in place of the stored name. */
+  values?: TopicFormValues | undefined;
+  /** The version a rejected rename answered with, in place of the one the page loaded. */
+  version?: string | undefined;
+}
+
+export function RenameSubtopicPage({
+  fieldErrors = {},
+  formError,
+  subtopic,
+  values,
+  version,
+}: RenameSubtopicPageProps) {
+  return (
+    <TopicNameForm
+      fieldErrors={fieldErrors}
+      formError={formError}
+      heading={RENAME_SUBTOPIC_HEADING}
+      values={values ?? { title: subtopic.title }}
+      version={version ?? subtopic.version}
+    />
+  );
+}
+
+/** The remove page's question, which is its h1 and the radios' legend. */
+function removeSubtopicQuestion(subtopic: { title: string }): string {
+  return `Are you sure you want to remove the sub-topic '${subtopic.title}'?`;
+}
+
+export function RemoveSubtopicPage({
+  subtopic,
+  error,
+}: Pick<SubtopicPageData, 'subtopic'> & { error?: string | undefined }) {
+  const question = removeSubtopicQuestion(subtopic);
+  const errors: FieldError[] =
+    error === undefined
+      ? []
+      : [{ name: REMOVE_SUBTOPIC_FIELD, message: error, id: firstRadioId(REMOVE_SUBTOPIC_FIELD) }];
+
+  return (
+    <GridRow>
+      <GridColumn width="two-thirds">
+        <DocumentTitle hasErrors={errors.length > 0} pageTitle={question} />
+        <ErrorSummary errors={errors} />
+        {/* A plain form, so it works without JavaScript. */}
+        <form method="post">
+          <Radios
+            error={error}
+            label={question}
+            labelClassModifiers="xl"
+            labelHeading="h1"
+            name={REMOVE_SUBTOPIC_FIELD}
+            options={[
+              { value: 'yes', label: 'Yes, remove' },
+              { value: 'no', label: 'No, do not remove' },
+            ]}
+          />
+          <Button type="submit">Continue</Button>
+        </form>
+      </GridColumn>
+    </GridRow>
   );
 }

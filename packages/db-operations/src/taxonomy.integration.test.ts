@@ -74,8 +74,53 @@ describe('the V2 taxonomy import', () => {
     expect(imported.subtopics).toEqual({
       summary: { inserted: 0, updated: 0, unchanged: 87 },
       orphaned: [],
+      kept: [],
+      skipped: [],
     });
     expect(imported.topics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 19 });
+  });
+
+  it("keeps an admin's rename of a subtopic the file still lists", async () => {
+    const [child] = await sql<
+      { id: string; slug: string; title: string }[]
+    >`SELECT id, slug, title FROM subtopic WHERE slug = 'dementia'`;
+    await sql`UPDATE subtopic SET slug = 'dementias', title = 'Dementias' WHERE id = ${child?.id ?? ''}`;
+
+    const imported = await importCoreData(sql);
+
+    expect(imported.subtopics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 87 });
+    expect(imported.subtopics.kept).toEqual([
+      { id: child?.id, topicId: expect.any(String), slug: 'dementias', title: 'Dementias' },
+    ]);
+    expect(await sql`SELECT slug, title FROM subtopic WHERE id = ${child?.id ?? ''}`).toEqual([
+      { slug: 'dementias', title: 'Dementias' },
+    ]);
+    await sql`UPDATE subtopic SET slug = ${child?.slug ?? ''}, title = ${child?.title ?? ''} WHERE id = ${child?.id ?? ''}`;
+  });
+
+  it('skips a subtopic from the file whose name an admin already gave another subtopic', async () => {
+    const [child] = await sql<
+      { id: string; topic_id: string; slug: string; title: string }[]
+    >`SELECT id, topic_id, slug, title FROM subtopic WHERE slug = 'dementia'`;
+    // The admin's sub-topic stands in for one the file adds later, under the same name.
+    const placements = await sql<
+      { indicator_version_id: string; topic_id: string; subtopic_id: string }[]
+    >`DELETE FROM indicator_version_subtopic WHERE subtopic_id = ${child?.id ?? ''} RETURNING indicator_version_id, topic_id, subtopic_id`;
+    await sql`DELETE FROM subtopic WHERE id = ${child?.id ?? ''}`;
+    const [added] = await sql<
+      { id: string }[]
+    >`INSERT INTO subtopic (topic_id, slug, title) VALUES (${child?.topic_id ?? ''}, ${child?.slug ?? ''}, ${child?.title ?? ''}) RETURNING id`;
+
+    const imported = await importCoreData(sql);
+
+    expect(imported.subtopics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 86 });
+    expect(imported.subtopics.skipped).toEqual([
+      { id: child?.id, topicId: child?.topic_id, slug: 'dementia', title: child?.title },
+    ]);
+    expect(imported.subtopics.orphaned).toMatchObject([{ id: added?.id, slug: 'dementia' }]);
+    await sql`DELETE FROM subtopic WHERE id = ${added?.id ?? ''}`;
+    await sql`INSERT INTO subtopic (id, topic_id, slug, title) VALUES (${child?.id ?? ''}, ${child?.topic_id ?? ''}, ${child?.slug ?? ''}, ${child?.title ?? ''})`;
+    if (placements.length) await sql`INSERT INTO indicator_version_subtopic ${sql(placements)}`;
   });
 
   it('reports subtopics missing from the file without deleting them', async () => {

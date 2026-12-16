@@ -38,7 +38,7 @@ import {
   type ReferenceCoreDataImport,
   readReferenceData,
 } from './reference-core-data.ts';
-import { parseSubtopicsFile, upsertSubtopics } from './subtopic-core-data.ts';
+import { insertSubtopics, parseSubtopicsFile } from './subtopic-core-data.ts';
 import { insertTopics, type UpsertResult } from './topic-import.ts';
 
 const { valueType } = schema;
@@ -59,7 +59,7 @@ export interface CoreDataImport {
   references: ReferenceCoreDataImport;
   geography: GeographyCoreDataImport;
   topics: UpsertResult;
-  subtopics: Awaited<ReturnType<typeof upsertSubtopics>>;
+  subtopics: Awaited<ReturnType<typeof insertSubtopics>>;
   ciMethods: CiMethodUpsertResult;
   classifications: ClassificationUpsertResult;
   dataProviders: DataProviderUpsertResult;
@@ -115,7 +115,7 @@ export async function importCoreData(sql: postgres.Sql): Promise<CoreDataImport>
     references: await importReferenceCoreData(sql, referenceRecords),
     geography: await importGeographyCoreData(sql, geographyManifest),
     topics: await insertTopics(db, topicRecords),
-    subtopics: await upsertSubtopics(db, subtopicRecords),
+    subtopics: await insertSubtopics(db, subtopicRecords),
     ciMethods: await upsertCiMethods(db, ciMethodRecords),
     classifications: await upsertClassifications(db, classificationRecords),
     dataProviders: await upsertDataProviders(db, dataProviderRecords),
@@ -191,18 +191,23 @@ export async function assertCoreDataPresent(sql: postgres.Sql): Promise<void> {
     throw new Error('No data providers in the database — run `db import-core-data` before seeding');
   }
 
-  const incomplete: [string, number, readonly string[]][] = [
-    ['Topics', counts.topics, topicIds],
-    ['Subtopics', counts.subtopics, subtopicIds],
-    ['Classifications', counts.classifications, classificationIds],
-    ['Value types', counts.valueTypes, valueTypeIds],
-    ['Comparator methods', counts.comparatorMethods, comparatorMethodIds],
+  // The import skips a core subtopic whose name an admin's subtopic in the same topic already
+  // has, so importing again does not bring it back until that subtopic is renamed or removed.
+  const subtopicAdvice =
+    '. If the import warns that it skipped a subtopic, rename or remove the subtopic that has ' +
+    'its name, then import again';
+  const incomplete: [string, number, readonly string[], string][] = [
+    ['Topics', counts.topics, topicIds, ''],
+    ['Subtopics', counts.subtopics, subtopicIds, subtopicAdvice],
+    ['Classifications', counts.classifications, classificationIds, ''],
+    ['Value types', counts.valueTypes, valueTypeIds, ''],
+    ['Comparator methods', counts.comparatorMethods, comparatorMethodIds, ''],
   ];
 
-  for (const [list, count, ids] of incomplete) {
+  for (const [list, count, ids, advice] of incomplete) {
     if (count < ids.length) {
       throw new Error(
-        `${list} are missing from the database — run \`db import-core-data\` before seeding`,
+        `${list} are missing from the database — run \`db import-core-data\` before seeding${advice}`,
       );
     }
   }

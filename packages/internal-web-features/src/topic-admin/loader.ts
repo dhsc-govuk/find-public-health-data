@@ -1,12 +1,19 @@
 // No @fphd/ui imports here, so the loaders unit-test without the jsdom the components need.
 import {
+  type SubtopicAdmin,
+  subtopicCreateResponseSchema,
+  subtopicDeleteErrorSchema,
+  subtopicIdSchema,
+  subtopicUpdateResponseSchema,
   type TopicField,
+  type TopicOverview,
   topicAdminDetailSchema,
   topicAdminDetailWithLinkCountSchema,
   topicAdminSummaryListSchema,
   topicCreateResponseSchema,
   topicDeleteErrorSchema,
   topicIdSchema,
+  topicOverviewSchema,
   topicUpdateErrorSchema,
   topicUpdateResponseSchema,
 } from '@fphd/internal-api-features/contract';
@@ -17,13 +24,27 @@ import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'reac
 
 import { versionedAction } from '../edit-version.ts';
 import { type FormRefusal, formRefusal } from '../form-refusal.ts';
-import { parseTopicForm, readTopicForm, type TopicFormValues } from './form.ts';
-import { deleteTopicPath, TOPICS_ADMIN_PATH, topicOverviewPath } from './paths.ts';
+import {
+  parseSubtopicForm,
+  parseTopicForm,
+  REMOVE_SUBTOPIC_UNANSWERED,
+  readRemoveSubtopicForm,
+  readTopicForm,
+  type TopicFormValues,
+} from './form.ts';
+import {
+  deleteTopicPath,
+  subtopicsTabPath,
+  TOPICS_ADMIN_PATH,
+  topicOverviewPath,
+} from './paths.ts';
 
 export type {
+  SubtopicAdmin,
   TopicAdminDetail,
   TopicAdminDetailWithLinkCount,
   TopicAdminSummary,
+  TopicOverview,
 } from '@fphd/internal-api-features/contract';
 
 /** Resolved on the server so a cookie value is only ever a key into copy written here. */
@@ -32,6 +53,9 @@ const FLASH_MESSAGES = {
   'topic-renamed': 'Topic renamed',
   'topic-unchanged': 'No changes were made',
   'topic-deleted': 'Topic deleted',
+  'subtopic-added': 'Sub-topic added',
+  'subtopic-renamed': 'Sub-topic renamed',
+  'subtopic-removed': 'Sub-topic removed',
 } as const;
 
 type FlashKey = keyof typeof FLASH_MESSAGES;
@@ -62,12 +86,22 @@ export async function loadAdminTopics({ context }: LoaderFunctionArgs) {
   };
 }
 
-/** The topic's overview, with the count that decides whether it can be deleted. */
+function requireSubtopicId(params: LoaderFunctionArgs['params']): string {
+  const id = subtopicIdSchema.safeParse(params.subtopicId);
+
+  if (!id.success) throw new Response('Not Found', { status: 404 });
+
+  return id.data;
+}
+
+/**
+ * The topic's overview: its sub-topics, and the count that decides whether it can be deleted.
+ */
 export async function loadAdminTopic({ context, params }: LoaderFunctionArgs) {
   const id = requireTopicId(params);
   const topic = await context
     .get(apiContext)
-    .get(apiPath`/api/internal/topics/${id}`, topicAdminDetailWithLinkCountSchema);
+    .get(apiPath`/api/internal/topics/${id}`, topicOverviewSchema);
   const flash = takeFlash(context);
 
   return {
@@ -187,4 +221,152 @@ export async function deleteTopic({ context, params }: ActionFunctionArgs): Prom
   setFlash(context, 'topic-deleted');
 
   return redirect(TOPICS_ADMIN_PATH);
+}
+
+export interface SubtopicPageData {
+  topic: Pick<TopicOverview, 'id' | 'title'>;
+  subtopic: SubtopicAdmin;
+}
+
+/**
+ * The sub-topic a rename or remove page is about, read from its topic's overview. A sub-topic
+ * the topic does not have is not found.
+ */
+export async function loadAdminSubtopic({
+  context,
+  params,
+}: LoaderFunctionArgs): Promise<SubtopicPageData> {
+  const id = requireTopicId(params);
+  const subtopicId = requireSubtopicId(params);
+  const topic = await context
+    .get(apiContext)
+    .get(apiPath`/api/internal/topics/${id}`, topicOverviewSchema);
+  const subtopic = topic.subtopics.find((candidate) => candidate.id === subtopicId);
+
+  if (subtopic === undefined) throw new Response('Not Found', { status: 404 });
+
+  return { topic: { id: topic.id, title: topic.title }, subtopic };
+}
+
+/**
+ * The topic a new sub-topic is added to, for the add page's back link. An unknown topic is not
+ * found.
+ */
+export async function loadTopicForNewSubtopic({ context, params }: LoaderFunctionArgs) {
+  const id = requireTopicId(params);
+  const topic = await context
+    .get(apiContext)
+    .get(apiPath`/api/internal/topics/${id}`, topicAdminDetailSchema);
+
+  return { topic: { id: topic.id, title: topic.title } };
+}
+
+/** Shown when a rename is rejected because someone changed the sub-topic after the page loaded. */
+export const SUBTOPIC_CHANGED =
+  'Someone else has changed this sub-topic since you opened this page. Your changes have not been saved. Select Continue to save them and replace their changes.';
+
+/** Adds the sub-topic, then returns to the topic's Sub-topics tab with a flash. */
+export async function createSubtopic({
+  context,
+  params,
+  request,
+}: ActionFunctionArgs): Promise<SaveTopicFailure | Response> {
+  const id = requireTopicId(params);
+  const formData = await request.formData();
+  const submission = parseSubtopicForm(formData);
+
+  if (!submission.ok) {
+    return { values: readTopicForm(formData), fieldErrors: submission.fieldErrors };
+  }
+
+  const result = await context
+    .get(apiContext)
+    .post(
+      apiPath`/api/internal/topics/${id}/subtopics`,
+      submission.values,
+      subtopicCreateResponseSchema,
+      topicUpdateErrorSchema,
+    );
+
+  if (!result.ok) {
+    return { values: readTopicForm(formData), ...formRefusal(result.error) };
+  }
+
+  setFlash(context, 'subtopic-added');
+
+  return redirect(subtopicsTabPath(id));
+}
+
+/**
+ * Renames the sub-topic against the version the page was shown, then returns to the topic's
+ * Sub-topics tab with a flash. If the sub-topic has changed since, nothing is saved.
+ */
+export const saveSubtopic = versionedAction(
+  async ({ context, params }, { formData, version }): Promise<SaveTopicFailure | Response> => {
+    const id = requireTopicId(params);
+    const subtopicId = requireSubtopicId(params);
+    const submission = parseSubtopicForm(formData);
+
+    if (!submission.ok) {
+      return { values: readTopicForm(formData), fieldErrors: submission.fieldErrors };
+    }
+
+    const result = await context
+      .get(apiContext)
+      .put(
+        apiPath`/api/internal/topics/${id}/subtopics/${subtopicId}`,
+        { ...submission.values, version },
+        subtopicUpdateResponseSchema,
+        topicUpdateErrorSchema,
+      );
+
+    if (!result.ok) {
+      const values = readTopicForm(formData);
+
+      return result.error.error === 'changed'
+        ? { values, fieldErrors: {}, formError: SUBTOPIC_CHANGED, version: result.error.version }
+        : { values, ...formRefusal(result.error) };
+    }
+
+    setFlash(context, result.data.changed ? 'subtopic-renamed' : 'topic-unchanged');
+
+    return redirect(subtopicsTabPath(id));
+  },
+);
+
+export interface RemoveSubtopicFailure {
+  fieldErrors: { remove: string };
+}
+
+/**
+ * Removes the sub-topic on Yes, and returns to the topic's Sub-topics tab on Yes or No. With
+ * neither chosen, the page asks again.
+ */
+export async function removeSubtopic({
+  context,
+  params,
+  request,
+}: ActionFunctionArgs): Promise<RemoveSubtopicFailure | Response> {
+  const id = requireTopicId(params);
+  const subtopicId = requireSubtopicId(params);
+  const answer = readRemoveSubtopicForm(await request.formData());
+
+  if (answer === undefined) return { fieldErrors: { remove: REMOVE_SUBTOPIC_UNANSWERED } };
+
+  if (answer === 'yes') {
+    try {
+      await context
+        .get(apiContext)
+        .delete(
+          apiPath`/api/internal/topics/${id}/subtopics/${subtopicId}`,
+          subtopicDeleteErrorSchema,
+        );
+    } catch (error) {
+      // Gone already, by a second submit or another admin: the outcome asked for, so carry on.
+      if (!(error instanceof Response && error.status === 404)) throw error;
+    }
+    setFlash(context, 'subtopic-removed');
+  }
+
+  return redirect(subtopicsTabPath(id));
 }
