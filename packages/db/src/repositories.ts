@@ -43,11 +43,13 @@ import { getIndicatorRankingData, getIndicatorTableData } from './indicator-tabl
 import { publishedViews, type ViewSet } from './schema/index.ts';
 import {
   getTopicBySlug,
+  getTopicContent,
   getTopicTrendSummary,
   listTopicHighlights,
   listTopicSubtopics,
   listTopics,
   type Topic,
+  type TopicContent,
   type TopicTrendSummary,
 } from './topic-repository.ts';
 
@@ -116,6 +118,8 @@ export interface TopicRepository {
   trendSummary(slug: string, areaCode?: string): Promise<TopicTrendSummary>;
   listSubtopics(slug: string): Promise<{ slug: string; title: string }[]>;
   listHighlights(slug: string): Promise<number[]>;
+  /** The topic's page content, every field null when it has none. */
+  findContent(slug: string): Promise<TopicContent>;
 }
 
 /**
@@ -189,6 +193,7 @@ export function createRepositoriesOn(run: RunRead, views: ViewSet): Repositories
         run((db) => getTopicTrendSummary(db, views, slug, areaCode)),
       listSubtopics: (slug) => run((db) => listTopicSubtopics(db, views, slug)),
       listHighlights: (slug) => run((db) => listTopicHighlights(db, views, slug)),
+      findContent: (slug) => run((db) => getTopicContent(db, views, slug)),
     },
   };
 }

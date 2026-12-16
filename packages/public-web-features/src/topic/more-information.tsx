@@ -1,10 +1,54 @@
-import type { TopicDetail } from '@fphd/public-api-features/contract';
+import { Markdown, type MarkdownHtml } from '@fphd/ui';
+
+import type { TopicPageContent } from './page-content.ts';
 
 const OHID_STATISTICS_URL =
   'https://www.gov.uk/search/research-and-statistics?content_store_document_type=upcoming_statistics&organisations[]=office-for-health-improvement-and-disparities&order=release-date-oldest';
 
-export function TopicMoreInformation({ content }: { content: TopicDetail['content'] }) {
-  if (!content) {
+interface Section {
+  heading: string;
+  intro: string | null;
+  html: MarkdownHtml;
+}
+
+/** The tab's sections in the prototype's order, each only when its field has content. */
+function sections(content: TopicPageContent, title: string): Section[] {
+  // The topic's name in the middle of a sentence, as "View all … indicators" writes it.
+  const topicName = title.toLowerCase();
+  const candidates: { heading: string; intro: string | null; html: MarkdownHtml | null }[] = [
+    {
+      heading: 'Official statistical information on GOV.UK',
+      intro: `Find official statistics releases and statistical commentaries about ${topicName} data published on GOV.UK.`,
+      html: content.officialStatistics,
+    },
+    {
+      heading: 'Reports',
+      intro: `Find analysis and explanation of the ${topicName} data.`,
+      html: content.reports,
+    },
+    {
+      heading: 'Regional and local information',
+      intro: `Find more information about ${topicName} in your area.`,
+      html: content.regionalAndLocal,
+    },
+    { heading: 'Other information', intro: null, html: content.otherInformation },
+  ];
+
+  return candidates.flatMap(({ html, ...section }) =>
+    html === null ? [] : [{ ...section, html }],
+  );
+}
+
+export function TopicMoreInformation({
+  content,
+  topic,
+}: {
+  content: TopicPageContent;
+  topic: { title: string };
+}) {
+  const shown = sections(content, topic.title);
+
+  if (shown.length === 0) {
     return (
       <div className="fphd-topic-more-information">
         <p className="govuk-body">
@@ -20,23 +64,14 @@ export function TopicMoreInformation({ content }: { content: TopicDetail['conten
       </div>
     );
   }
-  const { intro, sections } = content.moreInformation;
+
   return (
     <div className="fphd-topic-more-information">
-      <p className="govuk-body">{intro}</p>
-      {sections.map((section) => (
-        <section key={section.heading}>
-          <h2 className="govuk-heading-m">{section.heading}</h2>
-          <ul className="govuk-list govuk-list--bullet">
-            {section.links.map(({ label, url, note }) => (
-              <li key={url}>
-                <a className="govuk-link" href={url}>
-                  {label}
-                </a>
-                {note ? ` (${note})` : null}
-              </li>
-            ))}
-          </ul>
+      {shown.map(({ heading, intro, html }) => (
+        <section key={heading}>
+          <h2 className="govuk-heading-m">{heading}</h2>
+          {intro === null ? null : <p className="govuk-body">{intro}</p>}
+          <Markdown html={html} />
         </section>
       ))}
     </div>

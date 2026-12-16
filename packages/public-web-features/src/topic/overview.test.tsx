@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { renderMarkdown } from '@fphd/ui/markdown';
 import { tableSummary } from '@fphd/utils/observation-series';
 import { publicYearType } from '@fphd/utils/period-type';
 import type { ComponentProps } from 'react';
@@ -36,6 +37,7 @@ function card(
   const html = renderToStaticMarkup(
     <MemoryRouter>
       <TopicOverview
+        summary={description ? renderMarkdown(description) : null}
         topic={{ slug: 'diabetes', title: 'Diabetes', description } as Props['topic']}
         overview={{
           search: EMPTY_SEARCH_STATE as Props['overview']['search'],
@@ -300,7 +302,7 @@ it('says the chosen area has no indicators, and shows nothing else, when it has 
   expect(doc.querySelector('.fphd-topic-highlight')).toBeNull();
 });
 
-it('introduces the overview with the description', () => {
+it('introduces the overview with the overview summary', () => {
   const doc = card([observation(1)], {});
 
   expect(doc.querySelector('.fphd-topic-overview p.govuk-body')?.textContent).toBe(
@@ -308,7 +310,24 @@ it('introduces the overview with the description', () => {
   );
 });
 
-it('leaves out the introduction for a topic with no description', () => {
+it('shows the overview summary as Markdown, with its links and lists', () => {
+  const doc = card(
+    [observation(1)],
+    {},
+    {},
+    'Read [the guidance](https://www.gov.uk/guidance).\n\n- one point\n- another',
+  );
+  const overview = doc.querySelector('.fphd-topic-overview');
+
+  expect(overview?.querySelector('a[href="https://www.gov.uk/guidance"]')?.textContent).toBe(
+    'the guidance',
+  );
+  expect(
+    [...(overview?.querySelectorAll('ul.govuk-body li') ?? [])].map((li) => li.textContent),
+  ).toEqual(['one point', 'another']);
+});
+
+it('leaves out the introduction for a topic with no overview summary', () => {
   const doc = card([observation(1)], {}, {}, '');
 
   expect(

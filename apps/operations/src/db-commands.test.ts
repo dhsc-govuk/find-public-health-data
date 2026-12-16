@@ -255,6 +255,7 @@ describe('importCoreData', () => {
         kept: [{ id: 'renamed-id', slug: 'renamed-by-an-admin' }],
       },
       subtopics: { summary, orphaned: [] },
+      topicContent: summary,
       ciMethods: { summary, orphaned: [{ id: 'method-id', name: 'A method' }] },
       classifications: { summary, orphaned: [{ id: 'classification-id', slug: 'a-tag' }] },
       dataProviders: {

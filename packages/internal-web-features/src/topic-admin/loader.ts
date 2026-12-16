@@ -37,6 +37,7 @@ import {
   statusChangeUnanswered,
   type TopicFormValues,
 } from './form.ts';
+import { pageContentRows } from './page-content-rows.ts';
 import { subtopicsTabPath, topicOverviewPath } from './paths.ts';
 
 export type {
@@ -63,6 +64,7 @@ const FLASH_MESSAGES = {
   'indicator-untagged': 'Indicator untagged',
   'indicator-highlighted': 'Indicator highlighted',
   'indicator-unhighlighted': 'Indicator unhighlighted',
+  'page-content-updated': 'Page content updated',
 } as const;
 
 export type FlashKey = keyof typeof FLASH_MESSAGES;
@@ -117,8 +119,8 @@ function indicatorsMatching<Indicator extends { name: string }>(
 }
 
 /**
- * The topic's overview: its status, its last editor, its sub-topics and the indicators tagged to
- * it. The Indicators tab's search narrows the indicators; `taggedCount` is how many it has in all,
+ * The topic's overview: its status, its last editor, its sub-topics, the indicators tagged to it
+ * and its page content. The Indicators tab's search narrows the indicators; `taggedCount` is how many it has in all,
  * so the tab can tell a topic with none from a search that matches none.
  */
 export async function loadAdminTopic({ context, params, request }: LoaderFunctionArgs) {
@@ -136,6 +138,7 @@ export async function loadAdminTopic({ context, params, request }: LoaderFunctio
     indicators: indicatorsMatching(indicators, search),
     taggedCount: indicators.length,
     search,
+    pageContent: pageContentRows(topic.pageContent),
     notification: isFlashKey(flash) ? FLASH_MESSAGES[flash] : undefined,
   };
 }

@@ -105,6 +105,22 @@ export const topicHighlight = pgTable(
 );
 
 /**
+ * The markdown a topic's public page shows on its More information tab, one field to a column.
+ * Each is null until an admin adds it, and again once they clear it. The page's overview summary
+ * is the topic's own `description`. Clearing every field keeps the row, so the core data import,
+ * which only inserts, does not bring the content back.
+ */
+export const topicContent = pgTable('topic_content', {
+  topicId: uuid()
+    .primaryKey()
+    .references(() => topic.id, { onDelete: 'cascade' }),
+  officialStatistics: text(),
+  reports: text(),
+  regionalAndLocal: text(),
+  otherInformation: text(),
+});
+
+/**
  * A topic as supplied by a caller (the import file today, publisher CRUD later).
  * Timestamps are deliberately absent — the database manages them.
  */
@@ -168,3 +184,17 @@ export const subtopicRecordSchema = z.object({
 });
 
 export type SubtopicRecord = z.infer<typeof subtopicRecordSchema>;
+
+/**
+ * A topic's page content as the core data file supplies it. A field left out has no content.
+ * The overview summary is the topic record's description.
+ */
+export const topicContentRecordSchema = z.object({
+  topicId: z.uuidv7(),
+  officialStatistics: z.string().min(1).optional(),
+  reports: z.string().min(1).optional(),
+  regionalAndLocal: z.string().min(1).optional(),
+  otherInformation: z.string().min(1).optional(),
+});
+
+export type TopicContentRecord = z.infer<typeof topicContentRecordSchema>;

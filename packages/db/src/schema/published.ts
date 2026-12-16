@@ -63,6 +63,17 @@ export const publishedTopic = publishedSchema
   })
   .existing();
 
+/** The page content of each live topic. */
+export const publishedTopicContent = publishedSchema
+  .view('topic_content', {
+    topicId: uuid('topic_id').notNull(),
+    officialStatistics: text('official_statistics'),
+    reports: text('reports'),
+    regionalAndLocal: text('regional_and_local'),
+    otherInformation: text('other_information'),
+  })
+  .existing();
+
 /** Every slug a topic has carried, so a topic's earlier addresses resolve. */
 export const publishedTopicSlug = publishedSchema
   .view('topic_slug', {
@@ -593,6 +604,7 @@ export const publishedViews = {
   noteType: publishedNoteType,
   subtopic: publishedSubtopic,
   topic: publishedTopic,
+  topicContent: publishedTopicContent,
   topicSlug: publishedTopicSlug,
   valueType: publishedValueType,
   ...publishedVersionedViews,

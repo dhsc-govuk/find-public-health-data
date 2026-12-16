@@ -74,6 +74,41 @@ export async function listTopicHighlights(
   return rows.map(({ shortId }) => shortId);
 }
 
+/** The markdown a topic's More information tab shows, each field null without content. */
+export interface TopicContent {
+  officialStatistics: string | null;
+  reports: string | null;
+  regionalAndLocal: string | null;
+  otherInformation: string | null;
+}
+
+const NO_CONTENT: TopicContent = {
+  officialStatistics: null,
+  reports: null,
+  regionalAndLocal: null,
+  otherInformation: null,
+};
+
+/** The topic's page content. A live topic with none yet has every field null. */
+export async function getTopicContent(
+  db: DatabaseReader,
+  views: ViewSet,
+  slug: string,
+): Promise<TopicContent> {
+  const { topic, topicContent } = views;
+  const [row] = await db
+    .select({
+      officialStatistics: topicContent.officialStatistics,
+      reports: topicContent.reports,
+      regionalAndLocal: topicContent.regionalAndLocal,
+      otherInformation: topicContent.otherInformation,
+    })
+    .from(topicContent)
+    .innerJoin(topic, eq(topicContent.topicId, topic.id))
+    .where(eq(topic.slug, slug));
+  return row ?? NO_CONTENT;
+}
+
 export interface TopicTrendSummary {
   total: number;
   better: number;

@@ -104,6 +104,7 @@ describe('public API', () => {
     ['put', `/api/internal/indicators/${anyId}/data-table/confirmation`],
     ['get', `/api/internal/indicators/${anyId}/data-table/values`],
     ['get', '/api/internal/topics'],
+    ['put', `/api/internal/topics/${anyId}/content/reports`],
     ['get', `/api/internal/indicators/${anyId}/reviewer-options`],
     ['get', `/api/internal/indicators/${anyId}/notes-for-reviewers`],
     ['get', `/api/internal/indicators/${anyId}/history`],

@@ -13,12 +13,14 @@ import {
   subtopic,
   type TopicRecord,
   topic,
+  topicContent,
   topicHighlight,
   topicSlug,
 } from './schema.ts';
 import { apiLogin, createTestDb, type TestDb } from './testing.ts';
 import {
   getTopicBySlug,
+  getTopicContent,
   listTopicHighlights,
   listTopicSubtopics,
   listTopics,
@@ -132,6 +134,33 @@ describe('getTopicBySlug', () => {
   });
 });
 
+const NO_CONTENT = {
+  officialStatistics: null,
+  reports: null,
+  regionalAndLocal: null,
+  otherInformation: null,
+};
+
+describe('getTopicContent', () => {
+  it("reads the topic's page content", async () => {
+    await db.insert(topicContent).values({
+      topicId: zebra.id,
+      officialStatistics: '- [Zebra release](https://example.com/zebra)',
+      otherInformation: 'More about zebras.',
+    });
+
+    expect(await getTopicContent(db, publishedViews, 'zebra-topic')).toEqual({
+      ...NO_CONTENT,
+      officialStatistics: '- [Zebra release](https://example.com/zebra)',
+      otherInformation: 'More about zebras.',
+    });
+  });
+
+  it('reads a topic without page content as empty', async () => {
+    expect(await getTopicContent(db, publishedViews, 'apple-topic')).toEqual(NO_CONTENT);
+  });
+});
+
 describe('a topic that is not live', () => {
   /** An indicator published in the topic and one of its sub-topics, as live as it gets. */
   async function publishedIn(topicId: string) {
@@ -165,12 +194,18 @@ describe('a topic that is not live', () => {
   }
 
   it.each(Object.entries(hidden))(
-    'leaves a %s topic, its slugs, sub-topics and indicator links out of the public views',
+    'leaves a %s topic, its slugs, sub-topics, indicator links and page content out of the public views',
     async (_status, record) => {
       await db.insert(topicSlug).values({ slug: `old-${record.slug}`, topicId: record.id });
       const indicatorId = await publishedIn(record.id);
       await db.insert(topicHighlight).values({ topicId: record.id, indicatorId });
-      const { indicatorSubtopic, indicatorTopic, topicSlug: slugs } = publishedViews;
+      await db.insert(topicContent).values({ topicId: record.id, reports: 'A hidden report.' });
+      const {
+        indicatorSubtopic,
+        indicatorTopic,
+        topicContent: contents,
+        topicSlug: slugs,
+      } = publishedViews;
 
       expect((await listTopics(db, publishedViews)).map(({ id }) => id)).not.toContain(record.id);
       expect(await getTopicBySlug(db, publishedViews, record.slug)).toBeUndefined();
@@ -182,6 +217,8 @@ describe('a topic that is not live', () => {
         await db.$count(indicatorSubtopic, eq(indicatorSubtopic.indicatorId, indicatorId)),
       ).toBe(0);
       expect(await listTopicHighlights(db, publishedViews, record.slug)).toEqual([]);
+      expect(await db.$count(contents, eq(contents.topicId, record.id))).toBe(0);
+      expect(await getTopicContent(db, publishedViews, record.slug)).toEqual(NO_CONTENT);
     },
   );
 
@@ -259,6 +296,7 @@ describe('the topic read surface', () => {
         await expect(client`SELECT * FROM published.topic`).resolves.toBeDefined();
         await expect(client`SELECT * FROM published.topic_slug`).resolves.toBeDefined();
         await expect(client`SELECT * FROM published.topic_highlight`).resolves.toBeDefined();
+        await expect(client`SELECT * FROM published.topic_content`).resolves.toBeDefined();
       } finally {
         await client.end();
       }

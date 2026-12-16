@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { SHOWN_VERSION } from '../testing.ts';
+import { NO_PAGE_CONTENT, SHOWN_VERSION } from '../testing.ts';
 import { REMOVE_SUBTOPIC_UNANSWERED, statusChangeUnanswered } from './form.ts';
 import {
   NewSubtopicPage,
@@ -44,10 +44,11 @@ const topic = {
   lastEditedBy: 'Alex Morgan',
   version: SHOWN_VERSION,
   subtopics: [],
+  pageContent: NO_PAGE_CONTENT,
 };
 
 // An overview whose topic has no indicators tagged and no search.
-const noIndicators = { indicators: [], taggedCount: 0, search: '' };
+const noIndicators = { indicators: [], taggedCount: 0, search: '', pageContent: [] };
 
 const subtopic = {
   id: '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5c',
@@ -198,10 +199,26 @@ describe('TopicOverviewPage', () => {
     );
   });
 
+  it("shows the topic's page content on a Page content tab", () => {
+    renderInRouter(
+      <TopicOverviewPage
+        {...noIndicators}
+        pageContent={[{ field: 'reports', label: 'Reports', html: null }]}
+        topic={topic}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Page content' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Edit Reports' }).getAttribute('href')).toBe(
+      `${topicOverviewPath(topic.id)}/page-content/reports`,
+    );
+  });
+
   it('lists the indicators tagged to the topic on an Indicators tab', () => {
     renderInRouter(
       <TopicOverviewPage
         indicators={[{ id: subtopic.id, name: 'Smoking prevalence', highlighted: false }]}
+        pageContent={[]}
         search=""
         taggedCount={1}
         topic={topic}

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { SHOWN_VERSION } from '../testing.ts';
+import { handle as editPageContentHandle } from './edit-page-content-route.tsx';
 import { handle as highlightIndicatorHandle } from './highlight-indicator-route.tsx';
 import type { TopicAdminDetail } from './loader.ts';
 import { handle as newSubtopicHandle } from './new-subtopic-route.tsx';
@@ -74,5 +75,12 @@ describe('the topic admin routes', () => {
     if (typeof handle.backHref !== 'function') throw new Error('back link needs the loader');
 
     expect(handle.backHref({ topic } as never)).toBe(`/manage/topics/${topic.id}?tab=indicators`);
+  });
+
+  it("links back to the topic's page content from above a field's edit page", () => {
+    const handle = editPageContentHandle;
+    if (typeof handle.backHref !== 'function') throw new Error('back link needs the loader');
+
+    expect(handle.backHref({ topic } as never)).toBe(`/manage/topics/${topic.id}?tab=page-content`);
   });
 });

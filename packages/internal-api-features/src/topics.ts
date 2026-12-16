@@ -9,6 +9,7 @@ import {
   type SubtopicAdmin,
   subtopicIdSchema,
   subtopicUpdateSchema,
+  TOPIC_CONTENT_FIELDS,
   TOPIC_NAME_TAKEN,
   type TopicAdminDetail,
   type TopicAdminSummary,
@@ -24,6 +25,7 @@ import {
 import { editVersion } from './edit-version.ts';
 import type { InternalTopicRepository } from './repositories.ts';
 import type { SubtopicRow } from './subtopic-repository.ts';
+import { topicContentVersion } from './topic-content.ts';
 import { type TopicRow, type TopicWithEditor, topicStatus } from './topic-repository.ts';
 
 function toSummary(topic: TopicWithEditor): TopicAdminSummary {
@@ -134,12 +136,13 @@ export function internalTopicsRouter(
       return;
     }
 
-    const [topic, subtopics] = await Promise.all([
+    const [topic, subtopics, content] = await Promise.all([
       topics.findById(id.data),
       topics.listSubtopics(id.data),
+      topics.findContent(id.data),
     ]);
 
-    if (!topic) {
+    if (!topic || !content) {
       response.status(404).json({ error: 'not_found' });
       return;
     }
@@ -147,6 +150,11 @@ export function internalTopicsRouter(
     response.status(200).json({
       ...toDetail(topic),
       subtopics: subtopics.map(toSubtopic),
+      pageContent: TOPIC_CONTENT_FIELDS.map((field) => ({
+        field,
+        text: content[field],
+        version: topicContentVersion(content[field]),
+      })),
     } satisfies TopicOverview);
   });
 

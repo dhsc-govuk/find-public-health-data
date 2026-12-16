@@ -104,3 +104,27 @@ const RENDERERS: Readonly<Record<MarkdownSize, MarkdownIt>> = {
 export function renderMarkdown(text: string, size: MarkdownSize = 'm'): MarkdownHtml {
   return { markdownHtml: RENDERERS[size].render(text).trim() } as MarkdownHtml;
 }
+
+/** The plain text an inline token's children show, with each line break as a space. */
+function inlineText(tokens: readonly Token[]): string {
+  return tokens
+    .map((token) => {
+      if (token.type === 'softbreak' || token.type === 'hardbreak') return ' ';
+      if (token.type === 'text' || token.type === 'code_inline') return token.content;
+      return token.children === null ? '' : inlineText(token.children);
+    })
+    .join('');
+}
+
+/**
+ * The first paragraph of text a user wrote as Markdown, as plain text: a link keeps its text and
+ * loses its address, and emphasis and other marks are dropped. Empty when the text has no
+ * paragraph. For a short summary, such as a topic's on a list of topics.
+ */
+export function markdownFirstParagraph(text: string): string {
+  const tokens = RENDERERS.m.parse(text, {});
+  const start = tokens.findIndex((token) => token.type === 'paragraph_open');
+  const inline = start === -1 ? undefined : tokens[start + 1];
+
+  return inline?.children ? inlineText(inline.children).replaceAll(/\s+/g, ' ').trim() : '';
+}

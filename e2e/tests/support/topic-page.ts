@@ -38,7 +38,7 @@ export function topicPageTests() {
     expect(document).toContain('Diabetes');
     expect(document).toContain('Highlighted indicators');
     expect(document).toMatch(/Diabetes indicators by [a-z]/);
-    expect(document).toContain('Official statistics releases on GOV.UK');
+    expect(document).toContain('Official statistical information on GOV.UK');
     expect(document).toContain('<table');
     expect(document).not.toMatch(/Loading (overview|data|area summaries)/);
     expect(html).not.toContain('<!--$?-->');
@@ -59,7 +59,7 @@ export function topicPageTests() {
     await expect(data.getByRole('table')).toBeVisible();
     await expect(areas.getByRole('table')).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Official statistics releases on GOV.UK' }),
+      page.getByRole('heading', { name: 'Official statistical information on GOV.UK' }),
     ).toBeVisible();
     await page.getByRole('link', { name: 'Data', exact: true }).click();
     await expect(page).toHaveURL(/#topic-data$/);
@@ -114,7 +114,7 @@ export function topicPageTests() {
         [
           'More information',
           'topic-publications',
-          withoutJs.getByRole('heading', { name: 'Official statistics releases on GOV.UK' }),
+          withoutJs.getByRole('heading', { name: 'Official statistical information on GOV.UK' }),
         ],
         [
           'Overview',
@@ -1107,14 +1107,24 @@ export function topicPageTests() {
     await expect(headers).toHaveText(original);
   });
 
-  test('shows API backed publication links on the more information tab', async ({
+  test("shows the topic's page content sections on the more information tab", async ({
     page,
   }, testInfo) => {
     await openTopicPage(page, '/topics/diabetes?tab-topic=publications');
     const panel = page.getByRole('tabpanel', { name: 'More information' });
+    // The panel's own section title is an h2 too, so the sections are counted within the tab's content.
+    const sections = panel.locator('.fphd-topic-more-information');
+    await expect(sections.getByRole('heading', { level: 2 })).toHaveText([
+      'Official statistical information on GOV.UK',
+      'Regional and local information',
+      'Other information',
+    ]);
     await expect(
-      panel.getByRole('heading', { name: 'Official statistics releases on GOV.UK' }),
+      panel.getByText(
+        'Find official statistics releases and statistical commentaries about diabetes data published on GOV.UK.',
+      ),
     ).toBeVisible();
+    await expect(panel.getByRole('link', { name: 'Health of the region explorer' })).toBeVisible();
     await expect(
       panel.getByRole('link', { name: 'Diabetes official statistical release, April 2026' }),
     ).toHaveAttribute(

@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import { flashedResponse, redirectWithFlash, withFlashStorage } from '../flash.testing.ts';
 import { addIntent, removeIntent } from '../list-form.ts';
-import { SHOWN_VERSION } from '../testing.ts';
+import { NO_PAGE_CONTENT, SHOWN_VERSION } from '../testing.ts';
 import {
   HIGHLIGHT_UNANSWERED,
   loadTaggedIndicator,
@@ -54,6 +54,7 @@ const overview = {
   lastEditedBy: 'Alex Morgan',
   version: SHOWN_VERSION,
   subtopics: [pollen],
+  pageContent: NO_PAGE_CONTENT,
 };
 
 /** The API as the tag page reads it: the topic with one sub-topic, and two indicators to offer. */
