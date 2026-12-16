@@ -370,7 +370,8 @@ describe('GET /v0/data', () => {
 
   it('keeps only age bands within an age range', async () => {
     const data = await rows('indicator=94194&area=E92000001&age_from=P0Y&age_under=P5Y');
-    const none = await rows('indicator=94194&area=E92000001&age_from=P100Y');
+    // The longest duration the API takes still lands within Postgres's dates.
+    const none = await rows('indicator=94194&area=E92000001&age_from=P9999Y');
 
     expect(data.length).toBeGreaterThan(0);
     expect(
