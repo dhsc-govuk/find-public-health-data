@@ -4,6 +4,7 @@ import { request } from '@fphd/express/testing';
 import express from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { isLonger } from './durations.ts';
 import { INDICATOR_COLUMNS } from './indicators.ts';
 import { snakeCase } from './names.ts';
 import { expectToMatchSpec, specColumns } from './openapi.testing.ts';
@@ -279,6 +280,7 @@ describe('GET /v0/data', () => {
     benchmark: { code: string | null };
     compared_to_benchmark: string | null;
     age_from: string | null;
+    age_under: string | null;
   };
   const rows = async (query: string): Promise<Row[]> => {
     const response = await getJson(`/v0/data?${query}`);
@@ -341,7 +343,11 @@ describe('GET /v0/data', () => {
     const none = await rows('indicator=94194&area=E92000001&age_from=P100Y');
 
     expect(data.length).toBeGreaterThan(0);
-    expect(data.every((row) => row.age_from !== null)).toBe(true);
+    expect(
+      data.every(
+        (row) => row.age_from !== null && row.age_under !== null && !isLonger(row.age_under, 'P5Y'),
+      ),
+    ).toBe(true);
     expect(none).toEqual([]);
   });
 });
@@ -427,7 +433,7 @@ describe('indicators', () => {
     expect(response.headers.link).toContain(`</v0/indicators?topic=${topic}>`);
   });
 
-  it('keeps only indicators with data for an area, an area type or a period', async () => {
+  it('keeps only indicators with data for an area or a period, or updated since a date', async () => {
     const all = await getJson('/v0/indicators');
     const forArea = await getJson('/v0/indicators?area=E06000047');
     const before1900 = await getJson('/v0/indicators?to=1899');

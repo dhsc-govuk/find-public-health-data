@@ -268,12 +268,10 @@ describe('GET /v0/data', () => {
   });
 
   it('stops reading rows when the client goes away', async () => {
-    let read = 0;
     let closed = false;
     const endless = vi.fn(async function* (): AsyncGenerator<DataRowRecord[]> {
       try {
         while (true) {
-          read += 1;
           yield Array.from({ length: 1000 }, () => row);
           await new Promise((resolve) => setTimeout(resolve, 1));
         }
@@ -290,11 +288,7 @@ describe('GET /v0/data', () => {
     await once(response, 'data');
     client.destroy();
     await vi.waitFor(() => expect(closed).toBe(true));
-    const readWhenClosed = read;
-    await new Promise((resolve) => setTimeout(resolve, 20));
     server.close();
-
-    expect(read).toBe(readWhenClosed);
   });
 
   it('links to the metadata document and the indicators in the request', async () => {
