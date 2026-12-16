@@ -141,7 +141,10 @@ export async function findAreas(db: DatabaseReader, filters: AreaFilters): Promi
 
 export type AreaParentRow = AreaRow & { childCode: string; depth: number };
 
-/** Every area above each of the areas, nearest first, with England last. */
+/**
+ * Every area above each of the areas, nearest first, with England last. An ancestor in two levels,
+ * as a unitary authority is, comes once for each, so a caller can pick the level it needs.
+ */
 export async function listAreaAncestors(
   db: DatabaseReader,
   codes: readonly string[],
@@ -156,7 +159,7 @@ export async function listAreaAncestors(
       JOIN ancestor a ON a.id = r.child_area_id
       WHERE a.depth < 10 AND r.parent_area_id <> r.child_area_id
     )
-    SELECT DISTINCT ON (a.child_code, p.code)
+    SELECT DISTINCT ON (a.child_code, p.code, l.slug)
       a.child_code AS "childCode",
       p.code,
       p.name,
@@ -168,7 +171,7 @@ export async function listAreaAncestors(
     JOIN published.area p ON p.id = a.id
     JOIN published.area_level l ON p.area_type_id = ANY(l.area_type_ids)
     WHERE p.code <> a.child_code
-    ORDER BY a.child_code, p.code, l.display_order
+    ORDER BY a.child_code, p.code, l.slug
   `);
   return [...rows].sort(
     (a, b) =>

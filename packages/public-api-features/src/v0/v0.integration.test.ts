@@ -212,6 +212,17 @@ describe('areas', () => {
     expect(parents.at(-1)).toBe('E92000001');
   });
 
+  it('lists a unitary authority above an LSOA at both council levels, so either can be picked', async () => {
+    const { areas } = createRepositories(testDb.connectDb({ login: apiLogin('public_api') }));
+
+    const ancestors = await areas.listAncestors(['E01027798']);
+
+    expect(ancestors.filter(({ code }) => code === 'E06000065').map(({ level }) => level)).toEqual([
+      'counties-and-unitary-authorities',
+      'districts-and-unitary-authorities',
+    ]);
+  });
+
   it('lists each area as its own route returns it, without its neighbours', async () => {
     const list = await getJson('/v0/areas?area_type=counties-and-unitary-authorities');
 
