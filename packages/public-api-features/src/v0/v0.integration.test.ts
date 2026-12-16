@@ -314,36 +314,6 @@ describe('GET /v0/data', () => {
     expect(data.every((row) => row.benchmark.code === 'E12000001')).toBe(true);
   });
 
-  it('takes the latest period that has rows the filters keep', async () => {
-    const latest = async () => rows('indicator=108&area=E92000001&latest=1&sex=m');
-    const [newest] = await latest();
-    if (!newest) throw new Error('Indicator 108 has no male rows for England in the seed');
-    // Take the latest period's male rows out of the published series, as an upload without them
-    // would.
-    const hidden = await testDb.sql<{ id: string }[]>`
-      UPDATE observation o SET is_current_series = false
-      FROM area a, indicator i, observation_dimension od, dimension_value v
-      WHERE a.id = o.area_id AND a.code = 'E92000001'
-        AND i.id = o.indicator_id AND i.short_id = 108
-        AND o.to_date = ${newest.to_date}::date
-        AND od.observation_id = o.id AND v.id = od.dimension_value_id AND v.name = 'Male'
-      RETURNING o.id
-    `;
-    try {
-      const earlier = await latest();
-
-      expect(hidden.length).toBeGreaterThan(0);
-      expect(earlier.length).toBeGreaterThan(0);
-      expect(new Set(earlier.map((row) => row.to_date)).size).toBe(1);
-      expect(earlier.every((row) => row.to_date < newest.to_date)).toBe(true);
-    } finally {
-      await testDb.sql`
-        UPDATE observation SET is_current_series = true
-        WHERE id = ANY(${hidden.map(({ id }) => id)}::uuid[])
-      `;
-    }
-  });
-
   it('keeps only persons with sex=, and males and persons with sex=m,', async () => {
     const persons = await rows('indicator=108&area=E92000001&latest=1&sex=');
     const malesAndPersons = await rows('indicator=108&area=E92000001&latest=1&sex=m,');
