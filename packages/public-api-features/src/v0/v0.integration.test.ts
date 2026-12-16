@@ -73,6 +73,26 @@ describe('indicator groups', () => {
     expect(second.status).toBe(200);
   });
 
+  it('changes its ETag when a topic other than the latest edited is deleted', async () => {
+    const first = await request(app).get('/v0/topics');
+    await testDb.sql`
+      WITH unused AS (
+        SELECT t.id FROM topic t
+        WHERE NOT EXISTS (SELECT 1 FROM subtopic s WHERE s.topic_id = t.id)
+          AND NOT EXISTS (SELECT 1 FROM indicator_version_topic v WHERE v.topic_id = t.id)
+        ORDER BY t.updated_at LIMIT 1
+      ), slugs AS (
+        DELETE FROM topic_slug WHERE topic_id IN (SELECT id FROM unused)
+      )
+      DELETE FROM topic WHERE id IN (SELECT id FROM unused)
+    `;
+    const second = await request(app)
+      .get('/v0/topics')
+      .set('If-None-Match', String(first.headers.etag));
+
+    expect(second.status).toBe(200);
+  });
+
   it('changes its ETag when a live-data package is applied', async () => {
     const first = await request(app).get('/v0/topics');
     await testDb.sql`

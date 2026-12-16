@@ -50,18 +50,20 @@ export async function listGroups(db: DatabaseReader): Promise<GroupRows> {
 }
 
 /**
- * Changes whenever anything the public API serves changes: an indicator is published, a topic,
- * subtopic or classification is edited, a live-data package is applied, or a deployment imports
- * different core data. A package sets publication times from the source, so a change to its
- * observations can leave the latest publication time as it was.
+ * Changes whenever anything the public API serves changes: an indicator is published or
+ * withdrawn, a topic, subtopic or classification is added, edited or deleted, a live-data package
+ * is applied, or a deployment imports different core data. Each table's row count goes with its
+ * latest time, because deleting a row other than the latest leaves that time as it was. A package
+ * sets publication times from the source, so a change to its observations can leave the latest
+ * publication time as it was too.
  */
 export async function getDataVersion(db: DatabaseReader): Promise<string> {
   const [row] = await db.execute<{ version: string | null }>(sql`
     SELECT concat_ws('|',
-      (SELECT max(last_published_at) FROM published.indicator),
-      (SELECT max(updated_at) FROM published.topic),
-      (SELECT max(updated_at) FROM published.subtopic),
-      (SELECT max(updated_at) FROM published.classification),
+      (SELECT concat(count(*), ':', max(last_published_at)) FROM published.indicator),
+      (SELECT concat(count(*), ':', max(updated_at)) FROM published.topic),
+      (SELECT concat(count(*), ':', max(updated_at)) FROM published.subtopic),
+      (SELECT concat(count(*), ':', max(updated_at)) FROM published.classification),
       (SELECT digest FROM published.core_data_version),
       (SELECT applied_at FROM published.data_migration_version)
     ) AS version
