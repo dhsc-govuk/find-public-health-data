@@ -45,6 +45,8 @@ catalog:
   diff: 9.0.0
   "@fastify/busboy": 3.2.5
   accessible-autocomplete: 3.0.2
+  ajv: 8.20.0
+  ajv-formats: 3.0.1
   "@not-govuk/back-link": 0.19.5
   "@not-govuk/button": 0.19.5
   "@not-govuk/checkboxes": 0.19.5
@@ -75,6 +77,7 @@ catalog:
   openid-client: 6.9.1
   "@playwright/test": 1.65.0
   "@react-foundry/router": 0.7.1
+  "@redocly/cli": 2.76.0
   "@react-router/dev": 8.5.1
   "@react-router/express": 8.5.1
   "@react-router/node": 8.5.1
