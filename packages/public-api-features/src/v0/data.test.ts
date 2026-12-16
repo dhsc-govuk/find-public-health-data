@@ -198,6 +198,35 @@ describe('GET /v0/data', () => {
     expect(response.text).not.toContain('indicator.short_id');
   });
 
+  it('closes the cursor when the client goes away before the first rows arrive', async () => {
+    let release = () => {};
+    const firstBatch = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let closed = false;
+    const slow = vi.fn(async function* (): AsyncGenerator<DataRowRecord[]> {
+      try {
+        await firstBatch;
+        yield [row];
+        yield [row];
+      } finally {
+        closed = true;
+      }
+    });
+    const server = createTestApp(slow).listen(0);
+    await once(server, 'listening');
+    const { port } = server.address() as AddressInfo;
+
+    const client = get(`http://localhost:${port}/v0/data`);
+    client.on('error', () => {});
+    await vi.waitFor(() => expect(slow).toHaveBeenCalled());
+    client.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    release();
+    await vi.waitFor(() => expect(closed).toBe(true));
+    server.close();
+  });
+
   it('stops reading rows when the client goes away', async () => {
     let read = 0;
     let closed = false;

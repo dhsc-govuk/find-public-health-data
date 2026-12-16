@@ -413,11 +413,16 @@ async function streamRows(
   batches: AsyncIterable<DataRowRecord[]>,
 ): Promise<void> {
   const iterator = batches[Symbol.asyncIterator]();
-  let next = await iterator.next();
   let closed = false;
   response.on('close', () => {
     closed = true;
   });
+  let next = await iterator.next();
+  // A client that left while the query ran gets nothing, and the cursor closes now.
+  if (closed) {
+    if (!next.done) await iterator.return?.();
+    return;
+  }
   const write = async (chunk: string) => {
     if (!response.write(chunk)) await drainedOrClosed(response);
   };
