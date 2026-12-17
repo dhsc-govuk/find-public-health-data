@@ -300,6 +300,14 @@ export const indicatorDetailSchema = z.object({
   ),
   /** The summaries of the published updates visible in history, newest first. */
   updateSummaries: z.array(z.object({ publishedAt: z.iso.datetime(), summary: z.string().min(1) })),
+  /** The GOV.UK research and statistics links, latest first. */
+  researchLinks: z.array(
+    z.object({
+      url: z.string().min(1),
+      linkText: z.string().min(1),
+      publishedAt: z.iso.datetime(),
+    }),
+  ),
 });
 
 /**

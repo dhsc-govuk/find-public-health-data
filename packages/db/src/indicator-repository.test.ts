@@ -47,6 +47,7 @@ const found: FoundIndicatorDetail = {
   topics: [],
   classifications: [],
   updateSummaries: [],
+  researchLinks: [],
   publishedGroupings: [],
   unanswered: [],
 };

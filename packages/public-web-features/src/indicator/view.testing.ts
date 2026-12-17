@@ -48,6 +48,7 @@ export function indicatorDetail(
     topics: [],
     classifications: [],
     updateSummaries: [],
+    researchLinks: [],
     publishedGroupings: [],
     ...overrides,
   };

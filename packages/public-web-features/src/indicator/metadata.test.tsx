@@ -51,6 +51,7 @@ const indicator: IndicatorDetail = {
   topics: [],
   classifications: [],
   updateSummaries: [],
+  researchLinks: [],
   publishedGroupings: [],
 };
 
@@ -334,6 +335,33 @@ describe('BackgroundInformation', () => {
     expect(attributeNames()).not.toContain('Year type');
   });
 
+  /** The rows of the summary list after a heading, each as its term and description. */
+  function rowsAfter(heading: string) {
+    const list = screen.getByRole('heading', { name: heading }).nextElementSibling;
+    expect(list).not.toBeNull();
+    return within(list as HTMLElement)
+      .getAllByRole('term')
+      .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
+  }
+
+  const researchLinks = [
+    {
+      url: 'https://www.gov.uk/government/statistics/profile-update-january-2027',
+      linkText: 'Profile update: January 2027',
+      publishedAt: '2027-01-20T09:30:00.000Z',
+    },
+    {
+      url: 'https://www.gov.uk/government/statistics/profile-update-october-2026',
+      linkText: 'Profile update: October 2026',
+      publishedAt: '2026-10-09T09:30:00.000Z',
+    },
+    {
+      url: 'https://www.gov.uk/government/statistics/profile-update-july-2026',
+      linkText: 'Profile update: July 2026',
+      publishedAt: '2026-07-10T09:30:00.000Z',
+    },
+  ];
+
   it('lists the update summaries under History, each beside the date its update went live', () => {
     renderBackground({
       ...indicator,
@@ -343,20 +371,52 @@ describe('BackgroundInformation', () => {
       ],
     });
 
-    const history = screen.getByRole('heading', { name: 'History' }).nextElementSibling;
-
-    expect(history).not.toBeNull();
-    const rows = within(history as HTMLElement).getAllByRole('term');
-    expect(rows.map((term) => [term.textContent, term.nextElementSibling?.textContent])).toEqual([
+    expect(screen.getByRole('heading', { name: 'History' })).toBeTruthy();
+    expect(rowsAfter('Updates')).toEqual([
       ['20 January 2027', 'Renamed the indicator.'],
       ['2 November 2026', 'Added 2025 data.\nFixed a typo.'],
     ]);
   });
 
-  it('has no History for an indicator with no update summaries', () => {
-    renderBackground(indicator);
+  it('has no History for an indicator with no update summaries and one research link', () => {
+    renderBackground({ ...indicator, researchLinks: researchLinks.slice(0, 1) });
 
     expect(screen.queryByRole('heading', { name: 'History' })).toBeNull();
+  });
+
+  it('links the latest research and statistics release in the Overview, after the rationale', () => {
+    renderBackground({ ...indicator, rationale: 'Why it matters.', researchLinks });
+
+    const overview = screen.getByRole('heading', { name: 'Overview' }).nextElementSibling;
+    const terms = within(overview as HTMLElement)
+      .getAllByRole('term')
+      .map((term) => term.textContent);
+    expect(terms.slice(-2)).toEqual(['Rationale', 'Latest GOV.UK research and statistics release']);
+    expect(
+      within(overview as HTMLElement)
+        .getByRole('link', { name: 'Profile update: January 2027' })
+        .getAttribute('href'),
+    ).toBe(researchLinks[0]?.url);
+  });
+
+  it('has no research and statistics release row for an indicator with no links', () => {
+    renderBackground(indicator);
+
+    expect(screen.queryByText('Latest GOV.UK research and statistics release')).toBeNull();
+  });
+
+  it('lists the earlier releases under History, each beside the date the version adding it went live', () => {
+    renderBackground({ ...indicator, researchLinks });
+
+    expect(screen.getByRole('heading', { name: 'History' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Updates' })).toBeNull();
+    expect(rowsAfter('Previous GOV.UK research and statistics releases')).toEqual([
+      ['9 October 2026', 'Profile update: October 2026'],
+      ['10 July 2026', 'Profile update: July 2026'],
+    ]);
+    expect(
+      screen.getByRole('link', { name: 'Profile update: July 2026' }).getAttribute('href'),
+    ).toBe(researchLinks[2]?.url);
   });
 });
 
