@@ -8,13 +8,13 @@ import { dataTableReferenceRouter } from './data-table-reference.ts';
 import { dataUploadsRouter } from './data-uploads.ts';
 import { indicatorDiscardRouter } from './indicator-discard.ts';
 import { indicatorHistoryRouter } from './indicator-history.ts';
+import { indicatorPreviewRouter, type PublicApiRoutes } from './indicator-preview.ts';
 import { indicatorSchedulingRouter } from './indicator-scheduling.ts';
 import { indicatorSectionsRouter } from './indicator-sections.ts';
 import { indicatorSubmissionsRouter } from './indicator-submissions.ts';
 import { internalIndicatorsRouter } from './indicators.ts';
 import { internalIndicatorsUnderReviewRouter } from './indicators-under-review.ts';
 import { internalNotesForReviewersRouter } from './notes-for-reviewers.ts';
-import { indicatorPreviewRouter, type PublicApiRoutes } from './preview.ts';
 import type { InternalRepositories } from './repositories.ts';
 import { reviewerNotesRouter } from './reviewer-notes.ts';
 import { internalReviewersRouter } from './reviewers.ts';
@@ -32,7 +32,7 @@ export type {
   InternalPreviewRepository,
   PreviewIndicatorDetail,
   PublicApiRoutes,
-} from './preview.ts';
+} from './indicator-preview.ts';
 export { createInternalRepositories, type InternalRepositories } from './repositories.ts';
 export type { SignInsOptions } from './sign-ins.ts';
 

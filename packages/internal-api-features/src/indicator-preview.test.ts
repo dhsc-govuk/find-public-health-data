@@ -9,7 +9,7 @@ import {
   type InternalPreviewRepository,
   indicatorPreviewRouter,
   type PublicApiRoutes,
-} from './preview.ts';
+} from './indicator-preview.ts';
 import type { PreviewRepositories } from './preview-repository.ts';
 import {
   createFakeInternalRepositories,

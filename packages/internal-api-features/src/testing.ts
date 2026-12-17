@@ -18,9 +18,9 @@ import { type Express, Router } from 'express';
 import { INTERNAL_API_BODY_LIMITS } from './body-limits.ts';
 import { indicatorSectionFieldErrors } from './contract.ts';
 import type { IndicatorAccessReader } from './indicator-access.ts';
+import type { PublicApiRoutes } from './indicator-preview.ts';
 import type { IndicatorSectionDraft } from './indicator-section.ts';
 import type { IndicatorSection } from './indicator-section-contract.ts';
-import type { PublicApiRoutes } from './preview.ts';
 import type { InternalRepositories } from './repositories.ts';
 
 /** Per-method stubs; anything unstubbed throws, as with `createFakeRepositories` in `@fphd/db`. */

@@ -75,6 +75,7 @@ import {
   listIndicatorsUnderReview,
   listUpdatesAwaitingDecision,
 } from './indicator-list-repository.ts';
+import type { InternalPreviewRepository } from './indicator-preview.ts';
 import {
   type CreateDraftFromPublishedResult,
   createDraftFromPublished,
@@ -90,7 +91,6 @@ import {
   submitIndicator,
   withdrawSubmission,
 } from './indicator-workflow-repository.ts';
-import type { InternalPreviewRepository } from './preview.ts';
 import { createPreviewRepositories, findPreviewVersion } from './preview-repository.ts';
 import {
   type RespondToReviewResult,
