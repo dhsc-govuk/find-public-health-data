@@ -29,6 +29,18 @@
     "rows": 108,
     "bytes": 16906
   },
+  "internal-api /api/internal/indicators?sort=creator": {
+    "statements": 3,
+    "buffers": 115,
+    "rows": 12,
+    "bytes": 5665
+  },
+  "internal-api /api/internal/indicators?sort=pubstatus": {
+    "statements": 3,
+    "buffers": 55,
+    "rows": 12,
+    "bytes": 5571
+  },
   "internal-api /api/internal/topics": {
     "statements": 2,
     "buffers": 3,
