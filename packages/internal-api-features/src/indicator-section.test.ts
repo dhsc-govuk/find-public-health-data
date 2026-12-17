@@ -11,11 +11,14 @@ import {
   otherCommentsSection,
 } from './contract.ts';
 import { editVersion } from './edit-version.ts';
+import { researchLinksSection } from './indicator-research-links-contract.ts';
 import { indicatorSectionRouter, yesNoDetailColumns } from './indicator-section.ts';
 import {
   definitionAndRationaleColumns,
   justificationsColumns,
 } from './indicator-section-columns.ts';
+import { researchLinksColumns } from './indicator-section-list-columns.ts';
+import { researchLinksDraftContext } from './indicator-section-validators.ts';
 import {
   createFakeInternalRepositories,
   createRouterTestApp,
@@ -417,6 +420,98 @@ describe('PUT on the justifications section', () => {
       testActor(response),
       expect.anything(),
     );
+  });
+});
+
+describe('PUT on the research and statistics links section', () => {
+  const july = {
+    url: 'https://www.gov.uk/government/statistics/profile-update-july-2026',
+    linkText: 'Profile update: July 2026',
+    addedInVersionId: '019fa38f-073f-764e-9ac6-1c4d03b10010',
+    publishedAt: new Date('2026-07-10T09:30:00.000Z'),
+  };
+  const october = {
+    url: 'https://www.gov.uk/government/statistics/profile-update-october-2026',
+    linkText: 'Profile update: October 2026',
+    addedInVersionId: '019fa38f-073f-764e-9ac6-1c4d03b10011',
+    publishedAt: new Date('2026-10-09T09:30:00.000Z'),
+  };
+  const updatePath = `/api/internal/indicators/${id}/research-and-statistics-links`;
+
+  function updateWithLinks(researchLinks: (typeof july)[]) {
+    return {
+      ...draftState,
+      indicatorStatus: 'live',
+      draft: { ...draftState.draft, hasResearchLink: null, researchLinks },
+    };
+  }
+
+  function createLinksApp(researchLinks: (typeof july)[], updateDraft = vi.fn()) {
+    const repositories = createFakeInternalRepositories({
+      indicators: {
+        ...inTestTeam,
+        findDraftState: vi.fn().mockResolvedValue(updateWithLinks(researchLinks)),
+        findById: vi.fn().mockResolvedValue({ draftLocked: false }),
+        updateDraft,
+      },
+    });
+    return createRouterTestApp(
+      indicatorSectionRouter(
+        repositories.indicators,
+        testAuthenticator,
+        researchLinksSection,
+        researchLinksColumns,
+        researchLinksDraftContext,
+      ),
+    );
+  }
+
+  function versionWith(researchLinks: (typeof july)[]) {
+    return editVersion(
+      researchLinksColumns.fromDraft(updateWithLinks(researchLinks).draft as never),
+    );
+  }
+
+  function keeping(links: (typeof july)[]) {
+    return {
+      hasResearchLink: '',
+      researchLinkUrl: '',
+      researchLinkText: '',
+      earlierResearchLinks: links.map((link) => ({
+        ...link,
+        publishedAt: link.publishedAt.toISOString(),
+      })),
+    };
+  }
+
+  it('answers changed for a form that keeps an earlier link removed since it was shown', async () => {
+    const updateDraft = vi.fn();
+
+    const response = await request(createLinksApp([july], updateDraft))
+      .put(updatePath)
+      .set('Authorization', await publisherAuthorization())
+      .send({ answers: keeping([october, july]), version: versionWith([october, july]) });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: 'changed', version: versionWith([july]) });
+    expect(updateDraft).not.toHaveBeenCalled();
+  });
+
+  it('refuses an earlier link the draft never held, sent with the version now', async () => {
+    const updateDraft = vi.fn();
+    const forged = { ...july, url: 'https://example.com/elsewhere' };
+
+    const response = await request(createLinksApp([july], updateDraft))
+      .put(updatePath)
+      .set('Authorization', await publisherAuthorization())
+      .send({ answers: keeping([forged]), version: versionWith([july]) });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: 'validation_failed',
+      fieldErrors: { earlierResearchLinks: ANSWER_NOT_READ },
+    });
+    expect(updateDraft).not.toHaveBeenCalled();
   });
 });
 
