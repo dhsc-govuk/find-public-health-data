@@ -2,10 +2,13 @@ import { ROLLING_FREQUENCY_LABELS } from '@fphd/utils/period-type';
 import { publicUpdateFrequency } from '@fphd/utils/update-frequency';
 import type { IndicatorPageDetail, IndicatorProviderSource } from './loader.ts';
 
+/** A provider alone where it has no specific source. */
+export function providerSourceLabel({ provider, source }: IndicatorProviderSource): string {
+  return source === null ? provider : `${provider}: ${source}`;
+}
+
 export function providerSourceText(entries: IndicatorProviderSource[]): string {
-  return entries
-    .map(({ provider, source }) => (source ? `${provider}: ${source}` : provider))
-    .join('; ');
+  return entries.map(providerSourceLabel).join('; ');
 }
 
 /**
