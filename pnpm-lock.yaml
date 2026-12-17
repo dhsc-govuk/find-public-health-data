@@ -1210,6 +1210,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@fphd/utils':
+        specifier: workspace:*
+        version: link:../utils
       '@not-govuk/back-link':
         specifier: 'catalog:'
         version: 0.19.5(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
@@ -1508,6 +1511,9 @@ importers:
 
   tools/e2e-coverage:
     devDependencies:
+      '@fphd/artefact-boundary':
+        specifier: workspace:*
+        version: link:../artefact-boundary
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6

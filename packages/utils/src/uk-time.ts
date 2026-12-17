@@ -1,7 +1,7 @@
 import { TZDate } from '@date-fns/tz';
 import { addHours, differenceInCalendarDays } from 'date-fns';
 
-const UK_TIME_ZONE = 'Europe/London';
+import { UK_TIME_ZONE } from './uk-time-zone.ts';
 
 /** A date and time on the UK's clocks, GMT or BST as the date has it; the month counts from 1. */
 export interface UkDateTime {
