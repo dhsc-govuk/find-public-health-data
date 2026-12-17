@@ -6,7 +6,7 @@ import { editVersion } from './edit-version.ts';
 import { getIndicatorDraftState, updateIndicatorDraft } from './indicator-draft-repository.ts';
 import { newDraft, repositoryTest } from './indicator-repository.testing.ts';
 import { updateFrequencyColumns } from './indicator-section-columns.ts';
-import { indicatorSectionRouter } from './indicator-section-router.ts';
+import { createIndicatorSectionRouter } from './indicator-section-router.ts';
 import {
   createFakeInternalRepositories,
   createRouterTestApp,
@@ -28,7 +28,7 @@ describe('update frequency endpoint', () => {
         },
       });
       const app = createRouterTestApp(
-        indicatorSectionRouter(
+        createIndicatorSectionRouter(
           repositories.indicators,
           testAuthenticator,
           updateFrequencySection,

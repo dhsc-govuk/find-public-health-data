@@ -16,7 +16,7 @@ import {
   justificationsColumns,
 } from './indicator-section-columns.ts';
 import { researchLinksColumns } from './indicator-section-list-columns.ts';
-import { indicatorSectionRouter } from './indicator-section-router.ts';
+import { createIndicatorSectionRouter } from './indicator-section-router.ts';
 import { researchLinksDraftContext } from './indicator-section-validators.ts';
 import type { InternalIndicatorRepository } from './repositories.ts';
 import {
@@ -68,7 +68,7 @@ function createTestApp(
   });
 
   return createRouterTestApp(
-    indicatorSectionRouter(
+    createIndicatorSectionRouter(
       repositories.indicators,
       testAuthenticator,
       definitionAndRationaleSection,
@@ -395,7 +395,7 @@ describe('PUT on the justifications section', () => {
       },
     });
     const app = createRouterTestApp(
-      indicatorSectionRouter(
+      createIndicatorSectionRouter(
         repositories.indicators,
         testAuthenticator,
         justificationsSection,
@@ -469,7 +469,7 @@ describe('PUT on the research and statistics links section', () => {
       },
     });
     const app = createRouterTestApp(
-      indicatorSectionRouter(
+      createIndicatorSectionRouter(
         repositories.indicators,
         testAuthenticator,
         researchLinksSection,
