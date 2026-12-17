@@ -11,6 +11,7 @@ interface SearchFilterPaneProps {
   formAction?: string;
   extraParams?: Record<string, string>;
   includeTopics?: boolean;
+  includeFrameworks?: boolean;
   includeDataPeriod?: boolean;
   compact?: boolean;
   subtopicFilter?: ReactNode;
@@ -23,6 +24,7 @@ export function SearchFilterPane({
   formAction = action,
   extraParams = {},
   includeTopics = true,
+  includeFrameworks = true,
   includeDataPeriod = false,
   compact = false,
   subtopicFilter,
@@ -70,7 +72,7 @@ export function SearchFilterPane({
   const topicsAndTypesDims = DIMENSIONS.filter(
     (dim) => ['t', 'it', 'ls'].includes(dim.param) && (includeTopics || dim.param !== 't'),
   );
-  const fwDims = DIMENSIONS.filter((dim) => dim.param === 'fw');
+  const fwDims = DIMENSIONS.filter((dim) => includeFrameworks && dim.param === 'fw');
   const popDims = DIMENSIONS.filter((dim) => ['pg', 'eq'].includes(dim.param));
   const dataDims = DIMENSIONS.filter((dim) => ['source', 'vt', 'per'].includes(dim.param));
   const choices = (dim: (typeof DIMENSIONS)[number]) => (
@@ -115,15 +117,19 @@ export function SearchFilterPane({
           indicatorTypes: [],
           lifeStages: [],
         })}
-        title={includeTopics ? 'Topics and types' : 'Subtopics and types'}
+        title={
+          includeTopics ? 'Topics and types' : includeFrameworks ? 'Subtopics and types' : 'Types'
+        }
       />
-      <CollapsibleFilterCard
-        active={state.frameworks.length > 0}
-        footer={fwDims.map(choices)}
-        hint="Established frameworks used to group or report indicators."
-        onClear={urlFor({ ...state, frameworks: [] })}
-        title="Frameworks and programmes"
-      />
+      {includeFrameworks ? (
+        <CollapsibleFilterCard
+          active={state.frameworks.length > 0}
+          footer={fwDims.map(choices)}
+          hint="Established frameworks used to group or report indicators."
+          onClear={urlFor({ ...state, frameworks: [] })}
+          title="Frameworks and programmes"
+        />
+      ) : null}
       {!compact ? (
         <>
           {popActive || popDims.some((dim) => optionsForDimension(dim).length > 0) ? (

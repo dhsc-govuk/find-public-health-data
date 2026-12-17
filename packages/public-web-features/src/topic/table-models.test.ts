@@ -761,3 +761,16 @@ it.each([
       });
   },
 );
+
+it('omits topic subtopics from framework data and area table models', () => {
+  expect(
+    topicDataTableModel([entry], 'diabetes', undefined, 'name-asc', 'framework').rows[0]?.subtopics,
+  ).toEqual([]);
+  expect(
+    topicAreaTableModel([entry], { regionByCode: {}, levelByCode: {} }, 'diabetes', 'framework')
+      .rows[0]?.subtopics,
+  ).toEqual([]);
+  expect(topicDataTableModel([entry], 'diabetes').rows[0]?.subtopics).toEqual([
+    'Care and treatment',
+  ]);
+});

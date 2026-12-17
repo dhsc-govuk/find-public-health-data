@@ -1,8 +1,11 @@
 import { MAX_INDICATOR_QUERY_LENGTH, queryText } from '@fphd/public-api-features/contract';
 import { CardList, searchPattern } from '@fphd/ui';
+import { type BrowseScope, scopePath } from '../browse-scope.ts';
 import type { TopicSummary } from './loader.ts';
 
-export function matchingTopics(topics: TopicSummary[], query: string) {
+export type BrowseSummary = Pick<TopicSummary, 'slug' | 'title' | 'description'>;
+
+export function matchingTopics(topics: BrowseSummary[], query: string) {
   const pattern = searchPattern(queryText(query, MAX_INDICATOR_QUERY_LENGTH));
   return pattern
     ? topics.filter((topic) => pattern.test(topic.title) || pattern.test(topic.description))
@@ -14,11 +17,13 @@ export function TopicResults({
   query,
   columns = 'one',
   headingLevel = 3,
+  scope = 'topic',
 }: {
-  topics: TopicSummary[];
+  topics: BrowseSummary[];
   query: string;
   columns?: 'one' | 'three';
   headingLevel?: 2 | 3;
+  scope?: BrowseScope;
 }) {
   return (
     <CardList
@@ -27,7 +32,7 @@ export function TopicResults({
       searchTerm={queryText(query, MAX_INDICATOR_QUERY_LENGTH)}
       items={topics.map((topic) => ({
         description: topic.description,
-        href: `/topics/${topic.slug}`,
+        href: `${scopePath(scope)}/${topic.slug}`,
         title: topic.title,
       }))}
     />

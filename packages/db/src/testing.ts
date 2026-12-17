@@ -247,6 +247,7 @@ export function createFakeRepositories(overrides: FakeRepositoryOverrides = {}):
     data: withThrowingDefaults('data', overrides.data),
     indicators: withThrowingDefaults('indicators', overrides.indicators),
     reference: withThrowingDefaults('reference', overrides.reference),
+    frameworks: withThrowingDefaults('frameworks', overrides.frameworks),
     topics: withThrowingDefaults('topics', overrides.topics),
   };
 }

@@ -1,5 +1,6 @@
 import {
   areaDisplayGroupListSchema,
+  frameworkDetailSchema,
   indicatorPeriodFiltersSchema,
   indicatorRangeSchema,
   indicatorSearchResultSchema,
@@ -8,10 +9,12 @@ import {
   topicTrendSummarySchema,
 } from '@fphd/public-api-features/contract';
 import { ENGLAND_AREA_CODE } from '@fphd/utils/observation-series';
+import { SLUG_MAX_LENGTH, SLUG_PATTERN } from '@fphd/utils/slug';
 import { type ApiClient, type ApiResponseSchema, apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
 import { pageSearch } from '@fphd/web-server/page-url';
 import { type LoaderFunctionArgs, RouterContextProvider, redirect } from 'react-router';
+import { type BrowseScope, scopeApiPath, scopeParam, scopePath } from '../browse-scope.ts';
 import { areasInGeographyGroup } from '../geography/groups.ts';
 import { loadInBatches } from '../indicator/batches.ts';
 import { loadIndicatorTableData } from '../indicator/loader.ts';
@@ -49,7 +52,20 @@ export async function loadTopics({ context }: LoaderFunctionArgs) {
   return listedTopics(topics);
 }
 
-export async function loadTopicPage(args: LoaderFunctionArgs) {
+async function loadScopedDetail(api: ApiClient, slug: string, scope: BrowseScope) {
+  if (
+    scope === 'framework' &&
+    (slug.length > SLUG_MAX_LENGTH || !SLUG_PATTERN.test(slug.toLowerCase()))
+  ) {
+    throw new Response('Not Found', { status: 404 });
+  }
+  const path = `${scopeApiPath(scope)}${apiPath`/${slug}`}`;
+  return scope === 'topic'
+    ? api.get(path, topicDetailSchema)
+    : api.get(path, frameworkDetailSchema);
+}
+
+export async function loadTopicPage(args: LoaderFunctionArgs, scope: BrowseScope = 'topic') {
   const api = args.context.get(apiContext);
   const reads = new Map<object, Map<string, Promise<unknown>>>();
   const sharedApi: ApiClient = {
@@ -72,20 +88,24 @@ export async function loadTopicPage(args: LoaderFunctionArgs) {
   const sharedArgs = { ...args, context };
   const { slug } = args.params;
   if (!slug) throw new Error('loadTopicPage expects a slug param');
-  const topic = await sharedApi.get(apiPath`/api/topics/${slug}`, topicDetailSchema);
+  const topic = await loadScopedDetail(sharedApi, slug, scope);
   const url = new URL(args.request.url);
   // A case variant has one permanent home, so it 301s. A slug the topic carried before a rename
   // 302s, because the topic could be renamed back to it.
   if (topic.slug !== slug) {
     const status = slug.toLowerCase() === topic.slug ? 301 : 302;
-    throw redirect(`/topics/${topic.slug}${pageSearch(url)}`, status);
+    throw redirect(`${scopePath(scope)}/${topic.slug}${pageSearch(url)}`, status);
   }
   indicatorPeriodFiltersSchema.parse(Object.fromEntries(url.searchParams));
   // Filter forms redirect before any streaming response has started.
   if (DIMENSIONS.some(({ param }) => url.searchParams.has(`${param}-add`))) {
-    await loadTopic(sharedArgs, url.searchParams.get('tab-topic') === 'areas' ? 'areas' : 'data');
+    await loadTopic(
+      sharedArgs,
+      url.searchParams.get('tab-topic') === 'areas' ? 'areas' : 'data',
+      scope,
+    );
   }
-  const overview = loadTopic(sharedArgs, 'overview').then(({ overview }) =>
+  const overview = loadTopic(sharedArgs, 'overview', scope).then(({ overview }) =>
     overview
       ? {
           search: overview.search,
@@ -100,7 +120,7 @@ export async function loadTopicPage(args: LoaderFunctionArgs) {
         }
       : null,
   );
-  const content = loadTopic(sharedArgs, 'data').then(({ content }) =>
+  const content = loadTopic(sharedArgs, 'data', scope).then(({ content }) =>
     content
       ? {
           ...content,
@@ -116,12 +136,13 @@ export async function loadTopicPage(args: LoaderFunctionArgs) {
               topic.slug,
               content.data.benchmarkGeography,
               content.listing.sort,
+              scope,
             ),
           ),
         }
       : null,
   );
-  const areas = loadTopic(sharedArgs, 'areas').then(({ content }) =>
+  const areas = loadTopic(sharedArgs, 'areas', scope).then(({ content }) =>
     content
       ? {
           ...content,
@@ -132,7 +153,12 @@ export async function loadTopicPage(args: LoaderFunctionArgs) {
             areasLimited: content.data.areasLimited,
           },
           table: compactTopicAreaTable(
-            topicAreaTableModel(content.data.selected, content.data.benchmarkGeography, topic.slug),
+            topicAreaTableModel(
+              content.data.selected,
+              content.data.benchmarkGeography,
+              topic.slug,
+              scope,
+            ),
           ),
         }
       : null,
@@ -173,9 +199,14 @@ async function chosenAreaGroup(api: ApiClient, params: URLSearchParams) {
 }
 
 /** How many of the topic's indicators have data for a geography type, with no other filter. */
-async function topicAreaGroupTotal(api: ApiClient, slug: string, group: string) {
+async function topicAreaGroupTotal(
+  api: ApiClient,
+  filterSlug: string,
+  group: string,
+  scope: BrowseScope,
+) {
   const { total } = await api.get(
-    `/api/indicators/search?t=${encodeURIComponent(slug)}&displayGroup=${encodeURIComponent(group)}&page=1&limit=1`,
+    `/api/indicators/search?${scopeParam(scope)}=${encodeURIComponent(filterSlug)}&displayGroup=${encodeURIComponent(group)}&page=1&limit=1`,
     indicatorSearchResultSchema,
   );
   return total;
@@ -188,21 +219,29 @@ async function topicAreaGroupTotal(api: ApiClient, slug: string, group: string) 
  */
 async function topicAreaGroupWithData(
   api: ApiClient,
-  slug: string,
+  filterSlug: string,
   search: Awaited<ReturnType<typeof loadSearch>>,
+  scope: BrowseScope,
 ) {
   // A topic with indicators is always among its own facet topics.
-  if (search.facets.topics.length === 0) return DEFAULT_TOPIC_AREA_GROUP;
+  if (
+    scope === 'topic'
+      ? search.facets.topics.length === 0
+      : !search.facets.classifications.some(
+          ({ dimension, slug: value }) => dimension === 'framework' && value === filterSlug,
+        )
+  )
+    return DEFAULT_TOPIC_AREA_GROUP;
   // A search with no filters has already counted the default type.
   if (
     narrowsTopicIndicators(search) &&
-    (await topicAreaGroupTotal(api, slug, DEFAULT_TOPIC_AREA_GROUP)) > 0
+    (await topicAreaGroupTotal(api, filterSlug, DEFAULT_TOPIC_AREA_GROUP, scope)) > 0
   )
     return DEFAULT_TOPIC_AREA_GROUP;
   const totals = await Promise.all(
     TOPIC_AREA_FALLBACK_GROUPS.map(async (group) => ({
       group,
-      total: await topicAreaGroupTotal(api, slug, group),
+      total: await topicAreaGroupTotal(api, filterSlug, group, scope),
     })),
   );
   return totals.find(({ total }) => total > 0)?.group ?? DEFAULT_TOPIC_AREA_GROUP;
@@ -226,6 +265,7 @@ function topicTableSearch(search: Awaited<ReturnType<typeof loadSearch>>) {
 export async function loadTopic(
   args: LoaderFunctionArgs,
   tab = new URL(args.request.url).searchParams.get('tab-topic'),
+  scope: BrowseScope = 'topic',
 ) {
   const { context, params, request } = args;
   const { slug } = params;
@@ -236,19 +276,23 @@ export async function loadTopic(
     throw new Error('loadTopic expects a slug param; check the route that renders it');
   }
 
-  const topic = await context.get(apiContext).get(apiPath`/api/topics/${slug}`, topicDetailSchema);
+  const topic = await loadScopedDetail(context.get(apiContext), slug, scope);
+  const filterSlug = 'classificationSlug' in topic ? topic.classificationSlug : topic.slug;
   const url = new URL(request.url);
   // The topic's own slug, not the address's, which may be a case variant or an earlier slug.
-  const path = `/topics/${encodeURIComponent(topic.slug)}`;
+  const path = `${scopePath(scope)}/${encodeURIComponent(topic.slug)}`;
   if (tab === null || tab === 'overview') {
-    const loadedSearch = await loadSearch(args, { topicSlug: topic.slug, path });
+    const loadedSearch = await loadSearch(args, {
+      pinnedScope: { type: scope, filterSlug },
+      path,
+    });
     const search = {
       ...loadedSearch,
       gaCodes: loadedSearch.gaCodes.slice(0, 1),
       geoLevels: [] as string[],
     };
     const chosen = search.gaCodes[0];
-    const trendsPath = apiPath`/api/topics/${topic.slug}/trends`;
+    const trendsPath = `${scopeApiPath(scope)}${apiPath`/${topic.slug}/trends`}`;
     const trendsFor = (areaCode?: string) =>
       context
         .get(apiContext)
@@ -263,8 +307,9 @@ export async function loadTopic(
     };
     // Every indicator the topic highlights, or with none highlighted, the first four it lists.
     const highlighted = async () => {
-      const highlightIds = topic.highlightedShortIds?.length
-        ? topic.highlightedShortIds
+      const chosenIds = 'highlightedShortIds' in topic ? topic.highlightedShortIds : undefined;
+      const highlightIds = chosenIds?.length
+        ? chosenIds
         : search.searchResult.indicators
             .slice(0, BACKFILLED_HIGHLIGHTS)
             .map(({ shortId }) => shortId);
@@ -314,7 +359,7 @@ export async function loadTopic(
       : DEFAULT_TOPIC_AREA_GROUP;
   const searchFor = (geographyGroup?: string) =>
     loadSearch(args, {
-      topicSlug: topic.slug,
+      pinnedScope: { type: scope, filterSlug },
       path,
       complete: true,
       ...(geographyGroup ? { geographyGroup, geographyPreviews: areaGroups } : {}),
@@ -330,11 +375,13 @@ export async function loadTopic(
     summaryGroup !== requestedGroup &&
     loadedSearch.gaCodes.length === 0 &&
     loadedSearch.searchResult.total === 0
-      ? await topicAreaGroupWithData(context.get(apiContext), topic.slug, loadedSearch)
+      ? await topicAreaGroupWithData(context.get(apiContext), filterSlug, loadedSearch, scope)
       : summaryGroup;
   const search = openingGroup === summaryGroup ? loadedSearch : await searchFor(openingGroup);
   const listing = {
-    sort: topicSort(url.searchParams.get('sort')) ?? 'subtopic-asc',
+    sort:
+      topicSort(url.searchParams.get('sort'), scope) ??
+      (scope === 'topic' ? 'subtopic-asc' : 'name-asc'),
     indicators: search.searchResult.indicators,
   };
   const dataUrl = new URL(request.url);
@@ -400,7 +447,7 @@ export async function loadTopic(
     topic,
     overview: null,
     content: {
-      dataKey: topicDataKey({ pathname: path, search: url.search }),
+      dataKey: topicDataKey({ pathname: path, search: url.search }, scope),
       search:
         tab === 'areas'
           ? {

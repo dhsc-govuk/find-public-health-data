@@ -1,5 +1,6 @@
 import { formatDate } from '@fphd/ui';
 import type { LoaderFunctionArgs } from 'react-router';
+import type { BrowseScope } from '../browse-scope.ts';
 import { UNCALCULATED_TREND } from '../indicator/data.ts';
 import { tableCsv } from '../indicator/download.ts';
 import {
@@ -50,17 +51,21 @@ function areaSummariesCsv({ areas, rows }: ReturnType<typeof sortTopicAreaTable>
   ]);
 }
 
-export async function loader(args: LoaderFunctionArgs) {
+export async function loadTopicTableCsv(args: LoaderFunctionArgs, scope: BrowseScope = 'topic') {
   const url = new URL(args.request.url);
   const areasTab = url.searchParams.get('tab-topic') === 'areas';
   if (!areasTab) url.searchParams.set('tab-topic', 'data');
-  const { topic, content } = await loadTopic({ ...args, request: new Request(url) });
+  const { topic, content } = await loadTopic(
+    { ...args, request: new Request(url) },
+    undefined,
+    scope,
+  );
   if (!content) throw new Error('Topic table download expects table data');
   const { data } = content;
   const csv = areasTab
     ? areaSummariesCsv(
         sortTopicAreaTable(
-          topicAreaTableModel(data.selected, data.benchmarkGeography, topic.slug),
+          topicAreaTableModel(data.selected, data.benchmarkGeography, topic.slug, scope),
           url.searchParams,
         ),
       )
@@ -69,9 +74,11 @@ export async function loader(args: LoaderFunctionArgs) {
           data.selected,
           topic.slug,
           data.benchmarkGeography,
-          topicSort(url.searchParams.get('sort')),
+          topicSort(url.searchParams.get('sort'), scope),
+          scope,
         ),
         url.searchParams,
+        scope,
       );
   return new Response(csv, {
     headers: {
@@ -82,7 +89,7 @@ export async function loader(args: LoaderFunctionArgs) {
 }
 
 // Built from the same model as the on-screen table, so the download has the same columns.
-function dataCsv(table: TopicDataTableModel, params: URLSearchParams) {
+function dataCsv(table: TopicDataTableModel, params: URLSearchParams, scope: BrowseScope) {
   const columns = topicColumns(params);
   const measures = columns.filter((column) => ['trend', 'count', 'value'].includes(column));
   const englandMeasures = topicEnglandMeasures(columns, table.compared);
@@ -112,7 +119,7 @@ function dataCsv(table: TopicDataTableModel, params: URLSearchParams) {
   return tableCsv([
     [
       'Indicator',
-      'Subtopic',
+      ...(scope === 'topic' ? ['Subtopic'] : []),
       'Unit',
       ...(columns.includes('period') ? ['Most recent period'] : []),
       ...(columns.includes('updated') ? ['Last updated'] : []),
@@ -124,7 +131,7 @@ function dataCsv(table: TopicDataTableModel, params: URLSearchParams) {
     ],
     ...table.rows.map((row) => [
       row.name + (row.suffix ? ` ${row.suffix}` : ''),
-      row.subtopics.join('; '),
+      ...(scope === 'topic' ? [row.subtopics.join('; ')] : []),
       row.unit,
       ...(columns.includes('period') ? [row.period || 'No data'] : []),
       ...(columns.includes('updated')
@@ -148,3 +155,5 @@ function dataCsv(table: TopicDataTableModel, params: URLSearchParams) {
     ]),
   ]);
 }
+
+export const loader = loadTopicTableCsv;

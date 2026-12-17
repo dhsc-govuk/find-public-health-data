@@ -1,6 +1,7 @@
 import { GridColumn, GridRow, Markdown, type MarkdownHtml, SummaryList, Tag } from '@fphd/ui';
 import { indicatorPath } from '@fphd/utils/indicator-path';
 import { Link } from 'react-router';
+import { type BrowseScope, scopePath, scopeTitleInSentence } from '../browse-scope.ts';
 import { Sparkline } from '../indicator/charts/sparkline.tsx';
 import { formatCalculatedValue, unitParts } from '../indicator/data.ts';
 import { TrendTag } from '../indicator/trend-tag.tsx';
@@ -33,16 +34,18 @@ export function TopicOverview({
   topic,
   summary,
   overview,
+  scope = 'topic',
 }: {
   topic: TopicData['topic'];
   /** The topic's overview summary, which introduces the tab. */
   summary: MarkdownHtml | null;
   overview: Overview;
+  scope?: BrowseScope;
 }) {
   const { search, trends, area, unavailableArea, highlights } = overview;
   const geographies = (
     <GridColumn width="one-quarter">
-      <TopicGeographies search={search} path={`/topics/${topic.slug}`} tab="overview" />
+      <TopicGeographies search={search} path={`${scopePath(scope)}/${topic.slug}`} tab="overview" />
     </GridColumn>
   );
   // A topic added in the admin has no overview summary until it is given one.
@@ -118,9 +121,9 @@ export function TopicOverview({
         <p className="govuk-body">
           <Link
             className="govuk-link"
-            to={searchUrl(search, `/topics/${topic.slug}`, { 'tab-topic': 'data' })}
+            to={searchUrl(search, `${scopePath(scope)}/${topic.slug}`, { 'tab-topic': 'data' })}
           >
-            View all {topic.title.toLowerCase()} indicators
+            View all {scopeTitleInSentence(scope, topic.title)} indicators
           </Link>
         </p>
         <h2 className="govuk-heading-l">Highlighted indicators</h2>

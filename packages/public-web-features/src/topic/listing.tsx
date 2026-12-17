@@ -1,6 +1,7 @@
 import { FilterChip, FilterChips, InsetText, Select, UntilHydrated } from '@fphd/ui';
 import { useId, useMemo } from 'react';
 import { Form, Link, useLocation, useNavigation } from 'react-router';
+import { type BrowseScope, scopePath } from '../browse-scope.ts';
 import { DownloadShareData } from '../download-share.tsx';
 import { geographyGroupLabel } from '../geography/groups.ts';
 import { Showing, toShowing } from '../indicator/showing.tsx';
@@ -28,12 +29,20 @@ type TopicData = { topic: TopicPageData['topic'] } & NonNullable<
   Awaited<TopicPageData['content'] | TopicPageData['areas']>
 >;
 
-export function TopicListing({ data, areas = false }: { data: TopicData; areas?: boolean }) {
+export function TopicListing({
+  data,
+  areas = false,
+  scope = 'topic',
+}: {
+  data: TopicData;
+  areas?: boolean;
+  scope?: BrowseScope;
+}) {
   const { topic, search, listing } = data;
   const tableId = useId();
   const location = useLocation();
   const navigation = useNavigation();
-  const path = `/topics/${topic.slug}`;
+  const path = `${scopePath(scope)}/${topic.slug}`;
   const tab = areas ? 'areas' : 'data';
   const params = new URLSearchParams(
     navigation.location?.pathname === location.pathname
@@ -82,6 +91,7 @@ export function TopicListing({ data, areas = false }: { data: TopicData; areas?:
     data.dataKey !==
     topicDataKey(
       navigation.location?.pathname === location.pathname ? navigation.location : location,
+      scope,
     );
   return (
     <>
@@ -185,9 +195,13 @@ export function TopicListing({ data, areas = false }: { data: TopicData; areas?:
             id={`topic-sort-${tab}`}
             label={areas ? 'Sort indicators by:' : 'Sort by'}
             name={sortParam}
-            options={areas ? [...AREA_SUMMARY_SORTS] : TOPIC_SORTS}
+            options={(areas ? [...AREA_SUMMARY_SORTS] : TOPIC_SORTS).filter(
+              ({ value }) => scope === 'topic' || !value.startsWith('subtopic-'),
+            )}
             value={
-              areas ? topicAreaRowSort(params) : (topicSort(params.get('sort')) ?? listing.sort)
+              areas
+                ? topicAreaRowSort(params, scope)
+                : (topicSort(params.get('sort'), scope) ?? listing.sort)
             }
             onChange={(event) => event.currentTarget.form?.requestSubmit()}
           />
@@ -213,7 +227,7 @@ export function TopicListing({ data, areas = false }: { data: TopicData; areas?:
       {!hasRows ? (
         <InsetText>
           {areas && total === 0 && search.geoLevels[0] && !narrowsTopicIndicators(search)
-            ? `No indicators in this topic have data for ${geographyGroupLabel(search.geoLevels[0])}.`
+            ? `No indicators in this ${scope} have data for ${geographyGroupLabel(search.geoLevels[0])}.`
             : 'No indicators match your selected filters or search terms.'}
         </InsetText>
       ) : table.kind === 'areas' ? (

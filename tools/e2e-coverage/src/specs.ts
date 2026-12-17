@@ -15,6 +15,8 @@ const PAGE_SPECS: Readonly<Record<string, string>> = {
   '/access-denied': 'access-denied.spec.ts',
   '/sign-in-failed': 'sign-in.spec.ts',
   '/search': 'search.spec.ts',
+  '/frameworks-and-programmes': 'frameworks.spec.ts',
+  '/frameworks-and-programmes/:slug': 'framework.spec.ts',
   '/topics': 'topics.spec.ts',
   '/topics/:slug': 'topic.spec.ts',
   '/indicator/:slug': 'indicator.spec.ts',

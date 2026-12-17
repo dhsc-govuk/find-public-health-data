@@ -1,5 +1,6 @@
 import { GridColumn, GridRow, Markdown, Tabs } from '@fphd/ui';
 import { Link, useLocation } from 'react-router';
+import { type BrowseScope, scopePath, scopeTitleInSentence } from '../browse-scope.ts';
 import { DataSection, useDataReady } from '../data-section.tsx';
 import { SearchFilterPane } from '../search/filter-pane.tsx';
 import { topicDisplayParams } from './filters.ts';
@@ -13,11 +14,11 @@ import { TopicSubtopicFilter } from './subtopic-filter.tsx';
 
 type TopicData = Awaited<ReturnType<typeof loadTopicPage>>;
 
-export function TopicPage(data: TopicData) {
-  const { topic, pageContent, content, overview, areas } = data;
+export function TopicPage(data: TopicData & { scope?: BrowseScope }) {
+  const { topic, pageContent, content, overview, areas, scope = 'topic' } = data;
   const contentReady = useDataReady([overview, content, areas]);
   const location = useLocation();
-  const path = `/topics/${topic.slug}`;
+  const path = `${scopePath(scope)}/${topic.slug}`;
   const displayParams = topicDisplayParams(new URLSearchParams(location.search));
   return (
     <div className="fphd-wide-layout fphd-topic-page">
@@ -29,8 +30,8 @@ export function TopicPage(data: TopicData) {
             </Link>
           </li>
           <li className="govuk-breadcrumbs__list-item">
-            <Link className="govuk-breadcrumbs__link" to="/topics">
-              Topics
+            <Link className="govuk-breadcrumbs__link" to={scopePath(scope)}>
+              {scope === 'topic' ? 'Topics' : 'Frameworks and programmes'}
             </Link>
           </li>
         </ol>
@@ -54,6 +55,7 @@ export function TopicPage(data: TopicData) {
                   overview ? (
                     <TopicOverview
                       overview={overview}
+                      scope={scope}
                       summary={pageContent.summary}
                       topic={topic}
                     />
@@ -74,7 +76,7 @@ export function TopicPage(data: TopicData) {
                   content ? (
                     <GridRow className="fphd-topic-data">
                       <GridColumn width="one-quarter">
-                        <TopicKeywordSearch title={topic.title} />
+                        <TopicKeywordSearch title={scopeTitleInSentence(scope, topic.title)} />
                         <TopicGeographies search={content.search} path={path} tab="data" />
                         <SearchFilterPane
                           action={path}
@@ -84,23 +86,26 @@ export function TopicPage(data: TopicData) {
                             'tab-topic': 'data',
                             sort: content.listing.sort,
                           }}
+                          includeFrameworks={scope === 'topic'}
                           includeTopics={false}
                           includeDataPeriod
                           facets={content.search.facets}
                           state={content.search}
                           subtopicFilter={
-                            <TopicSubtopicFilter
-                              path={path}
-                              state={content.search}
-                              subtopics={topic.subtopics ?? []}
-                              sort={content.listing.sort}
-                            />
+                            scope === 'topic' && (
+                              <TopicSubtopicFilter
+                                path={path}
+                                state={content.search}
+                                subtopics={('subtopics' in topic ? topic.subtopics : []) ?? []}
+                                sort={content.listing.sort}
+                              />
+                            )
                           }
                         />
                         <TopicTableColumns />
                       </GridColumn>
                       <GridColumn width="three-quarters">
-                        <TopicListing data={{ topic, ...content }} />
+                        <TopicListing data={{ topic, ...content }} scope={scope} />
                       </GridColumn>
                     </GridRow>
                   ) : null
@@ -127,23 +132,26 @@ export function TopicPage(data: TopicData) {
                             'tab-topic': 'areas',
                             sort: areas.listing.sort,
                           }}
+                          includeFrameworks={scope === 'topic'}
                           includeTopics={false}
                           compact
                           facets={areas.search.facets}
                           state={areas.search}
                           subtopicFilter={
-                            <TopicSubtopicFilter
-                              path={path}
-                              state={areas.search}
-                              subtopics={topic.subtopics ?? []}
-                              sort={areas.listing.sort}
-                              tab="areas"
-                            />
+                            scope === 'topic' && (
+                              <TopicSubtopicFilter
+                                path={path}
+                                state={areas.search}
+                                subtopics={('subtopics' in topic ? topic.subtopics : []) ?? []}
+                                sort={areas.listing.sort}
+                                tab="areas"
+                              />
+                            )
                           }
                         />
                       </GridColumn>
                       <GridColumn width="three-quarters">
-                        <TopicListing data={{ topic, ...areas }} areas />
+                        <TopicListing data={{ topic, ...areas }} areas scope={scope} />
                       </GridColumn>
                     </GridRow>
                   ) : null

@@ -2,10 +2,17 @@ import { Button, GridColumn, GridRow, Input, Label } from '@fphd/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 
-import type { TopicSummary } from './loader.ts';
+import { type BrowseScope, scopePath } from '../browse-scope.ts';
+import type { BrowseSummary } from './results.tsx';
 import { matchingTopics, TopicResults } from './results.tsx';
 
-export function TopicsPage({ topics }: { topics: TopicSummary[] }) {
+export function TopicsPage({
+  topics,
+  scope = 'topic',
+}: {
+  topics: BrowseSummary[];
+  scope?: BrowseScope;
+}) {
   const location = useLocation();
   const urlQuery = new URLSearchParams(location.search).get('q') ?? '';
   const [query, setQuery] = useState(urlQuery);
@@ -41,7 +48,7 @@ export function TopicsPage({ topics }: { topics: TopicSummary[] }) {
   }, [location.key, updateQuery, urlQuery]);
   const filteredTopics = matchingTopics(topics, query);
   const resultCount = topics.length
-    ? `${filteredTopics.length} ${filteredTopics.length === 1 ? 'topic' : 'topics'} found.`
+    ? `${filteredTopics.length} ${scope === 'framework' ? (filteredTopics.length === 1 ? 'framework or programme' : 'frameworks and programmes') : filteredTopics.length === 1 ? 'topic' : 'topics'} found.`
     : '';
   const [announcement, setAnnouncement] = useState(resultCount);
   useEffect(() => {
@@ -52,18 +59,25 @@ export function TopicsPage({ topics }: { topics: TopicSummary[] }) {
   return (
     <GridRow className="fphd-topics-page">
       <GridColumn width="full">
-        <h1 className="govuk-heading-xl">Public health topics</h1>
+        <h1 className="govuk-heading-xl">
+          {scope === 'topic' ? 'Public health topics' : 'Frameworks and programmes'}
+        </h1>
+        {scope === 'framework' ? (
+          <p className="govuk-body-l">
+            Indicators grouped by the national frameworks and programmes they are used to monitor.
+          </p>
+        ) : null}
         {/* biome-ignore lint/a11y/noRedundantRoles: Explicit landmark supports browsers predating the search element. */}
         <search role="search">
           <form
             ref={formRef}
-            action="/topics"
+            action={scopePath(scope)}
             className="govuk-form-group"
             method="get"
             onSubmit={(event) => event.preventDefault()}
           >
             <Label classModifiers="s" htmlFor="topic-search">
-              Search for topics
+              {scope === 'topic' ? 'Search for topics' : 'Search for frameworks and programmes'}
             </Label>
             <Input
               autoComplete="off"
@@ -82,10 +96,22 @@ export function TopicsPage({ topics }: { topics: TopicSummary[] }) {
           {announcement}
         </p>
         {filteredTopics.length ? (
-          <TopicResults columns="three" headingLevel={2} query={query} topics={filteredTopics} />
+          <TopicResults
+            columns="three"
+            headingLevel={2}
+            query={query}
+            topics={filteredTopics}
+            scope={scope}
+          />
         ) : (
           <p className="govuk-body">
-            {topics.length ? 'No topics match your search.' : 'No topics are available.'}
+            {scope === 'framework'
+              ? topics.length
+                ? 'No frameworks or programmes match your search.'
+                : 'No frameworks or programmes are available.'
+              : topics.length
+                ? 'No topics match your search.'
+                : 'No topics are available.'}
           </p>
         )}
       </GridColumn>
