@@ -40,7 +40,7 @@ import {
 import { publishingDate } from './indicator-sections.testing.ts';
 import { indicatorSectionsRouter } from './indicator-sections.ts';
 
-// The HTTP behaviour every section shares is tested in indicator-section.test.ts.
+// The HTTP behaviour every section shares is tested in indicator-section-router.test.ts.
 
 // Every section the router serves.
 const sections = [
