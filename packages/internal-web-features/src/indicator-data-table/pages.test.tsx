@@ -3,7 +3,7 @@
 import { DATA_TABLE_MAX_BYTES, DATA_TABLE_MESSAGES } from '@fphd/internal-api-features/contract';
 import { serviceName } from '@fphd/ui';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { createRoutesStub, MemoryRouter } from 'react-router';
+import { createRoutesStub, Link, MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RELATED_GUIDANCE_LINK } from '../testing.ts';
@@ -527,6 +527,55 @@ describe('CheckDataTablePage', () => {
     expect(
       screen.getByRole('button', { name: 'Choose a different data table' }).getAttribute('href'),
     ).toBe(`/publish/indicators/${ID}/data-table`);
+  });
+
+  it('holds the page links and Apply while the next table loads, and frees them once it has', async () => {
+    const { promise: loaded, resolve: load } = Promise.withResolvers<null>();
+    const Routes = createRoutesStub([
+      {
+        path: CHECK,
+        loader: ({ request }) => (new URL(request.url).search === '' ? null : loaded),
+        Component: () => (
+          <>
+            <CheckDataTablePage
+              dataTable={{ ...DATA_TABLE, page: 2 }}
+              filtersLimited={false}
+              id={ID}
+              totalPages={5}
+            />
+            <Link to={`${CHECK}?f=${FILTERS[0]?.id}`}>Filter</Link>
+          </>
+        ),
+      },
+    ]);
+    render(<Routes initialEntries={[CHECK]} />);
+    const pages = within(await screen.findByRole('navigation', { name: 'Data table pages' }));
+    const held = () => [
+      ...pages.getAllByRole('link'),
+      screen.getByRole('button', { name: 'Apply' }),
+    ];
+    expect(held().map((control) => control.getAttribute('aria-disabled'))).toEqual(
+      Array(7).fill(null),
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Filter' }));
+
+    await waitFor(() =>
+      expect(held().map((control) => control.getAttribute('aria-disabled'))).toEqual(
+        Array(7).fill('true'),
+      ),
+    );
+    expect(fireEvent.click(pages.getByRole('link', { name: /Next/ }))).toBe(false);
+    expect(fireEvent.click(screen.getByRole('button', { name: 'Apply' }))).toBe(false);
+    expect(pages.getByRole('link', { name: /Next/ }).getAttribute('href')).toBe(`${CHECK}?page=3`);
+
+    load(null);
+
+    await waitFor(() =>
+      expect(held().map((control) => control.getAttribute('aria-disabled'))).toEqual(
+        Array(7).fill(null),
+      ),
+    );
   });
 
   it('says why when the table was replaced before Continue', () => {

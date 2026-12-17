@@ -19,6 +19,7 @@ import {
   showValuesIntent,
 } from './column-filters-form.ts';
 import type { ColumnFilterState } from './column-filters-loader.ts';
+import { unavailableProps, useTableLoading } from './table-loading.ts';
 import { useListedValues, useValueSearch } from './use-column-values.ts';
 
 interface ColumnValuesProps {
@@ -72,6 +73,7 @@ const SELECTED_HEADING_ID = 'column-filters-selected';
  */
 export function ColumnFilters({ id, dataTable, filtersLimited, state }: ColumnFiltersProps) {
   const navigate = useNavigate();
+  const loading = useTableLoading();
   const values = useListedValues(id, state?.opened ?? []);
   const search = useValueSearch(id, state);
   const [pending, setPending] = useState<string[]>(state?.ticked ?? []);
@@ -105,7 +107,7 @@ export function ColumnFilters({ id, dataTable, filtersLimited, state }: ColumnFi
 
   const add = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (pending.length === 0) return;
+    if (pending.length === 0 || loading) return;
     added.current = true;
     setPending([]);
     values.closeAll();
@@ -161,6 +163,7 @@ export function ColumnFilters({ id, dataTable, filtersLimited, state }: ColumnFi
                   key={filter.id}
                   onRemove={pathWithout(filter.id)}
                   removeLabel={filterLabel(filter)}
+                  removeUnavailable={loading}
                   value={filter.id}
                 >
                   {filterLabel(filter)}
@@ -255,6 +258,7 @@ export function ColumnFilters({ id, dataTable, filtersLimited, state }: ColumnFi
             name="intent"
             type="submit"
             value={ADD_VALUES_INTENT}
+            {...unavailableProps(loading)}
           >
             {counting ? `Add values (${pending.length})` : 'Add values'}
           </Button>

@@ -952,6 +952,51 @@ body.govuk-frontend-supported .fphd-filter-card {
   margin-bottom: 0;
 }
 
+// A page link or a filter chip's remove link, marked unavailable with aria-disabled while a table
+// loads. It keeps its href and its place in the tab order, so it is greyed out rather than removed.
+// The current page keeps its own colours, and a focused link takes the focus style.
+.govuk-pagination__link[aria-disabled="true"],
+.fphd-filter-chip__remove[aria-disabled="true"] {
+  cursor: default;
+
+  &:not(:focus, [aria-current]) {
+    color: $govuk-secondary-text-colour;
+  }
+}
+
+// Apply and Add values beside a data table, marked unavailable with aria-disabled rather than
+// disabled while the table loads, so they stay in the tab order. They look as GOV.UK styles a
+// disabled button: faded, and unchanged by hover or a press.
+.fphd-table-controls__form .govuk-button--secondary[aria-disabled="true"],
+.fphd-column-filters__add .govuk-button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+
+  &:active {
+    top: 0;
+  }
+}
+
+.fphd-table-controls__form .govuk-button--secondary[aria-disabled="true"] {
+  &:hover {
+    background-color: govuk-colour("black", $variant: "tint-95");
+  }
+
+  &:active {
+    box-shadow: 0 $govuk-border-width-form-element 0 govuk-colour("black", $variant: "tint-50");
+  }
+}
+
+.fphd-column-filters__add .govuk-button[aria-disabled="true"] {
+  &:hover {
+    background-color: $govuk-button-background-colour;
+  }
+
+  &:active {
+    box-shadow: 0 $govuk-border-width-form-element 0 govuk-colour("green", $variant: "shade-50");
+  }
+}
+
 // The panel beside a data table that filters it by the values of its columns.
 .fphd-column-filters {
   border: 1px solid govuk-colour("black", $variant: "tint-80");

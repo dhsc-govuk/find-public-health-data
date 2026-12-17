@@ -3,7 +3,12 @@ import type { DataTableColumnValues } from '@fphd/internal-api-features/contract
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { type ActionFunctionArgs, createRoutesStub, useLocation } from 'react-router';
+import {
+  type ActionFunctionArgs,
+  createRoutesStub,
+  type LoaderFunction,
+  useLocation,
+} from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DATA_TABLE, FILTERS } from './check-data.testing.ts';
@@ -49,10 +54,14 @@ function searchAction(answer: (search: string) => Partial<ColumnFilterState>) {
   return { sent, action };
 }
 
-/** Renders the panel. The stub's `update` re-renders it with other properties. */
+/**
+ * Renders the panel. The stub's `update` re-renders it with other properties. A `loader` answers
+ * each address the page goes to.
+ */
 function renderPanel(
   props: Partial<Props> = {},
   action: (args: ActionFunctionArgs) => Promise<unknown> = async () => NOTHING_FOUND,
+  loader?: LoaderFunction,
 ) {
   let update: (next: Partial<Props>) => void = () => {};
   function Panel() {
@@ -65,7 +74,9 @@ function renderPanel(
       </>
     );
   }
-  const Routes = createRoutesStub([{ path: CHECK, Component: Panel, action }]);
+  const Routes = createRoutesStub([
+    { path: CHECK, Component: Panel, action, ...(loader === undefined ? {} : { loader }) },
+  ]);
   render(<Routes initialEntries={[CHECK]} />);
   return { update: (next: Partial<Props>) => act(() => update(next)) };
 }
@@ -220,6 +231,39 @@ describe('ColumnFilters', () => {
     );
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByRole('button', { name: /Add values/ })).toBeNull();
+  });
+
+  it('holds Add values while the table with the values just added loads', async () => {
+    answerValues({
+      period: PERIODS,
+      sex: { column: 'sex', values: [{ id: 'sex.2123456789', label: 'Female' }], more: false },
+    });
+    const { promise: loaded, resolve: load } = Promise.withResolvers<null>();
+    renderPanel({}, undefined, ({ request }) =>
+      new URL(request.url).search === '' ? null : loaded,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Period' }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: '2019/20' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add values (1)' }));
+    fireEvent.click(column('Sex'));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Female' }));
+    const addAgain = screen.getByRole('button', { name: 'Add values (1)' });
+    expect(addAgain.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(addAgain);
+    fireEvent.submit(addAgain.closest('form') as HTMLFormElement);
+
+    load(null);
+
+    await waitFor(() => expect(address()).toBe(`${CHECK}?f=period.0123456789`));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Add values (1)' }).getAttribute('aria-disabled'),
+      ).toBeNull(),
+    );
+    expect((screen.getByRole('checkbox', { name: 'Female' }) as HTMLInputElement).checked).toBe(
+      true,
+    );
   });
 
   it('does not add a value that is unticked again, or add a selected value twice', async () => {

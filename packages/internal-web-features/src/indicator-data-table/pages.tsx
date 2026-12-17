@@ -29,6 +29,7 @@ import { ColumnFilters, FilterInputs } from './column-filters.tsx';
 import type { ColumnFilterState } from './column-filters-loader.ts';
 import type { DataTableProblem, DataTableUploadFailure } from './loader.ts';
 import { problemRows } from './problem-content.tsx';
+import { unavailableProps, useTableLoading } from './table-loading.ts';
 
 const FIELD = 'dataTable';
 const ERROR_ID = `${FIELD}-error`;
@@ -245,12 +246,14 @@ export function CheckDataTablePage({
   const columns = checkColumns(dataTable.columns);
   const changes = dataChanges(dataTable);
   const filterIds = dataTable.filters.map((filter) => filter.id);
+  const unavailable = unavailableProps(useTableLoading());
 
   // Plain anchors: the router-aware link would also mark every link to the bare path as current.
   const pageLink = (number: number) => ({
     href: indicatorDataTableCheckPath(id, { page: number, rowsPerPage, filterIds }),
     forceExternal: true,
     ...(number === page ? { 'aria-current': 'page' as const } : {}),
+    ...unavailable,
   });
 
   return (
@@ -295,7 +298,7 @@ export function CheckDataTablePage({
                 name="rowsPerPage"
                 options={DATA_TABLE_ROWS_PER_PAGE.map((value) => ({ value, label: value }))}
               />
-              <Button classModifiers="secondary" type="submit">
+              <Button classModifiers="secondary" type="submit" {...unavailable}>
                 Apply
               </Button>
             </form>
