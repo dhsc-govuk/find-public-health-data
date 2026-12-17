@@ -96,6 +96,30 @@ describe('createApiClient', () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe('http://api:4000/api/topics');
   });
 
+  it('sends basic auth credentials with every request when given them', async () => {
+    const fetchMock = respondWith([]);
+
+    await createApiClient({
+      ...baseOptions(),
+      basicAuth: { username: 'tester', password: 'lan:tern' },
+      headers: { 'x-request-id': 'abc' },
+    }).get('/api/topics', schema);
+
+    const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
+    expect(headers.get('authorization')).toBe(
+      `Basic ${Buffer.from('tester:lan:tern').toString('base64')}`,
+    );
+    expect(headers.get('x-request-id')).toBe('abc');
+  });
+
+  it('sends no authorization without credentials', async () => {
+    const fetchMock = respondWith([]);
+
+    await createApiClient(baseOptions()).get('/api/topics', schema);
+
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).has('authorization')).toBe(false);
+  });
+
   it('passes a 404 through so a route can render its not-found boundary', async () => {
     respondWith({}, 404);
 

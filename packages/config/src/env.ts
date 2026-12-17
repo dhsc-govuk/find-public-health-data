@@ -565,15 +565,17 @@ export function loadWebServerConfig(
 ) {
   const parsed = parseEnv(
     z
-      .object({ ...webServerFields(defaults), ...betaAccessFields })
+      .object({ ...webServerFields(defaults), ...betaAccessFields, ...apiBasicAuthEnvFields })
       .refine(basicAuthSetTogether, basicAuthPairError)
-      .superRefine(checkBetaAccess),
+      .superRefine(checkBetaAccess)
+      .superRefine(checkApiBasicAuth),
     env,
   );
 
   return {
     ...webServerConfig(parsed),
     betaAccess: betaAccessConfig(parsed),
+    apiBasicAuth: resolveApiBasicAuth(parsed),
   } as const;
 }
 

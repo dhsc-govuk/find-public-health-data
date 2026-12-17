@@ -428,6 +428,22 @@ describe('loadWebServerConfig', () => {
     ).toThrow(/BASIC_AUTH_USERNAME/);
   });
 
+  it('reads the API basic auth credentials public-web sends', () => {
+    expect(
+      loadWebServerConfig(
+        { APP_ENV: 'dev', API_BASIC_AUTH_USERNAME: 'tester', API_BASIC_AUTH_PASSWORD: 'lantern' },
+        defaults,
+      ).apiBasicAuth,
+    ).toEqual({ username: 'tester', password: 'lantern' });
+    expect(loadWebServerConfig({ APP_ENV: 'dev' }, defaults).apiBasicAuth).toBe(undefined);
+  });
+
+  it('refuses one API basic auth credential without the other', () => {
+    expect(() =>
+      loadWebServerConfig({ APP_ENV: 'dev', API_BASIC_AUTH_USERNAME: 'tester' }, defaults),
+    ).toThrow(/must be set together/);
+  });
+
   describe('private beta access', () => {
     const betaAccess = {
       BETA_ACCESS_INVITEES: JSON.stringify([
