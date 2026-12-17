@@ -163,6 +163,7 @@ export function ColumnFilters({ id, dataTable, filtersLimited, state }: ColumnFi
                   key={filter.id}
                   onRemove={pathWithout(filter.id)}
                   removeLabel={filterLabel(filter)}
+                  removeUnavailable={loading}
                   value={filter.id}
                 >
                   {filterLabel(filter)}

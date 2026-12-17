@@ -119,10 +119,11 @@ test('keeps the filters and the rows per page when either changes', async ({ pag
   await expect(page.getByLabel('Rows per page')).toHaveValue('25');
 });
 
-test('keeps the values just added when Next or Apply is pressed while the table loads', async ({
+test('keeps the values just added when Next, Apply or Remove is pressed while the table loads', async ({
   page,
 }) => {
   await openDataTableCheck(page, CSV);
+  await addValues(page, 'Sex', 'Female');
   const { promise: held, resolve: release } = Promise.withResolvers<void>();
   await page.route('**/data-table/check.data*', async (route) => {
     await held;
@@ -132,24 +133,25 @@ test('keeps the values just added when Next or Apply is pressed while the table 
     .getByRole('navigation', { name: 'Data table pages' })
     .getByRole('link', { name: /Next/ });
   const apply = page.getByRole('button', { name: 'Apply' });
+  const remove = page.getByRole('link', { name: 'Remove Female (Sex) filter' });
 
   await openColumn(page, 'Sex');
-  await page.getByLabel('Female', { exact: true }).check();
+  await page.getByLabel('Male', { exact: true }).check();
   await page.getByRole('button', { name: 'Add values (1)' }).click();
-  await expect(next).toHaveAttribute('aria-disabled', 'true');
-  await expect(apply).toHaveAttribute('aria-disabled', 'true');
+  for (const control of [next, apply, remove]) {
+    await expect(control).toHaveAttribute('aria-disabled', 'true');
+  }
   // Forced, as Playwright waits for a control marked unavailable, where a publisher would not.
-  await next.click({ force: true });
-  await apply.click({ force: true });
+  for (const control of [next, apply, remove]) await control.click({ force: true });
   release();
 
   await expect(page.getByRole('heading', { name: 'Selected values' })).toBeFocused();
-  await expect(chips(page)).toHaveText([/Female \(Sex\)/]);
-  await expect(page.getByText('Showing 1 to 10 of 12 rows')).toBeVisible();
+  await expect(chips(page)).toHaveText([/Female \(Sex\)/, /Male \(Sex\)/]);
+  await expect(page.getByText('Showing 1 to 10 of 23 rows')).toBeVisible();
   await expect(next).not.toHaveAttribute('aria-disabled');
   await next.click();
-  await expect(page.getByText('Showing 11 to 12 of 12 rows')).toBeVisible();
-  await expect(chips(page)).toHaveText([/Female \(Sex\)/]);
+  await expect(page.getByText('Showing 11 to 20 of 23 rows')).toBeVisible();
+  await expect(chips(page)).toHaveText([/Female \(Sex\)/, /Male \(Sex\)/]);
 });
 
 test('keeps the filters on values another upload still has', async ({ page }) => {

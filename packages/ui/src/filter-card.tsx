@@ -99,19 +99,27 @@ export function FilterChip({
   removeLabel,
   value,
   replace = false,
+  removeUnavailable = false,
 }: {
   children: ReactNode;
   onRemove?: string | undefined;
   removeLabel?: string | undefined;
   value: string;
   replace?: boolean;
+  /**
+   * Marks the remove link unavailable and ignores a press on it, while the page loads something
+   * the link's address doesn't yet include. The link keeps its place in the tab order.
+   */
+  removeUnavailable?: boolean;
 }) {
   return (
     <div className="fphd-filter-chip" data-value={value}>
       {onRemove ? (
         <Link
+          aria-disabled={removeUnavailable ? 'true' : undefined}
           aria-label={`Remove ${removeLabel} filter`}
           className="fphd-filter-chip__remove govuk-link govuk-link--no-visited-state govuk-link--no-underline govuk-!-font-size-16 govuk-!-font-weight-bold"
+          onClick={removeUnavailable ? (event) => event.preventDefault() : undefined}
           preventScrollReset
           replace={replace}
           to={onRemove}

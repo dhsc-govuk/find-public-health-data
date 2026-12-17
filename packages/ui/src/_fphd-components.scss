@@ -952,10 +952,11 @@ body.govuk-frontend-supported .fphd-filter-card {
   margin-bottom: 0;
 }
 
-// A page link marked unavailable with aria-disabled while a table loads. It keeps its href and its
-// place in the tab order, so it is greyed out rather than removed. The current page keeps its own
-// colours, and a focused link takes the focus style.
-.govuk-pagination__link[aria-disabled="true"] {
+// A page link or a filter chip's remove link, marked unavailable with aria-disabled while a table
+// loads. It keeps its href and its place in the tab order, so it is greyed out rather than removed.
+// The current page keeps its own colours, and a focused link takes the focus style.
+.govuk-pagination__link[aria-disabled="true"],
+.fphd-filter-chip__remove[aria-disabled="true"] {
   cursor: default;
 
   &:not(:focus, [aria-current]) {
