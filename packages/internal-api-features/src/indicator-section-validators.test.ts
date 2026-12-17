@@ -1,7 +1,6 @@
 import { VALUE_TYPE_IDS } from '@fphd/utils/value-type-and-unit';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  ANSWER_NOT_READ,
   formatAndSourcesSection,
   publishingDateSection,
   SELECT_RESEARCH_LINK,
@@ -450,31 +449,61 @@ describe('researchLinksDraftContext', () => {
   };
   const blank = { hasResearchLink: '', researchLinkUrl: '', researchLinkText: '' };
 
-  function fieldErrorsOf(isUpdate: boolean, earlierResearchLinks: (typeof july)[]) {
+  const draftOwn = {
+    url: 'https://www.gov.uk/government/statistics/profile-update-january-2027',
+    linkText: 'Profile update: January 2027',
+    addedInVersionId: null,
+    publishedAt: null,
+  };
+
+  function judge(isUpdate: boolean, earlierResearchLinks: (typeof july)[]) {
     const section = researchLinksDraftContext.sectionFor({ isUpdate }, {
-      draft: { ...unansweredDraft, researchLinks: [october, july] },
+      draft: { ...unansweredDraft, researchLinks: [draftOwn, october, july] },
     } as never);
-    const result = section.schema.safeParse({ ...blank, earlierResearchLinks });
-    return result.success ? undefined : toFieldErrors(result.error, section.fields);
+    return section.schema.safeParse({ ...blank, earlierResearchLinks });
+  }
+
+  function keptOf(earlierResearchLinks: (typeof july)[]) {
+    const result = judge(true, earlierResearchLinks);
+    if (!result.success) throw new Error('the links were refused');
+    return result.data.earlierResearchLinks;
   }
 
   it('lets an update keep every earlier link, or remove any of them', () => {
-    expect(fieldErrorsOf(true, [october, july])).toBeUndefined();
-    expect(fieldErrorsOf(true, [july])).toBeUndefined();
-    expect(fieldErrorsOf(true, [])).toBeUndefined();
+    expect(keptOf([october, july])).toEqual([october, july]);
+    expect(keptOf([july])).toEqual([july]);
+    expect(keptOf([])).toEqual([]);
   });
 
-  it('refuses an earlier link the draft does not hold, or one sent out of order', () => {
-    const changed = { ...july, url: 'https://example.com/elsewhere' };
+  it('keeps the earlier links in the order the draft holds them', () => {
+    expect(keptOf([july, october])).toEqual([october, july]);
+  });
 
-    expect(fieldErrorsOf(true, [changed])).toEqual({ earlierResearchLinks: ANSWER_NOT_READ });
-    expect(fieldErrorsOf(true, [july, october])).toEqual({
-      earlierResearchLinks: ANSWER_NOT_READ,
-    });
+  it('drops an earlier link the draft does not hold, rather than storing it', () => {
+    const elsewhere = { ...july, url: 'https://example.com/elsewhere' };
+
+    expect(keptOf([elsewhere, october])).toEqual([october]);
+  });
+
+  it("never keeps the draft's own link as an earlier link", () => {
+    const own = {
+      ...draftOwn,
+      addedInVersionId: '019fa38f-073f-764e-9ac6-1c4d03b10012',
+      publishedAt: '',
+    };
+
+    expect(keptOf([own])).toEqual([]);
   });
 
   it("requires a new indicator's draft to answer the question", () => {
-    expect(fieldErrorsOf(false, [])).toEqual({ hasResearchLink: SELECT_RESEARCH_LINK });
+    const result = judge(false, []);
+    const section = researchLinksDraftContext.sectionFor({ isUpdate: false }, {
+      draft: unansweredDraft,
+    } as never);
+
+    expect(result.success ? undefined : toFieldErrors(result.error, section.fields)).toEqual({
+      hasResearchLink: SELECT_RESEARCH_LINK,
+    });
   });
 
   it('works out from the indicator whether the draft is an update', () => {

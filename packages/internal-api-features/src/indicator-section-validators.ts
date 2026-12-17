@@ -3,7 +3,6 @@ import { z } from '@fphd/config/zod';
 import { ukDaysUntil, ukInstant } from '@fphd/utils/uk-time';
 
 import {
-  ANSWER_NOT_READ,
   addIssues,
   CALCULATION_PART_FIELDS,
   type Calculation,
@@ -355,30 +354,34 @@ export const qaConfirmationDraftContext: IndicatorSectionDraftContext<
   },
 };
 
-/** Whether every link in `kept` is one of `links`, in the same order, each at most once. */
-function isKeptFrom(
-  kept: readonly ResearchLinks['earlierResearchLinks'][number][],
-  links: readonly IndicatorDraftResearchLink[],
-): boolean {
-  let next = 0;
+type EarlierResearchLink = ResearchLinks['earlierResearchLinks'][number];
 
-  return kept.every((link) => {
-    const found = links.findIndex(
-      (stored, at) =>
-        at >= next &&
-        stored.url === link.url &&
-        stored.linkText === link.linkText &&
-        stored.addedInVersionId === link.addedInVersionId,
+/**
+ * The earlier links the form keeps that the draft still holds, in the draft's order. A link the
+ * draft no longer holds, such as one removed in another tab since the form was shown, is dropped,
+ * and so is one the draft never held. The draft's own link has no `addedInVersionId`, so a form
+ * can never keep it as an earlier link.
+ */
+function keptFrom(
+  sent: readonly EarlierResearchLink[],
+  held: readonly IndicatorDraftResearchLink[],
+): EarlierResearchLink[] {
+  return held.flatMap((stored) => {
+    if (stored.addedInVersionId === null) return [];
+    const kept = sent.find(
+      (link) =>
+        link.addedInVersionId === stored.addedInVersionId &&
+        link.url === stored.url &&
+        link.linkText === stored.linkText,
     );
-    next = found + 1;
-    return found !== -1;
+    return kept === undefined ? [] : [kept];
   });
 }
 
 /**
  * The research and statistics links, judged by whether the draft updates a live indicator: a new
- * indicator's draft must say whether it has a link. The earlier links can only be removed, so
- * each one sent must be one the draft holds.
+ * indicator's draft must say whether it has a link. The earlier links can only be removed, so a
+ * save keeps only those the draft holds.
  */
 export const researchLinksDraftContext: IndicatorSectionDraftContext<
   { isUpdate: boolean },
@@ -393,10 +396,10 @@ export const researchLinksDraftContext: IndicatorSectionDraftContext<
     const section = researchLinksSectionFor(isUpdate);
     return {
       ...section,
-      schema: section.schema.refine(
-        ({ earlierResearchLinks }) => isKeptFrom(earlierResearchLinks, draft.researchLinks),
-        { path: ['earlierResearchLinks'], message: ANSWER_NOT_READ },
-      ),
+      schema: section.schema.transform((answers) => ({
+        ...answers,
+        earlierResearchLinks: keptFrom(answers.earlierResearchLinks, draft.researchLinks),
+      })),
     };
   },
 };
