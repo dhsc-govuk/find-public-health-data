@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { periodTypeAnswers } from '../period-type.testing.ts';
 import { sectionFieldErrors } from '../testing.ts';
 import { periodTypeSection as section } from './indicator-period-type-contract.ts';
+import { periodTypeAnswers } from './period-type.testing.ts';
 
 const SELECT_TIME_PERIODS = 'Select the time periods included in this indicator';
 const REAL_DATE = 'Date must be a real date';

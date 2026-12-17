@@ -38,8 +38,8 @@ import {
 import { changesTask } from './indicator-task-audit-fields.ts';
 import { completeDraft } from './indicator-workflow.testing.ts';
 import { submitIndicator } from './indicator-workflow-repository.ts';
-import { periodTypeAnswers } from './period-type.testing.ts';
 import { periodTypeColumns } from './sections/indicator-section-columns.ts';
+import { periodTypeAnswers } from './sections/period-type.testing.ts';
 
 const { indicator, indicatorVersion } = schema;
 

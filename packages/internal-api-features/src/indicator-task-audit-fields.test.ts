@@ -18,7 +18,6 @@ import {
   type IndicatorDraftLists,
   LIST_AUDIT_FIELDS,
 } from './indicator-version-lists-repository.ts';
-import { periodTypeAnswers } from './period-type.testing.ts';
 import type { IndicatorSectionColumns } from './sections/indicator-section-column-helpers.ts';
 import {
   calculationColumns,
@@ -45,6 +44,7 @@ import {
   publishingDate,
   tagging,
 } from './sections/indicator-sections.testing.ts';
+import { periodTypeAnswers } from './sections/period-type.testing.ts';
 
 // The version's columns no task's save writes: identity, workflow, the data table and legacy ones.
 const UNSAVED_COLUMNS = [

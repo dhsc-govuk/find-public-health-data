@@ -1,6 +1,5 @@
 import { VALUE_TYPE_IDS } from '@fphd/utils/value-type-and-unit';
 import { describe, expect, it } from 'vitest';
-import { periodTypeAnswers } from '../period-type.testing.ts';
 import { unansweredDraft } from '../testing.ts';
 import {
   calculationColumns,
@@ -19,6 +18,7 @@ import {
   varianceAndQualityColumns,
 } from './indicator-section-columns.ts';
 import { everyAnswer, METHODS, publishingDate } from './indicator-sections.testing.ts';
+import { periodTypeAnswers } from './period-type.testing.ts';
 
 describe('definitionAndRationaleColumns', () => {
   it('reads and writes the columns of the same name', () => {

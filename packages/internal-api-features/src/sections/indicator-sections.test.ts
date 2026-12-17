@@ -26,7 +26,6 @@ import {
   varianceAndQualitySection,
 } from '../contract.ts';
 import { editVersion } from '../edit-version.ts';
-import { periodTypeAnswers } from '../period-type.testing.ts';
 import {
   createFakeInternalRepositories,
   createRouterTestApp,
@@ -39,6 +38,7 @@ import {
 } from '../testing.ts';
 import { publishingDate } from './indicator-sections.testing.ts';
 import { indicatorSectionsRouter } from './indicator-sections.ts';
+import { periodTypeAnswers } from './period-type.testing.ts';
 
 // The HTTP behaviour every section shares is tested in indicator-section-router.test.ts.
 

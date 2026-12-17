@@ -9,9 +9,9 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { updateIndicatorDraft } from '../indicator-draft-repository.ts';
 import { createDraftFromPublished } from '../indicator-publish-repository.ts';
 import { ACTOR, AS_ACTOR, lockWaited, newDraft } from '../indicator-repository.testing.ts';
-import { periodTypeAnswers } from '../period-type.testing.ts';
 import { createInternalRepositories } from '../repositories.ts';
 import { periodTypeColumns } from '../sections/indicator-section-columns.ts';
+import { periodTypeAnswers } from '../sections/period-type.testing.ts';
 import {
   createRouterTestApp,
   TEST_TEAM_ID,
