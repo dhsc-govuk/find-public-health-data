@@ -1,9 +1,9 @@
 import { type Database, schema } from '@fphd/db';
 import { type Actor, changesBetween, listChanges, recordAudit } from '@fphd/db/audit-log';
+import { hasSqlState, UNIQUE_VIOLATION } from '@fphd/internal-workflow';
 import { CLASSIFICATION_DIMENSIONS } from '@fphd/utils/classification-dimension';
 import { eq, getTableColumns, sql } from 'drizzle-orm';
 
-import { hasSqlState, UNIQUE_VIOLATION } from './indicator-repository-sql.ts';
 import {
   ageRangesOf,
   classificationsOf,

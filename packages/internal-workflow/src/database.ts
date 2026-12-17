@@ -1,3 +1,11 @@
+/** The SQLSTATE Postgres reports when a write breaks a unique constraint or index. */
+export const UNIQUE_VIOLATION = '23505';
+/**
+ * The SQLSTATE Postgres reports when a write breaks an exclusion constraint, such as the one that
+ * stops two indicators holding the same slug.
+ */
+export const EXCLUSION_VIOLATION = '23P01';
+
 /**
  * Whether `error`, or any error in its chain of causes, has `field` set to `value`. Drizzle wraps
  * the Postgres driver's error, so fields such as `code` are on a `cause` rather than on the error

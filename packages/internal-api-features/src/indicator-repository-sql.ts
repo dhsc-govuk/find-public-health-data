@@ -36,12 +36,6 @@ const {
   isUnpublished,
 } = schema;
 
-export { hasSqlState, violatesConstraint } from '@fphd/internal-workflow';
-
-export const UNIQUE_VIOLATION = '23505';
-// The slug exclusion constraint: another indicator already holds the slug this name yields.
-export const EXCLUSION_VIOLATION = '23P01';
-
 /**
  * The draft is the indicator's unpublished version, a draft or a scheduled one: the `draft*`
  * names below mean that version. The one-unpublished index makes the draft join one row, and

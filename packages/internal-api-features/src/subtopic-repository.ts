@@ -1,9 +1,9 @@
 import { type Database, schema, type Transaction } from '@fphd/db';
 import { type Actor, changesBetween, listChanges, recordAudit } from '@fphd/db/audit-log';
+import { violatesConstraint } from '@fphd/internal-workflow';
 import { and, asc, eq, sql } from 'drizzle-orm';
 
 import type { EditPrecondition } from './edit-version.ts';
-import { violatesConstraint } from './indicator-repository-sql.ts';
 
 const { indicatorVersionSubtopic, subtopic, topic } = schema;
 
