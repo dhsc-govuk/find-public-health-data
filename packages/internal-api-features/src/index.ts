@@ -1,8 +1,8 @@
 import type { RequestAuthenticator } from '@fphd/api-server';
 import type { BlobStorage } from '@fphd/internal-storage';
 import { Router } from 'express';
-import { internalCiMethodsRouter } from './ci-methods.ts';
-import { internalDataProvidersRouter } from './data-providers.ts';
+import { ciMethodsRouter } from './ci-methods.ts';
+import { dataProvidersRouter } from './data-providers.ts';
 import { dataTableCheckRouter } from './data-table-check.ts';
 import { dataTableReferenceRouter } from './data-table-reference.ts';
 import { dataUploadsRouter } from './data-uploads.ts';
@@ -12,20 +12,20 @@ import { indicatorPreviewRouter, type PublicApiRoutes } from './indicator-previe
 import { indicatorSchedulingRouter } from './indicator-scheduling.ts';
 import { indicatorSectionsRouter } from './indicator-sections.ts';
 import { indicatorSubmissionsRouter } from './indicator-submissions.ts';
-import { internalIndicatorsRouter } from './indicators.ts';
-import { internalIndicatorsUnderReviewRouter } from './indicators-under-review.ts';
-import { internalNotesForReviewersRouter } from './notes-for-reviewers.ts';
+import { indicatorsRouter } from './indicators.ts';
+import { indicatorsUnderReviewRouter } from './indicators-under-review.ts';
+import { notesForReviewersRouter } from './notes-for-reviewers.ts';
 import type { InternalRepositories } from './repositories.ts';
 import { reviewerNotesRouter } from './reviewer-notes.ts';
-import { internalReviewersRouter } from './reviewers.ts';
+import { reviewersRouter } from './reviewers.ts';
 import { revisionResponseRouter } from './revision-response.ts';
 import { type SignInsOptions, signInsRouter } from './sign-ins.ts';
-import { internalTagsRouter } from './tags.ts';
-import { internalTopicContentRouter } from './topic-content.ts';
-import { internalTopicIndicatorsRouter } from './topic-indicators.ts';
-import { internalTopicsRouter } from './topics.ts';
+import { tagsRouter } from './tags.ts';
+import { topicContentRouter } from './topic-content.ts';
+import { topicIndicatorsRouter } from './topic-indicators.ts';
+import { topicsRouter } from './topics.ts';
 import { updateDecisionRouter } from './update-decision.ts';
-import { internalValueTypesAndUnitsRouter } from './value-types-and-units.ts';
+import { valueTypesAndUnitsRouter } from './value-types-and-units.ts';
 
 export { INTERNAL_API_BODY_LIMITS } from './body-limits.ts';
 export type {
@@ -60,18 +60,18 @@ export function internalApiRoutes({
   const router = Router();
 
   router.use(signInsRouter(repositories.users, session, signIns));
-  router.use(internalIndicatorsRouter(repositories.indicators, session));
+  router.use(indicatorsRouter(repositories.indicators, session));
   router.use(
     indicatorPreviewRouter(repositories.preview, repositories.indicators, session, publicRoutes),
   );
-  router.use(internalIndicatorsUnderReviewRouter(repositories.indicators, session));
+  router.use(indicatorsUnderReviewRouter(repositories.indicators, session));
   router.use(indicatorSectionsRouter(repositories, session));
   router.use(indicatorSubmissionsRouter(repositories.indicators, session));
   router.use(indicatorDiscardRouter(repositories.indicators, storage, session));
   router.use(indicatorSchedulingRouter(repositories.indicators, session));
   router.use(updateDecisionRouter(repositories.indicators, session));
-  router.use(internalReviewersRouter(repositories.reviewers, repositories.indicators, session));
-  router.use(internalNotesForReviewersRouter(repositories.indicators, session));
+  router.use(reviewersRouter(repositories.reviewers, repositories.indicators, session));
+  router.use(notesForReviewersRouter(repositories.indicators, session));
   router.use(indicatorHistoryRouter(repositories.indicators, session));
   router.use(reviewerNotesRouter(repositories.reviewerNotes, repositories.indicators, session));
   router.use(revisionResponseRouter(repositories.indicators, session));
@@ -80,13 +80,13 @@ export function internalApiRoutes({
   );
   router.use(dataTableCheckRouter(repositories.dataUploads, repositories.indicators, session));
   router.use(dataTableReferenceRouter(repositories.dataUploads, session));
-  router.use(internalCiMethodsRouter(repositories.ciMethods, session));
-  router.use(internalTagsRouter(repositories.tags, session));
-  router.use(internalDataProvidersRouter(repositories.dataProviders, session));
-  router.use(internalTopicsRouter(repositories.topics, session));
-  router.use(internalTopicIndicatorsRouter(repositories.topics, session));
-  router.use(internalTopicContentRouter(repositories.topics, session));
-  router.use(internalValueTypesAndUnitsRouter(repositories.valueTypesAndUnits, session));
+  router.use(ciMethodsRouter(repositories.ciMethods, session));
+  router.use(tagsRouter(repositories.tags, session));
+  router.use(dataProvidersRouter(repositories.dataProviders, session));
+  router.use(topicsRouter(repositories.topics, session));
+  router.use(topicIndicatorsRouter(repositories.topics, session));
+  router.use(topicContentRouter(repositories.topics, session));
+  router.use(valueTypesAndUnitsRouter(repositories.valueTypesAndUnits, session));
 
   return router;
 }

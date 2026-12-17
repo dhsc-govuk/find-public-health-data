@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type ReviewerOption, reviewerOptionsSchema } from './contract.ts';
 import type { IndicatorAdminDetailRow } from './indicator-list-repository.ts';
 import type { InternalIndicatorRepository } from './repositories.ts';
-import { internalReviewersRouter } from './reviewers.ts';
+import { reviewersRouter } from './reviewers.ts';
 import {
   createFakeInternalRepositories,
   createRouterTestApp,
@@ -55,7 +55,7 @@ function createTestApp(
   const repositories = createFakeInternalRepositories({ reviewers: overrides });
 
   return createRouterTestApp(
-    internalReviewersRouter(repositories.reviewers, indicators, testAuthenticator),
+    reviewersRouter(repositories.reviewers, indicators, testAuthenticator),
   );
 }
 

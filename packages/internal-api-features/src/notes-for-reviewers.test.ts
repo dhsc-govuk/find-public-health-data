@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { notesForReviewersSchema } from './contract.ts';
 import type { IndicatorNotesForReviewersRow } from './indicator-draft-repository.ts';
 import type { IndicatorAccessRow } from './indicator-list-repository.ts';
-import { internalNotesForReviewersRouter } from './notes-for-reviewers.ts';
+import { notesForReviewersRouter } from './notes-for-reviewers.ts';
 import type { InternalIndicatorRepository } from './repositories.ts';
 import {
   createRouterTestApp,
@@ -58,7 +58,7 @@ function createTestApp(
   findNotesForReviewers: Indicators['findNotesForReviewers'] = async () => found,
 ): Express {
   return createRouterTestApp(
-    internalNotesForReviewersRouter({ findAccess, findNotesForReviewers }, testAuthenticator),
+    notesForReviewersRouter({ findAccess, findNotesForReviewers }, testAuthenticator),
   );
 }
 

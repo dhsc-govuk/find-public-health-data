@@ -78,7 +78,7 @@ function underReviewSortsFrom(
  * submissions in review assigned to a reviewer, the approved indicators an admin schedules, and
  * the submitted updates the core team decides on.
  */
-export function internalIndicatorsUnderReviewRouter(
+export function indicatorsUnderReviewRouter(
   indicators: Pick<
     InternalIndicatorRepository,
     'listUnderReview' | 'listToReview' | 'listScheduled' | 'listAwaitingDecision'

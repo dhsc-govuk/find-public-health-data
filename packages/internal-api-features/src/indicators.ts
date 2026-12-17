@@ -159,7 +159,7 @@ function listScope(teams: 'own' | 'other' | undefined, user: SessionUser): Indic
  * each user seeing those their roles allow. Mounted only by `internal-api`; `public-api` must
  * 404 every path.
  */
-export function internalIndicatorsRouter(
+export function indicatorsRouter(
   indicators: InternalIndicatorRepository,
   session: RequestAuthenticator,
 ): Router {

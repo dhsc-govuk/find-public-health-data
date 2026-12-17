@@ -16,7 +16,7 @@ import type { InternalIndicatorRepository } from './repositories.ts';
  * publisher writes for its reviewers, from the draft or, with none, the published version, for
  * those `canSeeNotesForReviewers` allows.
  */
-export function internalNotesForReviewersRouter(
+export function notesForReviewersRouter(
   indicators: Pick<InternalIndicatorRepository, 'findAccess' | 'findNotesForReviewers'>,
   session: RequestAuthenticator,
 ): Router {
