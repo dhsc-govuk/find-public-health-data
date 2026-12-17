@@ -11,11 +11,15 @@ import {
   otherCommentsSection,
 } from './contract.ts';
 import { editVersion } from './edit-version.ts';
+import { researchLinksSection } from './indicator-research-links-contract.ts';
 import { indicatorSectionRouter, yesNoDetailColumns } from './indicator-section.ts';
 import {
   definitionAndRationaleColumns,
   justificationsColumns,
 } from './indicator-section-columns.ts';
+import { researchLinksColumns } from './indicator-section-list-columns.ts';
+import { researchLinksDraftContext } from './indicator-section-validators.ts';
+import type { InternalIndicatorRepository } from './repositories.ts';
 import {
   createFakeInternalRepositories,
   createRouterTestApp,
@@ -417,6 +421,84 @@ describe('PUT on the justifications section', () => {
       testActor(response),
       expect.anything(),
     );
+  });
+});
+
+describe('PUT on the research and statistics links section', () => {
+  const july = {
+    url: 'https://www.gov.uk/government/statistics/profile-update-july-2026',
+    linkText: 'Profile update: July 2026',
+    addedInVersionId: '019fa38f-073f-764e-9ac6-1c4d03b10010',
+    publishedAt: new Date('2026-07-10T09:30:00.000Z'),
+  };
+  const october = {
+    url: 'https://www.gov.uk/government/statistics/profile-update-october-2026',
+    linkText: 'Profile update: October 2026',
+    addedInVersionId: '019fa38f-073f-764e-9ac6-1c4d03b10011',
+    publishedAt: new Date('2026-10-09T09:30:00.000Z'),
+  };
+  const linksPath = `/api/internal/indicators/${id}/research-and-statistics-links`;
+  // The draft as it is now: October was removed in another tab after the form was shown.
+  const draft = { ...draftState.draft, hasResearchLink: null, researchLinks: [july] };
+  const versionOf = (researchLinks: (typeof july)[]) =>
+    editVersion(researchLinksColumns.fromDraft({ ...draft, researchLinks } as never));
+  const staleForm = {
+    hasResearchLink: '',
+    researchLinkUrl: '',
+    researchLinkText: '',
+    earlierResearchLinks: [october, july].map((link) => ({
+      ...link,
+      publishedAt: link.publishedAt.toISOString(),
+    })),
+  };
+
+  it('answers a stale form with changed, then saves it with the version now, without the link removed since', async () => {
+    // Checks the version as the repository does, against the draft's links now.
+    const updateDraft = vi.fn(
+      async (...[, , , , , options]: Parameters<InternalIndicatorRepository['updateDraft']>) =>
+        options.version === versionOf([july])
+          ? { ok: true as const }
+          : { ok: false as const, reason: 'changed' as const, version: versionOf([july]) },
+    );
+    const repositories = createFakeInternalRepositories({
+      indicators: {
+        ...inTestTeam,
+        findDraftState: vi
+          .fn()
+          .mockResolvedValue({ ...draftState, indicatorStatus: 'live', draft }),
+        updateDraft,
+      },
+    });
+    const app = createRouterTestApp(
+      indicatorSectionRouter(
+        repositories.indicators,
+        testAuthenticator,
+        researchLinksSection,
+        researchLinksColumns,
+        researchLinksDraftContext,
+      ),
+    );
+    const authorization = await publisherAuthorization();
+
+    const stale = await request(app)
+      .put(linksPath)
+      .set('Authorization', authorization)
+      .send({ answers: staleForm, version: versionOf([october, july]) });
+
+    expect(stale.status).toBe(409);
+    expect(stale.body).toEqual({ error: 'changed', version: versionOf([july]) });
+
+    const retried = await request(app)
+      .put(linksPath)
+      .set('Authorization', authorization)
+      .send({ answers: staleForm, version: stale.body.version });
+
+    expect(retried.status).toBe(200);
+    expect(updateDraft.mock.lastCall?.[3]).toEqual({
+      researchLinks: [
+        { url: july.url, linkText: july.linkText, addedInVersionId: july.addedInVersionId },
+      ],
+    });
   });
 });
 

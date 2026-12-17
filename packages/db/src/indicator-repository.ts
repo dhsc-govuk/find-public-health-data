@@ -187,6 +187,16 @@ export interface IndicatorDataValue {
   disclosureControl: string | null;
 }
 
+/**
+ * A GOV.UK research and statistics release the publisher links to, with when the version that
+ * added it was published.
+ */
+interface IndicatorResearchLink {
+  url: string;
+  linkText: string;
+  publishedAt: string;
+}
+
 interface IndicatorAreaType {
   name: string;
   areaCount: number;
@@ -263,6 +273,8 @@ export interface IndicatorDetail {
    * history, newest first, each with when its update went live. Empty for an indicator with none, such as an imported one.
    */
   updateSummaries: IndicatorUpdateSummary[];
+  /** The GOV.UK research and statistics links, latest first. */
+  researchLinks: IndicatorResearchLink[];
 }
 
 /**
@@ -358,6 +370,7 @@ export async function getIndicatorDetailsByIds(
     indicator,
     indicatorDataValue,
     indicatorGoal,
+    indicatorResearchLink,
     indicatorSource,
     indicatorUpdateSummary,
     indicatorGrouping,
@@ -459,6 +472,17 @@ export async function getIndicatorDetailsByIds(
         )
         FROM ${indicatorDataValue}
         WHERE ${indicatorDataValue.indicatorId} = ${indicator.id}
+      )`,
+      researchLinks: sql<IndicatorResearchLink[]>`(
+        SELECT coalesce(
+          json_agg(
+            json_build_object('url', ${indicatorResearchLink.url}, 'linkText', ${indicatorResearchLink.linkText}, 'publishedAt', ${indicatorResearchLink.publishedAt})
+            ORDER BY ${indicatorResearchLink.position}
+          ),
+          '[]'
+        )
+        FROM ${indicatorResearchLink}
+        WHERE ${indicatorResearchLink.indicatorId} = ${indicator.id}
       )`,
     })
     .from(indicator)
@@ -567,6 +591,11 @@ export async function getIndicatorDetailsByIds(
           updateSummaries: row.updateSummaries.map(({ publishedAt, summary }) => ({
             publishedAt: new Date(publishedAt).toISOString(),
             summary,
+          })),
+          researchLinks: row.researchLinks.map(({ url, linkText, publishedAt }) => ({
+            url,
+            linkText,
+            publishedAt: new Date(publishedAt).toISOString(),
           })),
           unanswered: unansweredQuestions(row),
         },

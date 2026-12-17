@@ -1006,6 +1006,48 @@ describe('the audit log of draft writes', () => {
   });
 
   repositoryTest(
+    'writes the research links in order, reading the one the draft adds as its own',
+    async ({ db }) => {
+      const created = await newDraft(db, 'Research links answered');
+      const latest = { url: 'https://www.gov.uk/latest', linkText: 'Latest release' };
+
+      await updateIndicatorDraft(
+        db,
+        created.indicatorId,
+        'research-and-statistics-links',
+        { hasResearchLink: true },
+        { researchLinks: [{ ...latest, addedInVersionId: null }] },
+        AS_ACTOR,
+      );
+      const answered = await getIndicatorDraftState(db, created.indicatorId);
+      await updateIndicatorDraft(
+        db,
+        created.indicatorId,
+        'research-and-statistics-links',
+        { hasResearchLink: false },
+        { researchLinks: [] },
+        AS_ACTOR,
+      );
+      const cleared = await getIndicatorDraftState(db, created.indicatorId);
+
+      expect(answered?.draft).toMatchObject({
+        hasResearchLink: true,
+        researchLinks: [{ ...latest, addedInVersionId: null, publishedAt: null }],
+      });
+      expect(cleared?.draft).toMatchObject({ hasResearchLink: false, researchLinks: [] });
+      const [, withLink, withoutLink] = await auditEntriesFor(db, created.indicatorId);
+      expect(withLink?.changes).toEqual({
+        hasResearchLink: { before: null, after: true },
+        researchLinks: { before: [], after: [{ ...latest, addedInVersionId: null }] },
+      });
+      expect(withoutLink?.changes).toEqual({
+        hasResearchLink: { before: true, after: false },
+        researchLinks: { before: [{ ...latest, addedInVersionId: null }], after: [] },
+      });
+    },
+  );
+
+  repositoryTest(
     'writes the policy goals in order, their values as they were given',
     async ({ db }) => {
       const created = await newDraft(db, 'Policy goals answered');

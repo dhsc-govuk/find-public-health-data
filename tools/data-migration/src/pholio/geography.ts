@@ -25,10 +25,10 @@ export function areaTypeHierarchyType(areaTypeClass: string | null, areaTypeId: 
   return 'Administrative';
 }
 
-/** Exports area_type, area and area_relationship from Pholio. */
 /**
- * `codeHistory` gives each GSS code's validity, from the ONS Code History Database. Without it, or
- * for a code it doesn't hold, such as an NHS organisation's, the validity stays unknown.
+ * Exports area_type, area and area_relationship from Pholio. `codeHistory` gives each GSS code's
+ * validity, from the ONS Code History Database. Without it, or for a code it doesn't hold, such as
+ * an NHS organisation's, the validity stays unknown.
  */
 export async function exportGeography(
   context: PholioSource,

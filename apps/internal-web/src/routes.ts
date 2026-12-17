@@ -241,6 +241,10 @@ export default withRouteIds([
           '../../../packages/internal-web-features/src/indicator-tagging/route.tsx',
         ),
         route(
+          'publish/indicators/:id/research-and-statistics-links',
+          '../../../packages/internal-web-features/src/indicator-research-links/route.tsx',
+        ),
+        route(
           'publish/indicators/:id/update-summary',
           '../../../packages/internal-web-features/src/indicator-update-summary/route.tsx',
         ),

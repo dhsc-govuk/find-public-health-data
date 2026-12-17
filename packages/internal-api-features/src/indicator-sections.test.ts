@@ -17,6 +17,7 @@ import {
   publishingDateSection,
   qaConfirmationResponseSchema,
   qaConfirmationSection,
+  researchLinksSection,
   sexGenderAndEthnicitySection,
   taggingSection,
   updateFrequencySection,
@@ -44,6 +45,7 @@ import {
 // Every section the router serves.
 const sections = [
   agesSection,
+  researchLinksSection,
   benchmarkingSection,
   calculationSection,
   confidenceIntervalsSection,

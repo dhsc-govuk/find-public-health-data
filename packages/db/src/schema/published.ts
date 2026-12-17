@@ -571,6 +571,19 @@ JOIN indicator_version_goal g ON g.indicator_version_id = cpv.id
         disclosureControlDetail: text('disclosure_control_detail'),
       })
       .existing(),
+    /**
+     * The GOV.UK research and statistics links of each published indicator, latest first, each
+     * with when the version that added it was published.
+     */
+    indicatorResearchLink: schema
+      .view('indicator_research_link', {
+        indicatorId: uuid('indicator_id').notNull(),
+        position: smallint('position').notNull(),
+        url: text('url').notNull(),
+        linkText: text('link_text').notNull(),
+        publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+      })
+      .existing(),
     observation: observationView(schema),
     observationDimension: schema
       .view('observation_dimension', {
@@ -626,6 +639,7 @@ export const {
   indicatorClassification: publishedIndicatorClassification,
   indicatorSource: publishedIndicatorSource,
   indicatorDataValue: publishedIndicatorDataValue,
+  indicatorResearchLink: publishedIndicatorResearchLink,
   observation: publishedObservation,
   observationDimension: publishedObservationDimension,
   observationNote: publishedObservationNote,

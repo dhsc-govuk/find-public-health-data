@@ -7,6 +7,7 @@ import type { IndicatorStepResult } from '@fphd/internal-workflow';
 
 import { type CiMethodRow, getCiMethodById, listCiMethods } from './ci-method-repository.ts';
 import type {
+  IndicatorSort,
   IndicatorTaskKey,
   ReviewerOption,
   TagOptions,
@@ -67,6 +68,7 @@ import {
   type IndicatorAdminListRow,
   type IndicatorAdminRows,
   type IndicatorsUnderReviewRows,
+  type IndicatorsUnderReviewSorts,
   listIndicatorsPage,
   listIndicatorsScheduled,
   listIndicatorsToReview,
@@ -248,17 +250,31 @@ export interface InternalIndicatorRepository {
     pageSize: number,
     scope: IndicatorListScope,
     search?: string,
+    sort?: IndicatorSort,
   ): Promise<IndicatorAdminRows>;
   /** The open submissions in scope, waiting for reviewers or in review, oldest first. */
-  listUnderReview(scope: IndicatorListScope, search?: string): Promise<IndicatorsUnderReviewRows>;
+  listUnderReview(
+    scope: IndicatorListScope,
+    search?: string,
+    sorts?: IndicatorsUnderReviewSorts,
+  ): Promise<IndicatorsUnderReviewRows>;
   /** The submissions in review assigned to the reviewer, oldest first. */
-  listToReview(reviewerId: string, search?: string): Promise<IndicatorAdminListRow[]>;
+  listToReview(
+    reviewerId: string,
+    search?: string,
+    sort?: IndicatorSort,
+  ): Promise<IndicatorAdminListRow[]>;
   /** The approved drafts in scope, pending scheduling or scheduled, soonest date first. */
-  listScheduled(scope: IndicatorListScope, search?: string): Promise<IndicatorAdminListRow[]>;
+  listScheduled(
+    scope: IndicatorListScope,
+    search?: string,
+    sort?: IndicatorSort,
+  ): Promise<IndicatorAdminListRow[]>;
   /** The submitted updates in scope waiting for the core team's decision, oldest first. */
   listAwaitingDecision(
     scope: IndicatorListScope,
     search?: string,
+    sort?: IndicatorSort,
   ): Promise<IndicatorAdminListRow[]>;
   findById(id: string): Promise<IndicatorAdminDetailRow | undefined>;
   /** The indicator's team and draft reviewers, for an access check, or undefined with none. */
@@ -473,12 +489,15 @@ export function createInternalRepositories(db: Database): InternalRepositories {
       listReferenceData: (list) => listDataTableReferenceData(db, list),
     },
     indicators: {
-      listPage: (page, pageSize, scope, search) =>
-        listIndicatorsPage(db, page, pageSize, scope, search),
-      listUnderReview: (scope, search) => listIndicatorsUnderReview(db, scope, search),
-      listToReview: (reviewerId, search) => listIndicatorsToReview(db, reviewerId, search),
-      listScheduled: (scope, search) => listIndicatorsScheduled(db, scope, search),
-      listAwaitingDecision: (scope, search) => listUpdatesAwaitingDecision(db, scope, search),
+      listPage: (page, pageSize, scope, search, sort) =>
+        listIndicatorsPage(db, page, pageSize, scope, search, sort),
+      listUnderReview: (scope, search, sorts) =>
+        listIndicatorsUnderReview(db, scope, search, sorts),
+      listToReview: (reviewerId, search, sort) =>
+        listIndicatorsToReview(db, reviewerId, search, sort),
+      listScheduled: (scope, search, sort) => listIndicatorsScheduled(db, scope, search, sort),
+      listAwaitingDecision: (scope, search, sort) =>
+        listUpdatesAwaitingDecision(db, scope, search, sort),
       findById: (id) => getIndicatorById(db, id),
       findAccess: (id) => findIndicatorAccess(db, id),
       findDraftState: (id) => getIndicatorDraftState(db, id),

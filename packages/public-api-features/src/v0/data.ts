@@ -71,7 +71,8 @@ export const DATA_COLUMNS = [
   'comparedToBenchmark',
 ] as const;
 
-const DURATION = /^P(\d+)([YMWD])$/;
+// Four digits at most, so that adding the largest to a date stays within Postgres's range.
+const DURATION = /^P(\d{1,4})([YMWD])$/;
 const DIMENSION_LIST = /^([a-z0-9]+(-[a-z0-9]+)*)?(,([a-z0-9]+(-[a-z0-9]+)*)?)*$/;
 const DEPRIVATION_LIST = /^(10|[1-9])?(,(10|[1-9])?)*$/;
 const INCLUDES = ['parents', 'siblings', 'statistical-neighbours'] as const;
@@ -369,20 +370,20 @@ async function withIncluded(
     }
   }
   if (include.includes('siblings')) {
-    // One read for each parent, however many of its areas were asked for.
-    const families = new Map<string, { level: string; parent: string }>();
+    // One read for each level, however many parents its areas have.
+    const parentsByLevel = new Map<string, Set<string>>();
     for (const area of found) {
       const parentLevels = levels.find(({ slug }) => slug === area.level)?.parentLevels ?? [];
       const parent = (parentsByCode.get(area.code) ?? []).find(
         ({ type }) => type === parentLevels[0],
       );
-      if (parent !== undefined) {
-        families.set(`${area.level} ${parent.code}`, { level: area.level, parent: parent.code });
-      }
+      if (parent === undefined) continue;
+      const codes = parentsByLevel.get(area.level) ?? new Set<string>();
+      parentsByLevel.set(area.level, codes.add(parent.code));
     }
     const on = new Date().toISOString().slice(0, 10);
     const siblings = await Promise.all(
-      [...families.values()].map((family) => areas.find({ ...family, on })),
+      [...parentsByLevel].map(([level, codes]) => areas.find({ level, parent: [...codes], on })),
     );
     for (const sibling of siblings.flat()) all.add(sibling.code);
   }
@@ -413,6 +414,9 @@ async function streamRows(
   format: Format,
   batches: AsyncIterable<DataRowRecord[]>,
 ): Promise<void> {
+  // A client that left while the route read what it needed before streaming never starts the
+  // query, as the cursor opens on the first read.
+  if (response.destroyed) return;
   const iterator = batches[Symbol.asyncIterator]();
   let closed = false;
   response.on('close', () => {

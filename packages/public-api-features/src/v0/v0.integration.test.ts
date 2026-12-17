@@ -4,6 +4,7 @@ import { request } from '@fphd/express/testing';
 import express from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { isLonger } from './durations.ts';
 import { INDICATOR_COLUMNS } from './indicators.ts';
 import { snakeCase } from './names.ts';
 import { expectToMatchSpec, specColumns } from './openapi.testing.ts';
@@ -279,6 +280,7 @@ describe('GET /v0/data', () => {
     benchmark: { code: string | null };
     compared_to_benchmark: string | null;
     age_from: string | null;
+    age_under: string | null;
   };
   const rows = async (query: string): Promise<Row[]> => {
     const response = await getJson(`/v0/data?${query}`);
@@ -327,12 +329,26 @@ describe('GET /v0/data', () => {
     expect(codes).toEqual(new Set(['E06000047', 'E12000001', 'E92000001']));
   });
 
+  it('adds the siblings of counties in different regions with include=siblings', async () => {
+    const data = await rows('indicator=108&area=E06000047,E06000045&include=siblings&latest=1');
+    const codes = new Set(data.map((row) => row.area.code));
+
+    // County Durham is in the North East, Southampton in the South East.
+    expect(codes).toContain('E06000001');
+    expect(codes).toContain('E06000046');
+  });
+
   it('keeps only age bands within an age range', async () => {
     const data = await rows('indicator=94194&area=E92000001&age_from=P0Y&age_under=P5Y');
-    const none = await rows('indicator=94194&area=E92000001&age_from=P100Y');
+    // The longest duration the API takes still lands within Postgres's dates.
+    const none = await rows('indicator=94194&area=E92000001&age_from=P9999Y');
 
     expect(data.length).toBeGreaterThan(0);
-    expect(data.every((row) => row.age_from !== null)).toBe(true);
+    expect(
+      data.every(
+        (row) => row.age_from !== null && row.age_under !== null && !isLonger(row.age_under, 'P5Y'),
+      ),
+    ).toBe(true);
     expect(none).toEqual([]);
   });
 });
@@ -418,7 +434,7 @@ describe('indicators', () => {
     expect(response.headers.link).toContain(`</v0/indicators?topic=${topic}>`);
   });
 
-  it('keeps only indicators with data for an area, an area type or a period', async () => {
+  it('keeps only indicators with data for an area or a period, or updated since a date', async () => {
     const all = await getJson('/v0/indicators');
     const forArea = await getJson('/v0/indicators?area=E06000047');
     const before1900 = await getJson('/v0/indicators?to=1899');

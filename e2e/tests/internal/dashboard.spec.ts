@@ -141,6 +141,7 @@ test.describe('as an admin, who sees every team', () => {
       'Created by',
       'Last edited',
       'Last edited by',
+      'Publishing date',
       'Indicator status',
       'Publishing status',
     ]);

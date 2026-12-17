@@ -22,6 +22,7 @@ import {
   periodTypeSection,
   polaritySection,
   publishingDateSection,
+  researchLinksSectionFor,
   revisionKindSchema,
   sexGenderAndEthnicitySection,
   taggingSection,
@@ -52,6 +53,7 @@ import {
   agesColumns,
   benchmarkingColumns,
   formatAndSourcesColumns,
+  researchLinksColumns,
   taggingColumns,
 } from './indicator-section-list-columns.ts';
 import type { RevisionRoundRow } from './revision-response-repository.ts';
@@ -109,8 +111,11 @@ function dataTableStatus({
   return uploadBatchId === null ? 'not_started' : 'in_progress';
 }
 
-/** Where each task on a draft stands. A section is complete once its form would accept its answers. */
-function taskStatuses(draft: IndicatorTaskListDraft): IndicatorTaskStatuses {
+/**
+ * Where each task on a draft stands. A section is complete once its form would accept its answers,
+ * as the draft's form asks them: an update need not say whether it adds a research link.
+ */
+function taskStatuses(draft: IndicatorTaskListDraft, isUpdate: boolean): IndicatorTaskStatuses {
   const complete = <Field extends string, Input, ErrorField extends string, Answers>(
     section: IndicatorSection<Field, unknown, Input, ErrorField, Answers>,
     columns: IndicatorSectionColumns<Field, never, Answers>,
@@ -154,6 +159,10 @@ function taskStatuses(draft: IndicatorTaskListDraft): IndicatorTaskStatuses {
     ),
     ages: complete(agesSection, agesColumns),
     tagging: complete(taggingSection, taggingColumns),
+    'research-and-statistics-links': complete(
+      researchLinksSectionFor(isUpdate),
+      researchLinksColumns,
+    ),
     'update-summary': complete(updateSummarySection, updateSummaryColumns),
     // An unticked box is a saved answer, so the check is complete only once it is ticked.
     'qa-confirmation': draft.qaConfirmed ? 'completed' : 'not_started',
@@ -190,6 +199,9 @@ const COMPARED_ANSWERS: Readonly<
   'sex-gender-and-ethnicity': sexGenderAndEthnicityColumns.fromDraft,
   ages: agesColumns.fromDraft,
   tagging: taggingColumns.fromDraft,
+  // Only the links count: whether this version adds one is asked afresh by each update.
+  'research-and-statistics-links': ({ researchLinks }) =>
+    researchLinks.map(({ url, linkText }) => ({ url, linkText })),
 };
 
 /** The tasks whose answers on the draft differ from the published version's. */
@@ -228,7 +240,9 @@ export function isDraftComplete(
   draft: IndicatorTaskListDraft,
   published: IndicatorTaskAnswers | null,
 ): boolean {
-  return isSubmittable(taskStatuses(draft), changedTasks(draft, published), published !== null);
+  const isUpdate = published !== null;
+
+  return isSubmittable(taskStatuses(draft, isUpdate), changedTasks(draft, published), isUpdate);
 }
 
 /** The task list state of one draft. */
@@ -238,8 +252,8 @@ export function indicatorTaskList({
   published,
   review,
 }: IndicatorTaskListSource): IndicatorTaskListTasks {
-  const tasks = taskStatuses(draft);
   const isUpdate = indicator.indicatorStatus === 'live';
+  const tasks = taskStatuses(draft, isUpdate);
   const changed = isUpdate ? changedTasks(draft, published) : [];
 
   return {

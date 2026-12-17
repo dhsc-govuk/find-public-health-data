@@ -28,6 +28,7 @@ export const INDICATOR_TASK_TITLES: Readonly<Record<IndicatorTaskKey, string>> =
   benchmarking: 'Policy goals',
   'other-notes-and-caveats': 'Quality, caveats and interpretation',
   tagging: 'Tagging',
+  'research-and-statistics-links': 'GOV.UK research and statistics link',
   'update-frequency': 'Update frequency',
   'publishing-date': 'Publishing date',
   'variance-and-quality': 'Variance and quality',

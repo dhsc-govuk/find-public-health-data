@@ -56,6 +56,7 @@ function selected(shortId: number, name: string, value: number): SelectedIndicat
     topics: [{ slug: 'diabetes', title: 'Diabetes' }],
     classifications: [],
     updateSummaries: [],
+    researchLinks: [],
     publishedGroupings: [],
   } as IndicatorDetail;
   return {
@@ -1047,6 +1048,7 @@ it('offers only the period shapes the picked areas publish', async () => {
     topics: [],
     classifications: [],
     updateSummaries: [],
+    researchLinks: [],
   };
   const Routes = createRoutesStub([
     {
@@ -1184,6 +1186,7 @@ it('offers shared benchmarks with their spreads and a comparison chart for each 
     topics: [],
     classifications: [],
     updateSummaries: [],
+    researchLinks: [],
   };
   // The segment matches the fixture observations' dimension values, as the table only
   // brackets a row with a range describing the same population.

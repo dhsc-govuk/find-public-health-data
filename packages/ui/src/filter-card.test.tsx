@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CollapsibleFilterCard } from './filter-card.tsx';
+import { CollapsibleFilterCard, FilterChip } from './filter-card.tsx';
 
 afterEach(() => {
   cleanup();
@@ -80,5 +81,46 @@ describe('CollapsibleFilterCard', () => {
 
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(body.hidden).toBe(true);
+  });
+});
+
+describe('FilterChip', () => {
+  function Address() {
+    const { search } = useLocation();
+    return <output>{search}</output>;
+  }
+
+  function renderChip(removeUnavailable?: boolean) {
+    render(
+      <MemoryRouter initialEntries={['/?f=a&f=b']}>
+        <FilterChip
+          onRemove="/?f=b"
+          removeLabel="A"
+          value="a"
+          {...(removeUnavailable === undefined ? {} : { removeUnavailable })}
+        >
+          A
+        </FilterChip>
+        <Address />
+      </MemoryRouter>,
+    );
+    return screen.getByRole('link', { name: 'Remove A filter' });
+  }
+
+  it('removes the filter when its link is pressed', () => {
+    const remove = renderChip();
+
+    expect(remove.getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(remove);
+    expect(screen.getByRole('status').textContent).toBe('?f=b');
+  });
+
+  it('marks the remove link unavailable and ignores a press on it when asked', () => {
+    const remove = renderChip(true);
+
+    expect(remove.getAttribute('aria-disabled')).toBe('true');
+    expect(remove.getAttribute('href')).toBe('/?f=b');
+    expect(fireEvent.click(remove)).toBe(false);
+    expect(screen.getByRole('status').textContent).toBe('?f=a&f=b');
   });
 });

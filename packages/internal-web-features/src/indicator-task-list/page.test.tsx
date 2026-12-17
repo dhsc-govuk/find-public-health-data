@@ -103,7 +103,7 @@ describe('IndicatorTaskListPage', () => {
       'Team QA check',
     ]);
     expect(group('Data').getAllByRole('listitem')).toHaveLength(6);
-    expect(group('Metadata').getAllByRole('listitem')).toHaveLength(8);
+    expect(group('Metadata').getAllByRole('listitem')).toHaveLength(9);
     expect(group('Publishing').getAllByRole('listitem')).toHaveLength(2);
     expect(
       group('Notes for IMRG review (not visible to consumers)').getAllByRole('listitem'),
@@ -175,6 +175,7 @@ describe('IndicatorTaskListPage', () => {
       'Policy goals',
       'Quality, caveats and interpretation',
       'Tagging',
+      'GOV.UK research and statistics link',
       'Update frequency',
       'Publishing date',
       'Variance and quality',
@@ -199,6 +200,7 @@ describe('IndicatorTaskListPage', () => {
     ['Metadata', 'Policy goals', 'benchmarking'],
     ['Metadata', 'Quality, caveats and interpretation', 'other-notes-and-caveats'],
     ['Metadata', 'Tagging', 'tagging'],
+    ['Metadata', 'GOV.UK research and statistics link', 'research-and-statistics-links'],
     ['Publishing', 'Update frequency', 'update-frequency'],
     ['Publishing', 'Publishing date', 'publishing-date'],
     [NOTES, 'Variance and quality', 'variance-and-quality'],
@@ -462,7 +464,7 @@ describe('IndicatorTaskListPage for a draft sent back for changes', () => {
 
     expect(document.querySelector('.govuk-grid-column-three-quarters')).not.toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
-    expect(group('Metadata').getAllByRole('listitem')).toHaveLength(8);
+    expect(group('Metadata').getAllByRole('listitem')).toHaveLength(9);
   });
 
   it('shows a flagged task’s notes, tagged as needing revisions until it is saved', () => {

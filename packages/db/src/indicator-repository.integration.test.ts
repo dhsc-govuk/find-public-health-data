@@ -365,6 +365,46 @@ describe('getIndicatorDetailById', () => {
     ]);
   });
 
+  it('lists the research and statistics links latest first, each dated by the version that added it', async () => {
+    const id = await resolvedId(GASTROENTERITIS_ADMISSIONS);
+    const owner = testDb.connectDb();
+    const [earlier] = await owner.execute<{ id: string }>(
+      sql`INSERT INTO indicator_version
+            (indicator_id, status, name, slug, published_at, is_locked, created_by, updated_by)
+          VALUES (${id}, 'published', 'An earlier name', 'gastroenteritis-earlier',
+                  '2026-07-10T09:30:00Z', true, ${ACTOR}, ${ACTOR})
+          RETURNING id`,
+    );
+    const [current] = await owner.execute<{ id: string; publishedAt: string }>(
+      sql`SELECT v.id, v.published_at AS "publishedAt"
+            FROM current_published_version c JOIN indicator_version v ON v.id = c.id
+           WHERE c.indicator_id = ${id}`,
+    );
+    await owner.execute(
+      sql`INSERT INTO indicator_version_research_link
+            (indicator_version_id, position, url, link_text, added_in_version_id)
+          VALUES
+            (${current?.id}, 1, 'https://www.gov.uk/july', 'July release', ${earlier?.id}),
+            (${current?.id}, 0, 'https://www.gov.uk/latest', 'Latest release', ${current?.id})`,
+    );
+    await owner.$client.end();
+
+    const indicator = await getIndicatorDetailById(db, publishedViews, id);
+
+    expect(indicator?.researchLinks).toEqual([
+      {
+        url: 'https://www.gov.uk/latest',
+        linkText: 'Latest release',
+        publishedAt: new Date(current?.publishedAt ?? '').toISOString(),
+      },
+      {
+        url: 'https://www.gov.uk/july',
+        linkText: 'July release',
+        publishedAt: '2026-07-10T09:30:00.000Z',
+      },
+    ]);
+  });
+
   it('lists each data value with its own sources and disclosure control, in order', async () => {
     const [version] = await db.execute<{ id: string }>(
       sql`SELECT id FROM current_published_version WHERE indicator_id = ${diabetesId}`,

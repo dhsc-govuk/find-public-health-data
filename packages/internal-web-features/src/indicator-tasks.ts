@@ -66,6 +66,7 @@ const TASK_GROUPS: readonly TaskGroup[] = [
       task('benchmarking'),
       task('other-notes-and-caveats'),
       task('tagging'),
+      task('research-and-statistics-links'),
     ],
   },
   {

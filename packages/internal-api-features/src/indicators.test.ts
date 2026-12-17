@@ -116,7 +116,15 @@ describe('GET /api/internal/indicators', () => {
   });
 
   it('serves the first page by default, with ISO timestamps and the page size used', async () => {
-    const listRow = { ...row, teamName: 'Team A', createdBy: 'Alex Morgan', lastEditedBy: null };
+    const listRow = {
+      ...row,
+      teamName: 'Team A',
+      createdBy: 'Alex Morgan',
+      lastEditedBy: null,
+      draftScheduledPublishAt: null,
+      draftFastTracked: false,
+      publishedAt: new Date('2025-05-14T09:30:00.000Z'),
+    };
     const listPage = vi.fn().mockResolvedValue({ indicators: [listRow], total: 23 });
 
     const response = await request(createTestApp({ listPage }))
@@ -124,7 +132,13 @@ describe('GET /api/internal/indicators', () => {
       .set('Authorization', await publisherAuthorization());
 
     expect(response.status).toBe(200);
-    expect(listPage).toHaveBeenCalledWith(1, INDICATORS_PAGE_SIZE, { all: true }, undefined);
+    expect(listPage).toHaveBeenCalledWith(
+      1,
+      INDICATORS_PAGE_SIZE,
+      { all: true },
+      undefined,
+      undefined,
+    );
     expect(response.body).toEqual({
       indicators: [
         {
@@ -142,6 +156,9 @@ describe('GET /api/internal/indicators', () => {
           draftResponseKind: null,
           draftUpdateDecision: null,
           draftReviewers: [],
+          draftScheduledPublishAt: null,
+          draftFastTracked: false,
+          publishedAt: '2025-05-14T09:30:00.000Z',
         },
       ],
       page: 1,
@@ -158,7 +175,13 @@ describe('GET /api/internal/indicators', () => {
       .set('Authorization', await publisherAuthorization());
 
     expect(response.status).toBe(200);
-    expect(listPage).toHaveBeenCalledWith(3, INDICATORS_PAGE_SIZE, expect.anything(), undefined);
+    expect(listPage).toHaveBeenCalledWith(
+      3,
+      INDICATORS_PAGE_SIZE,
+      expect.anything(),
+      undefined,
+      undefined,
+    );
     expect(response.body).toMatchObject({ indicators: [], page: 3, total: 23 });
   });
 
@@ -175,7 +198,7 @@ describe('GET /api/internal/indicators', () => {
       .set('Authorization', await testAuthorization(roles, [TEAM_ID]));
 
     expect(response.status).toBe(200);
-    expect(listPage).toHaveBeenCalledWith(1, INDICATORS_PAGE_SIZE, scope, undefined);
+    expect(listPage).toHaveBeenCalledWith(1, INDICATORS_PAGE_SIZE, scope, undefined, undefined);
   });
 
   it("lists only a publisher's own teams when asked, though they manage IMRG", async () => {
@@ -190,6 +213,7 @@ describe('GET /api/internal/indicators', () => {
       1,
       INDICATORS_PAGE_SIZE,
       { all: false, teamIds: [TEAM_ID] },
+      undefined,
       undefined,
     );
   });
@@ -206,6 +230,7 @@ describe('GET /api/internal/indicators', () => {
       1,
       INDICATORS_PAGE_SIZE,
       { all: true, exceptTeamIds: [TEAM_ID] },
+      undefined,
       undefined,
     );
   });
@@ -245,6 +270,7 @@ describe('GET /api/internal/indicators', () => {
       INDICATORS_PAGE_SIZE,
       { all: false, teamIds: [] },
       undefined,
+      undefined,
     );
   });
 
@@ -261,6 +287,7 @@ describe('GET /api/internal/indicators', () => {
       INDICATORS_PAGE_SIZE,
       expect.anything(),
       'life expectancy',
+      undefined,
     );
   });
 
@@ -271,7 +298,13 @@ describe('GET /api/internal/indicators', () => {
       .get('/api/internal/indicators?search=%20%20')
       .set('Authorization', await publisherAuthorization());
 
-    expect(listPage).toHaveBeenCalledWith(1, INDICATORS_PAGE_SIZE, expect.anything(), undefined);
+    expect(listPage).toHaveBeenCalledWith(
+      1,
+      INDICATORS_PAGE_SIZE,
+      expect.anything(),
+      undefined,
+      undefined,
+    );
   });
 
   it.each([
@@ -304,6 +337,35 @@ describe('GET /api/internal/indicators', () => {
 
       expect(response.status).toBe(400);
       expect(response.body).toEqual({ error: 'invalid_page' });
+    },
+  );
+
+  it('lists the indicators in the sort asked for', async () => {
+    const listPage = vi.fn().mockResolvedValue({ indicators: [], total: 0 });
+
+    const response = await request(createTestApp({ listPage }))
+      .get('/api/internal/indicators?sort=pubdate_desc')
+      .set('Authorization', await publisherAuthorization());
+
+    expect(response.status).toBe(200);
+    expect(listPage).toHaveBeenCalledWith(1, INDICATORS_PAGE_SIZE, expect.anything(), undefined, {
+      column: 'pubdate',
+      descending: true,
+    });
+  });
+
+  it.each(['colour', 'name_asc', 'name&sort=team', 'reviewer'])(
+    'rejects a sort of %s as a bad request',
+    async (sort) => {
+      const listPage = vi.fn();
+
+      const response = await request(createTestApp({ listPage }))
+        .get(`/api/internal/indicators?sort=${sort}`)
+        .set('Authorization', await publisherAuthorization());
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ error: 'invalid_sort' });
+      expect(listPage).not.toHaveBeenCalled();
     },
   );
 });
@@ -1382,6 +1444,7 @@ describe('GET /api/internal/indicators/:id/task-list', () => {
         'sex-gender-and-ethnicity': 'not_started',
         ages: 'not_started',
         tagging: 'not_started',
+        'research-and-statistics-links': 'not_started',
         'update-summary': 'not_started',
       },
     });

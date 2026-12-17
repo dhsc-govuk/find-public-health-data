@@ -291,6 +291,50 @@ function cumulativeValuesRow(indicator: IndicatorPageDetail) {
     : [];
 }
 
+function researchLink({ url, linkText }: IndicatorPageDetail['researchLinks'][number]) {
+  return <A href={url}>{linkText}</A>;
+}
+
+/**
+ * The indicator's history: the summaries of its published updates, and its earlier research and
+ * statistics links. The links are stored latest first, so the first is the latest release, which
+ * the Overview shows. Each earlier link is dated by when the version that added it was published.
+ */
+function History({ indicator }: { indicator: IndicatorPageDetail }) {
+  const earlierLinks = indicator.researchLinks.slice(1);
+  const { updateSummaries } = indicator;
+  if (earlierLinks.length === 0 && updateSummaries.length === 0) return null;
+
+  return (
+    <>
+      <SectionBreak size="m" visible />
+      <h2 className="govuk-heading-m">History</h2>
+      {updateSummaries.length > 0 ? (
+        <>
+          <h3 className="govuk-heading-s">Updates</h3>
+          <SummaryList
+            items={updateSummaries.map(({ publishedAt, summary }) => ({
+              name: formatDate(publishedAt, 'long'),
+              children: <span className="fphd-metadata-text">{summary}</span>,
+            }))}
+          />
+        </>
+      ) : null}
+      {earlierLinks.length > 0 ? (
+        <>
+          <h3 className="govuk-heading-s">Previous GOV.UK research and statistics releases</h3>
+          <SummaryList
+            items={earlierLinks.map((link) => ({
+              name: formatDate(link.publishedAt, 'long'),
+              children: researchLink(link),
+            }))}
+          />
+        </>
+      ) : null}
+    </>
+  );
+}
+
 /** About tab: Overview, Data attributes, Calculation, Other notes, and History. */
 export function BackgroundInformation({
   indicator,
@@ -307,6 +351,7 @@ export function BackgroundInformation({
   const answer = (name: string, question: IndicatorQuestion, value: string | null) =>
     attribute(name, isUnanswered(indicator, question) ? NOT_ENTERED_YET : value);
   const placeholder = dataPlaceholder(indicator);
+  const [latestLink] = indicator.researchLinks;
 
   return (
     <section id={`background-${indicator.shortId}`}>
@@ -319,6 +364,14 @@ export function BackgroundInformation({
                 {
                   name: 'Rationale',
                   children: <span className="fphd-metadata-text">{indicator.rationale}</span>,
+                },
+              ]
+            : []),
+          ...(latestLink
+            ? [
+                {
+                  name: 'Latest GOV.UK research and statistics release',
+                  children: researchLink(latestLink),
                 },
               ]
             : []),
@@ -420,18 +473,7 @@ export function BackgroundInformation({
         </>
       ) : null}
 
-      {indicator.updateSummaries.length > 0 ? (
-        <>
-          <SectionBreak size="m" visible />
-          <h2 className="govuk-heading-m">History</h2>
-          <SummaryList
-            items={indicator.updateSummaries.map(({ publishedAt, summary }) => ({
-              name: formatDate(publishedAt, 'long'),
-              children: <span className="fphd-metadata-text">{summary}</span>,
-            }))}
-          />
-        </>
-      ) : null}
+      <History indicator={indicator} />
     </section>
   );
 }

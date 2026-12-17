@@ -230,13 +230,53 @@ describe('GET /v0/data', () => {
     server.close();
   });
 
+  it('runs no query when the client goes away while the route reads the areas', async () => {
+    let release = () => {};
+    const areasRead = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const find = vi.fn(async ({ codes }: AreaFilters) => {
+      await areasRead;
+      return (codes ?? []).map((code) => ({
+        code,
+        name: code,
+        level: 'counties-and-unitary-authorities',
+        validFrom: null,
+        validTo: null,
+      }));
+    });
+    const read = vi.fn();
+    const stream = vi.fn(async function* (): AsyncGenerator<DataRowRecord[]> {
+      read();
+      yield [row];
+    });
+    const server = createTestApp(stream, { find }).listen(0);
+    let responseClosed = false;
+    server.on('request', (_request, response: NodeJS.EventEmitter) => {
+      response.on('close', () => {
+        responseClosed = true;
+      });
+    });
+    await once(server, 'listening');
+    const { port } = server.address() as AddressInfo;
+
+    const client = get(`http://localhost:${port}/v0/data?area=E06000047&include=siblings`);
+    client.on('error', () => {});
+    await vi.waitFor(() => expect(find).toHaveBeenCalled());
+    client.destroy();
+    await vi.waitFor(() => expect(responseClosed).toBe(true));
+    release();
+    await vi.waitFor(() => expect(stream).toHaveBeenCalled());
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(read).not.toHaveBeenCalled();
+    server.close();
+  });
+
   it('stops reading rows when the client goes away', async () => {
-    let read = 0;
     let closed = false;
     const endless = vi.fn(async function* (): AsyncGenerator<DataRowRecord[]> {
       try {
         while (true) {
-          read += 1;
           yield Array.from({ length: 1000 }, () => row);
           await new Promise((resolve) => setTimeout(resolve, 1));
         }
@@ -253,11 +293,7 @@ describe('GET /v0/data', () => {
     await once(response, 'data');
     client.destroy();
     await vi.waitFor(() => expect(closed).toBe(true));
-    const readWhenClosed = read;
-    await new Promise((resolve) => setTimeout(resolve, 20));
     server.close();
-
-    expect(read).toBe(readWhenClosed);
   });
 
   it('links to the metadata document and the indicators in the request', async () => {
@@ -321,6 +357,48 @@ describe('GET /v0/data', () => {
     });
   });
 
+  it('adds the siblings of areas under different parents with one read for their level', async () => {
+    const stream = vi.fn((_query: DataQuery) => batches());
+    const county = (code: string) => ({
+      code,
+      name: code,
+      level: 'counties-and-unitary-authorities',
+      validFrom: null,
+      validTo: null,
+    });
+    const find = vi.fn(async ({ codes, parent }: AreaFilters) =>
+      codes !== undefined
+        ? codes.map(county)
+        : [parent].flat().map((code) => county(`${code}-sibling`)),
+    );
+    const app = createTestApp(stream, {
+      find,
+      listAncestors: async (codes: readonly string[]) =>
+        codes.map((childCode, index) => ({
+          code: `E1200000${index + 1}`,
+          name: `Region ${index + 1}`,
+          level: 'regions',
+          validFrom: null,
+          validTo: null,
+          childCode,
+          depth: 1,
+        })),
+    });
+
+    await request(app).get('/v0/data?area=E06000047,E06000005&include=siblings');
+
+    const siblingReads = find.mock.calls.filter(([filters]) => filters.codes === undefined);
+    expect(siblingReads).toHaveLength(1);
+    expect(siblingReads[0]?.[0]).toMatchObject({
+      level: 'counties-and-unitary-authorities',
+      parent: ['E12000001', 'E12000002'],
+    });
+    expect(stream.mock.calls[0]?.[0].areas).toEqual({
+      kind: 'codes',
+      codes: ['E06000047', 'E06000005', 'E12000001-sibling', 'E12000002-sibling'],
+    });
+  });
+
   it('answers 304 without reading the areas include adds', async () => {
     const path = '/v0/data?area=E06000047&include=parents';
     const { etag } = (await request(createTestApp()).get(path)).headers;
@@ -346,6 +424,7 @@ describe('GET /v0/data', () => {
     ['age_from=50', 'age_from'],
     ['age_from=P70Y&age_under=P50Y', 'age_under'],
     ['age_from=P1M&age_under=P30D', 'age_under'],
+    ['age_from=P300000Y', 'age_from'],
     ['deprivation=11', 'deprivation'],
     ['deprivation=6&deprivation_groups=5', 'deprivation'],
   ])('refuses %s', async (query, name) => {

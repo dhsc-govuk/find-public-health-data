@@ -130,6 +130,7 @@ describe('the preview views on the seeded database', () => {
       'indicator_data_value',
       'indicator_goal',
       'indicator_grouping',
+      'indicator_research_link',
       'indicator_slug',
       'indicator_source',
       'indicator_subtopic',
@@ -327,6 +328,39 @@ describe('the preview views on the seeded database', () => {
         'publish_without_history', ${ACTOR}, now())
     `;
     expect(await summaries()).toEqual([]);
+  });
+
+  it('dates a link the named version adds as if published now, and a kept link by the version that added it', async () => {
+    const [live] = await sql<{ id: string; publishedAt: Date }[]>`
+      SELECT v.id, v.published_at AS "publishedAt"
+      FROM current_published_version c
+      JOIN indicator_version v ON v.id = c.id
+      WHERE c.indicator_id = ${keepsBatch.indicatorId}
+    `;
+    if (live === undefined) throw new Error('no published version');
+    await sql`
+      INSERT INTO indicator_version_research_link
+        (indicator_version_id, position, url, link_text, added_in_version_id)
+      VALUES
+        (${live.id}, 0, 'https://www.gov.uk/earlier', 'Earlier release', ${live.id}),
+        (${keepsBatch.id}, 0, 'https://www.gov.uk/added', 'Added release', ${keepsBatch.id}),
+        (${keepsBatch.id}, 1, 'https://www.gov.uk/earlier', 'Earlier release', ${live.id})
+    `;
+
+    const rows = await inPreview(
+      keepsBatch.id,
+      (tx) => tx<{ linkText: string; at: Date; now: Date }[]>`
+        SELECT link_text AS "linkText", published_at AS at, now() AS now
+        FROM preview.indicator_research_link
+        WHERE indicator_id = ${keepsBatch.indicatorId}
+        ORDER BY position
+      `,
+    );
+
+    expect(rows.map(({ linkText, at }) => [linkText, at])).toEqual([
+      ['Added release', rows[0]?.now],
+      ['Earlier release', live.publishedAt],
+    ]);
   });
 
   it('keeps the read models of an indicator whose version keeps the published batch', async () => {

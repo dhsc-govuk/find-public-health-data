@@ -173,7 +173,9 @@ paths:
 
         - `area` selects areas by code.
         - `area_type` selects every area of a type, at the most recent boundaries each indicator has
-          data for. With `parent`, it selects only those within that area:
+          data for. Where no area of the type has a known start date, as for GP practices, it
+          selects every area with data, including closed ones. With `parent`, it selects only those
+          within that area:
           `area_type=districts-and-unitary-authorities&parent=E12000001` is every district and
           unitary authority in the North East.
         - `boundaries` selects areas as they stood on a date instead.
@@ -189,7 +191,9 @@ paths:
         period and financial year 2021/22, but not financial year 2022/23, which ends in 2023.
 
         `latest=5` returns the five most recent periods of each indicator, for each area type. It
-        can be combined with `to`, but not with `from`.
+        counts periods before filters on breakdowns, such as `sex` or `age_from`, so
+        `latest=1&sex=f` returns nothing for an area type whose latest period has figures for
+        persons alone. It can be combined with `to`, but not with `from`.
 
         A cumulative value runs from the start of its series, so the full year of a cumulative
         quarterly series has the same dates as that year's own value. `cumulative` tells them apart.
@@ -286,10 +290,12 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "406":
           $ref: "#/components/responses/NotAcceptable"
-        "431":
-          $ref: "#/components/responses/RequestHeadersTooLarge"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "431":
+          $ref: "#/components/responses/RequestHeadersTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/data/metadata:
     get:
@@ -355,10 +361,12 @@ paths:
           $ref: "#/components/responses/NotModified"
         "400":
           $ref: "#/components/responses/BadRequest"
-        "431":
-          $ref: "#/components/responses/RequestHeadersTooLarge"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "431":
+          $ref: "#/components/responses/RequestHeadersTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/indicators:
     get:
@@ -461,10 +469,12 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "406":
           $ref: "#/components/responses/NotAcceptable"
-        "431":
-          $ref: "#/components/responses/RequestHeadersTooLarge"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "431":
+          $ref: "#/components/responses/RequestHeadersTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/indicators/{indicator}:
     get:
@@ -502,10 +512,16 @@ paths:
                 $ref: "#/components/schemas/IndicatorDetail"
         "304":
           $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/topics:
     get:
@@ -560,6 +576,8 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/indicator-types:
     get:
@@ -598,10 +616,14 @@ paths:
                       $ref: "#/components/schemas/GroupValue"
         "304":
           $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "406":
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/life-stages:
     get:
@@ -640,10 +662,14 @@ paths:
                       $ref: "#/components/schemas/GroupValue"
         "304":
           $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "406":
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/risk-factors:
     get:
@@ -682,10 +708,14 @@ paths:
                       $ref: "#/components/schemas/GroupValue"
         "304":
           $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "406":
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/frameworks:
     get:
@@ -724,10 +754,14 @@ paths:
                       $ref: "#/components/schemas/GroupValue"
         "304":
           $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "406":
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/value-types:
     get:
@@ -766,10 +800,14 @@ paths:
                       $ref: "#/components/schemas/GroupValue"
         "304":
           $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "406":
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/sources:
     get:
@@ -822,6 +860,8 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/area-types:
     get:
@@ -864,10 +904,14 @@ paths:
                       $ref: "#/components/schemas/AreaType"
         "304":
           $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "406":
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/areas:
     get:
@@ -893,7 +937,7 @@ paths:
             with data for an area, use `/v0/indicators?area={code}`.
           schema:
             type: string
-            pattern: '^\d+(,\d+)*$'
+            pattern: '^\d{1,9}(,\d{1,9})*$'
           example: "90366"
         - name: q
           in: query
@@ -937,10 +981,12 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "406":
           $ref: "#/components/responses/NotAcceptable"
-        "431":
-          $ref: "#/components/responses/RequestHeadersTooLarge"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "431":
+          $ref: "#/components/responses/RequestHeadersTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/areas/{code}:
     get:
@@ -972,10 +1018,16 @@ paths:
                 $ref: "#/components/schemas/AreaDetail"
         "304":
           $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/dimensions:
     get:
@@ -1018,10 +1070,14 @@ paths:
                       $ref: "#/components/schemas/Dimension"
         "304":
           $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "406":
           $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/dimensions/{dimension}:
     get:
@@ -1048,10 +1104,16 @@ paths:
                 $ref: "#/components/schemas/Dimension"
         "304":
           $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /v0/dimensions/{dimension}/schemes/{scheme}:
     get:
@@ -1085,10 +1147,16 @@ paths:
                 $ref: "#/components/schemas/Scheme"
         "304":
           $ref: "#/components/responses/NotModified"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
 components:
   parameters:
@@ -1203,7 +1271,7 @@ components:
         from a response can be used here.
       schema:
         type: string
-        pattern: '^\d+(,\d+)*$'
+        pattern: '^\d{1,9}(,\d{1,9})*$'
       example: 90366,93553
 
     slugList:
@@ -1233,7 +1301,7 @@ components:
         Indicator short ids. Leave out for every indicator.
       schema:
         type: string
-        pattern: '^\d+(,\d+)*$'
+        pattern: '^\d{1,9}(,\d{1,9})*$'
       example: 90366,93553
 
     area:
@@ -1318,11 +1386,13 @@ components:
       name: latest
       in: query
       description: |
-        Only the N most recent periods of each indicator, for each area type. `latest=1` is the
-        latest period. Can be combined with `to`, but not with `from`.
+        Only the N most recent periods of each indicator, for each area type, counted before
+        filters on breakdowns. `latest=1` is the latest period. Can be combined with `to`, but not
+        with `from`.
       schema:
         type: integer
         minimum: 1
+        maximum: 999999
       example: 5
 
     benchmark:
@@ -1600,6 +1670,18 @@ components:
             error: not_acceptable
             detail: This route returns text/csv or application/json.
 
+    InternalServerError:
+      description: The API failed to answer. The response isn't cached, so the request can be retried.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Internal Server Error
+            status: 500
+            error: internal_error
+
     RequestHeadersTooLarge:
       description: |
         The request's headers, which include the URL, are too large. A query string longer than
@@ -1653,7 +1735,7 @@ components:
         whatever the month's or year's length, so `P1M` is shorter than `P5W` but neither shorter
         nor longer than `P30D`. An age band lies within an `age_from` and `age_under` range only if it
         does for every length.
-      pattern: '^P\d+[YMWD]$'
+      pattern: '^P\d{1,4}[YMWD]$'
       examples: [P0Y, P5Y, P28D, P6W]
 
     DimensionFilter:

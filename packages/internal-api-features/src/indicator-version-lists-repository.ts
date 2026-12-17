@@ -4,7 +4,7 @@ import {
   type ClassificationDimension,
 } from '@fphd/utils/classification-dimension';
 import type { IndicatorCalculationPart } from '@fphd/utils/source-part';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
 import type { Transaction } from './indicator-repository-sql.ts';
 
@@ -16,7 +16,9 @@ const {
   indicatorVersionSubtopic,
   indicatorVersionAgeRange,
   indicatorVersionDataValue,
+  indicatorVersion,
   indicatorVersionGoal,
+  indicatorVersionResearchLink,
   indicatorVersionSource,
   topic,
 } = schema;
@@ -30,6 +32,25 @@ export type IndicatorDraftGoal = Omit<
   typeof indicatorVersionGoal.$inferSelect,
   'indicatorVersionId' | 'position'
 >;
+
+/**
+ * A GOV.UK research and statistics link. `addedInVersionId` is the version that added the link,
+ * or null when the version holding the link added it. Reads return it in that form, and writes
+ * take it in that form.
+ */
+export interface IndicatorDraftResearchLink {
+  url: string;
+  linkText: string;
+  addedInVersionId: string | null;
+}
+
+/**
+ * A stored link, with when the version that added it was published. A link the holding version
+ * added has no publishing time while that version is unpublished.
+ */
+export interface StoredResearchLink extends IndicatorDraftResearchLink {
+  publishedAt: Date | null;
+}
 
 /** A provider of a figure's data, and its source, null for none specific. */
 type IndicatorDraftSource = Pick<
@@ -68,6 +89,8 @@ export interface IndicatorDraftLists extends Partial<IndicatorDraftSources> {
   ageRanges?: IndicatorDraftAgeRange[];
   /** In the order they are shown. */
   goals?: IndicatorDraftGoal[];
+  /** Latest first. */
+  researchLinks?: IndicatorDraftResearchLink[];
 }
 
 export async function sourcesOf(
@@ -203,6 +226,29 @@ export async function goalsOf(
     .orderBy(asc(indicatorVersionGoal.position));
 }
 
+/** The version's GOV.UK research and statistics links, latest first. */
+export async function researchLinksOf(
+  db: Database | Transaction,
+  versionId: string,
+): Promise<StoredResearchLink[]> {
+  return db
+    .select({
+      url: indicatorVersionResearchLink.url,
+      linkText: indicatorVersionResearchLink.linkText,
+      addedInVersionId: sql<
+        string | null
+      >`NULLIF(${indicatorVersionResearchLink.addedInVersionId}, ${versionId}::uuid)`,
+      publishedAt: indicatorVersion.publishedAt,
+    })
+    .from(indicatorVersionResearchLink)
+    .innerJoin(
+      indicatorVersion,
+      eq(indicatorVersion.id, indicatorVersionResearchLink.addedInVersionId),
+    )
+    .where(eq(indicatorVersionResearchLink.indicatorVersionId, versionId))
+    .orderBy(asc(indicatorVersionResearchLink.position));
+}
+
 /**
  * The audit log's field for one dimension's classifications, such as `classificationIds.lifeStage`:
  * a save replaces each dimension it names and leaves the others, so each is a list of its own.
@@ -220,6 +266,7 @@ export const LIST_AUDIT_FIELDS = [
   ...CLASSIFICATION_DIMENSIONS.map(classificationAuditField),
   'ageRanges',
   'goals',
+  'researchLinks',
   'numeratorSources',
   'denominatorSources',
   'dataValues',
@@ -264,6 +311,12 @@ const auditedGoal = (goal: IndicatorDraftGoal) => ({
   policyDetail: goal.policyDetail,
 });
 
+const auditedResearchLink = ({ url, linkText, addedInVersionId }: IndicatorDraftResearchLink) => ({
+  url,
+  linkText,
+  addedInVersionId,
+});
+
 const auditedSource = ({ providerId, sourceId }: IndicatorDraftSource) => ({
   providerId,
   sourceId: sourceId ?? null,
@@ -291,6 +344,7 @@ export async function replaceLists(
   {
     ageRanges,
     goals,
+    researchLinks,
     classificationIds,
     topicIds,
     subtopicIds,
@@ -406,6 +460,32 @@ export async function replaceLists(
     }
     before.goals = inPosition(removed).map(auditedGoal);
     after.goals = goals.map(auditedGoal);
+  }
+
+  if (researchLinks !== undefined) {
+    const removed = await tx
+      .delete(indicatorVersionResearchLink)
+      .where(eq(indicatorVersionResearchLink.indicatorVersionId, versionId))
+      .returning();
+    if (researchLinks.length > 0) {
+      await tx.insert(indicatorVersionResearchLink).values(
+        researchLinks.map(({ url, linkText, addedInVersionId }, position) => ({
+          url,
+          linkText,
+          addedInVersionId: addedInVersionId ?? versionId,
+          indicatorVersionId: versionId,
+          position,
+        })),
+      );
+    }
+    before.researchLinks = inPosition(removed).map(({ url, linkText, addedInVersionId }) =>
+      auditedResearchLink({
+        url,
+        linkText,
+        addedInVersionId: addedInVersionId === versionId ? null : addedInVersionId,
+      }),
+    );
+    after.researchLinks = researchLinks.map(auditedResearchLink);
   }
 
   for (const [field, part, sources] of [
