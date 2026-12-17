@@ -24,11 +24,15 @@ import type {
   IndicatorSort,
   IndicatorSortColumn,
   IndicatorStatus,
+  PublishingState,
+  PublishingStatusKey,
   ReviewResponseKind,
   UpdateDecision,
 } from './contract.ts';
+import { PUBLISHING_STATUS_LABELS, publishingStatusLabel } from './contract.ts';
 import {
   currentName,
+  draftFirstReviewerName,
   draftFirstSubmittedAt,
   draftJoin,
   draftLocked,
@@ -157,6 +161,43 @@ function searchCondition(db: Database, search: string | undefined): SQL | undefi
  */
 const publishingDate = sql`coalesce(${draftVersion.scheduledPublishAt}, ${publishedVersion.publishedAt})`;
 
+/** The SQL of each column the publishing status is worked out from. */
+export type PublishingStateSql = Record<keyof PublishingState, SQL | AnyColumn>;
+
+/**
+ * The publishing status label the dashboard shows, worked out in SQL so a list can be sorted by
+ * it. It follows `publishingStatus` from the contract case by case, and takes its wording from
+ * there. Its integration test checks the two agree for every state. Null for a new indicator with
+ * no draft, which has no status.
+ */
+export function publishingStatusLabelSql({
+  indicatorStatus: indicatorIs,
+  draftStatus: draftIs,
+  draftSubmissionStatus: submissionIs,
+  draftResponseKind: responseIs,
+  draftUpdateDecision: decisionIs,
+}: PublishingStateSql): SQL<string | null> {
+  const live = sql`${indicatorIs} = 'live'`;
+  const changesRequested = sql`${submissionIs} = 'changes_requested'`;
+  const key = sql`case
+    when ${draftIs} is null then case when ${live} then 'published' end
+    when ${live} and ${draftIs} = 'draft' and ${changesRequested} then 'updateSentBack'
+    when ${draftIs} = 'scheduled' then 'scheduled'
+    when ${live} and ${submissionIs} = 'submitted' and ${decisionIs} is null then 'pendingDecision'
+    when ${changesRequested} and ${responseIs} = 'pre_imrg_feedback' then 'revisionsAdvised'
+    when ${changesRequested} and ${responseIs} = 'minor_revisions' then 'minorRevisions'
+    when ${changesRequested} and ${responseIs} = 'major_revisions' then 'majorRevisions'
+    when ${submissionIs} in ('submitted', 'in_review') then 'pendingReview'
+    when ${submissionIs} = 'approved' then 'pendingScheduling'
+    else 'incomplete'
+  end`;
+  const labels = (Object.keys(PUBLISHING_STATUS_LABELS) as PublishingStatusKey[]).map(
+    (status) =>
+      sql`when ${status}::text then case when ${live} then ${publishingStatusLabel(status, true)}::text else ${publishingStatusLabel(status, false)}::text end`,
+  );
+  return sql<string | null>`case ${key} ${sql.join(labels, sql` `)} end`;
+}
+
 /**
  * What each sortable column sorts by. The creator is a subquery for each row, so only a sort by
  * the creator runs it for every row in the list rather than for the rows returned.
@@ -170,6 +211,14 @@ function sortExpression(db: Database, column: IndicatorSortColumn): SQL {
     editor: lastEditor.displayName,
     pubdate: publishingDate,
     status: indicatorStatus,
+    pubstatus: publishingStatusLabelSql({
+      indicatorStatus,
+      draftStatus,
+      draftSubmissionStatus,
+      draftResponseKind,
+      draftUpdateDecision,
+    }),
+    reviewer: draftFirstReviewerName,
   };
   return sql`${expressions[column]}`;
 }

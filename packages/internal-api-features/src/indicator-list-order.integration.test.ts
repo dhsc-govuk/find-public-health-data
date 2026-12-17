@@ -1,13 +1,24 @@
 import { FAKE_USER_IDS, TEAM_IDS } from '@fphd/auth';
 import { type Database, schema } from '@fphd/db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect } from 'vitest';
 
-import { INDICATOR_SORT_COLUMNS, type IndicatorSort } from './contract.ts';
+import {
+  draftStatusSchema,
+  draftSubmissionStatusSchema,
+  INDICATOR_SORT_COLUMNS,
+  type IndicatorSort,
+  indicatorStatusSchema,
+  type PublishingState,
+  publishingStatus,
+  reviewResponseKindSchema,
+  updateDecisionSchema,
+} from './contract.ts';
 import {
   listIndicatorsPage,
   listIndicatorsScheduled,
   listIndicatorsUnderReview,
+  publishingStatusLabelSql,
 } from './indicator-list-repository.ts';
 import { createDraftFromPublished } from './indicator-publish-repository.ts';
 import {
@@ -273,6 +284,118 @@ describe('sorting the queues', () => {
       ).map((row) => row.id);
 
       expect(ids).toEqual([second.indicatorId, first.indicatorId]);
+    },
+  );
+});
+
+describe('the publishing status label in SQL', () => {
+  /** Every combination of the columns the status is worked out from, possible or not. */
+  function everyState(): PublishingState[] {
+    const states: PublishingState[] = [];
+    for (const indicatorStatus of indicatorStatusSchema.options) {
+      for (const draftStatus of [null, ...draftStatusSchema.options]) {
+        for (const draftSubmissionStatus of [null, ...draftSubmissionStatusSchema.options]) {
+          for (const draftResponseKind of [null, ...reviewResponseKindSchema.options]) {
+            for (const draftUpdateDecision of [null, ...updateDecisionSchema.options]) {
+              states.push({
+                indicatorStatus,
+                draftStatus,
+                draftSubmissionStatus,
+                draftResponseKind,
+                draftUpdateDecision,
+              });
+            }
+          }
+        }
+      }
+    }
+    return states;
+  }
+
+  seededRepositoryTest('reads as the web shows it, for every state', async ({ db }) => {
+    const states = everyState();
+    const values = states.map(
+      (state, index) =>
+        sql`(${index}::int, ${state.indicatorStatus}::text, ${state.draftStatus}::text, ${state.draftSubmissionStatus}::text, ${state.draftResponseKind}::text, ${state.draftUpdateDecision}::text)`,
+    );
+    const label = publishingStatusLabelSql({
+      indicatorStatus: sql.raw('indicator_status'),
+      draftStatus: sql.raw('draft_status'),
+      draftSubmissionStatus: sql.raw('submission_status'),
+      draftResponseKind: sql.raw('response_kind'),
+      draftUpdateDecision: sql.raw('update_decision'),
+    });
+
+    const rows = await db.execute<{ index: number; label: string | null }>(sql`
+      select index, ${label} as label
+      from (values ${sql.join(values, sql`, `)})
+        as state(index, indicator_status, draft_status, submission_status, response_kind, update_decision)
+      order by index
+    `);
+
+    expect(rows.map((row) => row.label)).toEqual(
+      states.map((state) => publishingStatus(state)?.label ?? null),
+    );
+  });
+});
+
+describe('sorting by publishing status and by reviewer', () => {
+  async function submittedDraft(db: Database, name: string) {
+    const created = await newDraft(db, name);
+    await submitIndicator(db, created.indicatorId, await completeDraft(db, created), AS_ACTOR);
+    return created.indicatorId;
+  }
+
+  async function assign(db: Database, id: string, reviewerIds: string[]) {
+    await assignReviewers(
+      db,
+      id,
+      { submissionNumber: 1, previousReviewerIds: [], reviewerIds },
+      { userId: FAKE_USER_IDS.imrgManager, requestId: null },
+    );
+  }
+
+  seededRepositoryTest(
+    'sorts by publishing status as its label reads, either way',
+    async ({ db }) => {
+      const incomplete = (await newDraft(db, 'Bilby incomplete')).indicatorId;
+      const pendingReview = await submittedDraft(db, 'Bilby pending review');
+      const { indicatorId: published } = await indicatorWithTwoPublications(db, 'Bilby published');
+
+      expect(await sortedIds(db, 'Bilby', { column: 'pubstatus', descending: false })).toEqual([
+        incomplete,
+        pendingReview,
+        published,
+      ]);
+      expect(await sortedIds(db, 'Bilby', { column: 'pubstatus', descending: true })).toEqual([
+        published,
+        pendingReview,
+        incomplete,
+      ]);
+    },
+  );
+
+  seededRepositoryTest(
+    "sorts the assigned list by each draft's first reviewer by name",
+    async ({ db }) => {
+      // Jamie Evans is the IMRG reviewer, and Morgan Hughes the publisher who also reviews.
+      const morganOnly = await submittedDraft(db, 'Kowari a');
+      const morganAndJamie = await submittedDraft(db, 'Kowari b');
+      await assign(db, morganOnly, [FAKE_USER_IDS.publisherAndReviewer]);
+      await assign(db, morganAndJamie, [
+        FAKE_USER_IDS.publisherAndReviewer,
+        FAKE_USER_IDS.imrgReviewer,
+      ]);
+
+      const sorted = async (descending: boolean) =>
+        (
+          await listIndicatorsUnderReview(db, EVERY_INDICATOR, 'Kowari', {
+            assigned: { column: 'reviewer', descending },
+          })
+        ).assigned.map((row) => row.id);
+
+      expect(await sorted(false)).toEqual([morganAndJamie, morganOnly]);
+      expect(await sorted(true)).toEqual([morganOnly, morganAndJamie]);
     },
   );
 });

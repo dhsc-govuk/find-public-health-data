@@ -30,8 +30,8 @@ export const INDICATOR_KEYS: IndicatorCellKey[] = [
   'publishingStatus',
 ];
 
-/** The sort each column's heading asks the API for; a column left out cannot be sorted. */
-export const INDICATOR_SORT_COLUMNS: Partial<Record<IndicatorCellKey, IndicatorSortColumn>> = {
+/** The sort each column's heading asks the API for. */
+export const INDICATOR_SORT_COLUMNS: Record<IndicatorCellKey, IndicatorSortColumn> = {
   name: 'name',
   teamName: 'team',
   createdBy: 'creator',
@@ -39,6 +39,7 @@ export const INDICATOR_SORT_COLUMNS: Partial<Record<IndicatorCellKey, IndicatorS
   lastEditedBy: 'editor',
   publishingDate: 'pubdate',
   indicatorStatus: 'status',
+  publishingStatus: 'pubstatus',
 };
 
 function PublishingDateCell({ indicator }: { indicator: IndicatorAdminListItem }) {

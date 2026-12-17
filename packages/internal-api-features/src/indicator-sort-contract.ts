@@ -9,6 +9,8 @@ export const INDICATOR_SORT_COLUMNS = [
   'editor',
   'pubdate',
   'status',
+  'pubstatus',
+  'reviewer',
 ] as const;
 
 export type IndicatorSortColumn = (typeof INDICATOR_SORT_COLUMNS)[number];

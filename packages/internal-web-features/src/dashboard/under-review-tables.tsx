@@ -10,6 +10,8 @@ import { SortableTable } from './sortable-table.tsx';
 
 const ASSIGNED_HEADINGS = { ...INDICATOR_HEADINGS, reviewers: 'Assigned reviewers' };
 
+const ASSIGNED_SORT_COLUMNS = { ...INDICATOR_SORT_COLUMNS, reviewers: 'reviewer' } as const;
+
 const ASSIGNED_KEYS: (keyof typeof ASSIGNED_HEADINGS)[] = [
   'name',
   'reviewers',
@@ -69,7 +71,7 @@ function AssignedQueueTable({
       ownOrder="oldest submission first"
       headings={ASSIGNED_HEADINGS}
       keys={ASSIGNED_KEYS}
-      sortColumns={INDICATOR_SORT_COLUMNS}
+      sortColumns={ASSIGNED_SORT_COLUMNS}
       rows={indicators.map((indicator) => ({ id: indicator.id, cells: assignedCells(indicator) }))}
       sort={sort}
       sortHref={sortHref}

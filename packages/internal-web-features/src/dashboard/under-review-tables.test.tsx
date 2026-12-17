@@ -165,6 +165,16 @@ describe('AssignedTable', () => {
     );
   });
 
+  it('sorts by the first reviewer and by the publishing status from their headings', () => {
+    renderAssigned();
+
+    const sortLink = (heading: string) =>
+      screen.getByRole('columnheader', { name: heading }).querySelector('a')?.getAttribute('href');
+
+    expect(sortLink('Assigned reviewers')).toBe('/dashboard?sort=reviewer');
+    expect(sortLink('Publishing status')).toBe('/dashboard?sort=pubstatus');
+  });
+
   it('says so when no indicator is in review', () => {
     renderAssigned([]);
 
