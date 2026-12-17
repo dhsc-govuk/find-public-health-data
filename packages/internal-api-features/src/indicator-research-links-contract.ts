@@ -57,11 +57,13 @@ export const SELECT_RESEARCH_LINK =
 
 export const RESEARCH_LINK_URL_SCHEME = 'Enter a URL that starts with http:// or https://';
 
-/** Whether the text is a URL a browser opens as a web page, so a link to it is safe to show. */
+/**
+ * Whether the text is a URL a browser opens as a web page, so a link to it is safe to show. The
+ * text must spell out `http://` or `https://` itself. The URL parser accepts `https:example.com`
+ * and `https:/example.com`, but a browser reads an href like those as a path on this service.
+ */
 export function isWebUrl(text: string): boolean {
-  if (!URL.canParse(text)) return false;
-  const { protocol } = new URL(text);
-  return protocol === 'http:' || protocol === 'https:';
+  return /^https?:\/\//i.test(text) && URL.canParse(text);
 }
 
 const earlierResearchLink = z.object({

@@ -41,6 +41,8 @@ describe('isWebUrl', () => {
     'www.gov.uk/government/statistics',
     'javascript:alert(1)',
     'ftp://example.com/release',
+    'https:example.com/release',
+    'https:/www.gov.uk/government/statistics',
     'mailto:someone@example.com',
     'not a url',
   ])('refuses %s', (url) => {
