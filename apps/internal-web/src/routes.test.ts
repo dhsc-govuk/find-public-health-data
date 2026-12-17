@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 import type { RouteConfigEntry } from '@react-router/dev/routes';
 import { describe, expect, it } from 'vitest';
 
@@ -9,6 +11,20 @@ function routeIds(entries: RouteConfigEntry[]): Array<string | undefined> {
 
 function routeFiles(entries: RouteConfigEntry[]): string[] {
   return entries.flatMap((entry) => [entry.file, ...routeFiles(entry.children ?? [])]);
+}
+
+// React Router resolves a route's file against the app directory, which is this test's own.
+const appDirectory = import.meta.dirname;
+
+/**
+ * The route modules that sit in the app itself, as paths from the app directory, however the
+ * route table spells them: `./home.tsx`, `home.tsx`, `pages/home.tsx` or an absolute path.
+ */
+function appRouteFiles(entries: RouteConfigEntry[]): string[] {
+  const inApp = routeFiles(entries)
+    .map((file) => path.relative(appDirectory, path.resolve(appDirectory, file)))
+    .filter((file) => file !== '..' && !file.startsWith(`..${path.sep}`) && !path.isAbsolute(file));
+  return [...new Set(inApp)].sort();
 }
 
 describe('routes', () => {
@@ -34,22 +50,38 @@ describe('routes', () => {
   // access, the sign-in route that hands the session reader to its factory, and the indicator
   // preview, which combines both features packages.
   it('keeps only wiring in the app itself', () => {
-    const appFiles = new Set(routeFiles(routes).filter((file) => file.startsWith('./')));
+    expect(appRouteFiles(routes)).toEqual([
+      'admin.tsx',
+      'authenticated.tsx',
+      'dashboard.tsx',
+      'indicator-preview-all-data-csv.ts',
+      'indicator-preview-compare-areas.ts',
+      'indicator-preview-geographies.ts',
+      'indicator-preview-metadata.ts',
+      'indicator-preview-search.ts',
+      'indicator-preview-table-csv.ts',
+      'indicator-preview.tsx',
+      'publisher.tsx',
+      'shell.tsx',
+      'sign-in.tsx',
+    ]);
+  });
 
-    expect([...appFiles].sort()).toEqual([
-      './admin.tsx',
-      './authenticated.tsx',
-      './dashboard.tsx',
-      './indicator-preview-all-data-csv.ts',
-      './indicator-preview-compare-areas.ts',
-      './indicator-preview-geographies.ts',
-      './indicator-preview-metadata.ts',
-      './indicator-preview-search.ts',
-      './indicator-preview-table-csv.ts',
-      './indicator-preview.tsx',
-      './publisher.tsx',
-      './shell.tsx',
-      './sign-in.tsx',
+  it('counts a route module in the app however its path is written', () => {
+    const table: RouteConfigEntry[] = [
+      { file: './shell.tsx', children: [{ path: 'reports', file: 'reports.tsx' }] },
+      { path: 'pages', file: 'pages/page.tsx' },
+      { path: 'up', file: '../src/up.tsx' },
+      { path: 'absolute', file: path.join(appDirectory, 'absolute.tsx') },
+      { path: 'topics', file: '../../../packages/public-web-features/src/topic/list-route.tsx' },
+    ];
+
+    expect(appRouteFiles(table)).toEqual([
+      'absolute.tsx',
+      path.join('pages', 'page.tsx'),
+      'reports.tsx',
+      'shell.tsx',
+      'up.tsx',
     ]);
   });
 });
