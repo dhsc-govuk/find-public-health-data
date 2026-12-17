@@ -3,6 +3,14 @@ import {
   CONTROL_CHARACTER,
   CONTROL_CHARACTER_BUT_NEWLINE_OR_TAB,
 } from '@fphd/utils/control-character';
+import type { SlugProblem } from '@fphd/utils/slug';
+
+/** Why the slug rule refuses a name, in the words the publisher reads. */
+export const SLUG_PROBLEM_MESSAGES: Record<SlugProblem, string> = {
+  digits: 'Enter a name that is not only numbers',
+  empty: 'Enter a name that includes letters or numbers',
+  reserved: 'Enter a different name, this one is reserved for the service',
+};
 
 /** The most characters a single-line text input takes. */
 const SHORT_TEXT_MAX_LENGTH = 300;
