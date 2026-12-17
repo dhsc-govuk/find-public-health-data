@@ -204,6 +204,7 @@ describe('v0 errors', () => {
 
     expect(response.status).toBe(500);
     expect(response.body).toMatchObject({ status: 500, error: 'internal_error' });
+    expectToMatchSpec('/v0/topics', 500, response.body, 'application/problem+json');
     // Express gives the problem a weak ETag of its own, which never earns a 304 for a 500.
     expect(response.headers.etag).not.toMatch(/^"[\w-]+"$/);
     expect(response.headers['cache-control']).toBe('no-store');
