@@ -638,14 +638,6 @@ function unansweredQuestions(row: {
   return INDICATOR_QUESTIONS.filter((question) => !answered[question]);
 }
 
-export {
-  getIndicatorObservationData,
-  getIndicatorObservations,
-  getIndicatorObservationsForAreas,
-  type IndicatorAreaData,
-  type IndicatorObservation,
-} from './indicator-observation-repository.ts';
-
 export interface ObservationRangePeriod {
   fromDate: string;
   toDate: string;

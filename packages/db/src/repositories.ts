@@ -41,14 +41,16 @@ import {
   type PublicDimensionValueRow,
 } from './dimension-repository.ts';
 import {
-  type FoundIndicatorDetail,
-  getIndicatorDetailById,
   getIndicatorObservations,
   getIndicatorObservationsForAreas,
+  type IndicatorAreaData,
+} from './indicator-observation-repository.ts';
+import {
+  type FoundIndicatorDetail,
+  getIndicatorDetailById,
   getObservationRange,
   getObservationRangeByCategory,
   getObservationRangeByTier,
-  type IndicatorAreaData,
   type IndicatorDetail,
   type IndicatorFacets,
   type IndicatorSearchFilters,

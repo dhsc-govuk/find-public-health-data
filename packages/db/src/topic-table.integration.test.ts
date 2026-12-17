@@ -1,11 +1,8 @@
 import { and, eq, getTableColumns, inArray, min } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Database } from './client.ts';
-import {
-  getIndicatorObservationsForAreas,
-  type IndicatorSearchFilters,
-  searchIndicators,
-} from './indicator-repository.ts';
+import { getIndicatorObservationsForAreas } from './indicator-observation-repository.ts';
+import { type IndicatorSearchFilters, searchIndicators } from './indicator-repository.ts';
 import { indicatorTrendDirections } from './indicator-trends.ts';
 import {
   dimensionType,
