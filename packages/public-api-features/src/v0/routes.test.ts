@@ -74,6 +74,13 @@ describe('v0 formats', () => {
     expect(response.status).toBe(status);
     expect(response.headers.vary).toBe('Accept');
   });
+
+  it('sends Vary: Accept on a preflight', async () => {
+    const response = await request(createTestApp()).options('/v0/topics');
+
+    expect(response.status).toBe(204);
+    expect(response.headers.vary).toBe('Accept');
+  });
 });
 
 describe('v0 parameters', () => {

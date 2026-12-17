@@ -16,8 +16,8 @@ import { openApiRouter } from './openapi.ts';
 export function v0Routes(repositories: Repositories): Router {
   const router = Router();
 
-  router.use('/v0', cors);
   router.use('/v0', varyOnAccept);
+  router.use('/v0', cors);
   router.use(openApiRouter());
   router.use(groupsRouter(repositories.reference));
   router.use(dimensionsRouter(repositories.reference));
