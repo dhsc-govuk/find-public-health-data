@@ -21,6 +21,7 @@ export const INDICATOR_TASK_KEYS = [
   'sex-gender-and-ethnicity',
   'ages',
   'tagging',
+  'research-and-statistics-links',
   'update-summary',
   'qa-confirmation',
 ] as const;

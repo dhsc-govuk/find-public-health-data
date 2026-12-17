@@ -45,6 +45,7 @@ const detail = {
   topics: [],
   classifications: [],
   updateSummaries: [],
+  researchLinks: [],
   publishedGroupings: [],
 };
 

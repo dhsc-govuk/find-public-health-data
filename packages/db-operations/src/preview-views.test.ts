@@ -6,6 +6,7 @@ const HAND_WRITTEN = [
   'available_data',
   'indicator',
   'indicator_grouping',
+  'indicator_research_link',
   'indicator_slug',
   'indicator_update_summary',
   'observation_dimension',
@@ -103,5 +104,12 @@ describe('planPreviewViews', () => {
 
   it('refuses a hand-written preview view with no published view', () => {
     expect(() => planPreviewViews(handWritten.slice(1))).toThrow(/available_data/);
+  });
+
+  it('leaves out a hand-written preview view with no published view after a failed migration', () => {
+    expect(planPreviewViews(handWritten.slice(1), { afterFailedMigration: true })).toEqual({
+      generated: [],
+      handWritten: HAND_WRITTEN.slice(1),
+    });
   });
 });

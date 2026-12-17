@@ -51,6 +51,7 @@ const indicatorDetail = {
     { dimension: 'indicator_type', slug: 'indicator-type-outcome', name: 'Outcome' },
   ],
   updateSummaries: [],
+  researchLinks: [],
   publishedGroupings: [],
 };
 

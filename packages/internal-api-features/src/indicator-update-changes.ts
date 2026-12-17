@@ -49,6 +49,8 @@ import {
   type ProviderSource,
   periodTypeSection,
   polaritySection,
+  RESEARCH_LINK_CHANGE_FIELDS,
+  type ResearchLinkChangeField,
   sexGenderAndEthnicitySection,
   taggingSection,
   type UpdateChange,
@@ -238,7 +240,12 @@ const CHANGED_SECTIONS: Readonly<
   Record<
     Exclude<
       IndicatorTaskKey,
-      'name' | 'data-table' | 'publishing-date' | 'update-summary' | 'qa-confirmation'
+      | 'name'
+      | 'data-table'
+      | 'publishing-date'
+      | 'update-summary'
+      | 'qa-confirmation'
+      | 'research-and-statistics-links'
     >,
     ChangedSection
   >
@@ -403,6 +410,33 @@ function sectionParts(
     );
 }
 
+type ResearchLink = IndicatorTaskAnswers['researchLinks'][number];
+
+/** The links of `links` that `others` does not hold, by URL and link text, each by its text. */
+function linksNotIn(links: readonly ResearchLink[], others: readonly ResearchLink[]): string[] {
+  return links
+    .filter(
+      (link) => !others.some(({ url, linkText }) => url === link.url && linkText === link.linkText),
+    )
+    .map(({ linkText }) => linkText);
+}
+
+/** The research and statistics links the update added, and those it removed, each on a line. */
+function researchLinkParts(
+  published: IndicatorTaskAnswers,
+  submitted: IndicatorTaskAnswers,
+): UpdateChangePart[] {
+  const added = linksNotIn(submitted.researchLinks, published.researchLinks);
+  const removed = linksNotIn(published.researchLinks, submitted.researchLinks);
+
+  return [
+    { field: 'researchLinksAdded' satisfies ResearchLinkChangeField, links: added },
+    { field: 'researchLinksRemoved' satisfies ResearchLinkChangeField, links: removed },
+  ]
+    .filter(({ links }) => links.length > 0)
+    .map(({ field, links }) => ({ kind: 'value', field, value: links.join('\n') }));
+}
+
 /** The update summary's answers: one for the public history and one for the reviewers. */
 const SUMMARY_FIELDS = ['updateSummary', 'updateSummaryForReviewers'] as const;
 
@@ -426,6 +460,8 @@ function taskParts(
       return [{ kind: 'text', field: 'name', before: published.name, after: submitted.name }];
     case 'data-table':
       return [{ kind: 'data_values_replaced', count: replacedValues }];
+    case 'research-and-statistics-links':
+      return researchLinkParts(published, submitted);
     case 'publishing-date':
     case 'update-summary':
     case 'qa-confirmation':
@@ -488,6 +524,8 @@ function changeableFields(task: IndicatorTaskKey): readonly string[] {
       return ['name'];
     case 'update-summary':
       return SUMMARY_FIELDS;
+    case 'research-and-statistics-links':
+      return RESEARCH_LINK_CHANGE_FIELDS;
     case 'data-table':
     case 'publishing-date':
     case 'qa-confirmation':

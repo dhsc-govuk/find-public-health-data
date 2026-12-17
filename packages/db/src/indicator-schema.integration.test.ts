@@ -842,6 +842,8 @@ describe("a version's child tables", () => {
       'indicator_version_classification_version_fk',
       'indicator_version_data_value_version_fk',
       'indicator_version_goal_version_fk',
+      'indicator_version_research_link_added_in_version_fk',
+      'indicator_version_research_link_version_fk',
       'indicator_version_review_note_author_fk',
       'indicator_version_review_note_submission_fk',
       'indicator_version_source_data_value_fk',

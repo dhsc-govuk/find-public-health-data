@@ -133,10 +133,18 @@ export async function migrateToLatest(
 export async function withPreviewViewsRecreated<T>(
   sql: postgres.Sql,
   work: () => Promise<T>,
-  onRecreateError?: (error: unknown) => void,
+  onRecreateError: (error: unknown) => void = () => {},
 ): Promise<T> {
   await sql.begin((tx) => dropPreviewViews(tx));
-  return withTeardown(work, () => replacePreviewViews(sql), onRecreateError);
+  let result: T;
+  try {
+    result = await work();
+  } catch (error) {
+    await replacePreviewViews(sql, { afterFailedMigration: true }).catch(onRecreateError);
+    throw error;
+  }
+  await replacePreviewViews(sql);
+  return result;
 }
 
 /**

@@ -247,6 +247,39 @@ describe('updateChanges', () => {
     });
   });
 
+  it('names the research and statistics links added and removed, each on its own line', () => {
+    const july = {
+      url: 'https://www.gov.uk/government/statistics/profile-update-july-2026',
+      linkText: 'Profile update: July 2026',
+      addedInVersionId: '019fa38f-073f-764e-9ac6-1c4d03b10010',
+      publishedAt: new Date('2026-07-10T09:30:00.000Z'),
+    };
+    const october = { ...july, url: `${july.url}-october`, linkText: 'Profile update: October' };
+    const added = { addedInVersionId: null, publishedAt: null };
+    const january = { url: `${july.url}-january`, linkText: 'January', ...added };
+    const march = { url: `${july.url}-march`, linkText: 'March', ...added };
+
+    const [change] = updateChanges({
+      published: { ...published, researchLinks: [october, july] },
+      submitted: {
+        ...published,
+        updateSummary: 'Revised.',
+        hasResearchLink: true,
+        researchLinks: [january, { ...october, ...added }, march],
+      },
+      names,
+      replacedValues: 0,
+    });
+
+    expect(change).toEqual({
+      task: 'research-and-statistics-links',
+      parts: [
+        { kind: 'value', field: 'researchLinksAdded', value: 'January\nMarch' },
+        { kind: 'value', field: 'researchLinksRemoved', value: 'Profile update: July 2026' },
+      ],
+    });
+  });
+
   it('ends with the summary for the public history and the information for reviewers', () => {
     const changes = changesTo({
       polarity: 'higher-is-better',

@@ -33,6 +33,7 @@ const {
   indicatorVersionAgeRange,
   indicatorVersionDataValue,
   indicatorVersionGoal,
+  indicatorVersionResearchLink,
   indicatorVersionSource,
 } = schema;
 
@@ -453,6 +454,46 @@ describe('createDraftFromPublished', () => {
       if (!result.ok) throw new Error('expected a draft');
       const state = await getIndicatorDraftState(db, indicatorId);
       expect(state?.draft).toMatchObject({ hasGoalBenchmark: true, goals: [first, second] });
+    },
+  );
+
+  seededRepositoryTest(
+    "copies the published version's research links as earlier links and leaves the question unanswered",
+    async ({ db }) => {
+      const { indicatorId, currentId, supersededId } = await indicatorWithTwoPublications(
+        db,
+        'Research links when published',
+      );
+      const july = { url: 'https://www.gov.uk/july', linkText: 'July release' };
+      const latest = { url: 'https://www.gov.uk/latest', linkText: 'Latest release' };
+      await db
+        .update(indicatorVersion)
+        .set({ hasResearchLink: true })
+        .where(eq(indicatorVersion.id, currentId));
+      await db.insert(indicatorVersionResearchLink).values([
+        { indicatorVersionId: currentId, position: 0, ...latest, addedInVersionId: currentId },
+        { indicatorVersionId: currentId, position: 1, ...july, addedInVersionId: supersededId },
+      ]);
+
+      const result = await createDraftFromPublished(db, indicatorId, AS_ACTOR);
+
+      if (!result.ok) throw new Error('expected a draft');
+      const state = await getIndicatorDraftState(db, indicatorId);
+      expect(state?.draft).toMatchObject({
+        hasResearchLink: null,
+        researchLinks: [
+          {
+            ...latest,
+            addedInVersionId: currentId,
+            publishedAt: new Date('2030-01-01T00:00:00Z'),
+          },
+          {
+            ...july,
+            addedInVersionId: supersededId,
+            publishedAt: new Date('2029-01-01T00:00:00Z'),
+          },
+        ],
+      });
     },
   );
 

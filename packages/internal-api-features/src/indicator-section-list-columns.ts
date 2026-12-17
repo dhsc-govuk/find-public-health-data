@@ -10,6 +10,9 @@ import {
   type FormatAndSourcesAnswers,
   type FormatAndSourcesField,
   goalValue,
+  type ResearchLinks,
+  type ResearchLinksAnswers,
+  type ResearchLinksField,
   TAG_LIST_DETAILS,
   type Tagging,
   type TaggingAnswers,
@@ -161,6 +164,54 @@ export const benchmarkingColumns: IndicatorSectionColumns<
             };
           })
         : [],
+  }),
+};
+
+/**
+ * The draft stores the link this version adds only when the answer is Yes. That link goes first,
+ * ahead of the earlier links the form kept, so the latest link comes first.
+ */
+export const researchLinksColumns: IndicatorSectionColumns<
+  ResearchLinksField,
+  ResearchLinks,
+  ResearchLinksAnswers
+> = {
+  fromDraft: ({ hasResearchLink, researchLinks }) => {
+    const added = researchLinks.find(({ addedInVersionId }) => addedInVersionId === null);
+
+    return {
+      hasResearchLink: yesNoAnswer(hasResearchLink),
+      researchLinkUrl: added?.url ?? null,
+      researchLinkText: added?.linkText ?? null,
+      earlierResearchLinks: researchLinks.flatMap(
+        ({ url, linkText, addedInVersionId, publishedAt }) =>
+          addedInVersionId === null
+            ? []
+            : [
+                {
+                  url,
+                  linkText,
+                  addedInVersionId,
+                  publishedAt: publishedAt?.toISOString() ?? null,
+                },
+              ],
+      ),
+    };
+  },
+  toAttributes: ({ hasResearchLink }) => ({
+    hasResearchLink: hasResearchLink === '' ? null : hasResearchLink === 'yes',
+  }),
+  toLists: ({ hasResearchLink, researchLinkUrl, researchLinkText, earlierResearchLinks }) => ({
+    researchLinks: [
+      ...(hasResearchLink === 'yes'
+        ? [{ url: researchLinkUrl, linkText: researchLinkText, addedInVersionId: null }]
+        : []),
+      ...earlierResearchLinks.map(({ url, linkText, addedInVersionId }) => ({
+        url,
+        linkText,
+        addedInVersionId,
+      })),
+    ],
   }),
 };
 

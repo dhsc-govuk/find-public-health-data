@@ -5,6 +5,7 @@ import {
   agesColumns,
   benchmarkingColumns,
   formatAndSourcesColumns,
+  researchLinksColumns,
   taggingColumns,
 } from './indicator-section-list-columns.ts';
 import { mortality, onsAlone, TAGS, tagging } from './indicator-sections.testing.ts';
@@ -343,5 +344,78 @@ describe('taggingColumns', () => {
         phofIndicatorNumber: null,
       });
     });
+  });
+});
+
+describe('researchLinksColumns', () => {
+  const added = {
+    url: 'https://www.gov.uk/government/statistics/profile-update-january-2027',
+    linkText: 'Profile update: January 2027',
+    addedInVersionId: null,
+    publishedAt: null,
+  };
+  const october = {
+    url: 'https://www.gov.uk/government/statistics/profile-update-october-2026',
+    linkText: 'Profile update: October 2026',
+    addedInVersionId: '019fa38f-073f-764e-9ac6-1c4d03b10011',
+    publishedAt: new Date('2026-10-09T09:30:00.000Z'),
+  };
+  const july = {
+    url: 'https://www.gov.uk/government/statistics/profile-update-july-2026',
+    linkText: 'Profile update: July 2026',
+    addedInVersionId: '019fa38f-073f-764e-9ac6-1c4d03b10010',
+    publishedAt: new Date('2026-07-10T09:30:00.000Z'),
+  };
+  const draft = {
+    ...unansweredDraft,
+    hasResearchLink: true,
+    researchLinks: [added, october, july],
+  };
+
+  it("reads the draft's own link as the answer and the others as earlier links, with their versions and dates", () => {
+    expect(researchLinksColumns.fromDraft(draft)).toEqual({
+      hasResearchLink: 'yes',
+      researchLinkUrl: added.url,
+      researchLinkText: added.linkText,
+      earlierResearchLinks: [
+        { ...october, publishedAt: '2026-10-09T09:30:00.000Z' },
+        { ...july, publishedAt: '2026-07-10T09:30:00.000Z' },
+      ],
+    });
+  });
+
+  it('writes the links back as the draft holds them, each earlier link keeping the version that added it', () => {
+    const answers = researchLinksColumns.fromDraft(draft);
+
+    expect(
+      researchLinksColumns.toLists?.({
+        hasResearchLink: 'yes',
+        researchLinkUrl: answers.researchLinkUrl ?? '',
+        researchLinkText: answers.researchLinkText ?? '',
+        earlierResearchLinks: answers.earlierResearchLinks.map((link) => ({
+          ...link,
+          publishedAt: link.publishedAt ?? '',
+        })),
+      }),
+    ).toEqual({
+      researchLinks: [added, october, july].map(({ url, linkText, addedInVersionId }) => ({
+        url,
+        linkText,
+        addedInVersionId,
+      })),
+    });
+  });
+
+  it('writes no link of its own for a No or an unanswered question', () => {
+    for (const hasResearchLink of ['no', ''] as const) {
+      expect(
+        researchLinksColumns.toLists?.({
+          hasResearchLink,
+          researchLinkUrl: added.url,
+          researchLinkText: added.linkText,
+          earlierResearchLinks: [],
+        }),
+      ).toEqual({ researchLinks: [] });
+    }
   });
 });

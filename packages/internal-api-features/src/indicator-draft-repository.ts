@@ -46,6 +46,8 @@ import {
   type IndicatorDraftSources,
   type IndicatorDraftTaxonomy,
   replaceLists,
+  researchLinksOf,
+  type StoredResearchLink,
   sourcesOf,
   taxonomyOf,
   UNORDERED_LISTS,
@@ -63,6 +65,8 @@ export type IndicatorDraft = IndicatorDraftVersion &
   IndicatorDraftTaxonomy & {
     ageRanges: IndicatorDraftAgeRange[];
     goals: IndicatorDraftGoal[];
+    /** Latest first. */
+    researchLinks: StoredResearchLink[];
     /** Ordered by title, as the tagging page lists them. */
     topicIds: string[];
     /** Ordered by name, as the tagging page lists them. */
@@ -209,15 +213,16 @@ export async function draftListsOf(
   db: Database | Transaction,
   draftId: string,
 ): Promise<Omit<IndicatorDraft, keyof IndicatorDraftVersion>> {
-  const [ageRanges, goals, taxonomy, classifications, sources] = await Promise.all([
+  const [ageRanges, goals, researchLinks, taxonomy, classifications, sources] = await Promise.all([
     ageRangesOf(db, draftId),
     goalsOf(db, draftId),
+    researchLinksOf(db, draftId),
     taxonomyOf(db, draftId),
     classificationsOf(db, draftId),
     sourcesOf(db, draftId),
   ]);
 
-  return { ...sources, ...taxonomy, ageRanges, goals, classifications };
+  return { ...sources, ...taxonomy, ageRanges, goals, researchLinks, classifications };
 }
 
 /**

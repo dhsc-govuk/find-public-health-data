@@ -10,6 +10,7 @@ import {
   copyTaxonomyPlacements,
   goalsOf,
   replaceLists,
+  researchLinksOf,
   sourcesOf,
   topicIdsOf,
 } from './indicator-version-lists-repository.ts';
@@ -68,6 +69,8 @@ export async function createDraftFromPublished(
             updateSummaryForReviewers: null,
             // Each update has its own QA check.
             qaConfirmed: false,
+            // Each update says whether it adds a research and statistics link.
+            hasResearchLink: null,
             createdBy: actor.userId,
             updatedBy: actor.userId,
           })
@@ -75,13 +78,15 @@ export async function createDraftFromPublished(
 
         if (draft === undefined) throw new Error('createDraftFromPublished inserted no version');
 
-        const [topicIds, classifications, ageRanges, goals, sources] = await Promise.all([
-          topicIdsOf(tx, publishedId),
-          classificationsOf(tx, publishedId),
-          ageRangesOf(tx, publishedId),
-          goalsOf(tx, publishedId),
-          sourcesOf(tx, publishedId),
-        ]);
+        const [topicIds, classifications, ageRanges, goals, researchLinks, sources] =
+          await Promise.all([
+            topicIdsOf(tx, publishedId),
+            classificationsOf(tx, publishedId),
+            ageRangesOf(tx, publishedId),
+            goalsOf(tx, publishedId),
+            researchLinksOf(tx, publishedId),
+            sourcesOf(tx, publishedId),
+          ]);
 
         const copied = await replaceLists(tx, draft.id, {
           topicIds,
@@ -93,6 +98,12 @@ export async function createDraftFromPublished(
           ),
           ageRanges,
           goals,
+          // A link the published version added is an earlier link of the draft.
+          researchLinks: researchLinks.map(({ url, linkText, addedInVersionId }) => ({
+            url,
+            linkText,
+            addedInVersionId: addedInVersionId ?? publishedId,
+          })),
           ...sources,
         });
         const placements = await copyTaxonomyPlacements(tx, publishedId, draft.id);

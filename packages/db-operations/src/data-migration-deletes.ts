@@ -23,7 +23,10 @@ const VERSION_CHILD_TABLES = [
 ] as const;
 
 /** The version child tables only publishers write, with what their rows are called. */
-const PUBLISHER_CHILD_TABLES = [['indicator_version_age_range', 'age ranges']] as const;
+const PUBLISHER_CHILD_TABLES = [
+  ['indicator_version_age_range', 'age ranges'],
+  ['indicator_version_research_link', 'research and statistics links'],
+] as const;
 
 export async function stageDeletes(
   tx: postgres.TransactionSql,
@@ -91,7 +94,8 @@ export async function prepareVersionDeletes(tx: postgres.TransactionSql): Promis
       `Data migration deletion conflicts with FPHD publisher work on indicators: ${conflicts.map(({ shortId }) => shortId).join(', ')}`,
     );
   }
-  // Publisher age ranges are retained even when the source withdraws their version.
+  // Rows that publishers added, such as age ranges and research and statistics links, are kept
+  // even when the source withdraws their version. The deletion stops with an error instead.
   for (const [table, rows] of PUBLISHER_CHILD_TABLES) {
     const [published] = await tx.unsafe<{ count: number }[]>(`
       SELECT count(*) FROM ${table} WHERE indicator_version_id IN (SELECT id FROM "${stage}")

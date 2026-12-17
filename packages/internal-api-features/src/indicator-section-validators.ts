@@ -26,6 +26,11 @@ import {
   qaByCreatorMessage,
   qaConfirmationSection,
   REAL_PUBLISHING_TIME,
+  type ResearchLinks,
+  type ResearchLinksAnswers,
+  type ResearchLinksField,
+  type ResearchLinksFormValues,
+  researchLinksSectionFor,
   SELECT_VALUE_TYPE,
   SOURCE_NO_LONGER_OFFERED,
   subtopicRequiredMessage,
@@ -50,6 +55,7 @@ import type {
 } from './indicator-section-columns.ts';
 import type { IndicatorSection } from './indicator-section-contract.ts';
 import { isTagListAsked } from './indicator-section-list-columns.ts';
+import type { IndicatorDraftResearchLink } from './indicator-version-lists-repository.ts';
 import type {
   InternalCiMethodRepository,
   InternalDataProviderRepository,
@@ -344,6 +350,56 @@ export const qaConfirmationDraftContext: IndicatorSectionDraftContext<
         path: ['qaConfirmed'],
         message: changeRefusal,
       }),
+    };
+  },
+};
+
+type EarlierResearchLink = ResearchLinks['earlierResearchLinks'][number];
+
+/**
+ * The earlier links the form keeps that the draft still holds, in the draft's order. A link the
+ * draft no longer holds, such as one removed in another tab since the form was shown, is dropped,
+ * and so is one the draft never held. The draft's own link has no `addedInVersionId`, so a form
+ * can never keep it as an earlier link.
+ */
+function keptFrom(
+  sent: readonly EarlierResearchLink[],
+  held: readonly IndicatorDraftResearchLink[],
+): EarlierResearchLink[] {
+  return held.flatMap((stored) => {
+    if (stored.addedInVersionId === null) return [];
+    const kept = sent.find(
+      (link) =>
+        link.addedInVersionId === stored.addedInVersionId &&
+        link.url === stored.url &&
+        link.linkText === stored.linkText,
+    );
+    return kept === undefined ? [] : [kept];
+  });
+}
+
+/**
+ * The research and statistics links, judged by whether the draft updates a live indicator: a new
+ * indicator's draft must say whether it has a link. The earlier links can only be removed, so a
+ * save keeps only those the draft holds.
+ */
+export const researchLinksDraftContext: IndicatorSectionDraftContext<
+  { isUpdate: boolean },
+  ResearchLinksField,
+  ResearchLinks,
+  ResearchLinksFormValues,
+  ResearchLinksField,
+  ResearchLinksAnswers
+> = {
+  contextOf: ({ indicatorStatus }) => ({ isUpdate: indicatorStatus === 'live' }),
+  sectionFor: ({ isUpdate }, { draft }) => {
+    const section = researchLinksSectionFor(isUpdate);
+    return {
+      ...section,
+      schema: section.schema.transform((answers) => ({
+        ...answers,
+        earlierResearchLinks: keptFrom(answers.earlierResearchLinks, draft.researchLinks),
+      })),
     };
   },
 };

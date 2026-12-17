@@ -84,14 +84,51 @@ async function savePolarity(page: Page, answer: string, id = indicator.id) {
   await expect(page).toHaveURL(taskListPath(id));
 }
 
+const RESEARCH_LINKS_TITLE = 'Do you have a GOV.UK research and statistics link to add?';
+const RESEARCH_LINKS_TASK = 'GOV.UK research and statistics link';
+// The link the sample answers give, which every indicator published in these tests has.
+const SAMPLE_LINK = {
+  url: 'https://www.gov.uk/search/research-and-statistics',
+  text: 'Sample research and statistics release',
+};
+const UPDATE_LINK = {
+  url: 'https://www.gov.uk/government/statistics/profile-update-january-2027',
+  text: 'Profile update: January 2027',
+};
+
+function researchLinksPath(id = indicator.id) {
+  return `/publish/indicators/${id}/research-and-statistics-links`;
+}
+
+function hasResearchLink(page: Page, answer: 'Yes' | 'No') {
+  return page
+    .getByRole('group', { name: RESEARCH_LINKS_TITLE, exact: true })
+    .getByLabel(answer, { exact: true });
+}
+
+/** Saves the research and statistics link page with a link added, which returns to the task list. */
+async function addResearchLink(page: Page, link: { url: string; text: string }, id = indicator.id) {
+  await page.goto(researchLinksPath(id));
+  await hasResearchLink(page, 'Yes').check();
+  await page.getByLabel('Enter URL').fill(link.url);
+  await page.getByLabel('Enter link text').fill(link.text);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(taskListPath(id));
+}
+
 /**
- * Starts an update of the live indicator as the publisher, changes its polarity, and its name
- * when given one, gives it a publishing date and a summary, has a teammate do the QA check, and
- * submits it for review.
+ * Starts an update of the live indicator as the publisher, changes its polarity, its name and its
+ * research and statistics links when given them, gives it a publishing date and a summary, has a
+ * teammate do the QA check, and submits it for review.
  */
-async function submitUpdate(page: Page, id: string, { rename }: { rename?: string } = {}) {
+async function submitUpdate(
+  page: Page,
+  id: string,
+  { rename, link }: { rename?: string; link?: { url: string; text: string } } = {},
+) {
   await page.goto(overviewPath(id));
   await page.getByRole('button', { name: 'Update indicator' }).click();
+  if (link !== undefined) await addResearchLink(page, link, id);
   if (rename !== undefined) {
     await page.goto(`/publish/indicators/${id}/name`);
     await page.getByLabel('What is the name of the indicator?').fill(rename);
@@ -473,6 +510,72 @@ test('a task saved back to its live answers reads "Unchanged" again', async ({ p
   await expect(taskStatus(page, 'Polarity')).toHaveText('Unchanged');
   await expect(taskStatus(page, 'Publishing date')).toHaveText('No changes to publish');
   await expect(taskStatus(page, 'Update summary')).toHaveText('No changes to publish');
+});
+
+test('on an update, the research and statistics link page lists the live links under "Previous links", each dated and with a "Remove" button, and asks the same question below, starting blank and optional', async ({
+  page,
+}, testInfo) => {
+  await page.goto(taskListPath());
+  await expect(taskStatus(page, RESEARCH_LINKS_TASK)).toHaveText('Unchanged');
+  await page.getByRole('link', { name: RESEARCH_LINKS_TASK, exact: true }).click();
+
+  await expect(page.getByRole('heading', { level: 1, name: RESEARCH_LINKS_TITLE })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Previous links' })).toBeVisible();
+  const previous = page.locator('.fphd-added-list__item');
+  await expect(previous).toHaveCount(1);
+  // The indicator was published today with the sample link.
+  await expect(previous).toContainText(historyToday());
+  await expect(previous.getByRole('link', { name: SAMPLE_LINK.text })).toHaveAttribute(
+    'href',
+    SAMPLE_LINK.url,
+  );
+  await expect(previous.getByRole('button', { name: `Remove ${SAMPLE_LINK.text}` })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('radio', { checked: true })).toHaveCount(0);
+  await expectNoAccessibilityViolations(page, testInfo);
+
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await expect(page).toHaveURL(taskListPath());
+  await expect(taskStatus(page, RESEARCH_LINKS_TASK)).toHaveText('Unchanged');
+});
+
+test('a link added or removed marks the task "Changed", and a link added during the update can still be changed or dropped before the update is submitted', async ({
+  page,
+}) => {
+  await addResearchLink(page, UPDATE_LINK);
+  await expect(taskStatus(page, RESEARCH_LINKS_TASK)).toHaveText('Changed');
+
+  // The link added in this update can be changed.
+  await page.goto(researchLinksPath());
+  await expect(hasResearchLink(page, 'Yes')).toBeChecked();
+  await expect(page.getByLabel('Enter URL')).toHaveValue(UPDATE_LINK.url);
+  await page.getByLabel('Enter link text').fill('Profile update: February 2027');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.goto(researchLinksPath());
+  await expect(page.getByLabel('Enter link text')).toHaveValue('Profile update: February 2027');
+
+  // And dropped, which leaves the links as the live indicator has them.
+  await hasResearchLink(page, 'No').check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(taskListPath());
+  await expect(taskStatus(page, RESEARCH_LINKS_TASK)).toHaveText('Unchanged');
+
+  // Remove takes a live link out of the page, and saves nothing until Continue.
+  await page.goto(researchLinksPath());
+  await page.getByRole('button', { name: `Remove ${SAMPLE_LINK.text}` }).click();
+  await expect(page.getByRole('heading', { name: 'Previous links' })).toHaveCount(0);
+  await page.goto(taskListPath());
+  await expect(taskStatus(page, RESEARCH_LINKS_TASK)).toHaveText('Unchanged');
+
+  await page.goto(researchLinksPath());
+  await page.getByRole('button', { name: `Remove ${SAMPLE_LINK.text}` }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(taskListPath());
+  await expect(taskStatus(page, RESEARCH_LINKS_TASK)).toHaveText('Changed');
+
+  // Adding the same link back leaves the links as the live indicator has them again.
+  await addResearchLink(page, SAMPLE_LINK);
+  await expect(taskStatus(page, RESEARCH_LINKS_TASK)).toHaveText('Unchanged');
 });
 
 test('an update is not offered for review while no task is changed', async ({ page }) => {
@@ -1022,7 +1125,7 @@ test.describe('publishing an update', () => {
     test.setTimeout(4 * MINUTE);
     const name = `${renamed.name} renamed`;
     await asUser(browser, PUBLISHER, (publisher) =>
-      submitUpdate(publisher, renamed.id, { rename: name }),
+      submitUpdate(publisher, renamed.id, { rename: name, link: UPDATE_LINK }),
     );
     await decide(page, renamed.id, 'Publish with visibility in history');
     const publishAt = nextPublicationTime(Date.now());
@@ -1042,10 +1145,23 @@ test.describe('publishing an update', () => {
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await page.getByRole('tab', { name: 'About this indicator', exact: true }).click();
     const about = page.locator('#indicator-about');
+    // The link the update added is the latest release, after the rationale.
+    await expect(answerTo(page, 'Latest GOV.UK research and statistics release')).toHaveText(
+      UPDATE_LINK.text,
+    );
+    await expect(about.getByRole('link', { name: UPDATE_LINK.text, exact: true })).toHaveAttribute(
+      'href',
+      UPDATE_LINK.url,
+    );
     await expect(about.getByRole('heading', { level: 2, name: 'History' })).toBeVisible();
-    await expect(about.locator('h2:has-text("History") + dl')).toHaveText(
+    await expect(about.locator('h3:has-text("Updates") + dl')).toHaveText(
       `${historyToday()}Polarity corrected to higher is better.`,
     );
+    // The link the indicator was first published with is an earlier release, dated by its
+    // publication.
+    await expect(
+      about.locator('h3:has-text("Previous GOV.UK research and statistics releases") + dl'),
+    ).toHaveText(`${historyToday()}${SAMPLE_LINK.text}`);
     await expectNoAccessibilityViolations(page, testInfo);
 
     await page.goto(overviewPath(renamed.id));

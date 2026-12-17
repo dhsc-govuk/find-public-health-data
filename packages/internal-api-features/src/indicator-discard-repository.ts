@@ -111,6 +111,7 @@ async function deleteLists(tx: Transaction, draftId: string) {
     ),
     ageRanges: [],
     goals: [],
+    researchLinks: [],
     numeratorSources: [],
     denominatorSources: [],
     dataValues: [],

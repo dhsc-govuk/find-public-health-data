@@ -1,10 +1,16 @@
 import { VALUE_TYPE_IDS } from '@fphd/utils/value-type-and-unit';
 import { describe, expect, it, vi } from 'vitest';
-import { formatAndSourcesSection, publishingDateSection, toFieldErrors } from './contract.ts';
+import {
+  formatAndSourcesSection,
+  publishingDateSection,
+  SELECT_RESEARCH_LINK,
+  toFieldErrors,
+} from './contract.ts';
 import {
   confidenceIntervalsServerSection,
   formatAndSourcesServerSection,
   publishingDateServerSection,
+  researchLinksDraftContext,
   taggingServerSection,
   valueTypeAndUnitsServerSection,
 } from './indicator-section-validators.ts';
@@ -20,7 +26,7 @@ import {
   tagging,
   tagOptions,
 } from './indicator-sections.testing.ts';
-import { createFakeInternalRepositories } from './testing.ts';
+import { createFakeInternalRepositories, unansweredDraft } from './testing.ts';
 
 describe('taggingServerSection', () => {
   async function fieldErrorsOf(body: object, options = tagOptions) {
@@ -425,5 +431,99 @@ describe('formatAndSourcesServerSection', () => {
 
     expect((await submission).success).toBe(false);
     expect(list).not.toHaveBeenCalled();
+  });
+});
+
+describe('researchLinksDraftContext', () => {
+  const july = {
+    url: 'https://www.gov.uk/government/statistics/profile-update-july-2026',
+    linkText: 'Profile update: July 2026',
+    addedInVersionId: '019fa38f-073f-764e-9ac6-1c4d03b10010',
+    publishedAt: '2026-07-10T09:30:00.000Z',
+  };
+  const october = {
+    url: 'https://www.gov.uk/government/statistics/profile-update-october-2026',
+    linkText: 'Profile update: October 2026',
+    addedInVersionId: '019fa38f-073f-764e-9ac6-1c4d03b10011',
+    publishedAt: '2026-10-09T09:30:00.000Z',
+  };
+  const blank = { hasResearchLink: '', researchLinkUrl: '', researchLinkText: '' };
+
+  const draftOwn = {
+    url: 'https://www.gov.uk/government/statistics/profile-update-january-2027',
+    linkText: 'Profile update: January 2027',
+    addedInVersionId: null,
+    publishedAt: null,
+  };
+
+  function judge(isUpdate: boolean, earlierResearchLinks: (typeof july)[]) {
+    const section = researchLinksDraftContext.sectionFor({ isUpdate }, {
+      draft: { ...unansweredDraft, researchLinks: [draftOwn, october, july] },
+    } as never);
+    return section.schema.safeParse({ ...blank, earlierResearchLinks });
+  }
+
+  function keptOf(earlierResearchLinks: (typeof july)[]) {
+    const result = judge(true, earlierResearchLinks);
+    if (!result.success) throw new Error('the links were refused');
+    return result.data.earlierResearchLinks;
+  }
+
+  it('lets an update keep every earlier link, or remove any of them', () => {
+    expect(keptOf([october, july])).toEqual([october, july]);
+    expect(keptOf([july])).toEqual([july]);
+    expect(keptOf([])).toEqual([]);
+  });
+
+  it('keeps the earlier links in the order the draft holds them', () => {
+    expect(keptOf([july, october])).toEqual([october, july]);
+  });
+
+  it('drops an earlier link the draft does not hold, rather than storing it', () => {
+    const elsewhere = { ...july, url: 'https://example.com/elsewhere' };
+
+    expect(keptOf([elsewhere, october])).toEqual([october]);
+  });
+
+  it("never keeps the draft's own link as an earlier link", () => {
+    const own = {
+      ...draftOwn,
+      addedInVersionId: '019fa38f-073f-764e-9ac6-1c4d03b10012',
+      publishedAt: '',
+    };
+
+    expect(keptOf([own])).toEqual([]);
+  });
+
+  it("requires a new indicator's draft to answer the question", () => {
+    const result = judge(false, []);
+    const section = researchLinksDraftContext.sectionFor({ isUpdate: false }, {
+      draft: unansweredDraft,
+    } as never);
+
+    expect(result.success ? undefined : toFieldErrors(result.error, section.fields)).toEqual({
+      hasResearchLink: SELECT_RESEARCH_LINK,
+    });
+  });
+
+  it('works out from the indicator whether the draft is an update', () => {
+    expect(
+      researchLinksDraftContext.contextOf(
+        { indicatorStatus: 'live' } as never,
+        {} as never,
+        {} as never,
+      ),
+    ).toEqual({
+      isUpdate: true,
+    });
+    expect(
+      researchLinksDraftContext.contextOf(
+        { indicatorStatus: 'new' } as never,
+        {} as never,
+        {} as never,
+      ),
+    ).toEqual({
+      isUpdate: false,
+    });
   });
 });

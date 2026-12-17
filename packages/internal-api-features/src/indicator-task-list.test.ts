@@ -302,6 +302,52 @@ describe('the changes an update makes', () => {
     },
   );
 
+  const releaseLink = {
+    url: 'https://www.gov.uk/government/statistics/example-release',
+    linkText: 'Example release',
+    publishedAt: new Date('2026-07-10T09:30:00.000Z'),
+  };
+
+  it('lists the research and statistics links once a link is added or removed', () => {
+    const added = withChange({
+      hasResearchLink: true,
+      researchLinks: [{ ...releaseLink, addedInVersionId: null }],
+    });
+    const removed = {
+      ...update,
+      published: { ...complete, researchLinks: [{ ...releaseLink, addedInVersionId: null }] },
+    };
+
+    expect(indicatorTaskList(added).changedTasks).toEqual(['research-and-statistics-links']);
+    expect(indicatorTaskList(removed).changedTasks).toEqual(['research-and-statistics-links']);
+  });
+
+  it('lists no research link change from the published links the draft keeps', () => {
+    const published = { ...complete, hasResearchLink: true };
+    const kept = {
+      ...update,
+      // The draft holds the published version's link as an earlier one, and asks afresh.
+      draft: {
+        ...update.draft,
+        hasResearchLink: null,
+        researchLinks: [
+          { ...releaseLink, addedInVersionId: '019fa38f-073f-764e-9ac6-1c4d03b10009' },
+        ],
+      },
+      published: { ...published, researchLinks: [{ ...releaseLink, addedInVersionId: null }] },
+    };
+
+    expect(indicatorTaskList(kept).changedTasks).toEqual([]);
+  });
+
+  it('counts the research and statistics links complete on an update that does not answer them', () => {
+    expect(
+      indicatorTaskList(withChange({ hasResearchLink: null })).tasks[
+        'research-and-statistics-links'
+      ],
+    ).toBe('completed');
+  });
+
   it('lists a task saved back to its published answers as unchanged', () => {
     expect(indicatorTaskList(withChange({ polarity: complete.polarity })).changedTasks).toEqual([]);
   });

@@ -28,6 +28,7 @@ const TASK_GROUPS = {
     'Policy goals',
     'Quality, caveats and interpretation',
     'Tagging',
+    'GOV.UK research and statistics link',
   ],
   Publishing: ['Update frequency', 'Publishing date'],
   'Notes for IMRG review (not visible to consumers)': [

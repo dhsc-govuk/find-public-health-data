@@ -191,6 +191,15 @@ WHERE v.id = ${PREVIEW_VERSION_ID}
   )
   AND latest.update_decision IS DISTINCT FROM 'publish_without_history'`,
 
+  // The links of the preview's versions, each dated by when the version that added it was
+  // published. A link the previewed version adds is dated by when it would be published.
+  indicator_research_link: `
+SELECT cpv.indicator_id, l.position, l.url, l.link_text,
+  COALESCE(added.published_at, GREATEST(added.scheduled_publish_at, pg_catalog.now())) AS published_at
+FROM preview.current_published_version cpv
+JOIN public.indicator_version_research_link l ON l.indicator_version_id = cpv.id
+JOIN public.indicator_version added ON added.id = l.added_in_version_id`,
+
   // The read models are built only for published batches. The previewed indicator keeps its
   // published rows only while its version keeps the published batch, so an update with new data
   // never shows the old data's areas.
@@ -235,6 +244,15 @@ export interface PreviewViewPlan {
   handWritten: string[];
 }
 
+export interface PreviewViewOptions {
+  /**
+   * The published views are those before a migration that failed and rolled back. A published
+   * view that a later migration adds does not exist yet, so its hand-written preview view is
+   * left out, as a generated one would be.
+   */
+  afterFailedMigration?: boolean;
+}
+
 /**
  * The published views that depend on which version is visible: those that read versioned data,
  * and those that read another published view that does, however indirectly. `published.indicator`
@@ -263,10 +281,13 @@ function versionedViewNames(views: PublishedViewReads[]): Set<string> {
  * `current_published_version`, including through another published view, whose preview the copy
  * would not read.
  */
-export function planPreviewViews(views: PublishedViewReads[]): PreviewViewPlan {
+export function planPreviewViews(
+  views: PublishedViewReads[],
+  { afterFailedMigration = false }: PreviewViewOptions = {},
+): PreviewViewPlan {
   const names = new Set(views.map(({ name }) => name));
   const orphans = Object.keys(HAND_WRITTEN_VIEWS).filter((name) => !names.has(name));
-  if (orphans.length > 0) {
+  if (orphans.length > 0 && !afterFailedMigration) {
     throw new Error(`Hand-written preview views have no published view: ${orphans.join(', ')}`);
   }
   const versionedNames = versionedViewNames(views);
@@ -289,7 +310,9 @@ export function planPreviewViews(views: PublishedViewReads[]): PreviewViewPlan {
   }
   return {
     generated: versioned.map(({ name }) => name).sort(),
-    handWritten: Object.keys(HAND_WRITTEN_VIEWS).sort(),
+    handWritten: Object.keys(HAND_WRITTEN_VIEWS)
+      .filter((name) => names.has(name))
+      .sort(),
   };
 }
 
@@ -400,11 +423,14 @@ async function assertColumnsMatch(tx: postgres.TransactionSql, names: string[]):
  * and grants internal_api SELECT on each. A preview read that arrives meanwhile waits for the
  * transaction and then reads the new views. Run as the owner group.
  */
-export async function replacePreviewViews(sql: postgres.Sql): Promise<PreviewViewPlan> {
+export async function replacePreviewViews(
+  sql: postgres.Sql,
+  options: PreviewViewOptions = {},
+): Promise<PreviewViewPlan> {
   return sql.begin(async (tx) => {
     await tx`SET LOCAL search_path = ''`;
     await dropPreviewViews(tx);
-    const plan = planPreviewViews(await readPublishedViews(tx));
+    const plan = planPreviewViews(await readPublishedViews(tx), options);
     await tx.unsafe(CURRENT_VERSION);
     for (const name of plan.generated) {
       const [view] = await tx<{ definition: string }[]>`

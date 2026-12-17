@@ -21,6 +21,8 @@ import {
   periodTypeSection,
   polaritySection,
   publishingDateSection,
+  researchLinksAnswersSchema,
+  researchLinksSection,
   sexGenderAndEthnicityAnswersSchema,
   sexGenderAndEthnicitySection,
   subtopicsOf,
@@ -209,6 +211,16 @@ export function sampleAnswers(options: SampleAnswerOptions, now: Date): SampleAn
         riskFactorIds: [],
       },
       taggingAnswersSchema,
+    ),
+    sample(
+      researchLinksSection,
+      {
+        hasResearchLink: 'yes',
+        researchLinkUrl: 'https://www.gov.uk/search/research-and-statistics',
+        researchLinkText: 'Sample research and statistics release',
+        earlierResearchLinks: [],
+      },
+      researchLinksAnswersSchema,
     ),
     text(updateFrequencySection, { updateFrequency: 'annually' }),
     text(publishingDateSection, {
