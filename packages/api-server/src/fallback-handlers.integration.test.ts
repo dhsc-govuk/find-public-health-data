@@ -4,7 +4,8 @@ import { createCapturingLogger } from '@fphd/logger/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { addFallbackHandlers, createApiApp } from './index.ts';
+import { createApiApp } from './app.ts';
+import { addFallbackHandlers } from './fallback-handlers.ts';
 
 const MARKER = 'marker-7d41a0';
 
