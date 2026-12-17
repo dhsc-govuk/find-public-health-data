@@ -13,6 +13,7 @@ import {
 import { draftTaskKeys } from '@fphd/utils/indicator-task-key';
 import { type ApiWriteResult, apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { type ActionFunctionArgs, type RouterContextProvider, redirect } from 'react-router';
 
 import { devToolsContext } from '../dev-tools.ts';
@@ -52,7 +53,7 @@ export async function fillInSampleAnswers({
   params,
   request,
 }: ActionFunctionArgs): Promise<Response> {
-  if (!context.get(devToolsContext)) throw new Response('Not Found', { status: 404 });
+  if (!context.get(devToolsContext)) throw notFound();
 
   const id = requireIndicatorId(params);
   const api = context.get(apiContext);

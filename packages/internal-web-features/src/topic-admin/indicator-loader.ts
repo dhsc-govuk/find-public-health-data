@@ -14,6 +14,7 @@ import {
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
 import { setFlash } from '@fphd/web-server/flash';
+import { notFound } from '@fphd/web-server/not-found';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 import { type ListFocus, withListFocus } from '../form/list-form.ts';
 import { type FlashKey, requireTopicId } from './loader.ts';
@@ -143,7 +144,7 @@ function taggedFlash(tagged: number): FlashKey {
 function requireIndicatorId(params: LoaderFunctionArgs['params']): string {
   const id = indicatorIdSchema.safeParse(params.indicatorId);
 
-  if (!id.success) throw new Response('Not Found', { status: 404 });
+  if (!id.success) throw notFound();
 
   return id.data;
 }

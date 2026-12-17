@@ -7,6 +7,7 @@ import {
 import { isOneOf } from '@fphd/utils/is-one-of';
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { stringify } from 'csv-stringify/sync';
 import type { LoaderFunctionArgs } from 'react-router';
 
@@ -24,7 +25,7 @@ export function referenceDataCsv(list: DataTableReferenceList, rows: DataTableRe
 export async function loader({ context, params }: LoaderFunctionArgs) {
   const { list } = params;
   if (!isOneOf(DATA_TABLE_REFERENCE_LISTS, list)) {
-    throw new Response('Not Found', { status: 404 });
+    throw notFound();
   }
 
   const rows = await context

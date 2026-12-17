@@ -12,6 +12,7 @@ import {
 import { isOneOf } from '@fphd/utils/is-one-of';
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
 import { requireIndicatorId } from '../indicator-id.ts';
@@ -32,10 +33,6 @@ export interface ColumnFilterState {
   opened: DataTableColumnValues[];
   /** The ids of the values ticked but not added yet. */
   ticked: string[];
-}
-
-function notFound(): Response {
-  return new Response('Not Found', { status: 404 });
 }
 
 /** The values of the draft's data table that a query asks for. */

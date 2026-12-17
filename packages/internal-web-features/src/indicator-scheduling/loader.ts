@@ -11,6 +11,7 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { getSession } from '@fphd/web-server/session';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
@@ -34,7 +35,7 @@ function requireScheduler(context: LoaderFunctionArgs['context']): void {
   const session = getSession(context);
 
   if (session === undefined || !canSchedulePublication(session)) {
-    throw new Response('Not Found', { status: 404 });
+    throw notFound();
   }
 }
 

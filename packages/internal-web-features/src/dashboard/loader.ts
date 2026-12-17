@@ -25,6 +25,7 @@ import {
 import type { ApiClient } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
 import { takeFlash } from '@fphd/web-server/flash';
+import { notFound } from '@fphd/web-server/not-found';
 import { getSession } from '@fphd/web-server/session';
 import type { LoaderFunctionArgs } from 'react-router';
 
@@ -41,10 +42,6 @@ export type {
   IndicatorAdminListItem,
   IndicatorsUnderReview,
 } from '@fphd/internal-api-features/contract';
-
-function notFound(): Response {
-  return new Response('Not Found', { status: 404 });
-}
 
 /** An API list's path, with the dashboard's search when there is one. */
 function listPath(path: string, query: Record<string, string | undefined>): string {

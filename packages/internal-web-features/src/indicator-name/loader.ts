@@ -11,6 +11,7 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -31,10 +32,6 @@ export const NAME_CHANGED =
   'Someone else has changed the name since you opened this page. Your name has not been saved. Select Continue to save it and replace their change.';
 
 const FIELDS = indicatorFieldSchema.options;
-
-function notFound(): Response {
-  return new Response('Not Found', { status: 404 });
-}
 
 /**
  * A new indicator is named once its team is known, so a publisher in several chooses first. The

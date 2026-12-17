@@ -10,6 +10,7 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { ApiTimeoutError, apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
 import { requireEditableIndicator } from '../editable-indicator.ts';
@@ -47,7 +48,7 @@ export async function loadDataTableUpload({ context, params }: LoaderFunctionArg
     .get(apiContext)
     .get(apiPath`/api/internal/indicators/${id}`, indicatorAdminDetailSchema);
 
-  if (indicator.draftStatus === null) throw new Response('Not Found', { status: 404 });
+  if (indicator.draftStatus === null) throw notFound();
   requireEditableIndicator(context, indicator);
   if (indicator.draftLocked) throw lockedDraftRedirect(context, id);
 

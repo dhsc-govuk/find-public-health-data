@@ -1,4 +1,5 @@
 import { teamsForNewIndicator } from '@fphd/auth/permissions';
+import { notFound } from '@fphd/web-server/not-found';
 import { getSession } from '@fphd/web-server/session';
 import { type RouterContext, redirect } from 'react-router';
 
@@ -23,7 +24,7 @@ export function requireNewIndicatorTeam(context: SessionReader, request: Request
   const chosen = teams.length === 1 ? teams[0] : teams.find((team) => team === named);
 
   if (chosen !== undefined) return chosen;
-  if (teams.length === 0) throw new Response('Not Found', { status: 404 });
+  if (teams.length === 0) throw notFound();
 
   throw redirect(NEW_INDICATOR_TEAM_PATH);
 }

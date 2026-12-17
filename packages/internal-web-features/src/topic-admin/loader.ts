@@ -22,6 +22,7 @@ import {
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
 import { setFlash, takeFlash } from '@fphd/web-server/flash';
+import { notFound } from '@fphd/web-server/not-found';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
 import { versionedAction } from '../edit-version.ts';
@@ -76,7 +77,7 @@ function isFlashKey(value: string | undefined): value is FlashKey {
 export function requireTopicId(params: LoaderFunctionArgs['params']): string {
   const id = topicIdSchema.safeParse(params.id);
 
-  if (!id.success) throw new Response('Not Found', { status: 404 });
+  if (!id.success) throw notFound();
 
   return id.data;
 }
@@ -97,7 +98,7 @@ export async function loadAdminTopics({ context }: LoaderFunctionArgs) {
 function requireSubtopicId(params: LoaderFunctionArgs['params']): string {
   const id = subtopicIdSchema.safeParse(params.subtopicId);
 
-  if (!id.success) throw new Response('Not Found', { status: 404 });
+  if (!id.success) throw notFound();
 
   return id.data;
 }
@@ -350,7 +351,7 @@ export async function loadAdminSubtopic({
     .get(apiPath`/api/internal/topics/${id}`, topicOverviewSchema);
   const subtopic = topic.subtopics.find((candidate) => candidate.id === subtopicId);
 
-  if (subtopic === undefined) throw new Response('Not Found', { status: 404 });
+  if (subtopic === undefined) throw notFound();
 
   return { topic: { id: topic.id, title: topic.title }, subtopic };
 }

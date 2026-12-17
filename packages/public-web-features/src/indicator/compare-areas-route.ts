@@ -6,6 +6,7 @@ import {
 } from '@fphd/public-api-features/contract';
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import type { LoaderFunctionArgs } from 'react-router';
 
 import { AREA_COMPARISON_PARENT_TYPES } from './area-comparison.ts';
@@ -26,7 +27,7 @@ export async function loadCompareAreaDetail({ context, request }: LoaderFunction
       : undefined;
   const codes = pickAreaCodes(url.searchParams.getAll('areaCode'), MAX_NEIGHBOUR_AREAS_PER_REQUEST);
   if (parentType && !isIndicatorSegment(indicator)) {
-    return new Response('Not Found', { status: 404 });
+    return notFound();
   }
   const [groups, neighbours] = await Promise.allSettled([
     parentType

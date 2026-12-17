@@ -7,6 +7,7 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
 import { FORM_NOT_SAVED } from '../form/form-refusal.ts';
@@ -26,10 +27,6 @@ export const DATA_TABLE_CHANGED =
 
 export interface DataTableCheckRefusal {
   formError: string;
-}
-
-function notFound(): Response {
-  return new Response('Not Found', { status: 404 });
 }
 
 /**

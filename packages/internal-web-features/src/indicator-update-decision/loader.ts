@@ -16,6 +16,7 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { getSession } from '@fphd/web-server/session';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
@@ -47,7 +48,7 @@ function requireDecider(context: Context): void {
   const session = getSession(context);
 
   if (session === undefined || !canDecideUpdates(session)) {
-    throw new Response('Not Found', { status: 404 });
+    throw notFound();
   }
 }
 
@@ -146,7 +147,7 @@ export async function loadUpdateDecision({ context, params, request }: LoaderFun
   requireDecider(context);
   const { draftSubmissionNumber } = await waitingUpdate(context, id);
 
-  if (draftSubmissionNumber === null) throw new Response('Not Found', { status: 404 });
+  if (draftSubmissionNumber === null) throw notFound();
 
   const chosen = updateDecisionSchema.safeParse(new URL(request.url).searchParams.get('decision'));
 

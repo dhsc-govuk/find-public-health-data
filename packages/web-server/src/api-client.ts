@@ -1,6 +1,8 @@
 import type { z } from '@fphd/config/zod';
 import type { Logger } from '@fphd/logger';
 
+import { notFound } from './not-found.ts';
+
 export interface ApiClientOptions {
   baseUrl: string;
   /** Sent with every request — the internal app forwards its session cookie this way. */
@@ -204,10 +206,6 @@ function unexpectedResponse(path: string) {
   return new Response(`Unexpected response from ${path}`, { status: 502 });
 }
 
-function notFound(): never {
-  throw new Response('Not Found', { status: 404 });
-}
-
 /**
  * The API answered with a shape this app does not understand. Failing here keeps the mismatch
  * at the boundary instead of rendering undefined fields down the page.
@@ -260,7 +258,7 @@ async function memberRefusal<E>(
   response: Response,
   statuses: readonly number[],
 ) {
-  if (response.status === 404) notFound();
+  if (response.status === 404) throw notFound();
   if (statuses.includes(response.status)) {
     return refusal(path, errorSchema, response);
   }
@@ -310,7 +308,7 @@ export function createApiClient({
       combined.throwIfAborted();
       const response = await fetch(`${baseUrl}${path}`, { ...init, method, signal: combined });
       status = response.status;
-      if (status === 403) notFound();
+      if (status === 403) throw notFound();
       const result = await answer(response);
       logger.debug({ api: fields() }, 'API call');
       return result;
@@ -353,7 +351,7 @@ export function createApiClient({
   return {
     get(path, schema) {
       return call('GET', path, { headers }, async (response) => {
-        if (response.status === 404) notFound();
+        if (response.status === 404) throw notFound();
         if (response.status === 409) {
           throw new ApiConflictError(path, await readJson(path, response));
         }
@@ -431,7 +429,7 @@ export function createApiClient({
           path,
           init,
           async (response) => {
-            if (response.status === 404) notFound();
+            if (response.status === 404) throw notFound();
             if (REFUSAL_STATUSES.postStream.includes(response.status)) {
               return refusal(path, errorSchema, response);
             }
@@ -450,7 +448,7 @@ export function createApiClient({
 
     delete(path, errorSchema) {
       return call('DELETE', path, { headers }, async (response) => {
-        if (response.status === 404) notFound();
+        if (response.status === 404) throw notFound();
         if (REFUSAL_STATUSES.delete.includes(response.status)) {
           return refusal(path, errorSchema, response);
         }
