@@ -56,8 +56,15 @@ import {
   submissionsWithdrawn,
 } from './indicator-repository-sql.ts';
 
-const { appUser, currentPublishedVersion, indicator, indicatorVersionSubmissionReviewer, team } =
-  schema;
+const {
+  appUser,
+  currentPublishedVersion,
+  indicator,
+  indicatorVersionSubmission,
+  indicatorVersionSubmissionResponse,
+  indicatorVersionSubmissionReviewer,
+  team,
+} = schema;
 
 const creator = alias(appUser, 'creator');
 const lastEditor = alias(appUser, 'last_editor');
@@ -199,8 +206,43 @@ export function publishingStatusLabelSql({
 }
 
 /**
- * What each sortable column sorts by. The creator is a subquery for each row, so only a sort by
- * the creator runs it for every row in the list rather than for the rows returned.
+ * The publishing status label of each row, to sort by. The label reads the draft's latest
+ * submission and that submission's latest response several times over, so each is looked up once
+ * here, in a lateral join, rather than through the select list's subqueries.
+ */
+const publishingStatusSortLabel = sql`(
+  select ${publishingStatusLabelSql({
+    indicatorStatus,
+    draftStatus,
+    draftSubmissionStatus: sql.raw('latest_submission.status'),
+    draftResponseKind: sql.raw('latest_response.kind'),
+    draftUpdateDecision: sql.raw('latest_submission.update_decision'),
+  })}
+  from (values (1)) as one_row (one)
+  left join lateral (
+    select
+      ${indicatorVersionSubmission.id} as id,
+      ${indicatorVersionSubmission.status} as status,
+      ${indicatorVersionSubmission.updateDecision} as update_decision
+    from ${indicatorVersionSubmission}
+    where ${indicatorVersionSubmission.indicatorVersionId} = ${draftVersion.id}
+    order by ${indicatorVersionSubmission.number} desc
+    limit 1
+  ) as latest_submission on true
+  left join lateral (
+    select ${indicatorVersionSubmissionResponse.kind} as kind
+    from ${indicatorVersionSubmissionResponse}
+    where ${indicatorVersionSubmissionResponse.submissionId} = latest_submission.id
+    order by ${indicatorVersionSubmissionResponse.respondedAt} desc
+    limit 1
+  ) as latest_response on true
+)`;
+
+/**
+ * What each sortable column sorts by. The select list's subqueries, such as the creator, run for
+ * the rows returned alone. A sort by the creator, the publishing status or the first reviewer
+ * runs its lookup for every row in the list before the limit, because Postgres needs each row's
+ * value to sort them.
  */
 function sortExpression(db: Database, column: IndicatorSortColumn): SQL {
   const expressions: Record<IndicatorSortColumn, SQL | AnyColumn> = {
@@ -211,13 +253,7 @@ function sortExpression(db: Database, column: IndicatorSortColumn): SQL {
     editor: lastEditor.displayName,
     pubdate: publishingDate,
     status: indicatorStatus,
-    pubstatus: publishingStatusLabelSql({
-      indicatorStatus,
-      draftStatus,
-      draftSubmissionStatus,
-      draftResponseKind,
-      draftUpdateDecision,
-    }),
+    pubstatus: publishingStatusSortLabel,
     reviewer: draftFirstReviewerName,
   };
   return sql`${expressions[column]}`;
@@ -239,8 +275,9 @@ function listOrder(db: Database, sort: IndicatorSort | undefined, ownOrder: SQL[
 
 /**
  * The dashboard's rows, unfiltered and unsorted. The team and the people are joined into the
- * same query, and the creator is a select-list subquery, which Postgres runs after any sort and
- * limit, for the rows returned alone.
+ * same query. The creator and the draft's submission details are select-list subqueries, which
+ * Postgres runs after the sort and limit, for the rows returned alone. `sortExpression` says
+ * which sorts read them for every row.
  */
 function listRowsQuery(db: Database) {
   return db
@@ -328,12 +365,14 @@ export interface IndicatorsUnderReviewSorts {
   assigned?: IndicatorSort | undefined;
 }
 
+/** The statuses of a submission an IMRG manager has assigned reviewers to. */
+const ASSIGNED_STATUSES: DraftSubmissionStatus[] = ['in_review', 'changes_requested', 'approved'];
+
 /**
  * The indicators in scope whose draft's latest submission waits for reviewers, is in review, or
  * was answered with changes requested or approval. Each list is in its own sort, or oldest
  * submission first, as a queue; the id breaks a tie. An answered submission stays with the
- * reviewers who answered it. An update is left out unless the core team sent it to IMRG. The two
- * lists are sorted apart, so they cost a query each.
+ * reviewers who answered it. An update is left out unless the core team sent it to IMRG.
  */
 export async function listIndicatorsUnderReview(
   db: Database,
@@ -343,7 +382,7 @@ export async function listIndicatorsUnderReview(
 ): Promise<IndicatorsUnderReviewRows> {
   if (inNoTeams(scope)) return { unassigned: [], assigned: [] };
 
-  const submissions = (statuses: DraftSubmissionStatus[], sort: IndicatorSort | undefined) =>
+  const submissions = (statuses: DraftSubmissionStatus[], sort?: IndicatorSort) =>
     listRowsQuery(db)
       .where(
         and(
@@ -355,9 +394,19 @@ export async function listIndicatorsUnderReview(
       )
       .orderBy(...listOrder(db, sort, [asc(draftSubmittedAt), asc(indicator.id)]));
 
+  // In their own order the two lists come from one query, split by status. A sorted list needs a
+  // query of its own, so each list is then read apart.
+  if (sorts.unassigned === undefined && sorts.assigned === undefined) {
+    const rows = await submissions(['submitted', ...ASSIGNED_STATUSES]);
+    return {
+      unassigned: rows.filter((row) => row.draftSubmissionStatus === 'submitted'),
+      assigned: rows.filter((row) => row.draftSubmissionStatus !== 'submitted'),
+    };
+  }
+
   const [unassigned, assigned] = await Promise.all([
     submissions(['submitted'], sorts.unassigned),
-    submissions(['in_review', 'changes_requested', 'approved'], sorts.assigned),
+    submissions(ASSIGNED_STATUSES, sorts.assigned),
   ]);
 
   return { unassigned, assigned };
