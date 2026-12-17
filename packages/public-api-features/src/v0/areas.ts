@@ -156,7 +156,7 @@ export function areasRouter(
   router.get('/v0/areas', async (request, response) => {
     const query = parseQuery(request, response, {
       ...areaQuery,
-      indicator: listParam(/^\d{1,9}$/, 'indicator short ids'),
+      indicator: listParam(/^\d{1,9}$/, 'indicator short ids of up to nine digits'),
       q: searchParam(2),
     });
     if (query === undefined) return;

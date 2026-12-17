@@ -435,6 +435,20 @@ describe('GET /v0/data', () => {
       name,
     );
   });
+
+  it.each([
+    ['latest=1000000', 'latest', 'must be a whole number from 1 to 999999'],
+    ['indicator=1234567890', 'indicator', 'must be indicator short ids of up to nine digits'],
+    ['age_from=P10000Y', 'age_from', 'must be a duration of up to four digits'],
+  ])('gives the limit when it refuses %s', async (query, name, reason) => {
+    const response = await request(createTestApp()).get(`/v0/data?${query}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body.invalid_params).toContainEqual({
+      name,
+      reason: expect.stringContaining(reason),
+    });
+  });
 });
 
 describe('GET /v0/data/metadata', () => {

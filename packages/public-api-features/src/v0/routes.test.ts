@@ -64,6 +64,23 @@ describe('v0 formats', () => {
     expect(response.body.error).toBe('not_acceptable');
     expectToMatchSpec('/v0/topics', 406, response.body, 'application/problem+json');
   });
+
+  it.each([
+    ['a format it cannot return', '/v0/topics', 'text/html', 406],
+    ['a parameter it does not take', '/v0/topics?colour=blue', 'application/json', 400],
+  ])('sends Vary: Accept when it refuses %s', async (_case, path, accept, status) => {
+    const response = await request(createTestApp()).get(path).set('Accept', accept);
+
+    expect(response.status).toBe(status);
+    expect(response.headers.vary).toBe('Accept');
+  });
+
+  it('sends Vary: Accept on a preflight', async () => {
+    const response = await request(createTestApp()).options('/v0/topics');
+
+    expect(response.status).toBe(204);
+    expect(response.headers.vary).toBe('Accept');
+  });
 });
 
 describe('v0 parameters', () => {

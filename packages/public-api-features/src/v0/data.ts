@@ -101,7 +101,7 @@ const FILTER_PARAMS: readonly DataFilterColumn[] = [
 ];
 
 const dataQueryShape = {
-  indicator: listParam(/^\d{1,9}$/, 'indicator short ids'),
+  indicator: listParam(/^\d{1,9}$/, 'indicator short ids of up to nine digits'),
   ...groupQueryShape,
   ...areaQuery,
   include: listParam(new RegExp(`^(${INCLUDES.join('|')})$`), `one of ${INCLUDES.join(', ')}`),
@@ -109,7 +109,7 @@ const dataQueryShape = {
   to: partialDateParam('2022 or 2022-03'),
   latest: z
     .string()
-    .regex(/^[1-9]\d{0,5}$/, 'must be a whole number from 1')
+    .regex(/^[1-9]\d{0,5}$/, 'must be a whole number from 1 to 999999')
     .optional(),
   benchmark: z.string().regex(SLUG_PATTERN, 'must be england or an area type').optional(),
   ...Object.fromEntries(FILTER_PARAMS.map((name) => [name, dimensionParam])),
@@ -118,8 +118,14 @@ const dataQueryShape = {
     .regex(DEPRIVATION_LIST, 'must be groups from 1 to 10 separated by commas')
     .optional(),
   deprivationGroups: z.enum(['5', '10']).optional(),
-  ageFrom: z.string().regex(DURATION, 'must be a duration such as P50Y').optional(),
-  ageUnder: z.string().regex(DURATION, 'must be a duration such as P70Y').optional(),
+  ageFrom: z
+    .string()
+    .regex(DURATION, 'must be a duration of up to four digits, such as P50Y')
+    .optional(),
+  ageUnder: z
+    .string()
+    .regex(DURATION, 'must be a duration of up to four digits, such as P70Y')
+    .optional(),
 } as const;
 
 type DataQueryParams = Partial<
