@@ -2,7 +2,7 @@ import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
 import { useQuestionPage } from '../form/question-page-route.ts';
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
+import { indicatorOverviewPath } from '../paths.ts';
 import type { ReviewerAssignmentField, ReviewerAssignmentValues } from './form.ts';
 import { assignReviewers, loadReviewerAssignment } from './loader.ts';
 import { ReviewerAssignmentPage } from './page.tsx';

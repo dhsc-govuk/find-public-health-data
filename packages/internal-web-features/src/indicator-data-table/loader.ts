@@ -20,7 +20,7 @@ import {
   indicatorDataTableCheckPath,
   indicatorDataTablePath,
   indicatorDataTableProblemsPath,
-} from '../publish-paths.ts';
+} from '../paths.ts';
 
 export type { DataTableProblem } from '@fphd/internal-api-features/contract';
 

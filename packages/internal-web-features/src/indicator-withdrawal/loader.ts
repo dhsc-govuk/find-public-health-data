@@ -10,7 +10,7 @@ import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'reac
 import { requireEditableIndicator } from '../editable-indicator.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { setOverviewFlash } from '../indicator-overview/notifications.ts';
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
+import { indicatorOverviewPath } from '../paths.ts';
 
 /**
  * The submission to withdraw. A draft never submitted has none, so the page does not exist; one

@@ -19,7 +19,7 @@ import {
 import { versionedAction } from '../edit-version.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { lockedDraftRedirect, unlessDraftLocked } from '../locked-draft.ts';
-import { indicatorTaskListPath } from '../publish-paths.ts';
+import { indicatorTaskListPath } from '../paths.ts';
 import { type FormFailure, type FormRefusal, formRefusal } from './form-refusal.ts';
 import { type ControlNames, type FormValues, readFormValues } from './form-values.ts';
 

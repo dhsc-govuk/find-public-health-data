@@ -15,11 +15,10 @@ import { getSession } from '@fphd/web-server/session';
 import { type ActionFunctionArgs, redirect } from 'react-router';
 
 import { setDashboardFlash } from '../dashboard/notifications.ts';
-import { DASHBOARD_PATH } from '../dashboard/paths.ts';
 import { readVersion } from '../edit-version.ts';
 import { formRefusal } from '../form/form-refusal.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
-import { EDIT_NOTE_PARAM, indicatorOverviewPath } from './paths.ts';
+import { DASHBOARD_PATH, EDIT_NOTE_PARAM, indicatorOverviewPath } from '../paths.ts';
 
 /** The textarea's name, which the error summary links to. */
 export const REVIEWER_NOTE_FIELD = 'reviewerNote';

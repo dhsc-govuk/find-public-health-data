@@ -1,7 +1,7 @@
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useActionData, useLoaderData } from 'react-router';
 
-import { DASHBOARD_PATH } from '../dashboard/paths.ts';
+import { DASHBOARD_PATH } from '../paths.ts';
 import { chooseIndicatorTeam, type IndicatorTeamFailure, loadIndicatorTeam } from './loader.ts';
 import { IndicatorTeamPage } from './page.tsx';
 

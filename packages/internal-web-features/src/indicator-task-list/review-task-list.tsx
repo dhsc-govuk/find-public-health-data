@@ -1,7 +1,7 @@
 import { Markdown, TaskList } from '@fphd/ui';
 
 import type { TaskGroup } from '../indicator-tasks.ts';
-import { indicatorRevisionResponsePath } from '../publish-paths.ts';
+import { indicatorRevisionResponsePath } from '../paths.ts';
 import { StatusTag } from '../status-tag/status-tag.tsx';
 import type {
   IndicatorTaskList,

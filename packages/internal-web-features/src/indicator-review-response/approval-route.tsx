@@ -1,10 +1,10 @@
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
+import { reviewResponsePath } from '../paths.ts';
 import type { ApprovalValues } from './form.ts';
 import { chooseApproval, loadApproval } from './loader.ts';
 import { ApprovalPage } from './pages.tsx';
-import { reviewResponsePath } from './paths.ts';
 import { journeySearch } from './query.ts';
 import { useReviewForm } from './review-form.ts';
 

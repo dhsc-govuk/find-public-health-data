@@ -16,7 +16,7 @@ import {
   indicatorDataTableCheckPath,
   indicatorDataTablePath,
   indicatorTaskListPath,
-} from '../publish-paths.ts';
+} from '../paths.ts';
 import { queryObject } from '../query-object.ts';
 import { readColumnFilterIntent } from './column-filters-form.ts';
 import { type ColumnFilterState, submitColumnFilters } from './column-filters-loader.ts';

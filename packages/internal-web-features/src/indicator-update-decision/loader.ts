@@ -23,17 +23,18 @@ import { FORM_NOT_SAVED } from '../form/form-refusal.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { type OverviewFlash, setOverviewFlash } from '../indicator-overview/notifications.ts';
 import {
-  indicatorOverviewPath,
-  indicatorPublicationDatePath,
-} from '../indicator-overview/paths.ts';
-import {
   type RevisionsValues,
   readRevisions,
   revisionsBody,
 } from '../indicator-review-response/form.ts';
 import { journeyFrom } from '../indicator-review-response/query.ts';
 import type { ReviewFormState } from '../indicator-review-response/send.ts';
-import { updateDecisionPath, updateRevisionsPath } from './paths.ts';
+import {
+  indicatorOverviewPath,
+  indicatorPublicationDatePath,
+  updateDecisionPath,
+  updateRevisionsPath,
+} from '../paths.ts';
 
 type Context = LoaderFunctionArgs['context'];
 

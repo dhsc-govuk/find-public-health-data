@@ -21,7 +21,7 @@ import { readFormValues } from '../form/form-values.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { lockedDraftRedirect } from '../locked-draft.ts';
 import { requireNewIndicatorTeam } from '../new-indicator-team.ts';
-import { indicatorTaskListPath } from '../publish-paths.ts';
+import { indicatorTaskListPath } from '../paths.ts';
 import { NEW_INDICATOR_ID_FIELD } from './new-indicator-id.ts';
 
 export type IndicatorNameFailure = FormFailure<IndicatorField>;

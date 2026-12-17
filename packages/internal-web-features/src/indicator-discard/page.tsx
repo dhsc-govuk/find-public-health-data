@@ -1,8 +1,7 @@
 import type { IndicatorStatus } from '@fphd/internal-api-features/contract';
 import { A, Button, PageIntro } from '@fphd/ui';
 
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
-import { indicatorDiscardPath } from '../publish-paths.ts';
+import { indicatorDiscardPath, indicatorOverviewPath } from '../paths.ts';
 
 export const DISCARD_TITLE = 'Are you sure you want to discard this draft?';
 

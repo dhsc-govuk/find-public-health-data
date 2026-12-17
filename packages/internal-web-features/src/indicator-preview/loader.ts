@@ -4,9 +4,9 @@ import { apiContext } from '@fphd/web-server/api-context';
 import type { LoaderFunctionArgs, RouterContextProvider } from 'react-router';
 
 import { requireIndicatorId } from '../indicator-id.ts';
+import { PREVIEW_FROM_PARAM, type PreviewOpenedFrom } from '../paths.ts';
 import { createPreviewApiClient } from './api-client.ts';
 import { type PreviewLinks, previewLinks } from './links.ts';
-import { PREVIEW_FROM_PARAM, type PreviewOpenedFrom } from './paths.ts';
 
 /** What the preview's page knows of itself besides the public page's data. */
 export interface IndicatorPreview {

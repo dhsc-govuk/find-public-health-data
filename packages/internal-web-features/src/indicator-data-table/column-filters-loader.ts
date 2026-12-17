@@ -16,7 +16,7 @@ import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'reac
 
 import { requireIndicatorId } from '../indicator-id.ts';
 import { unlessDraftLocked } from '../locked-draft.ts';
-import { indicatorDataTableCheckPath } from '../publish-paths.ts';
+import { indicatorDataTableCheckPath } from '../paths.ts';
 import { queryObject } from '../query-object.ts';
 import type { ColumnFilterIntent } from './column-filters-form.ts';
 

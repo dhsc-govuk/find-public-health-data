@@ -13,7 +13,7 @@ import { versionedAction } from '../edit-version.ts';
 import { type FormFailure, formRefusal } from '../form/form-refusal.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { lockedDraftRedirect, unlessDraftLocked } from '../locked-draft.ts';
-import { indicatorTaskListPath } from '../publish-paths.ts';
+import { indicatorTaskListPath } from '../paths.ts';
 import { REVISION_RESPONSE_FIELD, type RevisionResponseField } from './field.ts';
 
 /** Shown when a save is refused because someone wrote the reply after the page loaded. */

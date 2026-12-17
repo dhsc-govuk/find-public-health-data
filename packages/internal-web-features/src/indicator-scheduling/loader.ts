@@ -18,7 +18,7 @@ import { type FormFailure, formRefusal } from '../form/form-refusal.ts';
 import { readFormValues } from '../form/form-values.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { type OverviewFlash, setOverviewFlash } from '../indicator-overview/notifications.ts';
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
+import { indicatorOverviewPath } from '../paths.ts';
 import { publishingDateControlNames } from '../publishing-date-form.ts';
 
 /** The hidden field carrying the date the page showed, which the save sends back. */

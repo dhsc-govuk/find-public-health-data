@@ -28,14 +28,14 @@ import { takeFlash } from '@fphd/web-server/flash';
 import { getSession } from '@fphd/web-server/session';
 import type { LoaderFunctionArgs } from 'react-router';
 
-import { queryObject } from '../query-object.ts';
-import { dashboardNotification } from './notifications.ts';
 import {
   DASHBOARD_SORT_KEYS,
   DASHBOARD_TABLES,
   type DashboardSorts,
   type DashboardTable,
-} from './paths.ts';
+} from '../paths.ts';
+import { queryObject } from '../query-object.ts';
+import { dashboardNotification } from './notifications.ts';
 
 export type {
   IndicatorAdminListItem,

@@ -18,7 +18,7 @@ import { type ActionFunctionArgs, type RouterContextProvider, redirect } from 'r
 import { devToolsContext } from '../dev-tools.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { lockedDraftRedirect, unlessDraftLocked } from '../locked-draft.ts';
-import { indicatorTaskListPath } from '../publish-paths.ts';
+import { indicatorTaskListPath } from '../paths.ts';
 import { SAMPLE_DATA_TABLE, sampleAnswers } from './answers.ts';
 
 /** The saved value, or the overview for a draft locked meanwhile; any other refusal is a bug. */

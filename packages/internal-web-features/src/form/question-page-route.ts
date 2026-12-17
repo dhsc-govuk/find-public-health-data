@@ -1,7 +1,7 @@
 import { backLinkHandle } from '@fphd/ui';
 import { useActionData, useLoaderData } from 'react-router';
 
-import { indicatorTaskListPath } from '../publish-paths.ts';
+import { indicatorTaskListPath } from '../paths.ts';
 import type { FormFailure } from './form-refusal.ts';
 import type { FormValues } from './form-values.ts';
 import type { ListFocus } from './list-form.ts';

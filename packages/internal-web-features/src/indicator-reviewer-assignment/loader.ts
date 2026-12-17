@@ -15,7 +15,7 @@ import { formRefusal } from '../form/form-refusal.ts';
 import { withListFocus } from '../form/list-form.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { type OverviewFlash, setOverviewFlash } from '../indicator-overview/notifications.ts';
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
+import { indicatorOverviewPath } from '../paths.ts';
 import {
   type ReviewerAssignmentState,
   type ReviewerAssignmentValues,

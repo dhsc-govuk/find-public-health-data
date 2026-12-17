@@ -2,7 +2,7 @@ import { teamsForNewIndicator } from '@fphd/auth/permissions';
 import { getSession } from '@fphd/web-server/session';
 import { type RouterContext, redirect } from 'react-router';
 
-import { NEW_INDICATOR_TEAM_PATH } from './publish-paths.ts';
+import { NEW_INDICATOR_TEAM_PATH } from './paths.ts';
 
 type SessionReader = { get<T>(context: RouterContext<T>): T };
 

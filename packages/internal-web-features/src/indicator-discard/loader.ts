@@ -9,11 +9,10 @@ import { apiContext } from '@fphd/web-server/api-context';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
 import { type DashboardFlash, setDashboardFlash } from '../dashboard/notifications.ts';
-import { DASHBOARD_PATH } from '../dashboard/paths.ts';
 import { requireEditableIndicator } from '../editable-indicator.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { type OverviewFlash, setOverviewFlash } from '../indicator-overview/notifications.ts';
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
+import { DASHBOARD_PATH, indicatorOverviewPath } from '../paths.ts';
 
 function readIndicator(api: ApiClient, id: string) {
   return api.get(apiPath`/api/internal/indicators/${id}`, indicatorAdminDetailSchema);

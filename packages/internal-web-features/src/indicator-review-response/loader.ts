@@ -23,7 +23,7 @@ import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'reac
 
 import { requireIndicatorId } from '../indicator-id.ts';
 import { setOverviewFlash } from '../indicator-overview/notifications.ts';
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
+import { indicatorOverviewPath, reviewResponsePath } from '../paths.ts';
 import {
   type ApprovalValues,
   approvalValuesFrom,
@@ -38,7 +38,6 @@ import {
   type UpdateApprovalValues,
   updateApprovalValuesFrom,
 } from './form.ts';
-import { reviewResponsePath } from './paths.ts';
 import { isRevisionsJourney, journeyFrom, journeySearch, type ReviewJourney } from './query.ts';
 import { REVIEW_DATE_REFUSED, type ReviewFormState, sendReviewResponse } from './send.ts';
 

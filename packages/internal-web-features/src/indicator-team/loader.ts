@@ -5,7 +5,7 @@ import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'reac
 
 import type { FormRefusal } from '../form/form-refusal.ts';
 import { newIndicatorTeams } from '../new-indicator-team.ts';
-import { NEW_INDICATOR_PATH, newIndicatorPath } from '../publish-paths.ts';
+import { NEW_INDICATOR_PATH, newIndicatorPath } from '../paths.ts';
 
 export const TEAM_FIELD = 'team';
 
