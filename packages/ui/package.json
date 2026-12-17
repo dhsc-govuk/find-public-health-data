@@ -20,6 +20,7 @@
     "react-router": "catalog:"
   },
   "dependencies": {
+    "@fphd/utils": "workspace:*",
     "@not-govuk/back-link": "catalog:",
     "@not-govuk/button": "catalog:",
     "@not-govuk/checkboxes": "catalog:",

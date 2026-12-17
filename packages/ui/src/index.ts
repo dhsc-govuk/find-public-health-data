@@ -49,7 +49,7 @@ export {
 } from './error-summary.tsx';
 export { initNewErrorSummaries } from './error-summary-init.ts';
 export { CollapsibleFilterCard, FilterChip, FilterChips } from './filter-card.tsx';
-export { type DateFormat, DISPLAY_TIME_ZONE, formatDate } from './format-date.ts';
+export { type DateFormat, formatDate } from './format-date.ts';
 export { type GeographyArea, GeographyTree } from './geography-tree.tsx';
 export { GridColumn, GridRow, SectionBreak } from './layout.tsx';
 export type { MarkdownHtml, MarkdownSize } from './markdown.ts';
