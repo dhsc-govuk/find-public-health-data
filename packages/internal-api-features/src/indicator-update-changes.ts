@@ -60,6 +60,7 @@ import {
   valueTypeAndUnitsSection,
   varianceAndQualitySection,
 } from './contract.ts';
+import type { IndicatorSectionColumns } from './indicator-section-column-helpers.ts';
 import {
   calculationColumns,
   confidenceIntervalsColumns,
@@ -80,7 +81,6 @@ import {
   formatAndSourcesColumns,
   taggingColumns,
 } from './indicator-section-list-columns.ts';
-import type { IndicatorSectionColumns } from './indicator-section-router.ts';
 import { changedTasks, type IndicatorTaskAnswers } from './indicator-task-list.ts';
 
 /** The names of the core data an answer refers to by id, such as a CI method or a topic, by id. */

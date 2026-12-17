@@ -8,7 +8,6 @@ import {
   ANSWER_NOT_READ,
   definitionAndRationaleSection,
   justificationsSection,
-  otherCommentsSection,
 } from './contract.ts';
 import { editVersion } from './edit-version.ts';
 import { researchLinksSection } from './indicator-research-links-contract.ts';
@@ -17,7 +16,7 @@ import {
   justificationsColumns,
 } from './indicator-section-columns.ts';
 import { researchLinksColumns } from './indicator-section-list-columns.ts';
-import { indicatorSectionRouter, yesNoDetailColumns } from './indicator-section-router.ts';
+import { indicatorSectionRouter } from './indicator-section-router.ts';
 import { researchLinksDraftContext } from './indicator-section-validators.ts';
 import type { InternalIndicatorRepository } from './repositories.ts';
 import {
@@ -499,31 +498,5 @@ describe('PUT on the research and statistics links section', () => {
         { url: july.url, linkText: july.linkText, addedInVersionId: july.addedInVersionId },
       ],
     });
-  });
-});
-
-// Checked by the typecheck: each @ts-expect-error fails it if the call compiles.
-describe('yesNoDetailColumns', () => {
-  it('needs a question for every yes/no column', () => {
-    yesNoDetailColumns(
-      justificationsSection,
-      // @ts-expect-error hasAutomation is no question's answer
-      [{ answer: 'hasExclusions', detail: 'exclusionsDetail', detailRequired: 'x' }],
-    );
-    // @ts-expect-error hasReviewerComments is no question's answer
-    yesNoDetailColumns(otherCommentsSection, []);
-  });
-
-  it('takes a yes/no column alone as an answer and a text column alone as details', () => {
-    yesNoDetailColumns(justificationsSection, [
-      // @ts-expect-error ciMethodJustification is a text column
-      { answer: 'ciMethodJustification', detail: 'dataSourcesJustification', detailRequired: 'x' },
-      { answer: 'hasExclusions', detail: 'exclusionsDetail', detailRequired: 'x' },
-      { answer: 'hasAutomation', detail: 'automationDetail', detailRequired: 'x' },
-    ]);
-    yesNoDetailColumns(otherCommentsSection, [
-      // @ts-expect-error hasReviewerComments is a yes/no column
-      { answer: 'hasReviewerComments', detail: 'hasReviewerComments', detailRequired: 'x' },
-    ]);
   });
 });

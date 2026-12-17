@@ -48,7 +48,7 @@ import {
   sameNamedColumns,
   yesNoAnswer,
   yesNoDetailColumns,
-} from './indicator-section-router.ts';
+} from './indicator-section-column-helpers.ts';
 
 export const definitionAndRationaleColumns = sameNamedColumns(definitionAndRationaleSection.fields);
 
