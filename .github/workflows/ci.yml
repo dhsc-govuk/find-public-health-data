@@ -913,6 +913,31 @@ jobs:
           warn_unless_labelled import-core-data "${core_data}"
           warn_unless_labelled rebuild-read-models "${read_models}"
 
+  # The R client in clients/r needs R rather than the Node workspace. Its tests compare its
+  # functions with the OpenAPI document, which isn't part of the package, so they are told where
+  # the document is. They fail rather than skip under CI if it is missing.
+  r-client:
+    name: R client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        with:
+          extra-packages: any::rcmdcheck
+          needs: check
+          working-directory: clients/r
+      - uses: r-lib/actions/check-r-package@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        env:
+          FPHD_OPENAPI_SPEC: ${{ github.workspace }}/packages/public-api-features/openapi.yaml
+        with:
+          working-directory: clients/r
+
   all-checks-pass:
     name: All checks pass
     # The required status check in branch protection for every job in this workflow; pr-body.yml's
@@ -937,6 +962,7 @@ jobs:
         artefact-boundary,
         migration-drift,
         e2e-coverage,
+        r-client,
         web-changes-need-e2e,
         database-changes-may-need-labels,
       ]
