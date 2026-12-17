@@ -83,6 +83,32 @@ describe('ResearchLinksPage', () => {
     expect(link.parentElement?.textContent).toBe('10 July 2026Profile update: July 2026');
   });
 
+  it('shows an earlier link whose URL is not a web address as text, not a link', () => {
+    const { container } = renderPage({
+      ...blank,
+      earlierResearchLinks: [{ ...july, url: 'javascript:alert(1)' }],
+    });
+
+    expect(screen.queryByRole('link', { name: 'Profile update: July 2026' })).toBeNull();
+    expect(container.querySelector('a[href^="javascript"]')).toBeNull();
+    expect(container.querySelector('.fphd-added-list__item > span')?.textContent).toBe(
+      '10 July 2026Profile update: July 2026',
+    );
+  });
+
+  it('points an error about the earlier links to the Previous links heading', () => {
+    renderPage(
+      { ...blank, earlierResearchLinks: [july] },
+      { fieldErrors: { earlierResearchLinks: 'This answer could not be read. Try again.' } },
+    );
+
+    const summaryLink = screen.getByRole('link', {
+      name: 'This answer could not be read. Try again.',
+    });
+    const target = summaryLink.getAttribute('href')?.slice(1) ?? '';
+    expect(document.getElementById(target)?.textContent).toBe('Previous links');
+  });
+
   it('shows a refusal beside the question', () => {
     renderPage(blank, {
       fieldErrors: {

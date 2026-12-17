@@ -2,6 +2,7 @@ import {
   EARLIER_RESEARCH_LINK_PARTS,
   type EarlierResearchLinkFormValues,
   earlierResearchLinkFieldName,
+  isWebUrl,
   type ResearchLinksField,
   type ResearchLinksFormValues,
 } from '@fphd/internal-api-features/contract';
@@ -11,6 +12,9 @@ import { IndicatorSectionForm, type SectionPageProps } from '../indicator-sectio
 import { focusesItem, type ListFocus, removeIntent } from '../list-form.ts';
 
 const RESEARCH_LINKS_TITLE = 'Do you have a GOV.UK research and statistics link to add?';
+
+/** The Previous links heading, which an error about the earlier links points to. */
+const PREVIOUS_LINKS_ID = 'previous-links';
 
 /** Every field in the order the page asks them, which the error summary follows. */
 const PAGE_FIELDS: readonly ResearchLinksField[] = [
@@ -36,7 +40,9 @@ function EarlierLinks({
 
   return (
     <>
-      <h2 className="govuk-heading-m">Previous links</h2>
+      <h2 className="govuk-heading-m" id={PREVIOUS_LINKS_ID} tabIndex={-1}>
+        Previous links
+      </h2>
       <ul className="fphd-added-list govuk-!-margin-bottom-6">
         {links.map((link, index) => (
           // Two links can read the same, so the key is the position.
@@ -55,9 +61,15 @@ function EarlierLinks({
                   {formatDate(link.publishedAt, 'long')}
                 </span>
               )}
-              <a className="govuk-link" href={link.url}>
-                {link.linkText}
-              </a>
+              {/* The links come back from the form when the page re-renders, so a URL is checked
+                  again before it becomes an href. */}
+              {isWebUrl(link.url) ? (
+                <a className="govuk-link" href={link.url}>
+                  {link.linkText}
+                </a>
+              ) : (
+                link.linkText
+              )}
             </span>
             <Button
               autoFocus={focusesItem(focus, index)}
@@ -86,7 +98,10 @@ export function ResearchLinksPage(
   return (
     <IndicatorSectionForm
       continueOnEnter
-      fieldIds={{ hasResearchLink: firstRadioId('hasResearchLink') }}
+      fieldIds={{
+        earlierResearchLinks: PREVIOUS_LINKS_ID,
+        hasResearchLink: firstRadioId('hasResearchLink'),
+      }}
       fields={PAGE_FIELDS}
       form={form}
       title={RESEARCH_LINKS_TITLE}
