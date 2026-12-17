@@ -261,7 +261,6 @@ export function indicatorSectionRouter<
 
     const actor = requireApiActor(request, response);
     let judgedBy = section;
-    let judgedDraft: IndicatorSectionDraft | undefined;
 
     if (draftContext !== undefined) {
       const row = await indicators.findDraftState(id);
@@ -275,7 +274,6 @@ export function indicatorSectionRouter<
         draftContext.contextOf(state, requireApiSession(response), access),
         state,
       );
-      judgedDraft = row.draft;
     }
 
     // Async, because a section's API-side schema may check an answer against a lookup.
@@ -285,14 +283,6 @@ export function indicatorSectionRouter<
       // A locked draft refuses every save, so a refused answer is not what to report.
       if ((await indicators.findById(id))?.draftLocked) {
         response.status(409).json({ error: 'locked' });
-        return;
-      }
-
-      // A section judged against the draft may refuse a form shown before the section changed,
-      // such as one that keeps an earlier research link since removed. The form is out of date,
-      // so the publisher is told the section changed, as a valid save from it would be.
-      if (judgedDraft !== undefined && versionOf(judgedDraft) !== save.data.version) {
-        response.status(409).json({ error: 'changed', version: versionOf(judgedDraft) });
         return;
       }
 
