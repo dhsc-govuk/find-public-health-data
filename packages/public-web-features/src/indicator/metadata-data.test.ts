@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sourceLine, updateFrequencyLine } from './metadata-data.ts';
+import { providerSourceText, sourceLine, updateFrequencyLine } from './metadata-data.ts';
 
 const NO_DETAILS = {
   updateFrequencyYears: null,
@@ -53,6 +53,17 @@ describe('updateFrequencyLine', () => {
 
   it('gives nothing for an indicator imported without a frequency', () => {
     expect(updateFrequencyLine({ updateFrequency: null, ...NO_DETAILS })).toBeNull();
+  });
+});
+
+describe('providerSourceText', () => {
+  it('joins each provider and its source, and gives a provider alone where it has no source', () => {
+    expect(
+      providerSourceText([
+        { provider: 'Office for National Statistics (ONS)', source: 'Live births' },
+        { provider: 'Estimated', source: null },
+      ]),
+    ).toBe('Office for National Statistics (ONS): Live births; Estimated');
   });
 });
 

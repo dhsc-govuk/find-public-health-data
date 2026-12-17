@@ -9,7 +9,7 @@ import type {
   IndicatorProviderSource,
   IndicatorQuestion,
 } from './loader.ts';
-import { dataValueTitle, rollingTimePeriodsText } from './metadata-data.ts';
+import { dataValueTitle, providerSourceLabel, rollingTimePeriodsText } from './metadata-data.ts';
 import { dataPlaceholder, isPreview, isUnanswered, NOT_ENTERED_YET } from './placeholders.ts';
 import { TrendTag } from './trend-tag.tsx';
 
@@ -212,11 +212,6 @@ export function IndicatorSummary({
       </GridColumn>
     </GridRow>
   );
-}
-
-/** A provider alone where it has no specific source. */
-function providerSourceLabel({ provider, source }: IndicatorProviderSource): string {
-  return source === null ? provider : `${provider}: ${source}`;
 }
 
 function CalculationPart({
