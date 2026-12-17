@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { toFieldErrors } from './field-errors-contract.ts';
 import { scheduleSchemaFor } from './indicator-schedule-contract.ts';
 import {
   FUTURE_PUBLISHING_DATE,
   publishingDateTimeFields,
 } from './sections/indicator-publishing-date-contract.ts';
-import { toFieldErrors } from './sections/indicator-section-contract.ts';
 
 // 09:30 BST on 14 September 2027.
 const NOW = new Date('2027-09-14T08:30:00.000Z');

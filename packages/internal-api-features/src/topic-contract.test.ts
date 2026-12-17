@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toFieldErrors } from './sections/indicator-section-contract.ts';
+import { toFieldErrors } from './field-errors-contract.ts';
 import { topicFieldSchema, topicUpdateSchema } from './topic-contract.ts';
 
 describe('topicUpdateSchema', () => {

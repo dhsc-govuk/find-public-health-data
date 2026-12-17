@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-
+import { toFieldErrors } from './field-errors-contract.ts';
 import {
   indicatorAccess,
   indicatorFieldSchema,
   indicatorNameSchema,
 } from './indicator-contract.ts';
-import { toFieldErrors } from './sections/indicator-section-contract.ts';
 
 describe('indicatorAccess', () => {
   it('takes the team and the ids of the assigned reviewers', () => {

@@ -16,6 +16,7 @@ export * from './data-table/data-table-reference-contract.ts';
 export { ALL_AGES_NAME, ALL_SEXES_NAME } from './data-table/data-table-rows.ts';
 export * from './data-table/data-upload-contract.ts';
 export * from './edit-version-contract.ts';
+export * from './field-errors-contract.ts';
 export * from './indicator-contract.ts';
 export * from './indicator-history-contract.ts';
 export * from './indicator-schedule-contract.ts';
