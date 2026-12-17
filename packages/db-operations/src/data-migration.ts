@@ -35,6 +35,7 @@ import {
 import { applyFingertipsGoals } from './fingertips-goals.ts';
 import { type LegacySourceMap, readLegacySourceMap } from './legacy-sources.ts';
 import { stageReferenceMaps } from './reference-data-maps.ts';
+import { sha256 } from './sha256.ts';
 
 export type {
   DataMigrationProgress,
@@ -217,8 +218,8 @@ export async function applyDataMigration(
     SELECT kind, package_sha256 AS "packageSha256", table_changes AS "tableChanges"
     FROM data_migration WHERE id = ${manifest.migration_id}
   `;
-  const [latest] = await tx<{ id: string; snapshot: Date; cutoff: Date }[]>`
-    SELECT id, source_snapshot_at AS snapshot, source_cutoff_at AS cutoff
+  const [latest] = await tx<{ id: string; cutoff: Date; snapshotManifestSha256: string | null }[]>`
+    SELECT id, source_cutoff_at AS cutoff, snapshot_manifest_sha256 AS "snapshotManifestSha256"
     FROM data_migration ORDER BY source_cutoff_at DESC, applied_at DESC LIMIT 1
   `;
   if (existing?.kind === 'incremental' && manifest.kind === 'baseline') {
@@ -227,11 +228,10 @@ export async function applyDataMigration(
         `Held indicators catch up from the last release loaded; ${manifest.migration_id} is not the latest migration`,
       );
     }
-    if (
-      new Date(manifest.source.snapshot_at).getTime() !== latest.snapshot.getTime() ||
-      new Date(manifest.source.cutoff_at).getTime() !== latest.cutoff.getTime()
-    ) {
-      throw new Error(`The snapshot of ${manifest.migration_id} is from another export`);
+    if ((await sha256(`${directory}/manifest.json`)) !== latest.snapshotManifestSha256) {
+      throw new Error(
+        `This is not the snapshot that ${manifest.migration_id} was built from, so held indicators cannot catch up from it`,
+      );
     }
     await lockOutPublishers(tx);
     const { caughtUp, changes } = await catchUpHeldIndicators(tx, directory, manifest, report);
@@ -290,9 +290,12 @@ export async function applyDataMigration(
   );
   await tx`
     INSERT INTO data_migration
-      (id, kind, package_sha256, predecessor_id, source_snapshot_at, source_cutoff_at, table_changes)
+      (id, kind, package_sha256, snapshot_manifest_sha256, predecessor_id, source_snapshot_at,
+       source_cutoff_at, table_changes)
     VALUES
-      (${manifest.migration_id}, ${manifest.kind}, ${packageSha256}, ${manifest.predecessor},
+      (${manifest.migration_id}, ${manifest.kind}, ${packageSha256},
+       ${manifest.kind === 'incremental' ? manifest.snapshot_manifest_sha256 : null},
+       ${manifest.predecessor},
        ${manifest.source.snapshot_at}, ${manifest.source.cutoff_at}, ${tx.json(changes)})
   `;
   return { applied: true, changes, caughtUp: [], ...(await readHeldIndicators(tx)) };

@@ -63,7 +63,15 @@ export async function catchUpHeldIndicators(
   `;
 
   const changes: CatchUpResult['changes'] = {};
-  // Their notes and dimensions go with the observations.
+  // The observations' notes and dimensions would go with them, but uncounted.
+  for (const table of ['observation_note', 'observation_dimension']) {
+    const { count } = await tx.unsafe(`
+      DELETE FROM "${table}" WHERE observation_id IN (
+        SELECT o.id FROM observation o JOIN migration_ready_indicator r ON r.id = o.indicator_id
+      )
+    `);
+    changes[table] = { upserts: 0, deletes: count };
+  }
   for (const table of ['observation', 'indicator_grouping']) {
     const { count } = await tx.unsafe(
       `DELETE FROM "${table}" WHERE indicator_id IN (SELECT id FROM migration_ready_indicator)`,

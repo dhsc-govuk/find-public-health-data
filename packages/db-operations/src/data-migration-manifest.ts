@@ -116,6 +116,8 @@ export const baselineManifestSchema = commonSchema.extend({
 export const incrementalManifestSchema = commonSchema.extend({
   kind: z.literal('incremental'),
   predecessor: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,127}$/),
+  /** The manifest of the full snapshot it was built from, the only one its held indicators catch up from. */
+  snapshot_manifest_sha256: digestSchema,
   relationships: relationshipsFileSchema,
   tables: z.record(
     z.string(),

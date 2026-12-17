@@ -11,7 +11,7 @@ import {
 import { batch, dataMigrationTestDb, PUBLISHER } from './data-migration-db.testing.ts';
 
 const db = dataMigrationTestDb();
-const { apply, baseline } = db;
+const { apply, baseline, catchUp } = db;
 
 const OTHER_INDICATOR_ID = 'eeeeeeee-eeee-7eee-eeee-eeeeeeeeeeee';
 const OTHER_VERSION_ID = '22222222-2222-7222-2222-222222222222';
@@ -225,9 +225,9 @@ async function thirdRelease() {
 }
 
 /** The full snapshot of the third release, as the export that built its increment writes it. */
-async function thirdSnapshot(options: MigrationFixtureOptions = {}) {
+async function thirdSnapshot(options: MigrationFixtureOptions = {}, load = catchUp) {
   const version = versions('Third name', null, null, '2026-03-01T00:00:00Z');
-  return baseline({
+  return load({
     ...THIRD,
     relationships: reclassified(),
     ...options,
@@ -373,6 +373,11 @@ describe('catching up held indicators', () => {
       caughtUp: [108],
       heldIndicators: [],
       readyToCatchUp: [],
+      changes: {
+        observation: { upserts: 2, deletes: 2 },
+        observation_dimension: { upserts: 2, deletes: 2 },
+        observation_note: { upserts: 2, deletes: 2 },
+      },
     });
     expect(await contents()).toEqual(unheld);
     expect(await db.sql`SELECT * FROM data_migration_held_row`).toEqual([]);
@@ -452,7 +457,7 @@ describe('catching up held indicators', () => {
     });
     await discard(draft);
 
-    const result = await baseline({
+    const result = await catchUp({
       migrationId: 'increment-2',
       cutoffAt: '2026-09-22T10:00:00Z',
       relationships: covering([108, 109]),
@@ -484,7 +489,7 @@ describe('catching up held indicators', () => {
     });
     await discard(draft);
 
-    const result = await baseline({
+    const result = await catchUp({
       ...withdrawn,
       migrationId: 'increment-2',
       cutoffAt: '2026-09-22T10:00:00Z',
@@ -748,10 +753,84 @@ describe('catching up held indicators', () => {
     await expect(
       thirdSnapshot({ migrationId: 'increment-2', cutoffAt: '2026-09-22T10:00:00Z' }),
     ).rejects.toThrow('increment-2 is not the latest migration');
-    await expect(thirdSnapshot({ cutoffAt: '2026-09-25T10:00:00Z' })).rejects.toThrow(
-      'is from another export',
-    );
     expect(await nameOf(VERSION_ID)).toBe('First name');
+  });
+
+  it('refuses any snapshot but the one its increment was built from', async () => {
+    const notTheSnapshot = 'not the snapshot that increment-3 was built from';
+    await firstRelease();
+    const draft = await startDraft();
+    const otherDraft = await startDraft(OTHER_INDICATOR_ID, 'other-indicator');
+    await secondRelease();
+    await thirdRelease();
+    await discard(draft);
+    await expect(thirdSnapshot({}, baseline)).rejects.toThrow(notTheSnapshot);
+    expect(await nameOf(VERSION_ID)).toBe('First name');
+
+    expect((await thirdSnapshot()).caughtUp).toEqual([108]);
+    await discard(otherDraft);
+    const before = await contents();
+
+    await expect(thirdSnapshot({ relationships: covering([108, 109]) }, baseline)).rejects.toThrow(
+      notTheSnapshot,
+    );
+    expect(await contents()).toEqual(before);
+    expect(await thirdSnapshot({}, baseline)).toMatchObject({ applied: false });
+  });
+
+  it('drops a note Fingertips took off an observation it kept', async () => {
+    const release = { relationships: covering([108, 109]) };
+    await firstRelease();
+    const draft = await startDraft();
+    const held = await apply({
+      ...release,
+      upserts: await references(),
+      deletes: { observation_note: [`${UNCHANGED},${NOTE_TYPE}`] },
+    });
+    expect(held.heldIndicators).toEqual([108]);
+    await discard(draft);
+    const version = versions('First name', DROPPED_SOURCE, 5);
+
+    await thirdSnapshot({
+      ...release,
+      migrationId: 'increment-2',
+      cutoffAt: '2026-09-22T10:00:00Z',
+      upserts: {
+        data_source: { columns: ['id', 'name'], rows: [[DROPPED_SOURCE, 'Dropped source']] },
+        indicator_version: { ...version, rows: [...version.rows, otherVersion()] },
+        indicator_grouping: grouping(FIRST_GROUPING),
+        observation: observations([FIRST, 2025, 10], [UNCHANGED, 2020, 1]),
+        observation_dimension: dimensions(FIRST, UNCHANGED),
+        observation_note: notes(FIRST),
+      },
+    });
+
+    expect(await db.sql`SELECT observation_id FROM observation_note`).toEqual([
+      { observation_id: FIRST },
+    ]);
+  });
+
+  it('keeps holding an observation Fingertips deletes and later brings back', async () => {
+    await firstRelease();
+    await startDraft();
+    await secondRelease();
+
+    const result = await apply({
+      ...THIRD,
+      predecessor: 'increment-2',
+      relationships: covering([108, 109]),
+      upserts: {
+        ...(await references()),
+        observation: observations([FIRST, 2025, 99]),
+        observation_dimension: dimensions(FIRST),
+        observation_note: notes(FIRST),
+      },
+    });
+
+    expect(result).toMatchObject({ applied: true, heldIndicators: [108] });
+    expect(await db.sql`SELECT value FROM observation WHERE id = ${FIRST}`).toEqual([
+      { value: 10 },
+    ]);
   });
 });
 

@@ -22,6 +22,8 @@ export const dataMigration = pgTable(
     id: text().primaryKey(),
     kind: text({ enum: DATA_MIGRATION_KINDS }).notNull(),
     packageSha256: text().notNull(),
+    /** The manifest of the full snapshot an increment was built from. Null for a baseline. */
+    snapshotManifestSha256: text(),
     predecessorId: text(),
     sourceSnapshotAt: timestamp({ withTimezone: true }).notNull(),
     sourceCutoffAt: timestamp({ withTimezone: true }).notNull(),
@@ -31,6 +33,10 @@ export const dataMigration = pgTable(
   (t) => [
     check('data_migration_kind_check', sql`${t.kind} IN ('baseline', 'incremental')`),
     check('data_migration_sha256_check', sql`${t.packageSha256} ~ '^[a-f0-9]{64}$'`),
+    check(
+      'data_migration_snapshot_manifest_sha256_check',
+      sql`${t.snapshotManifestSha256} ~ '^[a-f0-9]{64}$'`,
+    ),
   ],
 );
 

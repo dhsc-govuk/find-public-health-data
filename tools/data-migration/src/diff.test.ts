@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { sha256 } from '@fphd/db-operations';
 import {
   DATA_MIGRATION_FORMAT_VERSION,
   DATA_MIGRATION_NULL,
@@ -172,6 +173,7 @@ describe('createIncremental', () => {
       JSON.parse(await readFile(join(output, 'manifest.json'), 'utf8')),
     );
     expect(manifest.predecessor).toBe('baseline-1');
+    expect(manifest.snapshot_manifest_sha256).toBe(await sha256(currentManifestPath));
     expect(manifest.source.observation_corrections).toEqual(corrections);
     expect(manifest.source.analytical_reconciliations).toEqual(verifiedSettings);
     expect(manifest.tables.data_source?.upserts.rows).toBe(2);

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createGzip, type Gzip } from 'node:zlib';
 
+import { sha256 } from '@fphd/db-operations';
 import {
   baselineManifestSchema,
   DATA_MIGRATION_FORMAT_VERSION,
@@ -204,6 +205,7 @@ export async function createIncremental(
       migration_id: migrationId,
       kind: 'incremental',
       predecessor: previous.migration_id,
+      snapshot_manifest_sha256: await sha256(join(currentDirectory, 'manifest.json')),
       relationships: current.relationships,
       source: current.source,
       source_csv_null: DATA_MIGRATION_NULL,

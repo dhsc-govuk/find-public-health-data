@@ -1,5 +1,5 @@
 {
-  "id": "d9ce32e2-f8de-4df5-aed1-d4df39716bee",
+  "id": "63f47d31-8d19-4e82-af25-6e6b69b67b16",
   "prevId": "9c2ccce4-9304-43ec-bd9e-218e75d7da4f",
   "version": "7",
   "dialect": "postgresql",
@@ -661,6 +661,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "snapshot_manifest_sha256": {
+          "name": "snapshot_manifest_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "predecessor_id": {
           "name": "predecessor_id",
           "type": "text",
@@ -706,6 +712,10 @@
         "data_migration_sha256_check": {
           "name": "data_migration_sha256_check",
           "value": "\"data_migration\".\"package_sha256\" ~ '^[a-f0-9]{64}$'"
+        },
+        "data_migration_snapshot_manifest_sha256_check": {
+          "name": "data_migration_snapshot_manifest_sha256_check",
+          "value": "\"data_migration\".\"snapshot_manifest_sha256\" ~ '^[a-f0-9]{64}$'"
         }
       },
       "isRLSEnabled": false
