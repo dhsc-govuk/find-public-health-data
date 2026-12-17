@@ -739,6 +739,7 @@ export * from './indicator-update-summary-contract.ts';
 export * from './indicator-value-type-and-units-contract.ts';
 export * from './indicator-variance-and-quality-contract.ts';
 export * from './notes-for-reviewers-contract.ts';
+export * from './publishing-status-contract.ts';
 export * from './review-response-contract.ts';
 export * from './reviewer-notes-contract.ts';
 export * from './revision-response-contract.ts';
