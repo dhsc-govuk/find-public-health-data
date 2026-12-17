@@ -1,6 +1,7 @@
 // Re-exported so an API app has one import source, but not wrapped: nothing about starting a
 // server is API-specific, and a `startApiServer` that only forwarded would imply otherwise.
 export {
+  type BasicAuthCredentials,
   type CheckDependenciesOptions,
   checkDependencies,
   type Dependency,

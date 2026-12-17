@@ -1,4 +1,4 @@
-import { createBaseApp, requestLogging } from '@fphd/express';
+import { type BasicAuthCredentials, basicAuth, createBaseApp, requestLogging } from '@fphd/express';
 import type { Logger } from '@fphd/logger';
 import compression from 'compression';
 import type { Express } from 'express';
@@ -15,6 +15,7 @@ export interface BodyLimit {
 }
 
 export function createApiApp({
+  basicAuth: credentials,
   logger,
   serviceName,
   bodyLimits = [],
@@ -22,6 +23,8 @@ export function createApiApp({
   compress = false,
   revisionHeader,
 }: {
+  /** Puts everything but the probes behind HTTP basic auth; off when undefined. */
+  basicAuth?: BasicAuthCredentials | undefined;
   logger: Logger;
   serviceName: string;
   /** The routes that raise their own body limit; every other route keeps the default. */
@@ -64,6 +67,8 @@ export function createApiApp({
   app.use(requestLogging(logger, { servesWebApps: true }));
   // Before the routes and the fallback handlers, so every refusal names its error code.
   app.use(refusalLogging());
+  // After the request logging, so a refused request is logged too. The probes stay open.
+  if (credentials !== undefined) app.use(basicAuth(credentials));
   // A route's own parser reads its body first, and the default parser skips a body already read.
   for (const { path, limit } of bodyLimits) app.use(path, json({ limit }));
   app.use(json());

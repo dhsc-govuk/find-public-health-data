@@ -168,4 +168,30 @@ describe('API server', () => {
       expect(response.status).toBe(413);
     });
   });
+
+  describe('with basic auth', () => {
+    const app = createApiApp({
+      logger,
+      serviceName: 'test-api',
+      basicAuth: { username: 'tester', password: 'lantern' },
+    });
+
+    it('refuses a request without the credentials', async () => {
+      const response = await request(app).get('/api');
+
+      expect(response.status).toBe(401);
+      expect(response.headers['www-authenticate']).toMatch(/^Basic /);
+    });
+
+    it('answers a request with the credentials', async () => {
+      const response = await request(app).get('/api').auth('tester', 'lantern');
+
+      expect(response.status).toBe(200);
+    });
+
+    it('leaves the probes open', async () => {
+      expect((await request(app).get('/livez')).status).toBe(200);
+      expect((await request(app).get('/readyz')).status).toBe(200);
+    });
+  });
 });

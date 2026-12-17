@@ -1,8 +1,7 @@
-import { request } from '@fphd/express/testing';
 import express from 'express';
 import { describe, expect, it } from 'vitest';
-
 import { basicAuth } from './basic-auth.ts';
+import { request } from './testing.ts';
 
 const app = express();
 app.use(basicAuth({ username: 'preview', password: 'pass:word' }));

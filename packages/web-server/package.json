@@ -125,7 +125,6 @@
     "@react-router/express": "catalog:",
     "@react-router/node": "catalog:",
     "@redis/entraid": "catalog:",
-    "basic-auth": "catalog:",
     "compression": "catalog:",
     "express": "catalog:",
     "openid-client": "catalog:",

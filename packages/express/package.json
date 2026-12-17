@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@fphd/logger": "workspace:*",
+    "basic-auth": "catalog:",
     "express": "catalog:",
     "http-graceful-shutdown": "catalog:",
     "pino-http": "catalog:",
