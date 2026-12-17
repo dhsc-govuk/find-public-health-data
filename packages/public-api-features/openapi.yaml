@@ -16,7 +16,7 @@ info:
     Routes that return a table send CSV by default, so a link pasted into a browser, Excel or Power
     BI returns CSV. An `Accept` header that allows any type, as browsers' does, gets CSV too. Send
     `Accept: application/json` for JSON. The `Accept` header is the only way to
-    choose a format, and every response sends `Vary: Accept`.
+    choose a format, and every response's `Vary` header includes `Accept`.
 
     In JSON, a table is an object with a `data` array, one item per row. CSV columns are the JSON
     field paths joined with dots: `area.code` in CSV is `area.code` in JSON. An empty CSV cell is
@@ -1580,16 +1580,20 @@ components:
       example: public, max-age=3600
 
     ETag:
-      description: The version of the response. Send it back in `If-None-Match`.
+      description: |
+        The version of the response. Send it back in `If-None-Match`. It is a weak ETag, because the
+        same response may be sent compressed or uncompressed.
       schema:
         type: string
-      example: '"5f1c2a"'
+      example: 'W/"5f1c2a"'
 
     Vary:
-      description: Always `Accept`, because the format depends on it.
+      description: |
+        `Accept`, because the format depends on it. Also `Accept-Encoding` where the API compresses
+        its responses, because whether and how a response is compressed depends on it.
       schema:
         type: string
-        const: Accept
+      example: Accept, Accept-Encoding
 
     LinkDescribedBy:
       description: |

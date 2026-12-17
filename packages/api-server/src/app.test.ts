@@ -57,6 +57,52 @@ describe('API server', () => {
 
   // The line's shape is `@fphd/express`'s; this asserts an API app writes one at all, under its
   // own name.
+  describe('compression', () => {
+    // Over the middleware's 1 KB threshold, with a Content-Length known before it is sent.
+    const large = { items: Array.from({ length: 200 }, (_, index) => `item ${index}`) };
+
+    function appWith(compress?: boolean) {
+      const app = createApiApp({
+        logger,
+        serviceName: 'test-api',
+        ...(compress === undefined ? {} : { compress }),
+      });
+      app.get('/api/large', (_request, response) => {
+        response.json(large);
+      });
+      app.get('/api/small', (_request, response) => {
+        response.json({ ok: true });
+      });
+      return app;
+    }
+
+    it.each([
+      ['br', 'gzip, deflate, br'],
+      ['gzip', 'gzip, deflate'],
+    ])('sends a large response with %s to a client that accepts it', async (encoding, accepted) => {
+      const response = await request(appWith(true))
+        .get('/api/large')
+        .set('Accept-Encoding', accepted);
+
+      expect(response.headers['content-encoding']).toBe(encoding);
+      expect(response.headers.vary).toBe('Accept-Encoding');
+      expect(response.body).toEqual(large);
+    });
+
+    it('sends a response under 1 KB uncompressed', async () => {
+      const response = await request(appWith(true)).get('/api/small').set('Accept-Encoding', 'br');
+
+      expect(response.headers['content-encoding']).toBeUndefined();
+    });
+
+    it('sends every response uncompressed unless asked to compress', async () => {
+      const response = await request(appWith()).get('/api/large').set('Accept-Encoding', 'br');
+
+      expect(response.headers['content-encoding']).toBeUndefined();
+      expect(response.headers.vary).toBeUndefined();
+    });
+  });
+
   it('logs each request through the logger it was given', async () => {
     const { logger, lines } = createCapturingLogger('test-api');
     const app = createApiApp({ logger, serviceName: 'test-api' });

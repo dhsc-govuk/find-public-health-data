@@ -276,8 +276,13 @@ export function createApiClient({
   timeoutMs = DEFAULT_TIMEOUT_MS,
   uploadTimeoutMs = DEFAULT_UPLOAD_TIMEOUT_MS,
 }: ApiClientOptions): ApiClient {
+  // The API compresses its responses for clients that accept it, and Node's fetch asks for gzip by
+  // default. These calls stay inside the hosting environment, where sending the bytes is cheaper
+  // than compressing and decompressing them, so every call asks for no compression.
+  const requestHeaders = { ...headers, 'accept-encoding': 'identity' };
+
   const json = (body: unknown): CallInit => ({
-    headers: { ...headers, 'content-type': 'application/json' },
+    headers: { ...requestHeaders, 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
 
@@ -350,7 +355,7 @@ export function createApiClient({
 
   return {
     get(path, schema) {
-      return call('GET', path, { headers }, async (response) => {
+      return call('GET', path, { headers: requestHeaders }, async (response) => {
         if (response.status === 404) throw notFound();
         if (response.status === 409) {
           throw new ApiConflictError(path, await readJson(path, response));
@@ -418,7 +423,7 @@ export function createApiClient({
       if (sent === null) startTimer();
 
       const init: CallInit = {
-        headers: { ...headers, 'content-type': contentType },
+        headers: { ...requestHeaders, 'content-type': contentType },
         body: sent,
         duplex: 'half',
       };
@@ -447,7 +452,7 @@ export function createApiClient({
     },
 
     delete(path, errorSchema) {
-      return call('DELETE', path, { headers }, async (response) => {
+      return call('DELETE', path, { headers: requestHeaders }, async (response) => {
         if (response.status === 404) throw notFound();
         if (REFUSAL_STATUSES.delete.includes(response.status)) {
           return refusal(path, errorSchema, response);

@@ -671,6 +671,9 @@ importers:
       '@fphd/logger':
         specifier: workspace:*
         version: link:../logger
+      compression:
+        specifier: 'catalog:'
+        version: 1.8.2
       express:
         specifier: 'catalog:'
         version: 5.3.0
@@ -681,6 +684,9 @@ importers:
       '@fphd/db':
         specifier: workspace:*
         version: link:../db
+      '@types/compression':
+        specifier: 'catalog:'
+        version: 1.8.1
       '@types/express':
         specifier: 'catalog:'
         version: 5.0.6

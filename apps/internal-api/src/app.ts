@@ -17,6 +17,8 @@ export interface AppDependencies {
   session: RequestAuthenticator;
   signIns: SignInsOptions;
   storage: BlobStorage;
+  /** Whether to compress responses for clients that accept it. */
+  compress?: boolean;
   /** The commit to send in every response's `X-Revision` header; none is sent without it. */
   revisionHeader?: string | undefined;
 }
@@ -28,12 +30,14 @@ export function createApp({
   session,
   signIns,
   storage,
+  compress,
   revisionHeader,
 }: AppDependencies) {
   const app = createApiApp({
     logger,
     serviceName: 'internal-api',
     bodyLimits: INTERNAL_API_BODY_LIMITS,
+    compress,
     revisionHeader,
   });
 

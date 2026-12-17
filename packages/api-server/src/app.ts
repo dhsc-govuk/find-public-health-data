@@ -1,5 +1,6 @@
 import { createBaseApp, requestLogging } from '@fphd/express';
 import type { Logger } from '@fphd/logger';
+import compression from 'compression';
 import type { Express } from 'express';
 import { json } from 'express';
 
@@ -18,6 +19,7 @@ export function createApiApp({
   serviceName,
   bodyLimits = [],
   cacheControl,
+  compress = false,
   revisionHeader,
 }: {
   logger: Logger;
@@ -26,6 +28,11 @@ export function createApiApp({
   bodyLimits?: readonly BodyLimit[];
   /** The `Cache-Control` header on every response but the probes; none is sent without it. */
   cacheControl?: string;
+  /**
+   * Whether to compress responses, with Brotli or gzip, for clients that accept them. The probes
+   * are never compressed.
+   */
+  compress?: boolean | undefined;
   /** The commit to send in every response's `X-Revision` header; none is sent without it. */
   revisionHeader?: string | undefined;
 }): Express {
@@ -36,6 +43,20 @@ export function createApiApp({
       response.setHeader('Cache-Control', cacheControl);
       next();
     });
+  }
+
+  // Ahead of every route, so streamed responses are compressed as they are written. The
+  // middleware's defaults apply: Brotli at quality 4, otherwise gzip, and no compression for a
+  // response under 1 KB whose length is known before it is sent.
+  if (compress) {
+    // The middleware adds Accept-Encoding to Vary only on a response it might compress, and a 304
+    // has no body for it to look at. A 304 must name the same Vary as the 200 it stands for, so
+    // every response says it varies by Accept-Encoding.
+    app.use((_request, response, next) => {
+      response.vary('Accept-Encoding');
+      next();
+    });
+    app.use(compression());
   }
 
   // Ahead of every route, so a miss is logged as well as a hit. The probes sit on the base app

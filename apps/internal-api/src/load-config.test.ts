@@ -30,6 +30,7 @@ describe('loadConfig', () => {
       host: '0.0.0.0',
       port: 4001,
       revision: 'unknown',
+      compress: true,
       log: { level: 'debug', pretty: true, requestDetails: false },
       shutdown: { drainDelayMs: 0, gracePeriodMs: 25_000 },
       identity: { issuer, audience, teamParentGroups: {} },
@@ -63,6 +64,7 @@ describe('loadConfig', () => {
       STORAGE_CONTAINER: 'uploads',
       STORAGE_ACCOUNT_URL: 'https://fphdprod.blob.core.windows.net',
       AZURE_CLIENT_ID: '00000000-0000-0000-0000-000000000000',
+      COMPRESS_RESPONSES: '0',
     });
 
     expect(config).toEqual({
@@ -71,6 +73,7 @@ describe('loadConfig', () => {
       port: 8081,
       revision: 'f3c1a0d5e2b4c6d8e0f1a2b3c4d5e6f7a8b9c0d1',
       revisionHeader: undefined,
+      compress: false,
       log: { level: 'warn', pretty: false, requestDetails: false },
       shutdown: { drainDelayMs: 5_000, gracePeriodMs: 25_000 },
       identity: {
