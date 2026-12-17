@@ -48,13 +48,13 @@ import {
   valueTypeAndUnitsSection,
 } from './contract.ts';
 import type { IndicatorDraft, IndicatorDraftStateRow } from './indicator-draft-repository.ts';
-import type { IndicatorSectionDraftContext } from './indicator-section.ts';
 import type {
   ConfidenceIntervalsWithKind,
   PublishingDateWithInstant,
 } from './indicator-section-columns.ts';
 import type { IndicatorSection } from './indicator-section-contract.ts';
 import { isTagListAsked } from './indicator-section-list-columns.ts';
+import type { IndicatorSectionDraftContext } from './indicator-section-router.ts';
 import type { IndicatorDraftResearchLink } from './indicator-version-lists-repository.ts';
 import type {
   InternalCiMethodRepository,

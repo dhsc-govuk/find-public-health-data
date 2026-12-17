@@ -19,7 +19,7 @@ import {
   type TaggingField,
   type TagList,
 } from './contract.ts';
-import { detailOf, type IndicatorSectionColumns, yesNoAnswer } from './indicator-section.ts';
+import { detailOf, type IndicatorSectionColumns, yesNoAnswer } from './indicator-section-router.ts';
 import type { IndicatorDraftClassification } from './indicator-version-lists-repository.ts';
 
 /** An answer to a question that may be unanswered, which the form sends as empty. */

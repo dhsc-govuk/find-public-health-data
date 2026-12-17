@@ -19,7 +19,6 @@ import {
   updateSummarySection,
   varianceAndQualitySection,
 } from './contract.ts';
-import { indicatorSectionRouter } from './indicator-section.ts';
 import {
   calculationColumns,
   confidenceIntervalsColumns,
@@ -44,6 +43,7 @@ import {
   researchLinksColumns,
   taggingColumns,
 } from './indicator-section-list-columns.ts';
+import { indicatorSectionRouter } from './indicator-section-router.ts';
 import {
   calculationDraftContext,
   confidenceIntervalsServerSection,

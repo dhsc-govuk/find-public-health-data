@@ -5,8 +5,8 @@ import { updateFrequencySection } from './contract.ts';
 import { editVersion } from './edit-version.ts';
 import { getIndicatorDraftState, updateIndicatorDraft } from './indicator-draft-repository.ts';
 import { newDraft, repositoryTest } from './indicator-repository.testing.ts';
-import { indicatorSectionRouter } from './indicator-section.ts';
 import { updateFrequencyColumns } from './indicator-section-columns.ts';
+import { indicatorSectionRouter } from './indicator-section-router.ts';
 import {
   createFakeInternalRepositories,
   createRouterTestApp,

@@ -12,12 +12,12 @@ import {
 } from './contract.ts';
 import { editVersion } from './edit-version.ts';
 import { researchLinksSection } from './indicator-research-links-contract.ts';
-import { indicatorSectionRouter, yesNoDetailColumns } from './indicator-section.ts';
 import {
   definitionAndRationaleColumns,
   justificationsColumns,
 } from './indicator-section-columns.ts';
 import { researchLinksColumns } from './indicator-section-list-columns.ts';
+import { indicatorSectionRouter, yesNoDetailColumns } from './indicator-section-router.ts';
 import { researchLinksDraftContext } from './indicator-section-validators.ts';
 import type { InternalIndicatorRepository } from './repositories.ts';
 import {

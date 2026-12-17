@@ -32,7 +32,6 @@ import {
   varianceAndQualitySection,
 } from './contract.ts';
 import type { IndicatorDraftVersion } from './indicator-draft-repository.ts';
-import type { IndicatorSectionColumns, IndicatorSectionDraft } from './indicator-section.ts';
 import {
   calculationColumns,
   confidenceIntervalsColumns,
@@ -56,6 +55,7 @@ import {
   researchLinksColumns,
   taggingColumns,
 } from './indicator-section-list-columns.ts';
+import type { IndicatorSectionColumns, IndicatorSectionDraft } from './indicator-section-router.ts';
 import type { RevisionRoundRow } from './revision-response-repository.ts';
 
 /** A version's answers to the tasks: its name, and the columns the data table and sections read. */

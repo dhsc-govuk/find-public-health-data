@@ -8,7 +8,6 @@ import {
   qaConfirmationSection,
   varianceAndQualitySection,
 } from './contract.ts';
-import type { IndicatorSectionColumns } from './indicator-section.ts';
 import {
   calculationColumns,
   confidenceIntervalsColumns,
@@ -29,6 +28,7 @@ import {
   researchLinksColumns,
   taggingColumns,
 } from './indicator-section-list-columns.ts';
+import type { IndicatorSectionColumns } from './indicator-section-router.ts';
 import { formatAndSources, publishingDate, tagging } from './indicator-sections.testing.ts';
 import {
   changesTask,
