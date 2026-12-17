@@ -1,5 +1,4 @@
 import type { z } from '@fphd/config/zod';
-import type { BasicAuthCredentials } from '@fphd/express';
 import type { Logger } from '@fphd/logger';
 
 import { notFound } from './not-found.ts';
@@ -7,7 +6,7 @@ import { notFound } from './not-found.ts';
 export interface ApiClientOptions {
   baseUrl: string;
   /** Sent with every request when the API is behind HTTP basic auth. */
-  basicAuth?: BasicAuthCredentials | undefined;
+  basicAuth?: { username: string; password: string } | undefined;
   /** Sent with every request — the internal app forwards its session cookie this way. */
   headers?: Record<string, string>;
   /** The page request's logger, from `loggerContext`, which gets a line for each call. */
@@ -268,9 +267,13 @@ async function memberRefusal<E>(
   return undefined;
 }
 
-/** RFC 7617's credentials, as UTF-8 to match the charset `basicAuth` asks for. */
-function basicAuthorization({ username, password }: BasicAuthCredentials): string {
-  return `Basic ${Buffer.from(`${username}:${password}`, 'utf8').toString('base64')}`;
+/**
+ * RFC 7617's credentials, as UTF-8 to match the charset `basicAuth` asks for. Built without
+ * Node's `Buffer`, because this module is also bundled for the browser.
+ */
+function basicAuthorization({ username, password }: { username: string; password: string }) {
+  const bytes = new TextEncoder().encode(`${username}:${password}`);
+  return `Basic ${btoa(String.fromCharCode(...bytes))}`;
 }
 
 // `duplex` is required of a streamed body, and missing from the DOM library's RequestInit.

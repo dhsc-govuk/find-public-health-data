@@ -96,18 +96,18 @@ describe('createApiClient', () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe('http://api:4000/api/topics');
   });
 
-  it('sends basic auth credentials with every request when given them', async () => {
+  it('sends basic auth credentials as UTF-8 with every request when given them', async () => {
     const fetchMock = respondWith([]);
 
     await createApiClient({
       ...baseOptions(),
-      basicAuth: { username: 'tester', password: 'lan:tern' },
+      basicAuth: { username: 'tëster', password: 'lan:tern' },
       headers: { 'x-request-id': 'abc' },
     }).get('/api/topics', schema);
 
     const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
     expect(headers.get('authorization')).toBe(
-      `Basic ${Buffer.from('tester:lan:tern').toString('base64')}`,
+      `Basic ${Buffer.from('tëster:lan:tern', 'utf8').toString('base64')}`,
     );
     expect(headers.get('x-request-id')).toBe('abc');
   });
