@@ -39,6 +39,9 @@ const row: IndicatorAdminListRow = {
   draftResponseKind: null,
   draftUpdateDecision: null,
   draftReviewers: [],
+  draftScheduledPublishAt: null,
+  draftFastTracked: false,
+  publishedAt: null,
 };
 
 const inReview: IndicatorAdminListRow = {
@@ -108,7 +111,10 @@ describe('GET /api/internal/indicators-under-review', () => {
       .get(path)
       .set('Authorization', await managerAuthorization());
 
-    expect(listUnderReview).toHaveBeenCalledWith({ all: true }, undefined);
+    expect(listUnderReview).toHaveBeenCalledWith({ all: true }, undefined, {
+      unassigned: undefined,
+      assigned: undefined,
+    });
   });
 
   it('rejects an anonymous request', async () => {
@@ -154,7 +160,7 @@ describe('GET /api/internal/indicators-to-review', () => {
       .get(toReviewPath)
       .set('Authorization', await testAuthorization(['data-publisher', 'imrg-reviewer']));
 
-    expect(listToReview).toHaveBeenCalledWith(TEST_USER_ID, undefined);
+    expect(listToReview).toHaveBeenCalledWith(TEST_USER_ID, undefined, undefined);
   });
 
   it('rejects an anonymous request', async () => {
@@ -200,7 +206,7 @@ describe('GET /api/internal/indicators-scheduled', () => {
       .get(scheduledPath)
       .set('Authorization', await adminAuthorization());
 
-    expect(listScheduled).toHaveBeenCalledWith({ all: true }, undefined);
+    expect(listScheduled).toHaveBeenCalledWith({ all: true }, undefined, undefined);
   });
 
   it('rejects an anonymous request', async () => {
@@ -246,7 +252,7 @@ describe('GET /api/internal/updates-awaiting-decision', () => {
       .get(awaitingPath)
       .set('Authorization', await adminAuthorization());
 
-    expect(listAwaitingDecision).toHaveBeenCalledWith({ all: true }, undefined);
+    expect(listAwaitingDecision).toHaveBeenCalledWith({ all: true }, undefined, undefined);
   });
 
   it('rejects an anonymous request', async () => {
@@ -268,25 +274,25 @@ describe('GET /api/internal/updates-awaiting-decision', () => {
   });
 });
 
+const ALL_ROLES = ['imrg-manager', 'imrg-reviewer', 'core-admin'];
+
+function queues() {
+  const lists = {
+    listUnderReview: vi.fn().mockResolvedValue({ unassigned: [], assigned: [] }),
+    listToReview: vi.fn().mockResolvedValue([]),
+    listScheduled: vi.fn().mockResolvedValue([]),
+    listAwaitingDecision: vi.fn().mockResolvedValue([]),
+  };
+  const app = createTestApp(
+    lists.listUnderReview,
+    lists.listToReview,
+    lists.listScheduled,
+    lists.listAwaitingDecision,
+  );
+  return { app, lists };
+}
+
 describe('the search on each queue', () => {
-  const ALL_ROLES = ['imrg-manager', 'imrg-reviewer', 'core-admin'];
-
-  function queues() {
-    const lists = {
-      listUnderReview: vi.fn().mockResolvedValue({ unassigned: [], assigned: [] }),
-      listToReview: vi.fn().mockResolvedValue([]),
-      listScheduled: vi.fn().mockResolvedValue([]),
-      listAwaitingDecision: vi.fn().mockResolvedValue([]),
-    };
-    const app = createTestApp(
-      lists.listUnderReview,
-      lists.listToReview,
-      lists.listScheduled,
-      lists.listAwaitingDecision,
-    );
-    return { app, lists };
-  }
-
   it.each([
     [path, 'listUnderReview'],
     [toReviewPath, 'listToReview'],
@@ -300,7 +306,11 @@ describe('the search on each queue', () => {
       .set('Authorization', await testAuthorization(ALL_ROLES, []));
 
     expect(response.status).toBe(200);
-    expect(lists[list]).toHaveBeenCalledWith(expect.anything(), 'life expectancy');
+    expect(lists[list]).toHaveBeenCalledWith(
+      expect.anything(),
+      'life expectancy',
+      list === 'listUnderReview' ? { unassigned: undefined, assigned: undefined } : undefined,
+    );
   });
 
   it.each([path, toReviewPath, scheduledPath, awaitingPath])(
@@ -317,4 +327,56 @@ describe('the search on each queue', () => {
       expect(Object.values(lists).flatMap((list) => list.mock.calls)).toEqual([]);
     },
   );
+});
+
+describe('the sort on each queue', () => {
+  it('sorts the unassigned and assigned lists apart', async () => {
+    const { app, lists } = queues();
+
+    const response = await request(app)
+      .get(`${path}?unassigned_sort=pubdate&assigned_sort=name_desc`)
+      .set('Authorization', await testAuthorization(ALL_ROLES, []));
+
+    expect(response.status).toBe(200);
+    expect(lists.listUnderReview).toHaveBeenCalledWith(expect.anything(), undefined, {
+      unassigned: { column: 'pubdate', descending: false },
+      assigned: { column: 'name', descending: true },
+    });
+  });
+
+  it.each([
+    [toReviewPath, 'listToReview'],
+    [scheduledPath, 'listScheduled'],
+    [awaitingPath, 'listAwaitingDecision'],
+  ] as const)('%s lists the indicators in the sort asked for', async (queuePath, list) => {
+    const { app, lists } = queues();
+
+    const response = await request(app)
+      .get(`${queuePath}?sort=edited_desc`)
+      .set('Authorization', await testAuthorization(ALL_ROLES, []));
+
+    expect(response.status).toBe(200);
+    expect(lists[list]).toHaveBeenCalledWith(expect.anything(), undefined, {
+      column: 'edited',
+      descending: true,
+    });
+  });
+
+  it.each([
+    `${path}?unassigned_sort=colour`,
+    `${path}?assigned_sort=name&assigned_sort=team`,
+    `${toReviewPath}?sort=colour`,
+    `${scheduledPath}?sort=name_asc`,
+    `${awaitingPath}?sort=`,
+  ])('rejects %s as a bad request', async (queuePath) => {
+    const { app, lists } = queues();
+
+    const response = await request(app)
+      .get(queuePath)
+      .set('Authorization', await testAuthorization(ALL_ROLES, []));
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: 'invalid_sort' });
+    expect(Object.values(lists).flatMap((list) => list.mock.calls)).toEqual([]);
+  });
 });

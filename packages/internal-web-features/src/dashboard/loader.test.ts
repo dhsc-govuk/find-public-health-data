@@ -23,6 +23,9 @@ const indicator: IndicatorAdminListItem = {
   draftResponseKind: null,
   draftUpdateDecision: null,
   draftReviewers: [],
+  draftScheduledPublishAt: null,
+  draftFastTracked: false,
+  publishedAt: null,
 };
 
 const UNDER_REVIEW = '/api/internal/indicators-under-review';

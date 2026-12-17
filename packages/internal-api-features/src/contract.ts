@@ -358,6 +358,12 @@ export const indicatorAdminListItemSchema = indicatorAdminSummarySchema.extend({
   createdBy: z.string().nullable(),
   /** The display name of whoever made the edit `updatedAt` dates. */
   lastEditedBy: z.string().nullable(),
+  /** When the draft asks to be published; null with no draft, or before a date is entered. */
+  draftScheduledPublishAt: z.iso.datetime().nullable(),
+  /** Whether the draft asks to be published inside the notice period; false with no draft. */
+  draftFastTracked: z.boolean(),
+  /** When the version now live was published; null while the indicator is new. */
+  publishedAt: z.iso.datetime().nullable(),
 });
 
 export const indicatorAdminPageSchema = z.object({
@@ -726,6 +732,7 @@ export * from './indicator-qa-confirmation-contract.ts';
 export * from './indicator-schedule-contract.ts';
 export * from './indicator-section-contract.ts';
 export * from './indicator-sex-gender-and-ethnicity-contract.ts';
+export * from './indicator-sort-contract.ts';
 export * from './indicator-tagging-contract.ts';
 export * from './indicator-update-frequency-contract.ts';
 export * from './indicator-update-summary-contract.ts';

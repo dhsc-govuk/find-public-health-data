@@ -24,6 +24,9 @@ const submitted: IndicatorAdminListItem = {
   draftResponseKind: null,
   draftUpdateDecision: null,
   draftReviewers: [],
+  draftScheduledPublishAt: null,
+  draftFastTracked: false,
+  publishedAt: null,
 };
 
 const inReview: IndicatorAdminListItem = {

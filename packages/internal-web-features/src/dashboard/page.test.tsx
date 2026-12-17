@@ -27,6 +27,9 @@ const indicator: IndicatorAdminListItem = {
   draftResponseKind: null,
   draftUpdateDecision: null,
   draftReviewers: [],
+  draftScheduledPublishAt: null,
+  draftFastTracked: false,
+  publishedAt: null,
 };
 
 const otherIndicator: IndicatorAdminListItem = {

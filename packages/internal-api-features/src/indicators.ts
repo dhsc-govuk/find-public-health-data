@@ -33,6 +33,7 @@ import {
   indicatorNameSchema,
   indicatorPageQuerySchema,
   indicatorSearchQuerySchema,
+  indicatorSortQuerySchema,
   indicatorTeamSchema,
   toFieldErrors,
 } from './contract.ts';
@@ -86,8 +87,16 @@ function toSummary({
 }
 
 export function toListItem(row: IndicatorAdminListRow): IndicatorAdminListItem {
-  const { teamName, createdBy, lastEditedBy } = row;
-  return { ...toSummary(row), teamName, createdBy, lastEditedBy };
+  const { teamName, createdBy, lastEditedBy, draftFastTracked } = row;
+  return {
+    ...toSummary(row),
+    teamName,
+    createdBy,
+    lastEditedBy,
+    draftScheduledPublishAt: row.draftScheduledPublishAt?.toISOString() ?? null,
+    draftFastTracked,
+    publishedAt: row.publishedAt?.toISOString() ?? null,
+  };
 }
 
 /** The version of a draft's name, which a rename must send back. */
@@ -182,10 +191,23 @@ export function internalIndicatorsRouter(
       return;
     }
 
+    const sort = indicatorSortQuerySchema.safeParse(request.query);
+
+    if (!sort.success) {
+      response.status(400).json({ error: 'invalid_sort' });
+      return;
+    }
+
     const { page } = query.data;
     const user = requireApiSession(response);
     const scope = listScope(filter.data.teams, user);
-    const rows = await indicators.listPage(page, INDICATORS_PAGE_SIZE, scope, search.data.search);
+    const rows = await indicators.listPage(
+      page,
+      INDICATORS_PAGE_SIZE,
+      scope,
+      search.data.search,
+      sort.data.sort,
+    );
     const body: IndicatorAdminPage = {
       indicators: rows.indicators.map((row) => listItemFor(user, toListItem(row))),
       page,
