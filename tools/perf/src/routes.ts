@@ -135,6 +135,14 @@ export const ROUTES: Route[] = [
   { app: 'public-api', path: '/api/areas/search?q=leeds', limitMs: 250 },
 
   { app: 'internal-api', path: '/api/internal/indicators', limitMs: 250, as: 'admin' },
+  // The sorts that look a value up for every indicator in the list before the page is cut.
+  { app: 'internal-api', path: '/api/internal/indicators?sort=creator', limitMs: 250, as: 'admin' },
+  {
+    app: 'internal-api',
+    path: '/api/internal/indicators?sort=pubstatus',
+    limitMs: 250,
+    as: 'admin',
+  },
   {
     app: 'internal-api',
     path: `/api/internal/indicators/${DIABETES.id}`,
