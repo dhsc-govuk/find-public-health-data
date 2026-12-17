@@ -248,6 +248,8 @@ export async function loadSearch(
 
     const next = new URLSearchParams(params);
     next.delete('page');
+    // The path already names the page's own topic or framework.
+    if (pinnedParam) next.delete(pinnedParam);
 
     for (const dim of DIMENSIONS) {
       const addKey = `${dim.param}-add`;

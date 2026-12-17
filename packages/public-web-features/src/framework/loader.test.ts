@@ -108,7 +108,7 @@ describe('framework loaders', () => {
       (error: unknown) => error,
     );
     expect(response).toBeInstanceOf(Response);
-    expect((response as Response).headers.get('Location')).toContain(frameworkPath);
+    expect((response as Response).headers.get('Location')).toBe(frameworkPath);
   });
   it('encodes the slug, so it cannot reach another API route', async () => {
     const path = '/api/frameworks/..%2Finternal';

@@ -44,7 +44,6 @@ function card(
           trends: TRENDS,
           area: undefined,
           unavailableArea: undefined,
-          ...overview,
           highlights: topicOverviewModel(
             topicTableSelection(
               [
@@ -62,6 +61,7 @@ function card(
               8,
             ),
           ),
+          ...overview,
         }}
       />
     </MemoryRouter>,
@@ -318,6 +318,13 @@ it('says the chosen area has no indicators, and shows nothing else, when it has 
   expect(doc.querySelector('.fphd-topic-trend-counts')).toBeNull();
   expect(doc.body.textContent).not.toMatch(/View all diabetes indicators|Highlighted indicators/);
   expect(doc.querySelector('.fphd-topic-highlight')).toBeNull();
+});
+
+it('leaves out the highlights when there are no indicators to show', () => {
+  const doc = card([], {}, { highlights: [] });
+
+  expect(doc.body.textContent).toMatch(/View all diabetes indicators/);
+  expect(doc.body.textContent).not.toMatch(/Highlighted indicators/);
 });
 
 it('introduces the overview with the overview summary', () => {

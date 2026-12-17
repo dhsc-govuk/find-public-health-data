@@ -130,58 +130,62 @@ export function TopicOverview({
             View all {scopeTitleInSentence(scope, topic.title)} indicators
           </Link>
         </p>
-        <h2 className="govuk-heading-l">Highlighted indicators</h2>
-        <div className="fphd-topic-highlight-grid">
-          {highlights.map((highlight) => (
-            <article className="fphd-topic-highlight" key={highlight.shortId}>
-              <h3 className="govuk-heading-s govuk-!-margin-bottom-3">
-                <Link className="govuk-link" to={indicatorPath(highlight.slug)}>
-                  {highlight.name}
-                </Link>
-                {area ? (
-                  <span className="govuk-hint fphd-topic-highlight__area">in {area.name}</span>
-                ) : null}
-              </h3>
-              {highlight.hasTrend ? (
-                <Sparkline
-                  id={`topic-highlight-chart-${highlight.shortId}`}
-                  title={`${highlight.name}, ${highlight.areaName}: trend chart`}
-                  indicator={highlight}
-                  areaName={highlight.areaName}
-                  points={highlight.points}
-                />
-              ) : (
-                <p className="govuk-hint fphd-topic-highlight__no-trend">
-                  No trend available
-                  <br />
-                  (not enough data)
-                </p>
-              )}
-              <SummaryList
-                items={[
-                  { name: 'Most recent period', children: highlight.period },
-                  {
-                    name: 'Count',
-                    children: highlight.count?.toLocaleString('en-GB') ?? 'No data',
-                  },
-                  {
-                    name: 'Calculated value',
-                    children:
-                      highlight.value == null ? (
-                        'No data'
-                      ) : (
-                        <HighlightValue unit={highlight.unit} value={highlight.value} />
-                      ),
-                  },
-                  {
-                    name: 'Trend (last 5 periods)',
-                    children: <TrendTag trend={highlight.trend} />,
-                  },
-                ]}
-              />
-            </article>
-          ))}
-        </div>
+        {highlights.length > 0 && (
+          <>
+            <h2 className="govuk-heading-l">Highlighted indicators</h2>
+            <div className="fphd-topic-highlight-grid">
+              {highlights.map((highlight) => (
+                <article className="fphd-topic-highlight" key={highlight.shortId}>
+                  <h3 className="govuk-heading-s govuk-!-margin-bottom-3">
+                    <Link className="govuk-link" to={indicatorPath(highlight.slug)}>
+                      {highlight.name}
+                    </Link>
+                    {area ? (
+                      <span className="govuk-hint fphd-topic-highlight__area">in {area.name}</span>
+                    ) : null}
+                  </h3>
+                  {highlight.hasTrend ? (
+                    <Sparkline
+                      id={`topic-highlight-chart-${highlight.shortId}`}
+                      title={`${highlight.name}, ${highlight.areaName}: trend chart`}
+                      indicator={highlight}
+                      areaName={highlight.areaName}
+                      points={highlight.points}
+                    />
+                  ) : (
+                    <p className="govuk-hint fphd-topic-highlight__no-trend">
+                      No trend available
+                      <br />
+                      (not enough data)
+                    </p>
+                  )}
+                  <SummaryList
+                    items={[
+                      { name: 'Most recent period', children: highlight.period },
+                      {
+                        name: 'Count',
+                        children: highlight.count?.toLocaleString('en-GB') ?? 'No data',
+                      },
+                      {
+                        name: 'Calculated value',
+                        children:
+                          highlight.value == null ? (
+                            'No data'
+                          ) : (
+                            <HighlightValue unit={highlight.unit} value={highlight.value} />
+                          ),
+                      },
+                      {
+                        name: 'Trend (last 5 periods)',
+                        children: <TrendTag trend={highlight.trend} />,
+                      },
+                    ]}
+                  />
+                </article>
+              ))}
+            </div>
+          </>
+        )}
       </GridColumn>
     </GridRow>
   );
