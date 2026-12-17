@@ -11,18 +11,18 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 import { v7 as uuidv7 } from 'uuid';
 
 import { versionedAction } from '../edit-version.ts';
 import { requireEditableIndicator } from '../editable-indicator.ts';
-import { formRefusal } from '../form-refusal.ts';
-import { readFormValues } from '../form-values.ts';
+import { type FormFailure, formRefusal } from '../form/form-refusal.ts';
+import { readFormValues } from '../form/form-values.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
-import type { FormFailure } from '../indicator-section.ts';
 import { lockedDraftRedirect } from '../locked-draft.ts';
 import { requireNewIndicatorTeam } from '../new-indicator-team.ts';
-import { indicatorTaskListPath } from '../publish-paths.ts';
+import { indicatorTaskListPath } from '../paths.ts';
 import { NEW_INDICATOR_ID_FIELD } from './new-indicator-id.ts';
 
 export type IndicatorNameFailure = FormFailure<IndicatorField>;
@@ -32,10 +32,6 @@ export const NAME_CHANGED =
   'Someone else has changed the name since you opened this page. Your name has not been saved. Select Continue to save it and replace their change.';
 
 const FIELDS = indicatorFieldSchema.options;
-
-function notFound(): Response {
-  return new Response('Not Found', { status: 404 });
-}
 
 /**
  * A new indicator is named once its team is known, so a publisher in several chooses first. The

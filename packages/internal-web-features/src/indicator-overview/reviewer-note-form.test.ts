@@ -11,7 +11,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { flashedResponse, redirectWithFlash, withFlashStorage } from '../flash.testing.ts';
-import { FORM_NOT_SAVED } from '../form-refusal.ts';
+import { FORM_NOT_SAVED } from '../form/form-refusal.ts';
 import { signedInContext } from '../session.testing.ts';
 import { NOTE_CHANGED, saveReviewerNote } from './reviewer-note-form.ts';
 

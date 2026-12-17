@@ -1,7 +1,7 @@
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
+import { indicatorOverviewPath } from '../paths.ts';
 import type { UpdateApprovalValues } from './form.ts';
 import { chooseUpdateApproval, loadUpdateApproval } from './loader.ts';
 import { UpdateApprovalPage } from './pages.tsx';

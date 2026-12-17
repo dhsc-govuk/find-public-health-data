@@ -1,7 +1,7 @@
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useActionData, useLoaderData } from 'react-router';
 
-import { indicatorDataTablePath } from '../publish-paths.ts';
+import { indicatorDataTablePath } from '../paths.ts';
 import { loadDataTableCheck, submitDataTableCheck } from './check-loader.ts';
 import { CheckDataTablePage } from './pages.tsx';
 

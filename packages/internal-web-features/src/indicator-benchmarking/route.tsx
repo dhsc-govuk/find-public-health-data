@@ -4,7 +4,7 @@ import type {
 } from '@fphd/internal-api-features/contract';
 import { titleFromPage } from '@fphd/ui';
 
-import { sectionBackLinkHandle, useSectionForm } from '../indicator-section-route.ts';
+import { taskListBackLinkHandle, useQuestionPage } from '../form/question-page-route.ts';
 import { loadBenchmarking, submitBenchmarking } from './loader.ts';
 import { BenchmarkingPage } from './page.tsx';
 
@@ -14,11 +14,11 @@ export const action = submitBenchmarking;
 
 export const meta = titleFromPage;
 
-export const handle = sectionBackLinkHandle;
+export const handle = taskListBackLinkHandle;
 
 // After Add or a remove, the action's answer is the page with its goals changed.
 export function BenchmarkingRoute() {
-  return <BenchmarkingPage {...useSectionForm<BenchmarkingPageField, BenchmarkingFormValues>()} />;
+  return <BenchmarkingPage {...useQuestionPage<BenchmarkingPageField, BenchmarkingFormValues>()} />;
 }
 
 export default BenchmarkingRoute;

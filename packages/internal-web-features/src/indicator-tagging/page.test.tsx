@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { addIntent, removeIntent } from '../list-form.ts';
+import { addIntent, removeIntent } from '../form/list-form.ts';
 import { noRefusal } from '../testing.ts';
 import type { TaggingPageValues } from './form.ts';
 import { TaggingPage } from './page.tsx';

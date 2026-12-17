@@ -1,12 +1,13 @@
 import { indicatorAdminDetailSchema } from '@fphd/internal-api-features/contract';
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import type { LoaderFunctionArgs, RouterContextProvider } from 'react-router';
 
 import { requireIndicatorId } from '../indicator-id.ts';
+import { PREVIEW_FROM_PARAM, type PreviewOpenedFrom } from '../paths.ts';
 import { createPreviewApiClient } from './api-client.ts';
 import { type PreviewLinks, previewLinks } from './links.ts';
-import { PREVIEW_FROM_PARAM, type PreviewOpenedFrom } from './paths.ts';
 
 /** What the preview's page knows of itself besides the public page's data. */
 export interface IndicatorPreview {
@@ -40,7 +41,7 @@ export async function startIndicatorPreview(
     apiPath`/api/internal/indicators/${id}`,
     indicatorAdminDetailSchema,
   );
-  if (indicator.draftStatus === null) throw new Response('Not Found', { status: 404 });
+  if (indicator.draftStatus === null) throw notFound();
 
   context.set(apiContext, createPreviewApiClient(api, id));
   setPreviewPage(context, previewLinks(id));

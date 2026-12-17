@@ -39,15 +39,15 @@ import {
   VALUE_TYPE_IDS,
 } from '@fphd/utils/value-type-and-unit';
 
-import type { FormValues } from '../form-values.ts';
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import type { FormValues } from '../form/form-values.ts';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 import { useLiveAnswers } from './live-answers.ts';
 
 const VALUE_TYPE_AND_UNITS_TITLE = 'Value types, counts and units';
 
 const OTHER_HINT = 'Use lowercase letters, except for proper nouns';
 
-type ValueTypeAndUnitsPageProps = SectionPageProps<ValueTypeAndUnitsField> &
+type ValueTypeAndUnitsPageProps = QuestionPageProps<ValueTypeAndUnitsField> &
   ValueTypeAndUnitOptions;
 
 type ValueTypes = ValueTypeAndUnitOptions['valueTypes'];
@@ -207,7 +207,7 @@ export function ValueTypeAndUnitsPage({ valueTypes, ...form }: ValueTypeAndUnits
   );
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       fieldIds={{
         standardPopulation: firstRadioId('standardPopulation'),
         hasCount: firstRadioId('hasCount'),
@@ -353,6 +353,6 @@ export function ValueTypeAndUnitsPage({ valueTypes, ...form }: ValueTypeAndUnits
         </div>
         <CountsAndValuesPreview values={live.values} />
       </div>
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

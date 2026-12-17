@@ -8,6 +8,7 @@ import { isOneOf } from '@fphd/utils/is-one-of';
 import { isObservationPeriodType, publishedSeries } from '@fphd/utils/observation-series';
 import { type ApiClient, apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { pageSearch } from '@fphd/web-server/page-url';
 import { type LoaderFunctionArgs, redirect } from 'react-router';
 import { areaTypeLabel } from '../geography/groups.ts';
@@ -49,7 +50,7 @@ export async function loadIndicatorCsv(
   const { context, params, request } = args;
   const segment = params.slug;
   if (segment === undefined || !isIndicatorSegment(segment)) {
-    throw new Response('Not Found', { status: 404 });
+    throw notFound();
   }
 
   const url = new URL(request.url);
@@ -66,7 +67,7 @@ export async function loadIndicatorCsv(
     throw redirect(`${csvPath}${pageSearch(url)}`, redirectStatus(segment, detail.slug));
   }
   // A preview's draft with no data to show has no downloads.
-  if (dataPlaceholder(detail) !== null) throw new Response('Not Found', { status: 404 });
+  if (dataPlaceholder(detail) !== null) throw notFound();
   if (
     kind === 'table' &&
     ['areas', 'compare', 'inequalities'].includes(url.searchParams.get('tab-indicator') ?? '')

@@ -8,8 +8,8 @@ import {
 import { apiContext } from '@fphd/web-server/api-context';
 import type { LoaderFunctionArgs } from 'react-router';
 
+import { loadIndicatorSection } from '../form/indicator-section.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
-import { loadIndicatorSection } from '../indicator-section.ts';
 import { holdsMethodNoLongerOffered } from './offered.ts';
 
 /**

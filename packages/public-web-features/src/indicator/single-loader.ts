@@ -15,6 +15,7 @@ import {
 import { isOneOf } from '@fphd/utils/is-one-of';
 import { type ApiClient, apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { pageSearch } from '@fphd/web-server/page-url';
 import { type LoaderFunctionArgs, redirect } from 'react-router';
 import {
@@ -47,7 +48,7 @@ async function loadIndicatorPageData(args: LoaderFunctionArgs, compactPage = fal
   const url = new URL(request.url);
 
   const slug = params.slug;
-  if (!slug || !isIndicatorSegment(slug)) throw new Response('Not Found', { status: 404 });
+  if (!slug || !isIndicatorSegment(slug)) throw notFound();
   // The comparison tab and the geography picker both ask for the indicator's local authorities.
   const api = createSharedGetsClient(context.get(apiContext));
   context.set(apiContext, api);
@@ -61,7 +62,7 @@ async function loadIndicatorPageData(args: LoaderFunctionArgs, compactPage = fal
 
   const compareSegment = url.searchParams.get('compareWith');
   if (compareSegment && !isIndicatorSegment(compareSegment)) {
-    throw new Response('Not Found', { status: 404 });
+    throw notFound();
   }
   let comparedDetail: IndicatorPageDetail | undefined;
   if (compareSegment) {
@@ -179,7 +180,7 @@ export async function loadIndicatorPage(args: LoaderFunctionArgs) {
 
 export async function loadIndicator(args: LoaderFunctionArgs) {
   const page = await loadIndicatorPageData(args);
-  if (page.dataPlaceholder !== null) throw new Response('Not Found', { status: 404 });
+  if (page.dataPlaceholder !== null) throw notFound();
   const [data, comparison] = await Promise.all([page.data, page.comparison]);
   return { ...data, ...comparison };
 }

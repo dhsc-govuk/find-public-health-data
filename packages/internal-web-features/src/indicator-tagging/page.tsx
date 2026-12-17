@@ -9,9 +9,9 @@ import { Button, fieldInputId, firstRadioId, Radios, Select, TextInput } from '@
 import { CLASSIFICATION_IDS } from '@fphd/utils/classification-dimension';
 import type { ElementType, ReactNode } from 'react';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
-import { addIntent, focusesPicker, type ListFocus, removeIntent } from '../list-form.ts';
-import { useSelectedValue } from '../selected-value.ts';
+import { addIntent, focusesPicker, type ListFocus, removeIntent } from '../form/list-form.ts';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
+import { useSelectedValue } from '../form/selected-value.ts';
 import {
   ADD_TAG_FIELDS,
   type AddedTagList,
@@ -236,7 +236,7 @@ function TagPicker({
   );
 }
 
-interface TaggingPageProps extends SectionPageProps<TaggingPageField, TaggingPageValues> {
+interface TaggingPageProps extends QuestionPageProps<TaggingPageField, TaggingPageValues> {
   options: TagOptions;
 }
 
@@ -272,7 +272,7 @@ export function TaggingPage({ options, ...form }: TaggingPageProps) {
   );
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       continueOnEnter
       fieldIds={{
         topicIds: fieldInputId('addTopic'),
@@ -319,6 +319,6 @@ export function TaggingPage({ options, ...form }: TaggingPageProps) {
       )}
       {yesNo('hasLifeStage', LIFE_STAGE_QUESTION, picker('lifeStageIds', 'h3'))}
       {yesNo('hasRiskFactor', RISK_FACTOR_QUESTION, picker('riskFactorIds', 'h3'))}
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

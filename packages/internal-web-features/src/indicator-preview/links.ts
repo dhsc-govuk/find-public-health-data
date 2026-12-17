@@ -1,4 +1,4 @@
-import { indicatorPreviewPath } from './paths.ts';
+import { indicatorPreviewPath } from '../paths.ts';
 
 /**
  * The addresses the indicator page links to, inside the preview of indicator `id`. The preview

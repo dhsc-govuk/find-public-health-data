@@ -5,8 +5,8 @@ import {
 import { titleFromPage } from '@fphd/ui';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
-import { loadIndicatorSection, saveIndicatorSection } from '../indicator-section.ts';
-import { sectionBackLinkHandle, useSectionForm } from '../indicator-section-route.ts';
+import { loadIndicatorSection, saveIndicatorSection } from '../form/indicator-section.ts';
+import { taskListBackLinkHandle, useQuestionPage } from '../form/question-page-route.ts';
 import { VarianceAndQualityPage } from './page.tsx';
 
 export const loader = (args: LoaderFunctionArgs) =>
@@ -17,10 +17,10 @@ export const action = (args: ActionFunctionArgs) =>
 
 export const meta = titleFromPage;
 
-export const handle = sectionBackLinkHandle;
+export const handle = taskListBackLinkHandle;
 
 export function VarianceAndQualityRoute() {
-  return <VarianceAndQualityPage {...useSectionForm<VarianceAndQualityField>()} />;
+  return <VarianceAndQualityPage {...useQuestionPage<VarianceAndQualityField>()} />;
 }
 
 export default VarianceAndQualityRoute;

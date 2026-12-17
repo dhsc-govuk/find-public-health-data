@@ -5,8 +5,8 @@ import {
 import { titleFromPage } from '@fphd/ui';
 import { type ActionFunctionArgs, useLoaderData } from 'react-router';
 
-import { saveIndicatorSection } from '../indicator-section.ts';
-import { sectionBackLinkHandle, useSectionForm } from '../indicator-section-route.ts';
+import { saveIndicatorSection } from '../form/indicator-section.ts';
+import { taskListBackLinkHandle, useQuestionPage } from '../form/question-page-route.ts';
 import { loadValueTypeAndUnits } from './loader.ts';
 import { ValueTypeAndUnitsPage } from './page.tsx';
 
@@ -18,11 +18,11 @@ export const action = (args: ActionFunctionArgs) =>
 
 export const meta = titleFromPage;
 
-export const handle = sectionBackLinkHandle;
+export const handle = taskListBackLinkHandle;
 
 export function ValueTypeAndUnitsRoute() {
   const { valueTypes } = useLoaderData<typeof loader>();
-  const form = useSectionForm<ValueTypeAndUnitsField>();
+  const form = useQuestionPage<ValueTypeAndUnitsField>();
 
   return <ValueTypeAndUnitsPage {...form} valueTypes={valueTypes} />;
 }

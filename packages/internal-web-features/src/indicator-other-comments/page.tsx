@@ -4,15 +4,15 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { firstRadioId, Textarea } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 import { ReviewerUseOnly } from '../reviewer-use-only.tsx';
 import { YesNoQuestion } from '../yes-no-question.tsx';
 
-export function OtherCommentsPage(form: SectionPageProps<OtherCommentsField>) {
+export function OtherCommentsPage(form: QuestionPageProps<OtherCommentsField>) {
   const { fieldErrors, values } = form;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       guidance="sponsors-and-stakeholders"
       form={form}
       intro={<ReviewerUseOnly />}
@@ -37,6 +37,6 @@ export function OtherCommentsPage(form: SectionPageProps<OtherCommentsField>) {
         legend="Are there any other comments for the reviewers?"
         values={values}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

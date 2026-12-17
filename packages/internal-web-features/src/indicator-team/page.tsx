@@ -1,7 +1,7 @@
 import type { Team } from '@fphd/auth';
 import { firstRadioId, Radios } from '@fphd/ui';
 
-import { IndicatorSectionForm, QUESTION_HEADING_SIZE } from '../indicator-section-form.tsx';
+import { QUESTION_HEADING_SIZE, QuestionForm } from '../form/question-form.tsx';
 import { type IndicatorTeamFailure, TEAM_FIELD } from './loader.ts';
 
 const TEAM_QUESTION = 'Which of your teams should own this indicator?';
@@ -14,7 +14,7 @@ interface IndicatorTeamPageProps {
 // The question is the page's h1, inside the legend.
 export function IndicatorTeamPage({ fieldErrors = {}, teams }: IndicatorTeamPageProps) {
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       fieldIds={{ [TEAM_FIELD]: firstRadioId(TEAM_FIELD) }}
       fields={[TEAM_FIELD]}
       form={{ fieldErrors, formError: undefined }}
@@ -29,6 +29,6 @@ export function IndicatorTeamPage({ fieldErrors = {}, teams }: IndicatorTeamPage
         name={TEAM_FIELD}
         options={teams.map(({ id, name }) => ({ label: name, value: id }))}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

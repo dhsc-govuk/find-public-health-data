@@ -9,7 +9,7 @@ import {
   indicatorDataTableCheckPath,
   indicatorDataTablePath,
   indicatorSectionPath,
-} from './publish-paths.ts';
+} from './paths.ts';
 
 export interface TaskRow {
   key: IndicatorTaskKey;

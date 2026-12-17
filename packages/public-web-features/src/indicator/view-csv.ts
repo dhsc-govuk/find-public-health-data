@@ -1,3 +1,4 @@
+import { notFound } from '@fphd/web-server/not-found';
 import type { LoaderFunctionArgs } from 'react-router';
 import {
   areaColourMode,
@@ -26,7 +27,7 @@ import { loadIndicator } from './loader.ts';
 export async function loadIndicatorViewCsv(args: LoaderFunctionArgs): Promise<Response> {
   const data = await loadIndicator(args);
   const primary = data.selected[0];
-  if (!primary) throw new Response('Not Found', { status: 404 });
+  if (!primary) throw notFound();
   const params = new URL(args.request.url).searchParams;
   const tab = params.get('tab-indicator');
   let filename = `${primary.detail.shortId}-${tab}.csv`;
@@ -85,7 +86,7 @@ export async function loadIndicatorViewCsv(args: LoaderFunctionArgs): Promise<Re
       .replace(/^-|-$/g, '')}.csv`;
   } else if (tab === 'compare') {
     const compared = data.selected[1];
-    if (!compared) throw new Response('Not Found', { status: 404 });
+    if (!compared) throw notFound();
     const model = indicatorPair([
       {
         ...primary,

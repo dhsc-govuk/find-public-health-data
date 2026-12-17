@@ -4,7 +4,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { removeIntent } from '../list-form.ts';
+import { removeIntent } from '../form/list-form.ts';
 import { noRefusal } from '../testing.ts';
 import { ResearchLinksPage } from './page.tsx';
 

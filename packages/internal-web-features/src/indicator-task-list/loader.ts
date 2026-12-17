@@ -17,8 +17,8 @@ import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'reac
 import { devToolsContext } from '../dev-tools.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { setOverviewFlash } from '../indicator-overview/notifications.ts';
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
 import { lockedDraftRedirect } from '../locked-draft.ts';
+import { indicatorOverviewPath } from '../paths.ts';
 
 export type { IndicatorTaskList } from '@fphd/internal-api-features/contract';
 

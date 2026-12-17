@@ -6,7 +6,7 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { describe, expect, it } from 'vitest';
 
-import { removeIntent } from '../list-form.ts';
+import { removeIntent } from '../form/list-form.ts';
 import { readAgesForm, withAgeRangeAdded, withAgeRangeRemoved, withAgeRangeShown } from './form.ts';
 
 const blank: AgeRangeFormValues = {

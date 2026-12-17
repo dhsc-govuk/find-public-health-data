@@ -1,8 +1,8 @@
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
 import { useReviewForm } from '../indicator-review-response/review-form.ts';
+import { indicatorOverviewPath } from '../paths.ts';
 import { chooseUpdateDecision, type DecisionValues, loadUpdateDecision } from './loader.ts';
 import { UpdateDecisionPage } from './pages.tsx';
 

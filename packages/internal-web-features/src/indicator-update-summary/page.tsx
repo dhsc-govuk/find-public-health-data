@@ -4,13 +4,13 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { Textarea } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 
-export function UpdateSummaryPage(form: SectionPageProps<UpdateSummaryField>) {
+export function UpdateSummaryPage(form: QuestionPageProps<UpdateSummaryField>) {
   const { fieldErrors, values } = form;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       form={form}
       section={updateSummarySection}
       title="What is the summary of this update?"
@@ -31,6 +31,6 @@ export function UpdateSummaryPage(form: SectionPageProps<UpdateSummaryField>) {
         name="updateSummaryForReviewers"
         rows={5}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

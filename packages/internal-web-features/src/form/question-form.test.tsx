@@ -5,9 +5,9 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { IndicatorSectionForm } from './indicator-section-form.tsx';
-import type { GuidanceAnchor } from './publisher-guidance/paths.ts';
-import { RELATED_GUIDANCE_LINK, SHOWN_VERSION } from './testing.ts';
+import type { GuidanceAnchor } from '../publisher-guidance/paths.ts';
+import { RELATED_GUIDANCE_LINK, SHOWN_VERSION } from '../testing.ts';
+import { QuestionForm } from './question-form.tsx';
 
 afterEach(cleanup);
 
@@ -29,7 +29,7 @@ function renderForm(
 ) {
   return render(
     <MemoryRouter initialEntries={[at]}>
-      <IndicatorSectionForm
+      <QuestionForm
         fieldIds={{ choice: firstRadioId('choice') }}
         form={{ fieldErrors, formError, version }}
         section={{ fields: { options: ['answer', 'choice'] } }}
@@ -46,12 +46,12 @@ function renderForm(
             { label: 'Two', value: 'two' },
           ]}
         />
-      </IndicatorSectionForm>
+      </QuestionForm>
     </MemoryRouter>,
   );
 }
 
-describe('IndicatorSectionForm', () => {
+describe('QuestionForm', () => {
   it('heads the page with its title and names the document after it', () => {
     renderForm();
 
@@ -229,7 +229,7 @@ describe('IndicatorSectionForm', () => {
   it("asks the fields it is given in place of its section's", () => {
     render(
       <MemoryRouter>
-        <IndicatorSectionForm
+        <QuestionForm
           fields={['choice', 'answer']}
           form={{
             fieldErrors: { answer: 'Enter an answer', choice: 'Choose one' },
@@ -238,7 +238,7 @@ describe('IndicatorSectionForm', () => {
           title="A section"
         >
           <Textarea label="An answer" name="answer" />
-        </IndicatorSectionForm>
+        </QuestionForm>
       </MemoryRouter>,
     );
 

@@ -1,8 +1,8 @@
 import type { DraftReviewer, ReviewerOption } from '@fphd/internal-api-features/contract';
 import { Button, DocumentTitle, GridColumn, GridRow, Select } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
-import { ADD_INTENT, focusesPicker, removeIntent } from '../list-form.ts';
+import { ADD_INTENT, focusesPicker, removeIntent } from '../form/list-form.ts';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 import type { ReviewerAssignmentField, ReviewerAssignmentValues } from './form.ts';
 
 const FIELDS: readonly ReviewerAssignmentField[] = ['addReviewer'];
@@ -14,7 +14,7 @@ function optionLabel({ name, assignedIndicatorCount: count }: ReviewerOption): s
 }
 
 interface ReviewerAssignmentPageProps
-  extends SectionPageProps<ReviewerAssignmentField, ReviewerAssignmentValues> {
+  extends QuestionPageProps<ReviewerAssignmentField, ReviewerAssignmentValues> {
   options: readonly ReviewerOption[];
   /** Named even when no longer on offer, so the manager sees whom they would remove. */
   currentReviewers: readonly DraftReviewer[];
@@ -58,7 +58,7 @@ export function ReviewerAssignmentPage({
   }
 
   return (
-    <IndicatorSectionForm continueOnEnter fields={FIELDS} form={form} title={TITLE}>
+    <QuestionForm continueOnEnter fields={FIELDS} form={form} title={TITLE}>
       <input name="submissionNumber" type="hidden" value={values.submissionNumber} />
       {values.previousReviewerIds.map((id) => (
         <input key={id} name="previousReviewerIds" type="hidden" value={id} />
@@ -115,6 +115,6 @@ export function ReviewerAssignmentPage({
           </ul>
         )}
       </div>
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

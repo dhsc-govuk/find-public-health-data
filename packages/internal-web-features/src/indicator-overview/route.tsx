@@ -1,6 +1,6 @@
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useActionData, useLoaderData } from 'react-router';
-import { DASHBOARD_PATH } from '../dashboard/paths.ts';
+import { DASHBOARD_PATH } from '../paths.ts';
 import { loadIndicatorOverview } from './loader.ts';
 import { IndicatorOverviewPage } from './page.tsx';
 import { type ReviewerNoteForm, saveReviewerNote } from './reviewer-note-form.ts';

@@ -1,8 +1,8 @@
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
-import { useSectionForm } from '../indicator-section-route.ts';
+import { useQuestionPage } from '../form/question-page-route.ts';
+import { indicatorOverviewPath } from '../paths.ts';
 import type { ReviewerAssignmentField, ReviewerAssignmentValues } from './form.ts';
 import { assignReviewers, loadReviewerAssignment } from './loader.ts';
 import { ReviewerAssignmentPage } from './page.tsx';
@@ -21,7 +21,7 @@ export const handle = backLinkHandle<Awaited<ReturnType<typeof loader>>>(
 // After an Add or a Remove, the action's answer is the page with its list changed.
 export function ReviewerAssignmentRoute() {
   const { currentReviewers, options } = useLoaderData<typeof loader>();
-  const form = useSectionForm<ReviewerAssignmentField, ReviewerAssignmentValues>();
+  const form = useQuestionPage<ReviewerAssignmentField, ReviewerAssignmentValues>();
 
   return <ReviewerAssignmentPage {...form} currentReviewers={currentReviewers} options={options} />;
 }

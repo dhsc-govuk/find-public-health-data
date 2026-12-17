@@ -9,8 +9,11 @@ import {
 import { apiContext } from '@fphd/web-server/api-context';
 import type { ActionFunctionArgs, LoaderFunctionArgs, RouterContextProvider } from 'react-router';
 import { versionedAction } from '../edit-version.ts';
+import {
+  loadIndicatorSectionAnswers,
+  saveIndicatorSectionValues,
+} from '../form/indicator-section.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
-import { loadIndicatorSectionAnswers, saveIndicatorSectionValues } from '../indicator-section.ts';
 import {
   type FormatAndSourcesPageState,
   pageValuesOf,

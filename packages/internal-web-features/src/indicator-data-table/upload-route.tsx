@@ -1,7 +1,7 @@
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useActionData } from 'react-router';
 
-import { indicatorTaskListPath } from '../publish-paths.ts';
+import { indicatorTaskListPath } from '../paths.ts';
 import { type DataTableUploadFailure, loadDataTableUpload, uploadDataTable } from './loader.ts';
 import { UploadDataTablePage } from './pages.tsx';
 

@@ -8,7 +8,7 @@ import { Button, Checkboxes, FilterChip, FilterChips, Input, Label, UntilHydrate
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
-import { indicatorDataTableCheckPath } from '../publish-paths.ts';
+import { indicatorDataTableCheckPath } from '../paths.ts';
 import { type CheckColumn, checkColumns, filterLabel } from './check-data.ts';
 import type { DataTableCheckData } from './check-loader.ts';
 import {

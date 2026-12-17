@@ -1,6 +1,6 @@
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useActionData, useLoaderData } from 'react-router';
-import { indicatorTaskListPath } from '../publish-paths.ts';
+import { indicatorTaskListPath } from '../paths.ts';
 import { type IndicatorNameFailure, loadIndicatorName, saveIndicatorName } from './loader.ts';
 import { IndicatorNamePage } from './page.tsx';
 

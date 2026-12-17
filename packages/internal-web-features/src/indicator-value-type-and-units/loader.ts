@@ -6,8 +6,8 @@ import {
 import { apiContext } from '@fphd/web-server/api-context';
 import type { LoaderFunctionArgs } from 'react-router';
 
+import { loadIndicatorSection } from '../form/indicator-section.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
-import { loadIndicatorSection } from '../indicator-section.ts';
 
 /** The draft's answers, and every value type the form offers. */
 export async function loadValueTypeAndUnits(args: LoaderFunctionArgs) {

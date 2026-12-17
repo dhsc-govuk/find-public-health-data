@@ -1,4 +1,5 @@
 import { canEditIndicator } from '@fphd/auth/permissions';
+import { notFound } from '@fphd/web-server/not-found';
 import { getSession } from '@fphd/web-server/session';
 import type { RouterContext } from 'react-router';
 
@@ -12,6 +13,6 @@ export function requireEditableIndicator(
   const session = getSession(context);
 
   if (session === undefined || !canEditIndicator(session, indicator)) {
-    throw new Response('Not Found', { status: 404 });
+    throw notFound();
   }
 }

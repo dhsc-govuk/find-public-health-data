@@ -1,7 +1,6 @@
 import { backLinkHandle } from '@fphd/ui';
 
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
-import { indicatorTaskListPath } from '../publish-paths.ts';
+import { indicatorOverviewPath, indicatorTaskListPath } from '../paths.ts';
 import type { IndicatorPreview } from './loader.ts';
 
 /** The preview's back link, to the task list or the overview it was opened from. */

@@ -3,8 +3,11 @@ import { periodTypeAnswersSchema, periodTypeSection } from '@fphd/internal-api-f
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
 import { versionedAction } from '../edit-version.ts';
+import {
+  loadIndicatorSectionAnswers,
+  saveIndicatorSectionValues,
+} from '../form/indicator-section.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
-import { loadIndicatorSectionAnswers, saveIndicatorSectionValues } from '../indicator-section.ts';
 import { readPeriodTypeForm } from './form.ts';
 
 /** The draft's answers. */

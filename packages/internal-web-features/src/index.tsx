@@ -1,10 +1,8 @@
 export { loadDashboard } from './dashboard/loader.ts';
 export { DashboardPage } from './dashboard/page.tsx';
-export { DASHBOARD_PATH, dashboardPath } from './dashboard/paths.ts';
 export { DashboardRoute } from './dashboard/route.tsx';
 export { devToolsContext } from './dev-tools.ts';
 export { IndicatorOverviewPage } from './indicator-overview/page.tsx';
-export { indicatorOverviewPath } from './indicator-overview/paths.ts';
 export { indicatorPreviewHandle } from './indicator-preview/back-link.ts';
 export type { PreviewLinks } from './indicator-preview/links.ts';
 export { previewLinks } from './indicator-preview/links.ts';
@@ -14,6 +12,7 @@ export {
   startIndicatorPreview,
 } from './indicator-preview/loader.ts';
 export { IndicatorPreviewPage } from './indicator-preview/page.tsx';
+export { DASHBOARD_PATH, dashboardPath, indicatorOverviewPath } from './paths.ts';
 export { AccountPage } from './sign-in/account-page.tsx';
 export { createFakeUsersDirectory } from './sign-in/fake-directory.ts';
 export { SignInLandingPage } from './sign-in/page.tsx';

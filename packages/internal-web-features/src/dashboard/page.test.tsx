@@ -8,8 +8,8 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { DashboardSorts } from '../paths.ts';
 import { DashboardPage, type IndicatorList } from './page.tsx';
-import type { DashboardSorts } from './paths.ts';
 
 afterEach(cleanup);
 

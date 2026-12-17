@@ -1,6 +1,6 @@
 import { ErrorMessage, Label, Markdown, type MarkdownHtml } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 import { REVISION_RESPONSE_FIELD, type RevisionResponseField } from './field.ts';
 
 const REVISION_RESPONSE_TITLE = 'Response to revisions or clarifications';
@@ -10,7 +10,7 @@ const INPUT_ID = `${REVISION_RESPONSE_FIELD}-input`;
 const HINT_ID = `${REVISION_RESPONSE_FIELD}-hint`;
 const ERROR_ID = `${REVISION_RESPONSE_FIELD}-error`;
 
-interface RevisionResponsePageProps extends SectionPageProps<RevisionResponseField> {
+interface RevisionResponsePageProps extends QuestionPageProps<RevisionResponseField> {
   /** The reviewer's clarification request, rendered from their Markdown; null with none. */
   clarificationRequest: MarkdownHtml | null;
 }
@@ -20,7 +20,7 @@ export function RevisionResponsePage({ clarificationRequest, ...form }: Revision
   const error = form.fieldErrors.revisionResponse;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       fields={[REVISION_RESPONSE_FIELD]}
       form={form}
       questionIsHeading
@@ -59,6 +59,6 @@ export function RevisionResponsePage({ clarificationRequest, ...form }: Revision
           rows={8}
         />
       </div>
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

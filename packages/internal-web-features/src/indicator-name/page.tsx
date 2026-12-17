@@ -1,6 +1,6 @@
 import { TextInput } from '@fphd/ui';
 
-import { IndicatorSectionForm } from '../indicator-section-form.tsx';
+import { QuestionForm } from '../form/question-form.tsx';
 import type { IndicatorNameFailure } from './loader.ts';
 import { NEW_INDICATOR_ID_FIELD } from './new-indicator-id.ts';
 
@@ -28,7 +28,7 @@ export function IndicatorNamePage({
   version,
 }: IndicatorNamePageProps) {
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       guidance="name"
       fields={[NAME_FIELD]}
       form={{ fieldErrors, formError, version }}
@@ -49,6 +49,6 @@ export function IndicatorNamePage({
         label={<span className="govuk-visually-hidden">{INDICATOR_NAME_HEADING}</span>}
         name={NAME_FIELD}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

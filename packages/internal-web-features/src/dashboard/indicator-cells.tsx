@@ -1,6 +1,6 @@
 import type { IndicatorSortColumn } from '@fphd/internal-api-features/contract';
 import { A, formatDate } from '@fphd/ui';
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
+import { indicatorOverviewPath } from '../paths.ts';
 import { StatusTag } from '../status-tag/status-tag.tsx';
 import type { IndicatorAdminListItem } from './loader.ts';
 import { publishingDate } from './publishing-date.ts';
