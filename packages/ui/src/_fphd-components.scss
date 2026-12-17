@@ -952,6 +952,34 @@ body.govuk-frontend-supported .fphd-filter-card {
   margin-bottom: 0;
 }
 
+// A page link marked unavailable with aria-disabled while a table loads. It keeps its href and its
+// place in the tab order, so it is greyed out rather than removed. The current page keeps its own
+// colours, and a focused link takes the focus style.
+.govuk-pagination__link[aria-disabled="true"] {
+  cursor: default;
+
+  &:not(:focus, [aria-current]) {
+    color: $govuk-secondary-text-colour;
+  }
+}
+
+// Apply beside a data table, marked unavailable with aria-disabled rather than disabled while the
+// table loads, so it stays in the tab order. It looks as GOV.UK styles a disabled button: faded,
+// and unchanged by hover or a press.
+.fphd-table-controls__form .govuk-button--secondary[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+
+  &:hover {
+    background-color: govuk-colour("black", $variant: "tint-95");
+  }
+
+  &:active {
+    top: 0;
+    box-shadow: 0 $govuk-border-width-form-element 0 govuk-colour("black", $variant: "tint-50");
+  }
+}
+
 // The panel beside a data table that filters it by the values of its columns.
 .fphd-column-filters {
   border: 1px solid govuk-colour("black", $variant: "tint-80");
