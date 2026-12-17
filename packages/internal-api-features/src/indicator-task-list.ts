@@ -32,10 +32,11 @@ import {
   varianceAndQualitySection,
 } from './contract.ts';
 import type { IndicatorDraftVersion } from './indicator-draft-repository.ts';
+import type { RevisionRoundRow } from './revision-response-repository.ts';
 import type {
   IndicatorSectionColumns,
   IndicatorSectionDraft,
-} from './indicator-section-column-helpers.ts';
+} from './sections/indicator-section-column-helpers.ts';
 import {
   calculationColumns,
   confidenceIntervalsColumns,
@@ -51,15 +52,14 @@ import {
   updateSummaryColumns,
   valueTypeAndUnitsColumns,
   varianceAndQualityColumns,
-} from './indicator-section-columns.ts';
+} from './sections/indicator-section-columns.ts';
 import {
   agesColumns,
   benchmarkingColumns,
   formatAndSourcesColumns,
   researchLinksColumns,
   taggingColumns,
-} from './indicator-section-list-columns.ts';
-import type { RevisionRoundRow } from './revision-response-repository.ts';
+} from './sections/indicator-section-list-columns.ts';
 
 /** A version's answers to the tasks: its name, and the columns the data table and sections read. */
 export type IndicatorTaskAnswers = Pick<IndicatorDraftVersion, 'name'> & IndicatorSectionDraft;

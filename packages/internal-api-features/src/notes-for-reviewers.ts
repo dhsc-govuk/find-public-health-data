@@ -4,12 +4,12 @@ import { Router } from 'express';
 
 import type { NotesForReviewers } from './contract.ts';
 import { guardedIndicator, requireIndicatorAccess } from './indicator-access.ts';
+import type { InternalIndicatorRepository } from './repositories.ts';
 import {
   justificationsColumns,
   otherCommentsColumns,
   varianceAndQualityColumns,
-} from './indicator-section-columns.ts';
-import type { InternalIndicatorRepository } from './repositories.ts';
+} from './sections/indicator-section-columns.ts';
 
 /**
  * GET `/api/internal/indicators/:id/notes-for-reviewers`: the answers to the sections the

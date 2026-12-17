@@ -5,7 +5,7 @@ import {
   indicatorFieldSchema,
   indicatorNameSchema,
 } from './indicator-contract.ts';
-import { toFieldErrors } from './indicator-section-contract.ts';
+import { toFieldErrors } from './sections/indicator-section-contract.ts';
 
 describe('indicatorAccess', () => {
   it('takes the team and the ids of the assigned reviewers', () => {

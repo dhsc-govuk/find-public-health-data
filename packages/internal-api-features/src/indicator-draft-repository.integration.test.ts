@@ -35,11 +35,11 @@ import {
   typeClassification,
   underFive,
 } from './indicator-repository.testing.ts';
-import { periodTypeColumns } from './indicator-section-columns.ts';
 import { changesTask } from './indicator-task-audit-fields.ts';
 import { completeDraft } from './indicator-workflow.testing.ts';
 import { submitIndicator } from './indicator-workflow-repository.ts';
 import { periodTypeAnswers } from './period-type.testing.ts';
+import { periodTypeColumns } from './sections/indicator-section-columns.ts';
 
 const { indicator, indicatorVersion } = schema;
 

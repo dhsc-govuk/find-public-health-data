@@ -1,4 +1,4 @@
-import type { PeriodType } from './indicator-period-type-contract.ts';
+import type { PeriodType } from './sections/indicator-period-type-contract.ts';
 
 /**
  * Time periods answers the section accepts: single calendar years that neither roll nor add up,

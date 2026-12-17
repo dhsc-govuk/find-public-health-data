@@ -9,7 +9,7 @@ import {
   publishingDateTimeFields,
   publishingDateTimeSchema,
   REAL_PUBLISHING_TIME,
-} from './indicator-publishing-date-contract.ts';
+} from './sections/indicator-publishing-date-contract.ts';
 
 const TIME_PARTS: readonly PublishingDateTimeField[] = [
   'publishingTimeHour',

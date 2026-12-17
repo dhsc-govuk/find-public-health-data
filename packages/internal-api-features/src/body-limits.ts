@@ -1,7 +1,6 @@
 import type { BodyLimit } from '@fphd/api-server';
-
-import { indicatorSectionPath } from './indicator-section-router.ts';
 import { REVIEW_RESPONSE_PATH } from './indicator-submissions.ts';
+import { indicatorSectionPath } from './sections/indicator-section-router.ts';
 import { UPDATE_DECISION_PATH } from './update-decision.ts';
 
 /**
