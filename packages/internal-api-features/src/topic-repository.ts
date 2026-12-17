@@ -1,5 +1,6 @@
 import { type Database, schema, type Transaction } from '@fphd/db';
 import { type Actor, type AuditAction, changesBetween, recordAudit } from '@fphd/db/audit-log';
+import { hasSqlState, UNIQUE_VIOLATION } from '@fphd/internal-workflow';
 import { asc, eq, getTableColumns, sql } from 'drizzle-orm';
 
 import type { EditPrecondition } from './edit-version.ts';
@@ -54,8 +55,6 @@ export type ChangeTopicStatusResult =
   | { ok: true; topic: TopicRow; changed: boolean }
   | { ok: false; reason: 'not_found' | 'not_allowed' };
 
-const UNIQUE_VIOLATION = '23505';
-
 /** Thrown inside a write's transaction to roll it back when another topic carried the slug. */
 class SlugTaken extends Error {}
 
@@ -72,17 +71,6 @@ async function recordSlug(tx: Transaction, topicId: string, slug: string): Promi
     .where(eq(topicSlug.slug, slug));
 
   if (owner?.topicId !== topicId) throw new SlugTaken();
-}
-
-/** Drizzle wraps the driver error, so the SQLSTATE is on a `cause` rather than the error thrown. */
-function isUniqueViolation(error: unknown): boolean {
-  for (let current = error; current !== null && current !== undefined; ) {
-    if (typeof current !== 'object') return false;
-    if ('code' in current && (current as { code?: unknown }).code === UNIQUE_VIOLATION) return true;
-    current = (current as { cause?: unknown }).cause;
-  }
-
-  return false;
 }
 
 function matches(current: TopicRow, update: TopicUpdate): boolean {
@@ -147,7 +135,7 @@ export async function updateTopic(
       return { ok: true, topic: updated, changed: true };
     });
   } catch (error) {
-    if (error instanceof SlugTaken || isUniqueViolation(error))
+    if (error instanceof SlugTaken || hasSqlState(error, UNIQUE_VIOLATION))
       return { ok: false, reason: 'slug_taken' };
     throw error;
   }
@@ -186,7 +174,7 @@ export async function createTopic(
       return { ok: true, topic: created };
     });
   } catch (error) {
-    if (error instanceof SlugTaken || isUniqueViolation(error))
+    if (error instanceof SlugTaken || hasSqlState(error, UNIQUE_VIOLATION))
       return { ok: false, reason: 'slug_taken' };
     throw error;
   }
