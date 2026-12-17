@@ -10,6 +10,7 @@ import {
   isPublisherWithoutTeam,
 } from '@fphd/auth/permissions';
 import {
+  assignedIndicatorSortSchema,
   type IndicatorSort,
   indicatorAdminPageSchema,
   indicatorPageQuerySchema,
@@ -60,13 +61,22 @@ function sortParam(sort: IndicatorSort | undefined): string | undefined {
   return sort === undefined ? undefined : indicatorSortValue(sort);
 }
 
-/** Each table's sort from the query string, or null when any of them isn't a sort. */
+// The tables that show each indicator's reviewers, which can also be sorted by them.
+const ASSIGNED_TABLES: readonly DashboardTable[] = ['assigned', 'review'];
+
+/**
+ * Each table's sort from the query string, or null when any of them isn't one of that table's
+ * sorts. A sort given twice is not a sort.
+ */
 function dashboardSorts(params: Record<string, string | string[]>): DashboardSorts | null {
   const entries: [DashboardTable, IndicatorSort][] = [];
   for (const table of DASHBOARD_TABLES) {
     const value = params[DASHBOARD_SORT_KEYS[table]];
     if (value === undefined) continue;
-    const sort = indicatorSortSchema.safeParse(value);
+    const schema = ASSIGNED_TABLES.includes(table)
+      ? assignedIndicatorSortSchema
+      : indicatorSortSchema;
+    const sort = schema.safeParse(value);
     if (!sort.success) return null;
     entries.push([table, sort.data]);
   }

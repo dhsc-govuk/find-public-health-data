@@ -344,6 +344,28 @@ describe('the sort on each queue', () => {
     });
   });
 
+  it("sorts the assigned list and the reviewer's list by their reviewers", async () => {
+    const { app, lists } = queues();
+    const authorization = await testAuthorization(ALL_ROLES, []);
+
+    const assigned = await request(app)
+      .get(`${path}?assigned_sort=reviewer`)
+      .set('Authorization', authorization);
+    const toReview = await request(app)
+      .get(`${toReviewPath}?sort=reviewer_desc`)
+      .set('Authorization', authorization);
+
+    expect([assigned.status, toReview.status]).toEqual([200, 200]);
+    expect(lists.listUnderReview).toHaveBeenCalledWith(expect.anything(), undefined, {
+      unassigned: undefined,
+      assigned: { column: 'reviewer', descending: false },
+    });
+    expect(lists.listToReview).toHaveBeenCalledWith(expect.anything(), undefined, {
+      column: 'reviewer',
+      descending: true,
+    });
+  });
+
   it.each([
     [toReviewPath, 'listToReview'],
     [scheduledPath, 'listScheduled'],
@@ -368,6 +390,10 @@ describe('the sort on each queue', () => {
     `${toReviewPath}?sort=colour`,
     `${scheduledPath}?sort=name_asc`,
     `${awaitingPath}?sort=`,
+    // Reviewers sort only the lists that show them.
+    `${path}?unassigned_sort=reviewer`,
+    `${scheduledPath}?sort=reviewer`,
+    `${awaitingPath}?sort=reviewer_desc`,
   ])('rejects %s as a bad request', async (queuePath) => {
     const { app, lists } = queues();
 

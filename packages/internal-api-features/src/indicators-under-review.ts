@@ -9,6 +9,7 @@ import {
 import { type Request, type Response, Router } from 'express';
 
 import {
+  assignedIndicatorSortQuerySchema,
   type IndicatorSort,
   type IndicatorsScheduled,
   type IndicatorsToReview,
@@ -38,11 +39,16 @@ function searchFrom(request: Request, response: Response): string | undefined | 
 }
 
 /**
- * The list's sort from the query string, or null after answering 400 for one that isn't valid.
- * An absent sort is undefined, which keeps the list's own order.
+ * The list's sort from the query string, or null after answering 400 for one that isn't valid,
+ * such as a column the list doesn't show. An absent sort is undefined, which keeps the list's own
+ * order. The reviewer's list shows the reviewers, so it can be sorted by them.
  */
-function sortFrom(request: Request, response: Response): IndicatorSort | undefined | null {
-  const query = indicatorSortQuerySchema.safeParse(request.query);
+function sortFrom(
+  request: Request,
+  response: Response,
+  schema: typeof indicatorSortQuerySchema | typeof assignedIndicatorSortQuerySchema,
+): IndicatorSort | undefined | null {
+  const query = schema.safeParse(request.query);
 
   if (!query.success) {
     response.status(400).json({ error: 'invalid_sort' });
@@ -110,7 +116,7 @@ export function internalIndicatorsUnderReviewRouter(
     async (request, response) => {
       const search = searchFrom(request, response);
       if (search === null) return;
-      const sort = sortFrom(request, response);
+      const sort = sortFrom(request, response, assignedIndicatorSortQuerySchema);
       if (sort === null) return;
 
       const rows = await indicators.listToReview(requireApiSession(response).sub, search, sort);
@@ -126,7 +132,7 @@ export function internalIndicatorsUnderReviewRouter(
     async (request, response) => {
       const search = searchFrom(request, response);
       if (search === null) return;
-      const sort = sortFrom(request, response);
+      const sort = sortFrom(request, response, indicatorSortQuerySchema);
       if (sort === null) return;
 
       const rows = await indicators.listScheduled(
@@ -146,7 +152,7 @@ export function internalIndicatorsUnderReviewRouter(
     async (request, response) => {
       const search = searchFrom(request, response);
       if (search === null) return;
-      const sort = sortFrom(request, response);
+      const sort = sortFrom(request, response, indicatorSortQuerySchema);
       if (sort === null) return;
 
       const rows = await indicators.listAwaitingDecision(

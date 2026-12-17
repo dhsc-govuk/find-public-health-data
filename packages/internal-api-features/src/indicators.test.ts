@@ -354,7 +354,7 @@ describe('GET /api/internal/indicators', () => {
     });
   });
 
-  it.each(['colour', 'name_asc', 'name&sort=team'])(
+  it.each(['colour', 'name_asc', 'name&sort=team', 'reviewer'])(
     'rejects a sort of %s as a bad request',
     async (sort) => {
       const listPage = vi.fn();

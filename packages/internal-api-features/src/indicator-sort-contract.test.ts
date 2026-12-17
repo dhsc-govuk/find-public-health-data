@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ASSIGNED_INDICATOR_SORT_COLUMNS,
+  assignedIndicatorSortSchema,
   INDICATOR_SORT_COLUMNS,
   indicatorSortSchema,
   indicatorSortValue,
@@ -25,5 +27,23 @@ describe('indicatorSortSchema', () => {
     ),
   )('reads back the value written for $column, descending $descending', (sort) => {
     expect(indicatorSortSchema.parse(indicatorSortValue(sort))).toEqual(sort);
+  });
+});
+
+describe('assignedIndicatorSortSchema', () => {
+  it('reads the reviewers, which only a list that shows them sorts by', () => {
+    expect(assignedIndicatorSortSchema.parse('reviewer_desc')).toEqual({
+      column: 'reviewer',
+      descending: true,
+    });
+    expect(indicatorSortSchema.safeParse('reviewer').success).toBe(false);
+  });
+
+  it.each(
+    ASSIGNED_INDICATOR_SORT_COLUMNS.flatMap((column) =>
+      [false, true].map((descending) => ({ column, descending })),
+    ),
+  )('reads back the value written for $column, descending $descending', (sort) => {
+    expect(assignedIndicatorSortSchema.parse(indicatorSortValue(sort))).toEqual(sort);
   });
 });
