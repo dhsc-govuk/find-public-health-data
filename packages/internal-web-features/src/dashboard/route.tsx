@@ -12,6 +12,7 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
 export function DashboardRoute() {
   const {
     search,
+    sorts,
     underReview,
     toReview,
     scheduled,
@@ -24,6 +25,7 @@ export function DashboardRoute() {
   return (
     <DashboardPage
       search={search}
+      sorts={sorts}
       underReview={underReview}
       toReview={toReview}
       scheduled={scheduled}

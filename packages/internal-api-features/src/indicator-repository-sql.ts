@@ -175,6 +175,16 @@ export const draftReviewers = sql<DraftReviewer[]>`coalesce((
   join ${appUser} on ${appUser.id} = ${indicatorVersionSubmissionReviewer.reviewerId}
   where ${indicatorVersionSubmissionReviewer.submissionId} = ${draftSubmissionId}
 ), '[]'::json)`;
+// The name of the draft's first reviewer, in the order the dashboard lists them, which sorts the
+// Assigned reviewers column. Null until reviewers are assigned.
+export const draftFirstReviewerName = sql<string | null>`(
+  select ${appUser.displayName}
+  from ${indicatorVersionSubmissionReviewer}
+  join ${appUser} on ${appUser.id} = ${indicatorVersionSubmissionReviewer.reviewerId}
+  where ${indicatorVersionSubmissionReviewer.submissionId} = ${draftSubmissionId}
+  order by ${appUser.displayName}, ${appUser.id}
+  limit 1
+)`;
 const firstVersionCreator = new QueryBuilder({ casing: 'snake_case' })
   .select({ createdBy: firstVersion.createdBy })
   .from(firstVersion)

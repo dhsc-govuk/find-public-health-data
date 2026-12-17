@@ -23,6 +23,9 @@ const indicator: IndicatorAdminListItem = {
   draftResponseKind: null,
   draftUpdateDecision: null,
   draftReviewers: [],
+  draftScheduledPublishAt: null,
+  draftFastTracked: false,
+  publishedAt: null,
 };
 
 const UNDER_REVIEW = '/api/internal/indicators-under-review';
@@ -89,6 +92,7 @@ describe('loadDashboard', () => {
 
     expect(pathsAsked(api)).toEqual([OTHER, OWN]);
     expect(outcome).toEqual({
+      sorts: {},
       underReview: null,
       toReview: null,
       scheduled: null,
@@ -243,6 +247,7 @@ describe('loadDashboard', () => {
 
     expect(pathsAsked(api)).toEqual([UNDER_REVIEW]);
     expect(outcome).toEqual({
+      sorts: {},
       underReview,
       toReview: null,
       scheduled: null,
@@ -283,6 +288,7 @@ describe('loadDashboard', () => {
       '/api/internal/indicators?page=2&teams=own',
     ]);
     expect(outcome).toEqual({
+      sorts: {},
       underReview,
       toReview: null,
       scheduled: null,
@@ -306,6 +312,7 @@ describe('loadDashboard', () => {
 
     expect(pathsAsked(api)).toEqual([TO_REVIEW]);
     expect(outcome).toEqual({
+      sorts: {},
       underReview: null,
       toReview: [indicator],
       scheduled: null,
@@ -333,6 +340,7 @@ describe('loadDashboard', () => {
 
     expect(pathsAsked(api)).toEqual([TO_REVIEW, UNDER_REVIEW]);
     expect(outcome).toEqual({
+      sorts: {},
       underReview,
       toReview: [indicator],
       scheduled: null,
@@ -426,6 +434,7 @@ describe('loadDashboard', () => {
       '/api/internal/indicators?page=2&teams=own',
     ]);
     expect(outcome).toEqual({
+      sorts: {},
       underReview: null,
       toReview: [indicator],
       scheduled: null,
@@ -522,6 +531,101 @@ describe('loadDashboard with a search', () => {
     ['longer than 200 characters', `search=${'a'.repeat(201)}`],
     ['given twice', 'search=a&search=b'],
   ])('responds 404 to a search %s without asking the API', async (_, query) => {
+    const api = createFakeApiClient();
+
+    await expect(load(`https://internal.test/dashboard?${query}`, api)).rejects.toSatisfy(
+      (error: unknown) => error instanceof Response && error.status === 404,
+    );
+    expect(api.calls).toEqual([]);
+  });
+});
+
+describe('loadDashboard with sorts', () => {
+  // Each table is sorted by a different column, so a sort sent to the wrong list, or under the
+  // wrong parameter, asks the API for a path no stub answers.
+  it("sends each queue's sort to its own list", async () => {
+    const api = createFakeApiClient({
+      [`GET ${UNDER_REVIEW}?unassigned_sort=name&assigned_sort=reviewer_desc`]: {
+        unassigned: [],
+        assigned: [],
+      },
+      [`GET ${TO_REVIEW}?sort=team_desc`]: { indicators: [] },
+      [`GET ${SCHEDULED}?sort=pubdate`]: { indicators: [] },
+      [`GET ${AWAITING_DECISION}?sort=creator`]: { indicators: [] },
+      'GET /api/internal/indicators?page=1&sort=edited_desc': listPage(1, 0, []),
+    });
+
+    const outcome = await load(
+      'https://internal.test/dashboard?unassigned_sort=name&assigned_sort=reviewer_desc&review_sort=team_desc&scheduled_sort=pubdate&decision_sort=creator&sort=edited_desc',
+      api,
+      apiRolesOf(['core-admin', 'imrg-manager', 'imrg-reviewer']),
+      [],
+    );
+
+    expect(pathsAsked(api)).toEqual([
+      `${SCHEDULED}?sort=pubdate`,
+      `${TO_REVIEW}?sort=team_desc`,
+      `${UNDER_REVIEW}?unassigned_sort=name&assigned_sort=reviewer_desc`,
+      '/api/internal/indicators?page=1&sort=edited_desc',
+      `${AWAITING_DECISION}?sort=creator`,
+    ]);
+    expect(outcome.sorts).toEqual({
+      unassigned: { column: 'name', descending: false },
+      assigned: { column: 'reviewer', descending: true },
+      review: { column: 'team', descending: true },
+      scheduled: { column: 'pubdate', descending: false },
+      decision: { column: 'creator', descending: false },
+      list: { column: 'edited', descending: true },
+    });
+  });
+
+  it("sends a publisher's two lists their own sorts", async () => {
+    const api = createFakeApiClient({
+      'GET /api/internal/indicators?page=1&teams=own&sort=name': listPage(1, 1),
+      'GET /api/internal/indicators?page=1&teams=other&sort=status_desc': listPage(1, 1, [
+        otherIndicator,
+      ]),
+    });
+
+    const outcome = await load(
+      'https://internal.test/dashboard?sort=name&other_sort=status_desc',
+      api,
+    );
+
+    expect(pathsAsked(api)).toEqual([
+      '/api/internal/indicators?page=1&teams=other&sort=status_desc',
+      '/api/internal/indicators?page=1&teams=own&sort=name',
+    ]);
+    expect(outcome.sorts).toEqual({
+      list: { column: 'name', descending: false },
+      other: { column: 'status', descending: true },
+    });
+  });
+
+  it("sorts the reviewer's list by its reviewers, which it shows", async () => {
+    const api = createFakeApiClient({ [`GET ${TO_REVIEW}?sort=reviewer`]: { indicators: [] } });
+
+    await load(
+      'https://internal.test/dashboard?review_sort=reviewer',
+      api,
+      apiRolesOf(['imrg-reviewer']),
+      [],
+    );
+
+    expect(pathsAsked(api)).toEqual([`${TO_REVIEW}?sort=reviewer`]);
+  });
+
+  it.each([
+    ['an unknown column', 'sort=colour'],
+    ['an unknown direction', 'sort=name_up'],
+    ['a sort given twice', 'sort=name&sort=team'],
+    ['a queue sort given twice', 'scheduled_sort=name&scheduled_sort=team'],
+    ["the reviewers on a list that doesn't show them", 'sort=reviewer'],
+    ["the reviewers on other teams' list", 'other_sort=reviewer_desc'],
+    ['the reviewers on the unassigned list', 'unassigned_sort=reviewer'],
+    ['the reviewers on the scheduled list', 'scheduled_sort=reviewer'],
+    ['the reviewers on the decision list', 'decision_sort=reviewer'],
+  ])('responds 404 to %s without asking the API', async (_, query) => {
     const api = createFakeApiClient();
 
     await expect(load(`https://internal.test/dashboard?${query}`, api)).rejects.toSatisfy(

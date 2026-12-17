@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { TEAM_IDS } from '@fphd/auth';
-import type { IndicatorAdminListItem } from '@fphd/internal-api-features/contract';
+import {
+  type IndicatorAdminListItem,
+  type IndicatorSort,
+  indicatorSortValue,
+} from '@fphd/internal-api-features/contract';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -8,6 +12,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AssignedTable, ReviewTable, UnassignedTable } from './under-review-tables.tsx';
 
 afterEach(cleanup);
+
+function sortHref(sort: IndicatorSort) {
+  return `/dashboard?sort=${indicatorSortValue(sort)}`;
+}
 
 const submitted: IndicatorAdminListItem = {
   id: '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b',
@@ -24,6 +32,9 @@ const submitted: IndicatorAdminListItem = {
   draftResponseKind: null,
   draftUpdateDecision: null,
   draftReviewers: [],
+  draftScheduledPublishAt: null,
+  draftFastTracked: false,
+  publishedAt: null,
 };
 
 const inReview: IndicatorAdminListItem = {
@@ -41,7 +52,7 @@ const inReview: IndicatorAdminListItem = {
 function renderUnassigned(indicators = [submitted]) {
   return render(
     <MemoryRouter>
-      <UnassignedTable indicators={indicators} />
+      <UnassignedTable indicators={indicators} sort={undefined} sortHref={sortHref} />
     </MemoryRouter>,
   );
 }
@@ -49,7 +60,7 @@ function renderUnassigned(indicators = [submitted]) {
 function renderAssigned(indicators = [inReview]) {
   return render(
     <MemoryRouter>
-      <AssignedTable indicators={indicators} />
+      <AssignedTable indicators={indicators} sort={undefined} sortHref={sortHref} />
     </MemoryRouter>,
   );
 }
@@ -74,6 +85,7 @@ describe('UnassignedTable', () => {
       'Created by',
       'Last edited',
       'Last edited by',
+      'Publishing date',
       'Indicator status',
       'Publishing status',
     ]);
@@ -82,9 +94,27 @@ describe('UnassignedTable', () => {
       'Sam Taylor',
       '5 Aug 2026',
       'Casey Patel',
+      'Not entered yet',
       'New',
       'Pending review',
     ]);
+  });
+
+  it.each([
+    [
+      'a proposed date, fast-tracked',
+      { draftScheduledPublishAt: '2027-01-11T00:00:00.000Z', draftFastTracked: true },
+      '11 January 2027 (proposed, fast-tracked)',
+    ],
+    [
+      'a proposed date',
+      { draftScheduledPublishAt: '2027-01-11T00:00:00.000Z' },
+      '11 January 2027 (proposed)',
+    ],
+  ])('shows %s in the Publishing date column', (_, publishing, shown) => {
+    renderUnassigned([{ ...submitted, ...publishing }]);
+
+    expect(cellsOf('Life expectancy at birth')[4]?.textContent).toBe(shown);
   });
 
   it('links each indicator to its overview, where its reviewers are assigned', () => {
@@ -114,6 +144,7 @@ describe('AssignedTable', () => {
       'Created by',
       'Last edited',
       'Last edited by',
+      'Publishing date',
       'Indicator status',
       'Publishing status',
     ]);
@@ -134,6 +165,16 @@ describe('AssignedTable', () => {
     );
   });
 
+  it('sorts by the first reviewer and by the publishing status from their headings', () => {
+    renderAssigned();
+
+    const sortLink = (heading: string) =>
+      screen.getByRole('columnheader', { name: heading }).querySelector('a')?.getAttribute('href');
+
+    expect(sortLink('Assigned reviewers')).toBe('/dashboard?sort=reviewer');
+    expect(sortLink('Publishing status')).toBe('/dashboard?sort=pubstatus');
+  });
+
   it('says so when no indicator is in review', () => {
     renderAssigned([]);
 
@@ -146,7 +187,7 @@ describe('ReviewTable', () => {
   function renderReviewTable(indicators: IndicatorAdminListItem[]) {
     return render(
       <MemoryRouter>
-        <ReviewTable indicators={indicators} />
+        <ReviewTable indicators={indicators} sort={undefined} sortHref={sortHref} />
       </MemoryRouter>,
     );
   }
@@ -161,6 +202,7 @@ describe('ReviewTable', () => {
       'Created by',
       'Last edited',
       'Last edited by',
+      'Publishing date',
       'Indicator status',
       'Publishing status',
     ]);
@@ -175,6 +217,7 @@ describe('ReviewTable', () => {
       'Sam Taylor',
       '5 Aug 2026',
       'Casey Patel',
+      'Not entered yet',
       'New',
       'Pending review',
     ]);
