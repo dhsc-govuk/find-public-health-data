@@ -434,6 +434,29 @@ Archive and apply that output in the same way as the baseline. Retain each prepa
 until the next increment has been built. Comparing complete ordered snapshots captures inserts,
 corrections and deletions without relying on source update timestamps.
 
+The two snapshots can come from databases with different names, as each restored backup has.
+
+The importer leaves alone any indicator a publisher has worked on and applies the rest. It records
+the indicators that missed a change in `data_migration_held_indicator` and lists them as
+`heldIndicators` in its result. A change to an indicator's topics, tags or update date alone counts.
+They stay held in later increments, because an increment only holds what changed since the one
+before.
+
+Tagging or untagging an indicator from a topic's page does not hold it. Its topics and subtopics
+then stay as the admin left them in every later package, and the rest of it follows Fingertips. The
+importer finds these indicators through the audit log, so clearing that log would let the next
+package replace their topics.
+
+A held indicator catches up from the prepared full snapshot the last increment was built from.
+Archive that snapshot as it is and apply it like any package: it has the increment's migration ID,
+which tells the importer to rebuild only the held indicators no publisher is working on any more,
+and nothing else. The increment names the snapshot it was built from by its manifest's SHA-256, and
+the importer refuses any other, such as one prepared again for the same release. The result lists
+them as `caughtUp`. An increment's `readyToCatchUp` says which held indicators were ready when it
+was applied. One whose publisher has published their own version stays held. Each snapshot that
+catches an indicator up is recorded in `data_migration_catch_up`, which also makes the public API's
+clients fetch the data again.
+
 ## Apply and verify
 
 Run schema migrations and core topic import before the first live data package:

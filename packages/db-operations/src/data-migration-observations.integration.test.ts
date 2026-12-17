@@ -572,15 +572,18 @@ describe('applyDataMigration', () => {
         'pholio-migration',
       ];
     }
-    await expect(
-      apply(
-        action !== 'delete'
-          ? { upserts: { [table]: fixtures[table] } }
-          : { deletes: { [table]: keys[table] } },
-      ),
-    ).rejects.toThrow(
-      `conflicts with FPHD publisher work on indicators: ${action === 'historical upsert' ? 108 : 109}`,
+    const applying = apply(
+      action !== 'delete'
+        ? { upserts: { [table]: fixtures[table] } }
+        : { deletes: { [table]: keys[table] } },
     );
+    if (action === 'reassign') {
+      await expect(applying).rejects.toThrow(
+        'would move 1 observation rows between an indicator a publisher has worked on and another',
+      );
+    } else {
+      expect((await applying).heldIndicators).toEqual([action === 'historical upsert' ? 108 : 109]);
+    }
     expect(await db.sql`SELECT value FROM observation WHERE id = ${observed.id}`).toEqual([
       { value: 10 },
     ]);
@@ -596,7 +599,6 @@ describe('applyDataMigration', () => {
     expect(await db.sql`SELECT data_updated_at FROM indicator WHERE id = ${identity.id}`).toEqual([
       { data_updated_at: null },
     ]);
-    await assertRolledBack();
   });
   it('protects publisher age range rows when source versions are deleted', async () => {
     await baseline();
