@@ -1,10 +1,8 @@
 import { filterSeries, headlineSeries, observationSeriesKey } from '@fphd/utils/observation-series';
 import { and, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import {
-  refreshIndicatorReadModels,
-  type Transaction,
-} from '../../internal-read-models/src/read-models.ts';
+import { refreshIndicatorReadModels } from '../../internal-read-models/src/read-models.ts';
+import type { Transaction } from './client.ts';
 import { dimensionKey } from './dimension-key.ts';
 import { getIndicatorObservationData } from './indicator-observation-repository.ts';
 import {

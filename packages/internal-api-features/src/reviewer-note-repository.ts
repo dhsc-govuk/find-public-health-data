@@ -1,9 +1,8 @@
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import { type Actor, recordAudit } from '@fphd/db/audit-log';
 import { and, desc, eq, type SQL, sql } from 'drizzle-orm';
 
 import { type EditPrecondition, editVersion } from './edit-version.ts';
-import type { Transaction } from './indicator-repository-sql.ts';
 
 const {
   appUser,

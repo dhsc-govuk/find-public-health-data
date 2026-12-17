@@ -13,7 +13,7 @@ import {
   publishedJoin,
   publishedVersion,
   publishedVersionJoin,
-} from './indicator-repository-sql.ts';
+} from './indicator-repository-fragments.ts';
 import { clearFlag } from './review-flag-repository.ts';
 
 const {

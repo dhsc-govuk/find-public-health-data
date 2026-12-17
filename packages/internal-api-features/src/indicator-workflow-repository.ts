@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import { type Actor, listChanges } from '@fphd/db/audit-log';
 import {
   type IndicatorStepResult,
@@ -12,7 +12,6 @@ import { and, eq, notInArray } from 'drizzle-orm';
 
 import type { CiMethodKind } from './contract.ts';
 import { draftListsOf, getPublishedAnswers } from './indicator-draft-repository.ts';
-import type { Transaction } from './indicator-repository-sql.ts';
 import { isDraftComplete } from './indicator-task-list.ts';
 import { recordUpdateChanges } from './indicator-update-changes-repository.ts';
 import { hasUnclearedFlag } from './review-flag-repository.ts';

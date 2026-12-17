@@ -13,10 +13,10 @@ import {
   searchAreas,
 } from './area-repository.ts';
 import type { Database } from './client.ts';
+import { getIndicatorObservations } from './indicator-observation-repository.ts';
 import {
   completeIndicatorDetail,
   getIndicatorDetailById,
-  getIndicatorObservations,
   getObservationRange,
   getObservationRangeByCategory,
   getObservationRangeByTier,

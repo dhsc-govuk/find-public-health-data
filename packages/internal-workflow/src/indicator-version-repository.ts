@@ -1,7 +1,5 @@
-import { schema } from '@fphd/db';
+import { schema, type Transaction } from '@fphd/db';
 import { eq } from 'drizzle-orm';
-
-import type { Transaction } from './database.ts';
 
 const { currentPublishedVersion, indicatorVersion } = schema;
 

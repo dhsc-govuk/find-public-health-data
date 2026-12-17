@@ -1,4 +1,9 @@
-export { hasSqlState, type Transaction, violatesConstraint } from './database.ts';
+export {
+  EXCLUSION_VIOLATION,
+  hasSqlState,
+  UNIQUE_VIOLATION,
+  violatesConstraint,
+} from './database.ts';
 export {
   type IndicatorStepAlreadyTaken,
   type IndicatorStepChoice,

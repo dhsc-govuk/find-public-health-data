@@ -17,7 +17,7 @@ import {
   draftSubmissionNumber,
   draftSubmissionStatus,
   draftVersion,
-} from './indicator-repository-sql.ts';
+} from './indicator-repository-fragments.ts';
 
 const {
   appUser,

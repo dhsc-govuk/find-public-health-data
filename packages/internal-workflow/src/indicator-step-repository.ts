@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import {
   type Actor,
   type AuditAction,
@@ -13,7 +13,6 @@ import type { IndicatorStep } from '@fphd/utils/indicator-step';
 import type { IndicatorSubmissionStatus } from '@fphd/utils/indicator-submission-status';
 import { and, desc, eq, sql } from 'drizzle-orm';
 
-import type { Transaction } from './database.ts';
 import { type IndicatorDraftVersion, isPublished } from './indicator-version-repository.ts';
 import {
   allowedSteps,
