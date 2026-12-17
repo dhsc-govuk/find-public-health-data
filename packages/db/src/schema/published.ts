@@ -202,7 +202,7 @@ export const publishedCoreDataVersion = publishedSchema
   })
   .existing();
 
-/** When the latest live-data package was applied, or null before the first. */
+/** When a live-data package last changed the data, or null before the first. */
 export const publishedDataMigrationVersion = publishedSchema
   .view('data_migration_version', {
     appliedAt: timestamp('applied_at', { withTimezone: true }),

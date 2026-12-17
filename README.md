@@ -536,14 +536,16 @@ These commands are worth noting:
   Versions being withdrawn have their batch pointers cleared before either row is deleted. Packages
   name their writer `pholio-migration`, which the import loads as the PHOLIO migration user, so
   imported versions and batches carry that user's id. Every indicator a package adds joins the
-  Fingertips team, and an increment leaves an existing indicator's team unchanged. Increments stop
-  and roll back when a migrated indicator has an FPHD draft or a publisher publication or edit;
-  resolve that conflict before retrying. FPHD-only published indicators are outside the migration's
-  relationship coverage and keep their topics, classifications and answers. Batch, observation and
-  observation attribute changes check both incoming and existing owners before writing, including
-  withdrawals. A version cannot move to another indicator. Relationship updates leave historical
-  versions unchanged. The manifest's `source_csv_null` describes the source export only: prepared
-  package CSVs use unquoted empty fields for SQL NULL and quoted empty fields for empty strings.
+  Fingertips team, and an increment leaves an existing indicator's team unchanged. An increment
+  leaves alone any indicator with an FPHD draft or a publisher publication or edit, applies the rest
+  and logs the indicators that missed a change as `heldIndicators`. Once nobody is working on one,
+  the increment's full snapshot brings it back in line (see `tools/data-migration/README.md`).
+  FPHD-only published indicators are outside the migration's relationship coverage and keep their
+  topics, classifications and answers. Batch, observation and observation attribute changes check
+  both incoming and existing owners before writing, including withdrawals. A version cannot move to
+  another indicator. Relationship updates leave historical versions unchanged. The manifest's
+  `source_csv_null` describes the source export only: prepared package CSVs use unquoted empty
+  fields for SQL NULL and quoted empty fields for empty strings.
 - `db reset` returns the database to its freshly created state (recreating the `public` schema and
   dropping the migration watermark) so `db migrate` rebuilds from empty — recreate rather than
   truncate, so it also recovers from a broken migration state. It refuses outside

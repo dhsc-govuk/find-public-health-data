@@ -239,19 +239,13 @@ export type TopicAdminDetail = z.infer<typeof topicAdminDetailSchema>;
 export type TopicWritten = z.infer<typeof topicWrittenSchema>;
 export type TopicStatus = z.infer<typeof topicStatusSchema>;
 export type TopicStatusChange = z.infer<typeof topicStatusChangeSchema>;
-export type TopicStatusUpdate = z.infer<typeof topicStatusUpdateSchema>;
 export type TopicStatusError = z.infer<typeof topicStatusErrorSchema>;
 export type TopicField = z.infer<typeof topicFieldSchema>;
 export type TopicFieldErrors = z.infer<typeof topicFieldErrorsSchema>;
 export type TopicUpdate = z.infer<typeof topicUpdateSchema>;
-export type TopicCreateResponse = z.infer<typeof topicCreateResponseSchema>;
-export type TopicUpdateResponse = z.infer<typeof topicUpdateResponseSchema>;
-export type TopicUpdateError = z.infer<typeof topicUpdateErrorSchema>;
 export type TopicOverview = z.infer<typeof topicOverviewSchema>;
 export type SubtopicAdmin = z.infer<typeof subtopicAdminSchema>;
 export type SubtopicUpdate = z.infer<typeof subtopicUpdateSchema>;
-export type SubtopicCreateResponse = z.infer<typeof subtopicCreateResponseSchema>;
-export type SubtopicUpdateResponse = z.infer<typeof subtopicUpdateResponseSchema>;
 export type TopicIndicator = z.infer<typeof topicIndicatorSchema>;
 export type TopicTaggedIndicator = z.infer<typeof topicTaggedIndicatorSchema>;
 export type TopicIndicatorHighlightError = z.infer<typeof topicIndicatorHighlightErrorSchema>;
@@ -510,12 +504,7 @@ export type UpdateDecision = z.infer<typeof updateDecisionSchema>;
 export type DraftReviewer = z.infer<typeof draftReviewerSchema>;
 export type IndicatorAdminDetail = z.infer<typeof indicatorAdminDetailSchema>;
 export type DraftResponse = NonNullable<IndicatorAdminDetail['draftResponse']>;
-export type IndicatorName = z.infer<typeof indicatorNameSchema>;
-export type IndicatorTeam = z.infer<typeof indicatorTeamSchema>;
 export type IndicatorField = z.infer<typeof indicatorFieldSchema>;
-export type IndicatorFieldErrors = z.infer<typeof indicatorFieldErrorsSchema>;
-export type IndicatorCreateError = z.infer<typeof indicatorCreateErrorSchema>;
-export type IndicatorUpdateError = z.infer<typeof indicatorUpdateErrorSchema>;
 
 /** Where one task on an indicator's task list stands; only the data table is ever in progress. */
 export const indicatorTaskStatusSchema = z.enum(['not_started', 'in_progress', 'completed']);
@@ -671,7 +660,6 @@ export const indicatorAssignReviewersErrorSchema = z.object({
   ]),
 });
 
-export type IndicatorAssignReviewers = z.infer<typeof indicatorAssignReviewersSchema>;
 export type IndicatorAssignReviewersError = z.infer<typeof indicatorAssignReviewersErrorSchema>;
 
 /** A reviewer the IMRG manager may assign, with how many indicators they are reviewing now. */
@@ -692,15 +680,10 @@ export type IndicatorTaskKey = z.infer<typeof indicatorTaskKeySchema>;
 export type IndicatorTaskStatuses = z.infer<typeof indicatorTaskStatusesSchema>;
 export type IndicatorTaskList = z.infer<typeof indicatorTaskListSchema>;
 export type IndicatorTaskListReview = z.infer<typeof indicatorTaskListReviewSchema>;
-export type IndicatorTaskFlag = z.infer<typeof indicatorTaskFlagSchema>;
 export type ReviewerComment = z.infer<typeof reviewerCommentSchema>;
-export type IndicatorTaskListError = z.infer<typeof indicatorTaskListErrorSchema>;
 export type IndicatorStartUpdateError = z.infer<typeof indicatorStartUpdateErrorSchema>;
-export type IndicatorSubmit = z.infer<typeof indicatorSubmitSchema>;
 export type IndicatorSubmitError = z.infer<typeof indicatorSubmitErrorSchema>;
-export type IndicatorDiscard = z.infer<typeof indicatorDiscardSchema>;
 export type IndicatorDiscardError = z.infer<typeof indicatorDiscardErrorSchema>;
-export type IndicatorWithdraw = z.infer<typeof indicatorWithdrawSchema>;
 export type IndicatorWithdrawError = z.infer<typeof indicatorWithdrawErrorSchema>;
 
 export * from './data-table-check-contract.ts';

@@ -1,7 +1,7 @@
 import type { Repositories } from '@fphd/db';
 import { Router } from 'express';
-
 import { areasRouter } from './areas.ts';
+import { frameworksRouter } from './frameworks.ts';
 import { type IndicatorsRouterOptions, indicatorsRouter } from './indicators.ts';
 import { topicsRouter } from './topics.ts';
 import { v0Routes } from './v0/routes.ts';
@@ -30,6 +30,7 @@ export function publicApiRoutes(
   router.use(indicatorsRouter(repositories.indicators, options));
   router.use(topicsRouter(repositories.topics));
   router.use(v0Routes(repositories));
+  router.use(frameworksRouter(repositories.frameworks));
 
   return router;
 }

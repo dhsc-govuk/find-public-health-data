@@ -43,20 +43,29 @@ describe('PublicHomePage', () => {
       'For example, diabetes or mental health',
       'Ways to find data',
       'Browse by topic',
+      'Browse by framework or programme',
       'Browse all data',
       'Public health data',
       'Using this service',
     ]);
   });
 
-  it('offers only the topic and all-data cards, with no geography, framework or programme, or recently updated card', () => {
+  it('offers topic, framework and all-data cards', () => {
     renderPage();
 
     const cards = screen
       .getAllByRole('listitem')
       .flatMap((item) => within(item).queryAllByRole('link'));
 
-    expect(cards.map((card) => card.textContent)).toEqual(['Browse by topic', 'Browse all data']);
-    expect(cards.map((card) => card.getAttribute('href'))).toEqual(['/topics', '/search']);
+    expect(cards.map((card) => card.textContent)).toEqual([
+      'Browse by topic',
+      'Browse by framework or programme',
+      'Browse all data',
+    ]);
+    expect(cards.map((card) => card.getAttribute('href'))).toEqual([
+      '/topics',
+      '/frameworks-and-programmes',
+      '/search',
+    ]);
   });
 });

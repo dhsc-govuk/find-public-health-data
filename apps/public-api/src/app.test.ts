@@ -292,7 +292,7 @@ describe('public API', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(facets);
-    expect(listFacets).toHaveBeenCalledExactlyOnceWith([]);
+    expect(listFacets).toHaveBeenCalledExactlyOnceWith([], []);
   });
 
   it('passes the t topic slugs to listFacets', async () => {
@@ -311,7 +311,7 @@ describe('public API', () => {
     const response = await request(app).get('/api/indicators/facets?t=cancer');
 
     expect(response.status).toBe(200);
-    expect(listFacets).toHaveBeenCalledExactlyOnceWith(['cancer']);
+    expect(listFacets).toHaveBeenCalledExactlyOnceWith(['cancer'], []);
   });
 
   it('passes q and every dimension param to searchWithFilters with limit 200', async () => {
@@ -445,7 +445,7 @@ describe('public API', () => {
   });
 });
 
-const row: DataRowRecord = {
+const dataRow: DataRowRecord = {
   shortId: 90366,
   indicatorSlug: 'life-expectancy-at-birth',
   indicatorName: 'Life expectancy at birth',
@@ -495,7 +495,7 @@ const row: DataRowRecord = {
  */
 async function* manyBatches(): AsyncIterable<DataRowRecord[]> {
   for (let batch = 0; batch < 100; batch++) {
-    yield Array.from({ length: 100 }, (_, index) => ({ ...row, value: batch * 100 + index }));
+    yield Array.from({ length: 100 }, (_, index) => ({ ...dataRow, value: batch * 100 + index }));
   }
 }
 
@@ -584,4 +584,52 @@ describe('public API compression', () => {
     expect(off.headers.vary).toBe('Accept');
     expect(off.headers['content-encoding']).toBeUndefined();
   });
+});
+
+it('mounts framework lists, details and trends without exposing internal row ids', async () => {
+  const slug = 'public-health-outcomes';
+  const classificationSlug = 'framework-public-health-outcomes-framework';
+  const row = {
+    id: '00000000-0000-7000-8000-000000000007',
+    dimension: 'framework' as const,
+    slug: classificationSlug,
+    name: 'PHOF',
+    position: 0,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  const trends = {
+    total: 0,
+    better: 0,
+    worse: 0,
+    unchanged: 0,
+    increasing: 0,
+    decreasing: 0,
+    unavailable: 0,
+  };
+  const repositories = createFakeRepositories({
+    frameworks: {
+      list: async () => [row],
+      findBySlug: async () => row,
+      trendSummary: async () => trends,
+    },
+  });
+  const app = createTestApp(repositories);
+  const responses = await Promise.all(
+    ['/api/frameworks', `/api/frameworks/${slug}`, `/api/frameworks/${slug}/trends`].map((path) =>
+      request(app).get(path),
+    ),
+  );
+  expect(responses.map(({ status }) => status)).toEqual([200, 200, 200]);
+  expect(responses[0]?.body).toEqual([
+    { slug, title: 'Public Health Outcomes Framework', description: expect.any(String) },
+  ]);
+  expect(responses[1]?.body).toMatchObject({
+    slug,
+    classificationSlug,
+    title: 'Public Health Outcomes Framework',
+    description: expect.any(String),
+  });
+  expect(responses[2]?.body).toEqual(trends);
+  for (const response of responses) expect(JSON.stringify(response.body)).not.toContain(row.id);
 });

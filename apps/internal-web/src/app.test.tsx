@@ -376,6 +376,17 @@ describe('the role-gated route tables', () => {
     expect(gated).toContain('manage/topics');
   });
 
+  it('keeps framework pages and downloads inside the authenticated layout', () => {
+    const authenticated = findLayout(routes, 'authenticated.tsx');
+    for (const path of [
+      'frameworks-and-programmes',
+      'frameworks-and-programmes/:slug',
+      'frameworks-and-programmes/:slug/table.csv',
+    ]) {
+      expect(pathsIn(authenticated?.children ?? [])).toContain(path);
+    }
+  });
+
   it('nests the role layouts inside the authenticated one', () => {
     const authenticated = findLayout(routes, 'authenticated.tsx');
 

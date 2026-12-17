@@ -299,6 +299,9 @@ export async function migrateLiveData({ sql, config, logger }: CommandContext): 
         kind: migration.manifest.kind,
         applied: result.applied,
         changes: result.changes,
+        heldIndicators: result.heldIndicators,
+        readyToCatchUp: result.readyToCatchUp,
+        caughtUp: result.caughtUp,
       },
       result.applied ? 'Live data migration applied' : 'Live data migration already applied',
     );

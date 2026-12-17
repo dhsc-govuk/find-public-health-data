@@ -7,6 +7,11 @@ const findDataCards = [
     title: 'Browse by topic',
   },
   {
+    description: 'Browse data grouped by national frameworks or programmes.',
+    href: '/frameworks-and-programmes',
+    title: 'Browse by framework or programme',
+  },
+  {
     description: 'Browse and filter all data, including by geographic area',
     href: '/search',
     title: 'Browse all data',

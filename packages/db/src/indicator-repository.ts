@@ -1359,13 +1359,14 @@ async function listPublishedYearTypeLabels(
 }
 
 /**
- * The filter values published indicators carry. Given topic slugs, only the indicators in those
- * topics count, so a topic page offers just the values its own indicators have.
+ * The filter values published indicators carry. Given topic or framework slugs, only their
+ * indicators count, so each page offers just the values its own indicators have.
  */
 export async function listIndicatorFacets(
   db: DatabaseReader,
   views: ViewSet,
   topicSlugs: string[] = [],
+  frameworkSlugs: string[] = [],
 ): Promise<IndicatorFacets> {
   const {
     classification,
@@ -1388,7 +1389,28 @@ export async function listIndicatorFacets(
           .where(eq(indicatorTopic.indicatorId, indicator.id)),
       )
     : undefined;
-  const publishedIds = db.select({ id: indicator.id }).from(indicator).where(inTopics);
+  const inScope = and(
+    inTopics,
+    frameworkSlugs.length
+      ? exists(
+          db
+            .select({ one: sql`1` })
+            .from(indicatorClassification)
+            .innerJoin(
+              classification,
+              eq(indicatorClassification.classificationId, classification.id),
+            )
+            .where(
+              and(
+                eq(indicatorClassification.indicatorId, indicator.id),
+                eq(classification.dimension, 'framework'),
+                inArray(classification.slug, frameworkSlugs),
+              ),
+            ),
+        )
+      : undefined,
+  );
+  const publishedIds = db.select({ id: indicator.id }).from(indicator).where(inScope);
 
   const [topics, classifications, sources, valueTypes, yearTypes] = await Promise.all([
     db
@@ -1414,15 +1436,15 @@ export async function listIndicatorFacets(
       .selectDistinct({ name: dataSource.name })
       .from(dataSource)
       .innerJoin(indicator, eq(indicator.dataSourceId, dataSource.id))
-      .where(inTopics)
+      .where(inScope)
       .orderBy(asc(dataSource.name)),
     db
       .selectDistinct({ name: valueType.name })
       .from(valueType)
       .innerJoin(indicator, eq(indicator.valueTypeId, valueType.id))
-      .where(inTopics)
+      .where(inScope)
       .orderBy(asc(valueType.name)),
-    listPublishedYearTypeLabels(db, views, inTopics),
+    listPublishedYearTypeLabels(db, views, inScope),
   ]);
 
   return {

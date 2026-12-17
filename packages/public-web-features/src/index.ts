@@ -1,5 +1,7 @@
 export { indicatorPageDetailSchema } from '@fphd/public-api-features/contract';
 export { ContactRoute } from './contact/route.tsx';
+export { FrameworksRoute } from './framework/list-route.tsx';
+export { FrameworkRoute } from './framework/route.tsx';
 export { PublicHomePage } from './home/page.tsx';
 export { HomeRoute } from './home/route.tsx';
 export { type IndicatorLinks, IndicatorLinksContext } from './indicator/links.ts';

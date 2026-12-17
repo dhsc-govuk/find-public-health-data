@@ -166,7 +166,10 @@ export function indicatorsRouter(
   });
 
   router.get('/api/indicators/facets', async (request, response) => {
-    const facets: IndicatorFacets = await indicators.listFacets(pickStrings(request.query.t));
+    const facets: IndicatorFacets = await indicators.listFacets(
+      pickStrings(request.query.t),
+      pickStrings(request.query.fw),
+    );
     response.status(200).json(facets);
   });
 
@@ -198,7 +201,11 @@ export function indicatorsRouter(
       filters.limit = queryLimit(request.query.limit, MAX_INDICATOR_FILTER_RESULTS) ?? 10;
     }
     const requestedSort = indicatorSort(sort);
-    if (requestedSort?.startsWith('trend-') && filters.topics.length !== 1) {
+    if (
+      requestedSort?.startsWith('trend-') &&
+      filters.topics.length !== 1 &&
+      filters.frameworks.length !== 1
+    ) {
       response.status(400).json({ error: 'topic_required_for_trend_sort' });
       return;
     }

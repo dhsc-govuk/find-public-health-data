@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   ContactRoute,
+  FrameworksRoute,
   HomeRoute,
   IndicatorRoute,
   PublicHomePage,
@@ -41,6 +42,12 @@ describe('public application routes', () => {
       '/topics',
     );
     expect(screen.getByRole('link', { name: 'Topics' })).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Browse by framework or programme' }).getAttribute('href'),
+    ).toBe('/frameworks-and-programmes');
+    expect(
+      screen.getByRole('link', { name: 'Frameworks and programmes' }).getAttribute('href'),
+    ).toBe('/frameworks-and-programmes');
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toBeTruthy();
     expect(screen.getByText('Beta')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'GOV.UK' })).toBeTruthy();
@@ -64,6 +71,35 @@ describe('public application routes', () => {
         .getByRole('link', { name: 'Contact' })
         .getAttribute('href'),
     ).toBe('/contact');
+  });
+
+  it('renders framework cards through the shared public shell', async () => {
+    const Routes = createRoutesStub([
+      {
+        path: '/',
+        Component: PublicShell,
+        children: [
+          {
+            path: 'frameworks-and-programmes',
+            Component: FrameworksRoute,
+            loader: () => [
+              {
+                slug: 'framework-example',
+                title: 'Example framework',
+                description: 'Framework description.',
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+    render(<Routes initialEntries={['/frameworks-and-programmes']} />);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Frameworks and programmes' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Example framework' }).getAttribute('href')).toBe(
+      '/frameworks-and-programmes/framework-example',
+    );
   });
 
   it('renders the topics page as an alphabetical list of links from loader data', async () => {
