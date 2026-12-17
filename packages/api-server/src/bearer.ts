@@ -1,5 +1,5 @@
 import { type EntraIdentity, identityFromClaims, UnusableClaimsError } from '@fphd/auth/claims';
-import { identifyRequest } from '@fphd/express';
+import { identifyRequest, requestId } from '@fphd/express';
 import type { Request, RequestHandler, Response } from 'express';
 import { createRemoteJWKSet, errors, type JWTVerifyGetKey, jwtVerify } from 'jose';
 
@@ -218,4 +218,15 @@ export function requireIdentity(
 
     next();
   };
+}
+
+/** Who makes a change, and the request it came in, as the audit log records them. */
+export interface ApiActor {
+  userId: string;
+  requestId: string | null;
+}
+
+/** The signed-in user and the request id, for a handler whose write records its actor. */
+export function requireApiActor(request: Request, response: Response): ApiActor {
+  return { userId: requireApiSession(response).sub, requestId: requestId(request) ?? null };
 }
