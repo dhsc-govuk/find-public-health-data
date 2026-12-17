@@ -1,4 +1,5 @@
 import { expandedPeriodLabel } from '@fphd/utils/period-label';
+import type { BrowseScope } from '../browse-scope.ts';
 import { comparisonTable } from '../indicator/comparison.ts';
 import {
   comparisonRows,
@@ -21,6 +22,7 @@ export function topicDataTableModel(
   topicSlug: string,
   geography: BenchmarkGeography = { regionByCode: {}, levelByCode: {} },
   sort?: TopicSort,
+  scope: BrowseScope = 'topic',
 ) {
   const byId = new Map(selected.map((entry) => [entry.detail.shortId, entry]));
   const rows = comparisonRows(selected);
@@ -87,7 +89,7 @@ export function topicDataTableModel(
           period: rowPeriod,
           unit: entry.detail.unit,
           updatedAt: entry.detail.dataUpdatedAt,
-          subtopics: topicSubtopics(entry, topicSlug),
+          subtopics: scope === 'topic' ? topicSubtopics(entry, topicSlug) : [],
           england: compared
             ? {
                 value: england?.value ?? null,
@@ -143,6 +145,7 @@ export function topicAreaTableModel(
   selected: SelectedIndicator[],
   geography: BenchmarkGeography,
   topicSlug: string,
+  scope: BrowseScope = 'topic',
 ) {
   const { rows, benchmarkCellFor } = comparisonTable(selected, geography, 'england');
   const areas = [
@@ -170,7 +173,7 @@ export function topicAreaTableModel(
           unit: row.unit,
           updatedAt: entry.detail.dataUpdatedAt,
           goodDirection: polarityGoodDirection(entry.detail.polarity),
-          subtopics: topicSubtopics(entry, topicSlug),
+          subtopics: scope === 'topic' ? topicSubtopics(entry, topicSlug) : [],
           england: {
             value: england?.value ?? null,
             period: observationPeriod(entry, england),

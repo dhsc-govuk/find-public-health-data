@@ -934,3 +934,51 @@ describe('the indicator preview', () => {
     expect((await request(app).get(`${prefix}/api/indicators/108`)).status).toBe(401);
   });
 });
+
+it('mounts framework lists, details and trends without exposing internal row ids', async () => {
+  const slug = 'public-health-outcomes';
+  const classificationSlug = 'framework-public-health-outcomes-framework';
+  const row = {
+    id: '00000000-0000-7000-8000-000000000007',
+    dimension: 'framework' as const,
+    slug: classificationSlug,
+    name: 'PHOF',
+    position: 0,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  const trends = {
+    total: 0,
+    better: 0,
+    worse: 0,
+    unchanged: 0,
+    increasing: 0,
+    decreasing: 0,
+    unavailable: 0,
+  };
+  const repositories = createFakeRepositories({
+    frameworks: {
+      list: async () => [row],
+      findBySlug: async () => row,
+      trendSummary: async () => trends,
+    },
+  });
+  const app = createTestApp(repositories);
+  const responses = await Promise.all(
+    ['/api/frameworks', `/api/frameworks/${slug}`, `/api/frameworks/${slug}/trends`].map((path) =>
+      request(app).get(path),
+    ),
+  );
+  expect(responses.map(({ status }) => status)).toEqual([200, 200, 200]);
+  expect(responses[0]?.body).toEqual([
+    { slug, title: 'Public Health Outcomes Framework', description: expect.any(String) },
+  ]);
+  expect(responses[1]?.body).toMatchObject({
+    slug,
+    classificationSlug,
+    title: 'Public Health Outcomes Framework',
+    description: expect.any(String),
+  });
+  expect(responses[2]?.body).toEqual(trends);
+  for (const response of responses) expect(JSON.stringify(response.body)).not.toContain(row.id);
+});

@@ -38,7 +38,7 @@ export function TopicKeywordSearch({ title }: { title: string }) {
             Clear search
           </Link>
         }
-        label={`Search ${title.toLowerCase()} indicators`}
+        label={`Search ${title} indicators`}
         defaultValue={params.get('q') ?? ''}
       />
     </Form>

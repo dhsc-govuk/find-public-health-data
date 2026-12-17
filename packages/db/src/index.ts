@@ -44,6 +44,7 @@ export {
   resolveDbLogin,
   resolveDbTls,
 } from './env.ts';
+export type { Framework } from './framework-repository.ts';
 export { dimensionKeyOrder, dimensionKeyRank, headlineOrder } from './headline-order.ts';
 export type {
   IndicatorAreaData,

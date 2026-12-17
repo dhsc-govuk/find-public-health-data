@@ -13,6 +13,18 @@ export default withRouteIds([
     layout('./authenticated.tsx', [
       route('search', '../../../packages/public-web-features/src/search/all-geographies-route.tsx'),
       route('contact', '../../../packages/public-web-features/src/contact/route.tsx'),
+      route(
+        'frameworks-and-programmes',
+        '../../../packages/public-web-features/src/framework/list-route.tsx',
+      ),
+      route(
+        'frameworks-and-programmes/:slug',
+        '../../../packages/public-web-features/src/framework/route.tsx',
+      ),
+      route(
+        'frameworks-and-programmes/:slug/table.csv',
+        '../../../packages/public-web-features/src/framework/table-csv-route.ts',
+      ),
       route('topics', '../../../packages/public-web-features/src/topic/list-route.tsx'),
       route('topics/:slug', '../../../packages/public-web-features/src/topic/route.tsx'),
       route(

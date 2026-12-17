@@ -17,6 +17,18 @@ export default withRouteIds([
     layout('./private-beta-gate.tsx', [
       index('../../../packages/public-web-features/src/home/route.tsx'),
       route('search', '../../../packages/public-web-features/src/search/route.tsx'),
+      route(
+        'frameworks-and-programmes',
+        '../../../packages/public-web-features/src/framework/list-route.tsx',
+      ),
+      route(
+        'frameworks-and-programmes/:slug',
+        '../../../packages/public-web-features/src/framework/route.tsx',
+      ),
+      route(
+        'frameworks-and-programmes/:slug/table.csv',
+        '../../../packages/public-web-features/src/framework/table-csv-route.ts',
+      ),
       route('topics', '../../../packages/public-web-features/src/topic/list-route.tsx'),
       route('topics/:slug', '../../../packages/public-web-features/src/topic/route.tsx'),
       route(

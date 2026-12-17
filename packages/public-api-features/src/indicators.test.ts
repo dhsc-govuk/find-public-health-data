@@ -733,6 +733,47 @@ describe('search ordering and workload bounds', () => {
     expect(response.status).toBe(400);
     expect(searchWithFilters).not.toHaveBeenCalled();
   });
+  it.each(['fw=framework-example', 't=diabetes&fw=framework-example'])(
+    'accepts a single framework scope with %s for trend sorting',
+    async (scope) => {
+      const searchWithFilters = vi.fn().mockResolvedValue({ total: 0, limit: 200, indicators: [] });
+      const response = await request(createTestApp({ searchWithFilters })).get(
+        `/api/indicators/search?${scope}&sort=trend-better`,
+      );
+      expect(response.status).toBe(200);
+      expect(searchWithFilters).toHaveBeenCalledWith(
+        expect.objectContaining({
+          frameworks: ['framework-example'],
+          topics: scope.startsWith('t=') ? ['diabetes'] : [],
+          sort: 'trend-better',
+        }),
+      );
+    },
+  );
+  it.each(['fw=one&fw=two', 'fw=one&fw=two&t=one&t=two', 't=one&t=two'])(
+    'rejects ambiguous trend scopes %s',
+    async (scope) => {
+      const response = await request(createTestApp()).get(
+        `/api/indicators/search?${scope}&sort=trend-desc`,
+      );
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ error: 'topic_required_for_trend_sort' });
+    },
+  );
+  it('passes framework scope to the facets repository', async () => {
+    const listFacets = vi.fn().mockResolvedValue({
+      topics: [],
+      classifications: [],
+      sources: [],
+      valueTypes: [],
+      yearTypes: [],
+    });
+    const response = await request(createTestApp({ listFacets })).get(
+      '/api/indicators/facets?fw=framework-example',
+    );
+    expect(response.status).toBe(200);
+    expect(listFacets).toHaveBeenCalledWith([], ['framework-example']);
+  });
   it('bounds explicit paged requests for complete topic loading', async () => {
     const searchWithFilters = vi.fn().mockResolvedValue({ total: 0, limit: 200, indicators: [] });
     await request(createTestApp({ searchWithFilters })).get(

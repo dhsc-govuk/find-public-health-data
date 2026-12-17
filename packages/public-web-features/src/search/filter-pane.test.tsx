@@ -43,7 +43,13 @@ it('offers the data period filters without a Status filter', () => {
         <SearchFilterPane
           includeDataPeriod
           state={EMPTY_SEARCH_STATE}
-          facets={{ topics: [], classifications: [], sources: [], valueTypes: [], yearTypes: [] }}
+          facets={{
+            topics: [{ slug: 'diabetes', title: 'Diabetes' }],
+            classifications: [{ dimension: 'framework', slug: 'phof', name: 'PHOF' }],
+            sources: ['Example source'],
+            valueTypes: [],
+            yearTypes: [],
+          }}
         />
       ),
     },
@@ -57,4 +63,20 @@ it('offers the data period filters without a Status filter', () => {
     'Years the data covers',
     'Last updated',
   ]);
+});
+
+it('leaves out cards with nothing to choose, unless a filter in them is active', () => {
+  const facets = { topics: [], classifications: [], sources: [], valueTypes: [], yearTypes: [] };
+  const cards = (state: typeof EMPTY_SEARCH_STATE) => {
+    const router = createMemoryRouter([
+      { path: '/', element: <SearchFilterPane state={state} facets={facets} /> },
+    ]);
+    render(<RouterProvider router={router} />);
+    const titles = screen.queryAllByRole('button').map((button) => button.textContent);
+    cleanup();
+    return titles;
+  };
+
+  expect(cards(EMPTY_SEARCH_STATE)).toEqual([]);
+  expect(cards({ ...EMPTY_SEARCH_STATE, sources: ['Example source'] })).toEqual(['About the data']);
 });

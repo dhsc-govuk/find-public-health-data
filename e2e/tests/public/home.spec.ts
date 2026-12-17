@@ -36,7 +36,7 @@ test('puts the ways to find data side by side on desktop and one under the other
     .getByRole('main')
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { level: 3 }) });
-  // Measures both cards in one call, so their positions come from the same layout. When the
+  // Measures the cards in one call, so their positions come from the same layout. When the
   // viewport narrows, GOV.UK Frontend collapses the service navigation behind a Menu button,
   // which moves the cards up. Two separate boundingBox() calls can land either side of that.
   const measureCards = () =>
@@ -48,14 +48,21 @@ test('puts the ways to find data side by side on desktop and one under the other
     );
 
   await page.setViewportSize({ width: 1280, height: 900 });
-  const [desktopTopic, desktopAll] = await measureCards();
-  if (!desktopTopic || !desktopAll) throw new Error('both cards must be visible on desktop');
-  expect(desktopAll.x).toBeGreaterThan(desktopTopic.x + desktopTopic.width);
-  expect(desktopAll.y).toBeCloseTo(desktopTopic.y, 0);
+  const [desktopTopic, desktopFramework, desktopAll] = await measureCards();
+  if (!desktopTopic || !desktopFramework || !desktopAll)
+    throw new Error('three cards must be visible on desktop');
+  expect(desktopFramework.x).toBeGreaterThan(desktopTopic.x + desktopTopic.width);
+  expect(desktopFramework.y).toBeCloseTo(desktopTopic.y, 0);
+  expect(desktopAll.x).toBeCloseTo(desktopTopic.x, 0);
+  expect(desktopAll.y).toBeGreaterThanOrEqual(desktopTopic.y + desktopTopic.height);
 
   await page.setViewportSize({ width: 375, height: 800 });
-  const [mobileTopic, mobileAll] = await measureCards();
-  if (!mobileTopic || !mobileAll) throw new Error('both cards must be visible on mobile');
+  const [mobileTopic, mobileFramework, mobileAll] = await measureCards();
+  if (!mobileTopic || !mobileFramework || !mobileAll)
+    throw new Error('three cards must be visible on mobile');
+  expect(mobileFramework.x).toBeCloseTo(mobileTopic.x, 0);
+  expect(mobileFramework.y).toBeGreaterThanOrEqual(mobileTopic.y + mobileTopic.height);
+  expect(mobileAll.y).toBeGreaterThanOrEqual(mobileFramework.y + mobileFramework.height);
   expect(mobileAll.x).toBeCloseTo(mobileTopic.x, 0);
   expect(mobileAll.y).toBeGreaterThanOrEqual(mobileTopic.y + mobileTopic.height);
 });
@@ -81,4 +88,12 @@ test('links the footer only to Contact, GDS, the Open Government Licence and Cro
     'Open Government Licence v3.0',
     '© Crown copyright',
   ]);
+});
+
+test('opens frameworks and programmes from the homepage card', async ({ page }) => {
+  await page.getByRole('link', { name: 'Browse by framework or programme', exact: true }).click();
+  await expect(page).toHaveURL('/frameworks-and-programmes');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Frameworks and programmes' }),
+  ).toBeVisible();
 });
