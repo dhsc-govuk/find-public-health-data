@@ -10,6 +10,7 @@ import {
   startServer,
 } from '@fphd/express';
 import type { Logger } from '@fphd/logger';
+import compression from 'compression';
 import type { ErrorRequestHandler, Express, Request, Response } from 'express';
 import { json } from 'express';
 
@@ -45,6 +46,7 @@ export function createApiApp({
   serviceName,
   bodyLimits = [],
   cacheControl,
+  compress = false,
   revisionHeader,
 }: {
   logger: Logger;
@@ -53,6 +55,11 @@ export function createApiApp({
   bodyLimits?: readonly BodyLimit[];
   /** The `Cache-Control` header on every response but the probes; none is sent without it. */
   cacheControl?: string;
+  /**
+   * Whether to compress responses, with Brotli or gzip, for clients that accept them. The probes
+   * are never compressed.
+   */
+  compress?: boolean | undefined;
   /** The commit to send in every response's `X-Revision` header; none is sent without it. */
   revisionHeader?: string | undefined;
 }): Express {
@@ -64,6 +71,11 @@ export function createApiApp({
       next();
     });
   }
+
+  // Ahead of every route, so streamed responses are compressed as they are written. The
+  // middleware's defaults apply: Brotli at quality 4, otherwise gzip, and no compression for a
+  // response under 1 KB whose length is known before it is sent.
+  if (compress) app.use(compression());
 
   // Ahead of every route, so a miss is logged as well as a hit. The probes sit on the base app
   // above and never reach it. The id a web app forwarded is kept, so both logs share it.

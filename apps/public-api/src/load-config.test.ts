@@ -11,6 +11,7 @@ describe('loadConfig', () => {
       host: '0.0.0.0',
       port: 4000,
       revision: 'unknown',
+      compress: true,
       log: { level: 'debug', pretty: true, requestDetails: false },
       shutdown: { drainDelayMs: 0, gracePeriodMs: 25_000 },
       db: {
@@ -36,6 +37,7 @@ describe('loadConfig', () => {
       DB_PORT: '5433',
       POSTGRES_DB: 'fphd_preview',
       PUBLIC_API_PASSWORD: 'pw',
+      COMPRESS_RESPONSES: 'false',
     });
 
     expect(config).toEqual({
@@ -44,6 +46,7 @@ describe('loadConfig', () => {
       port: 8080,
       revision: 'f3c1a0d5e2b4c6d8e0f1a2b3c4d5e6f7a8b9c0d1',
       revisionHeader: 'f3c1a0d5e2b4c6d8e0f1a2b3c4d5e6f7a8b9c0d1',
+      compress: false,
       log: { level: 'debug', pretty: false, requestDetails: false },
       shutdown: { drainDelayMs: 5_000, gracePeriodMs: 25_000 },
       db: {
