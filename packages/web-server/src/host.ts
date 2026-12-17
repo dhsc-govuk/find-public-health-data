@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import {
+  type BasicAuthCredentials,
+  basicAuth,
   createBaseApp,
   requestAwareLogger,
   requestLogging,
@@ -12,7 +14,6 @@ import type { Logger } from '@fphd/logger';
 import compression from 'compression';
 import express, { type Express, type RequestHandler } from 'express';
 
-import { type BasicAuthCredentials, basicAuth } from './basic-auth.ts';
 import { securityHeaders } from './security-headers.ts';
 
 export { serverLogging } from '@fphd/express';

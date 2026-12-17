@@ -1,4 +1,5 @@
 export { createBaseApp, REVISION_HEADER } from './base-app.ts';
+export { type BasicAuthCredentials, basicAuth } from './basic-auth.ts';
 export {
   type CheckDependenciesOptions,
   checkDependencies,
