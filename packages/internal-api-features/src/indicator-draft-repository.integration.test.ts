@@ -1,5 +1,5 @@
 import { TEAM_IDS } from '@fphd/auth';
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import type { Actor } from '@fphd/db/audit-log';
 import { auditEntriesFor } from '@fphd/db/testing';
 import { SLUG_LOCK_NAMESPACE } from '@fphd/internal-workflow';
@@ -50,8 +50,6 @@ async function slugOf(db: Database, versionId: string): Promise<string | undefin
     .where(eq(indicatorVersion.id, versionId));
   return row?.slug;
 }
-
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /** Sessions in this test's database waiting on a slug lock. */
 async function slugLockWaiters(db: Database): Promise<number> {

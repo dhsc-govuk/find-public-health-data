@@ -19,6 +19,7 @@ export {
   pingDb,
   type Schema,
   type SqlClient,
+  type Transaction,
 } from './client.ts';
 export {
   type AgeRangeFilter,

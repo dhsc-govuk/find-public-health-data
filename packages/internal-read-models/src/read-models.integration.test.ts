@@ -1,4 +1,4 @@
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import { createTestDb, type TestDb } from '@fphd/db/testing';
 import { observationPeriodType, seriesTrend } from '@fphd/utils/observation-series';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -8,7 +8,6 @@ import {
   type ReadModelRebuildEvent,
   rebuildReadModelTables,
   refreshIndicatorReadModels,
-  type Transaction,
 } from './read-models.ts';
 import { createLightTestDb, indicatorsInEveryReadModel } from './testing.ts';
 

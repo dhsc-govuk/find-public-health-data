@@ -36,7 +36,7 @@ const {
   isUnpublished,
 } = schema;
 
-export { hasSqlState, type Transaction, violatesConstraint } from '@fphd/internal-workflow';
+export { hasSqlState, violatesConstraint } from '@fphd/internal-workflow';
 
 export const UNIQUE_VIOLATION = '23505';
 // The slug exclusion constraint: another indicator already holds the slug this name yields.

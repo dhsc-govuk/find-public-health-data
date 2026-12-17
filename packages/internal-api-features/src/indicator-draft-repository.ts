@@ -1,4 +1,4 @@
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import { type Actor, changesBetween, listChanges, recordAudit } from '@fphd/db/audit-log';
 import { type IndicatorDraftVersion, isPublished, lockSlugs } from '@fphd/internal-workflow';
 import { slugify, slugProblem } from '@fphd/utils/slug';
@@ -32,7 +32,6 @@ import {
   publishedJoin,
   publishedVersion,
   publishedVersionJoin,
-  type Transaction,
   violatesConstraint,
 } from './indicator-repository-sql.ts';
 import {

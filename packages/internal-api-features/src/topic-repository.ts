@@ -1,12 +1,10 @@
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import { type Actor, type AuditAction, changesBetween, recordAudit } from '@fphd/db/audit-log';
 import { asc, eq, getTableColumns, sql } from 'drizzle-orm';
 
 import type { EditPrecondition } from './edit-version.ts';
 
 const { appUser, topic, topicSlug } = schema;
-
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /** A topic row with its writers, which only the internal surface reads. */
 export type TopicRow = typeof topic.$inferSelect;

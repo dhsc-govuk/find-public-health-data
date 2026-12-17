@@ -1,11 +1,11 @@
 import { fakeUsers } from '@fphd/auth';
 import { canReviewIndicators } from '@fphd/auth/permissions';
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import type { CarriedReviewer } from '@fphd/internal-workflow';
 import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
 
 import type { ReviewerOption } from './contract.ts';
-import { indicatorCreatedBy, type Transaction } from './indicator-repository-sql.ts';
+import { indicatorCreatedBy } from './indicator-repository-sql.ts';
 
 const {
   appUser,

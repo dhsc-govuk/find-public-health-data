@@ -1,8 +1,6 @@
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import { slugify } from '@fphd/utils/slug';
 import { and, eq, ne, sql } from 'drizzle-orm';
-
-import type { Transaction } from './database.ts';
 
 const { indicatorVersion } = schema;
 

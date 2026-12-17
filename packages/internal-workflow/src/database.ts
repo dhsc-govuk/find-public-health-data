@@ -1,7 +1,3 @@
-import type { Database } from '@fphd/db';
-
-export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
-
 /**
  * Whether `error`, or any error in its chain of causes, has `field` set to `value`. Drizzle wraps
  * the Postgres driver's error, so fields such as `code` are on a `cause` rather than on the error

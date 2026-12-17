@@ -1,7 +1,7 @@
 import { type Readable, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-import { type Database, dimensionKey, schema } from '@fphd/db';
+import { type Database, dimensionKey, schema, type Transaction } from '@fphd/db';
 import {
   type Actor,
   type AuditEntry,
@@ -18,7 +18,6 @@ import type { DataTableReferences, DataTableRow } from './data-table-rows.ts';
 import { DATA_TABLE_PROBLEM_ITEMS, type DataTableProblem } from './data-upload-contract.ts';
 import { loadDataTableReferences } from './data-upload-repository.ts';
 import { elapsedMs, TimedUploadError, timed, type UploadTimings } from './data-upload-timings.ts';
-import type { Transaction } from './indicator-repository-sql.ts';
 
 const { UNPUBLISHED_STATUS_LITERALS, uploadBatch } = schema;
 

@@ -1,9 +1,7 @@
-import { schema } from '@fphd/db';
+import { schema, type Transaction } from '@fphd/db';
 import type { Actor, AuditChanges } from '@fphd/db/audit-log';
 import { type IndicatorTaskKey, isFlaggable } from '@fphd/utils/indicator-task-key';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-
-import type { Transaction } from './indicator-repository-sql.ts';
 
 const {
   indicatorVersionSubmission,
