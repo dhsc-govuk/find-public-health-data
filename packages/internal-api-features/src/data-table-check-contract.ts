@@ -89,7 +89,6 @@ export const dataTableConfirmationErrorSchema = z.object({
   error: z.enum(['invalid_id', 'validation_failed', 'data_table_changed', 'locked']),
 });
 
-export type DataTablePageQuery = z.infer<typeof dataTablePageQuerySchema>;
 export type DataTableRow = z.infer<typeof dataTableRowSchema>;
 /** The parts of the checked table that depend on the page and the filters. */
 export type DataTablePage = Pick<
@@ -97,6 +96,5 @@ export type DataTablePage = Pick<
   'filters' | 'matchingRowCount' | 'rows'
 >;
 export type DataTableCheck = z.infer<typeof dataTableCheckSchema>;
-export type DataTableConfirmation = z.infer<typeof dataTableConfirmationSchema>;
 export type DataTableConfirmed = z.infer<typeof dataTableConfirmedSchema>;
 export type DataTableConfirmationError = z.infer<typeof dataTableConfirmationErrorSchema>;
