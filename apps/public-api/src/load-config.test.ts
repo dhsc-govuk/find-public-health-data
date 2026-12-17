@@ -129,4 +129,35 @@ describe('loadConfig', () => {
       /DB_USER[\s\S]*AZURE_CLIENT_ID/,
     );
   });
+
+  it('leaves basic auth off when neither credential is set', () => {
+    expect(loadConfig({ ...local }).basicAuth).toBe(undefined);
+  });
+
+  it('turns basic auth on when both credentials are set', () => {
+    expect(
+      loadConfig({
+        ...local,
+        API_BASIC_AUTH_USERNAME: 'tester',
+        API_BASIC_AUTH_PASSWORD: 'lantern',
+      }).basicAuth,
+    ).toEqual({ username: 'tester', password: 'lantern' });
+  });
+
+  it.each([{ API_BASIC_AUTH_USERNAME: 'tester' }, { API_BASIC_AUTH_PASSWORD: 'lantern' }])(
+    'refuses one basic auth credential without the other: %o',
+    (credential) => {
+      expect(() => loadConfig({ ...local, ...credential })).toThrow(/must be set together/);
+    },
+  );
+
+  it('refuses a basic auth username containing a colon', () => {
+    expect(() =>
+      loadConfig({
+        ...local,
+        API_BASIC_AUTH_USERNAME: 'test:er',
+        API_BASIC_AUTH_PASSWORD: 'lantern',
+      }),
+    ).toThrow(/API_BASIC_AUTH_USERNAME/);
+  });
 });

@@ -204,6 +204,44 @@ export function parseEnv<T extends z.ZodType>(
  */
 const apiUrlSchema = z.url().transform((value) => value.replace(/\/+$/, ''));
 
+// RFC 7617 splits the credentials at the first colon, so a username cannot contain one.
+const basicAuthUsernameSchema = z
+  .string()
+  .regex(/^[^:]*$/, 'must not contain a colon')
+  .optional();
+
+/**
+ * HTTP basic auth in front of public-api, until it opens to everyone. public-api checks these
+ * credentials and public-web sends them with every call, so one pair turns both on.
+ */
+export const apiBasicAuthEnvFields = {
+  API_BASIC_AUTH_USERNAME: basicAuthUsernameSchema,
+  API_BASIC_AUTH_PASSWORD: z.string().optional(),
+};
+
+type ApiBasicAuthEnv = z.output<z.ZodObject<typeof apiBasicAuthEnvFields>>;
+
+export function checkApiBasicAuth(value: ApiBasicAuthEnv, context: z.RefinementCtx): void {
+  if (
+    (value.API_BASIC_AUTH_USERNAME === undefined) !==
+    (value.API_BASIC_AUTH_PASSWORD === undefined)
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['API_BASIC_AUTH_PASSWORD'],
+      message: 'API_BASIC_AUTH_USERNAME and API_BASIC_AUTH_PASSWORD must be set together',
+    });
+  }
+}
+
+/** The API's credentials, or undefined when its basic auth is off. */
+export function resolveApiBasicAuth(parsed: ApiBasicAuthEnv) {
+  return parsed.API_BASIC_AUTH_USERNAME === undefined ||
+    parsed.API_BASIC_AUTH_PASSWORD === undefined
+    ? undefined
+    : { username: parsed.API_BASIC_AUTH_USERNAME, password: parsed.API_BASIC_AUTH_PASSWORD };
+}
+
 function webServerFields(defaults: { apiUrl: string; port: number }) {
   return {
     ...serverEnvFields(defaults),
@@ -215,11 +253,7 @@ function webServerFields(defaults: { apiUrl: string; port: number }) {
     // Proxies between the client and the app, whose X-Forwarded-* headers are trusted:
     // Front Door then Container Apps ingress today. 0 trusts none.
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).default(2),
-    // RFC 7617 splits the credentials at the first colon, so a username cannot contain one.
-    BASIC_AUTH_USERNAME: z
-      .string()
-      .regex(/^[^:]*$/, 'must not contain a colon')
-      .optional(),
+    BASIC_AUTH_USERNAME: basicAuthUsernameSchema,
     BASIC_AUTH_PASSWORD: z.string().optional(),
     // The address the feedback link in the phase banner emails.
     FEEDBACK_MAILBOX: z.email().optional(),

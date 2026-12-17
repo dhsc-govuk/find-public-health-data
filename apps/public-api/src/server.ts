@@ -15,6 +15,7 @@ const logger = createLogger({
 
 const server = startServer({
   app: createApp({
+    basicAuth: config.basicAuth,
     logger,
     repositories: createRepositories(db),
     compress: config.compress,
