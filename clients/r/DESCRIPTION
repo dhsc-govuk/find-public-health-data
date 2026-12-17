@@ -1,0 +1,24 @@
+Package: fphd
+Title: Find Public Health Data API Client
+Version: 0.0.1
+Authors@R:
+    person("Department of Health and Social Care", 
+           email = "fphd@example.com", role = c("aut", "cre", "cph"))
+Description: A thin wrapper around version 0 of the Find Public Health Data
+    API. Each function takes the API's parameters as arguments, makes the
+    request and returns the response as a tibble or a list, without
+    processing it further.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Depends:
+    R (>= 4.1)
+Imports:
+    httr2 (>= 1.0.0),
+    readr
+Suggests:
+    testthat (>= 3.0.0),
+    withr,
+    yaml
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.1
