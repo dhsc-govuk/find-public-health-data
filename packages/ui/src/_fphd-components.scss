@@ -963,20 +963,36 @@ body.govuk-frontend-supported .fphd-filter-card {
   }
 }
 
-// Apply beside a data table, marked unavailable with aria-disabled rather than disabled while the
-// table loads, so it stays in the tab order. It looks as GOV.UK styles a disabled button: faded,
-// and unchanged by hover or a press.
-.fphd-table-controls__form .govuk-button--secondary[aria-disabled="true"] {
+// Apply and Add values beside a data table, marked unavailable with aria-disabled rather than
+// disabled while the table loads, so they stay in the tab order. They look as GOV.UK styles a
+// disabled button: faded, and unchanged by hover or a press.
+.fphd-table-controls__form .govuk-button--secondary[aria-disabled="true"],
+.fphd-column-filters__add .govuk-button[aria-disabled="true"] {
   opacity: 0.5;
   cursor: not-allowed;
 
+  &:active {
+    top: 0;
+  }
+}
+
+.fphd-table-controls__form .govuk-button--secondary[aria-disabled="true"] {
   &:hover {
     background-color: govuk-colour("black", $variant: "tint-95");
   }
 
   &:active {
-    top: 0;
     box-shadow: 0 $govuk-border-width-form-element 0 govuk-colour("black", $variant: "tint-50");
+  }
+}
+
+.fphd-column-filters__add .govuk-button[aria-disabled="true"] {
+  &:hover {
+    background-color: $govuk-button-background-colour;
+  }
+
+  &:active {
+    box-shadow: 0 $govuk-border-width-form-element 0 govuk-colour("green", $variant: "shade-50");
   }
 }
 
