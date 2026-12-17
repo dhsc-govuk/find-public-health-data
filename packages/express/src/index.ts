@@ -14,6 +14,5 @@ export {
   requestAwareLogger,
   requestLogging,
 } from './request-logging.ts';
-export { universalSecurityHeaders } from './security-headers.ts';
 export { type StartServerOptions, startServer } from './server.ts';
 export { serverLogging } from './server-logging.ts';
