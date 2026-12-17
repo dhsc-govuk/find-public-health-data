@@ -1,11 +1,7 @@
 import { request } from '@fphd/express/testing';
 import { createCapturingLogger } from '@fphd/logger/testing';
 import { describe, expect, it, vi } from 'vitest';
-
-import { dataTableCheckRouter } from './data-table-check.ts';
-import type { DataTableRow } from './data-table-check-contract.ts';
-import type { DraftDataTableRow } from './data-table-check-repository.ts';
-import type { InternalDataUploadRepository } from './repositories.ts';
+import type { InternalDataUploadRepository } from '../repositories.ts';
 import {
   createFakeInternalRepositories,
   createRouterTestApp,
@@ -14,7 +10,10 @@ import {
   testActor,
   testAuthenticator,
   testAuthorization,
-} from './testing.ts';
+} from '../testing.ts';
+import { dataTableCheckRouter } from './data-table-check.ts';
+import type { DataTableRow } from './data-table-check-contract.ts';
+import type { DraftDataTableRow } from './data-table-check-repository.ts';
 
 const INDICATOR = '00000000-0000-7000-8000-000000000001';
 const BATCH = '00000000-0000-7000-8000-000000000003';

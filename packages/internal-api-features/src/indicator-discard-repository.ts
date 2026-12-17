@@ -5,7 +5,7 @@ import { and, asc, eq, exists, inArray, ne, not, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { draftStatusSchema } from './contract.ts';
-import { tryUploadLock } from './data-upload-load-repository.ts';
+import { tryUploadLock } from './data-table/data-upload-load-repository.ts';
 import { submissionsWithdrawn } from './indicator-repository-fragments.ts';
 import { replaceLists } from './indicator-version-lists-repository.ts';
 import { isDraftDiscardable } from './indicator-workflow.ts';

@@ -1,7 +1,7 @@
 import { z } from '@fphd/config/zod';
 import { type Database, schema } from '@fphd/db';
 import { and, desc, eq, inArray } from 'drizzle-orm';
-
+import { draftJoin, draftVersion } from '../indicator-repository-fragments.ts';
 import { categoryKey, nameIndex, nameKey } from './data-table-names.ts';
 import type {
   DataTableReferenceList,
@@ -9,7 +9,6 @@ import type {
 } from './data-table-reference-contract.ts';
 import type { DataTableReferences } from './data-table-rows.ts';
 import { type DataTableProblem, dataTableProblemSchema } from './data-upload-contract.ts';
-import { draftJoin, draftVersion } from './indicator-repository-fragments.ts';
 
 const { area, areaType, dimensionType, dimensionValue, indicator, noteType, uploadBatch } = schema;
 

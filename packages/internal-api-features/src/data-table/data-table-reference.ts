@@ -2,9 +2,8 @@ import { type RequestAuthenticator, requireUser } from '@fphd/api-server';
 import { canEditIndicators } from '@fphd/auth/permissions';
 import { isOneOf } from '@fphd/utils/is-one-of';
 import { Router } from 'express';
-
+import type { InternalDataUploadRepository } from '../repositories.ts';
 import { DATA_TABLE_REFERENCE_LISTS } from './data-table-reference-contract.ts';
-import type { InternalDataUploadRepository } from './repositories.ts';
 
 /** The reference data a data table must match, one list at a time, for the publisher guidance. */
 export function dataTableReferenceRouter(

@@ -1,7 +1,12 @@
 import { type RequestAuthenticator, requireApiActor } from '@fphd/api-server';
 import { canEditIndicator } from '@fphd/auth/permissions';
 import { Router } from 'express';
-
+import {
+  guardedIndicator,
+  type IndicatorAccessReader,
+  requireIndicatorAccess,
+} from '../indicator-access.ts';
+import type { InternalDataUploadRepository } from '../repositories.ts';
 import {
   type DataTableCheck,
   type DataTableConfirmationError,
@@ -10,12 +15,6 @@ import {
   dataTablePageQuerySchema,
 } from './data-table-check-contract.ts';
 import { type DataTableValues, dataTableValuesQuerySchema } from './data-table-filter-contract.ts';
-import {
-  guardedIndicator,
-  type IndicatorAccessReader,
-  requireIndicatorAccess,
-} from './indicator-access.ts';
-import type { InternalDataUploadRepository } from './repositories.ts';
 
 /** Routes for paging through, filtering and confirming the draft's uploaded data table. */
 export function dataTableCheckRouter(

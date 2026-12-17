@@ -2,19 +2,18 @@ import { type Database, schema } from '@fphd/db';
 import { type Actor, changesBetween, recordAudit } from '@fphd/db/audit-log';
 import { type PublicYearType, shownYearType } from '@fphd/utils/period-type';
 import { and, asc, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
-
-import type { DataTablePage, DataTableRow } from './data-table-check-contract.ts';
-import { columnsOf, type DataTableColumn } from './data-table-columns.ts';
-import { applyDataTableFilters } from './data-table-filter-repository.ts';
-import { AGE, nameKey, SEX } from './data-table-names.ts';
 import {
   draftJoin,
   draftVersion,
   publishedJoin,
   publishedVersion,
   publishedVersionJoin,
-} from './indicator-repository-fragments.ts';
-import { clearFlag } from './review-flag-repository.ts';
+} from '../indicator-repository-fragments.ts';
+import { clearFlag } from '../review-flag-repository.ts';
+import type { DataTablePage, DataTableRow } from './data-table-check-contract.ts';
+import { columnsOf, type DataTableColumn } from './data-table-columns.ts';
+import { applyDataTableFilters } from './data-table-filter-repository.ts';
+import { AGE, nameKey, SEX } from './data-table-names.ts';
 
 const {
   area,

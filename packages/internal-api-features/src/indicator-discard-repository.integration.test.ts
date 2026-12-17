@@ -7,7 +7,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { v7 as randomUuidV7 } from 'uuid';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { processDataUpload } from './data-upload-load-repository.ts';
+import { processDataUpload } from './data-table/data-upload-load-repository.ts';
 import { discardDraft } from './indicator-discard-repository.ts';
 import { createIndicatorDraft, updateIndicatorDraft } from './indicator-draft-repository.ts';
 import { historyEntries } from './indicator-history-entries.ts';

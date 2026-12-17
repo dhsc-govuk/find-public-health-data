@@ -12,7 +12,18 @@ import { createCapturingLogger } from '@fphd/logger/testing';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { v7 as randomUuidV7 } from 'uuid';
 import { afterAll, describe, expect, it } from 'vitest';
-
+import { updateIndicatorDraft } from '../indicator-draft-repository.ts';
+import { createDraftFromPublished } from '../indicator-publish-repository.ts';
+import { AS_ACTOR, newDraft } from '../indicator-repository.testing.ts';
+import { createInternalRepositories } from '../repositories.ts';
+import {
+  createRouterTestApp,
+  handlerLogLines,
+  TEST_TEAM_ID,
+  TEST_USER_ID,
+  testAuthenticator,
+  testAuthorization,
+} from '../testing.ts';
 import type { DataTableEvent } from './data-table.ts';
 import {
   cancellable,
@@ -21,18 +32,6 @@ import {
   stageRows,
 } from './data-upload-load-repository.ts';
 import { dataUploadsRouter } from './data-uploads.ts';
-import { updateIndicatorDraft } from './indicator-draft-repository.ts';
-import { createDraftFromPublished } from './indicator-publish-repository.ts';
-import { AS_ACTOR, newDraft } from './indicator-repository.testing.ts';
-import { createInternalRepositories } from './repositories.ts';
-import {
-  createRouterTestApp,
-  handlerLogLines,
-  TEST_TEAM_ID,
-  TEST_USER_ID,
-  testAuthenticator,
-  testAuthorization,
-} from './testing.ts';
 
 const {
   area,
@@ -85,7 +84,7 @@ it('accepts an upload after core-data setup with no seed or live-data package', 
       process.execPath,
       [
         '--conditions=development',
-        fileURLToPath(new URL('../../../apps/operations/src/cli.ts', import.meta.url)),
+        fileURLToPath(new URL('../../../../apps/operations/src/cli.ts', import.meta.url)),
         'db',
         'import-core-data',
       ],

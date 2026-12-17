@@ -8,12 +8,7 @@ import { createFakeBlobStorage } from '@fphd/internal-storage/testing';
 import type { Logger } from '@fphd/logger';
 import { createCapturingLogger } from '@fphd/logger/testing';
 import { describe, expect, it, vi } from 'vitest';
-
-import { DATA_TABLE_MESSAGES } from './data-upload-contract.ts';
-import type { DataUpload } from './data-upload-load-repository.ts';
-import type { UploadDraftRow } from './data-upload-repository.ts';
-import { dataUploadsRouter, findUploadDraft } from './data-uploads.ts';
-import type { InternalDataUploadRepository } from './repositories.ts';
+import type { InternalDataUploadRepository } from '../repositories.ts';
 import {
   createFakeInternalRepositories,
   createRouterTestApp,
@@ -22,7 +17,11 @@ import {
   testActor,
   testAuthenticator,
   testAuthorization,
-} from './testing.ts';
+} from '../testing.ts';
+import { DATA_TABLE_MESSAGES } from './data-upload-contract.ts';
+import type { DataUpload } from './data-upload-load-repository.ts';
+import type { UploadDraftRow } from './data-upload-repository.ts';
+import { dataUploadsRouter, findUploadDraft } from './data-uploads.ts';
 
 const INDICATOR = '00000000-0000-7000-8000-000000000001';
 const DRAFT = '00000000-0000-7000-8000-000000000002';

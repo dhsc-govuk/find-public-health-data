@@ -2,14 +2,14 @@ import { request } from '@fphd/express/testing';
 import type { Express } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
-import { dataTableReferenceRowsSchema } from './contract.ts';
-import { dataTableReferenceRouter } from './data-table-reference.ts';
+import { dataTableReferenceRowsSchema } from '../contract.ts';
 import {
   createFakeInternalRepositories,
   createRouterTestApp,
   testAuthenticator,
   testAuthorization,
-} from './testing.ts';
+} from '../testing.ts';
+import { dataTableReferenceRouter } from './data-table-reference.ts';
 
 const rows = [
   ['E92000001', 'England', 'England'],

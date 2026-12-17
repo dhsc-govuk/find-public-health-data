@@ -4,7 +4,13 @@ import type { BlobStorage } from '@fphd/internal-storage';
 import { type Request, type Response, Router } from 'express';
 import { v7 as uuidv7 } from 'uuid';
 
-import { deleteBlob } from './blob-deletion.ts';
+import { deleteBlob } from '../blob-deletion.ts';
+import {
+  guardedIndicator,
+  type IndicatorAccessReader,
+  requireIndicatorAccess,
+} from '../indicator-access.ts';
+import type { InternalDataUploadRepository } from '../repositories.ts';
 import type {
   DataUploadCreated,
   DataUploadError,
@@ -12,12 +18,6 @@ import type {
 } from './data-upload-contract.ts';
 import { drainRequest, receiveDataTable, UploadAbortedError } from './data-upload-receive.ts';
 import { elapsedMs, TimedUploadError, type UploadTimings } from './data-upload-timings.ts';
-import {
-  guardedIndicator,
-  type IndicatorAccessReader,
-  requireIndicatorAccess,
-} from './indicator-access.ts';
-import type { InternalDataUploadRepository } from './repositories.ts';
 
 /** An upload route's draft, or the answer to give when the address names none. */
 export type UploadDraftLookup =

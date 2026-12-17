@@ -4,17 +4,17 @@
  * so the web app takes no Express or database dependency. Ids appear here and nowhere in the
  * public contract: a write needs a stable address, and the slug changes with the name.
  */
-export * from './data-table-check-contract.ts';
+export * from './data-table/data-table-check-contract.ts';
 export {
   DATA_TABLE_COLUMNS,
   type DataTableColumn,
   REQUIRED_COLUMNS,
-} from './data-table-columns.ts';
-export * from './data-table-filter-contract.ts';
-export { nameKey } from './data-table-names.ts';
-export * from './data-table-reference-contract.ts';
-export { ALL_AGES_NAME, ALL_SEXES_NAME } from './data-table-rows.ts';
-export * from './data-upload-contract.ts';
+} from './data-table/data-table-columns.ts';
+export * from './data-table/data-table-filter-contract.ts';
+export { nameKey } from './data-table/data-table-names.ts';
+export * from './data-table/data-table-reference-contract.ts';
+export { ALL_AGES_NAME, ALL_SEXES_NAME } from './data-table/data-table-rows.ts';
+export * from './data-table/data-upload-contract.ts';
 export * from './edit-version-contract.ts';
 export * from './indicator-ages-contract.ts';
 export * from './indicator-benchmarking-contract.ts';

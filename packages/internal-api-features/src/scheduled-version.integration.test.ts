@@ -2,9 +2,9 @@ import { FAKE_USER_IDS } from '@fphd/auth';
 import type { Actor } from '@fphd/db/audit-log';
 import { describe, expect } from 'vitest';
 
-import { confirmDataTable, findDraftDataTable } from './data-table-check-repository.ts';
-import { processDataUpload } from './data-upload-load-repository.ts';
-import { findUploadDraftVersion } from './data-upload-repository.ts';
+import { confirmDataTable, findDraftDataTable } from './data-table/data-table-check-repository.ts';
+import { processDataUpload } from './data-table/data-upload-load-repository.ts';
+import { findUploadDraftVersion } from './data-table/data-upload-repository.ts';
 import {
   getIndicatorDraftState,
   getIndicatorNotesForReviewers,

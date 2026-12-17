@@ -6,25 +6,24 @@ import { request } from '@fphd/express/testing';
 import { and, asc, eq } from 'drizzle-orm';
 import { v7 as randomUuidV7 } from 'uuid';
 import { afterAll, describe, expect, it } from 'vitest';
-
-import { dataTableCheckRouter } from './data-table-check.ts';
-import type { DataTableRow } from './data-table-check-contract.ts';
-import { confirmDataTable } from './data-table-check-repository.ts';
-import type { DataTableFilter } from './data-table-filter-contract.ts';
-import { processDataUpload } from './data-upload-load-repository.ts';
-import { updateIndicatorDraft } from './indicator-draft-repository.ts';
-import { createDraftFromPublished } from './indicator-publish-repository.ts';
-import { ACTOR, AS_ACTOR, lockWaited, newDraft } from './indicator-repository.testing.ts';
-import { periodTypeColumns } from './indicator-section-columns.ts';
-import { periodTypeAnswers } from './period-type.testing.ts';
-import { createInternalRepositories } from './repositories.ts';
+import { updateIndicatorDraft } from '../indicator-draft-repository.ts';
+import { createDraftFromPublished } from '../indicator-publish-repository.ts';
+import { ACTOR, AS_ACTOR, lockWaited, newDraft } from '../indicator-repository.testing.ts';
+import { periodTypeColumns } from '../indicator-section-columns.ts';
+import { periodTypeAnswers } from '../period-type.testing.ts';
+import { createInternalRepositories } from '../repositories.ts';
 import {
   createRouterTestApp,
   TEST_TEAM_ID,
   TEST_USER_ID,
   testAuthenticator,
   testAuthorization,
-} from './testing.ts';
+} from '../testing.ts';
+import { dataTableCheckRouter } from './data-table-check.ts';
+import type { DataTableRow } from './data-table-check-contract.ts';
+import { confirmDataTable } from './data-table-check-repository.ts';
+import type { DataTableFilter } from './data-table-filter-contract.ts';
+import { processDataUpload } from './data-upload-load-repository.ts';
 
 const { currentPublishedVersion, indicatorVersion } = schema;
 
