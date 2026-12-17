@@ -215,9 +215,9 @@ export function sampleAnswers(options: SampleAnswerOptions, now: Date): SampleAn
     sample(
       researchLinksSection,
       {
-        hasResearchLink: 'no',
-        researchLinkUrl: '',
-        researchLinkText: '',
+        hasResearchLink: 'yes',
+        researchLinkUrl: 'https://www.gov.uk/search/research-and-statistics',
+        researchLinkText: 'Sample research and statistics release',
         earlierResearchLinks: [],
       },
       researchLinksAnswersSchema,

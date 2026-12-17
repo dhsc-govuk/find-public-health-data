@@ -61,6 +61,7 @@ const PAGE_SPECS: Readonly<Record<string, string>> = {
   '/publish/indicators/:id/sex-gender-and-ethnicity': 'indicator-sex-gender-and-ethnicity.spec.ts',
   '/publish/indicators/:id/ages': 'indicator-ages.spec.ts',
   '/publish/indicators/:id/tagging': 'indicator-tagging.spec.ts',
+  '/publish/indicators/:id/research-and-statistics-links': 'indicator-research-links.spec.ts',
   '/publish/indicators/:id/update-summary': 'indicator-update-summary.spec.ts',
   '/publish/indicators/:id/qa-confirmation': 'indicator-qa-confirmation.spec.ts',
   '/manage/topics': 'manage-topics.spec.ts',
