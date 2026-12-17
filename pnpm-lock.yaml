@@ -1511,6 +1511,9 @@ importers:
 
   tools/e2e-coverage:
     devDependencies:
+      '@fphd/artefact-boundary':
+        specifier: workspace:*
+        version: link:../artefact-boundary
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6

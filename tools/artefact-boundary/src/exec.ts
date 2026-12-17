@@ -27,6 +27,6 @@ export function capture(command: string, args: string[], cwd: string): string {
  * than as the gate doing its job.
  */
 function giveUp(command: string, args: string[]): never {
-  console.error(`\n${[command, ...args].join(' ')} failed; the artefacts cannot be inspected.`);
+  console.error(`\n${[command, ...args].join(' ')} failed, so the check stopped.`);
   process.exit(1);
 }

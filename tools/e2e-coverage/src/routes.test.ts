@@ -70,39 +70,7 @@ describe('collectRoutes', () => {
     ]);
   });
 
-  it('reports the output it could not parse', () => {
-    expect(() => collectRoutes('not json')).toThrow(/Could not parse the route table/);
-  });
-
-  // A route the walk did not recognise is a route this check never looks at, so an unexpected
-  // shape has to be reported rather than skipped.
-  it('rejects a route table that is not an array', () => {
-    expect(() => collectRoutes('{"routes":[]}')).toThrow(/not an array of routes/);
-  });
-
-  it.each(['["root.tsx"]', '[[]]'])('rejects a route that is not an object: %s', (json) => {
-    expect(() => collectRoutes(json)).toThrow(/not an object/);
-  });
-
-  it('rejects a route whose path is not a string', () => {
-    expect(() => collectRoutes('[{"path":42}]')).toThrow(/path is not a string/);
-  });
-
-  it('rejects a route whose index flag is not a boolean', () => {
-    expect(() => collectRoutes('[{"index":"yes"}]')).toThrow(/index flag is not a boolean/);
-  });
-
-  it('rejects a route whose file is not a string', () => {
-    expect(() => collectRoutes('[{"path":"a","file":42}]')).toThrow(/file is not a string/);
-  });
-
   it('rejects a matchable route with no module', () => {
     expect(() => collectRoutes('[{"path":"a"}]')).toThrow(/matchable route with no module/);
-  });
-
-  it('rejects an unexpected shape nested in children', () => {
-    expect(() => collectRoutes('[{"path":"a","file":"a.tsx","children":{}}]')).toThrow(
-      /not an array of routes/,
-    );
   });
 });

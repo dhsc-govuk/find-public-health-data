@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./exec": "./src/exec.ts",
+    "./route-table": "./src/route-table.ts"
+  },
   "scripts": {
     "check:artefacts": "tsx src/cli.ts",
     "typecheck": "tsc --noEmit"
