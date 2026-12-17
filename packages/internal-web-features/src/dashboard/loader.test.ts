@@ -92,6 +92,7 @@ describe('loadDashboard', () => {
 
     expect(pathsAsked(api)).toEqual([OTHER, OWN]);
     expect(outcome).toEqual({
+      sorts: {},
       underReview: null,
       toReview: null,
       scheduled: null,
@@ -246,6 +247,7 @@ describe('loadDashboard', () => {
 
     expect(pathsAsked(api)).toEqual([UNDER_REVIEW]);
     expect(outcome).toEqual({
+      sorts: {},
       underReview,
       toReview: null,
       scheduled: null,
@@ -286,6 +288,7 @@ describe('loadDashboard', () => {
       '/api/internal/indicators?page=2&teams=own',
     ]);
     expect(outcome).toEqual({
+      sorts: {},
       underReview,
       toReview: null,
       scheduled: null,
@@ -309,6 +312,7 @@ describe('loadDashboard', () => {
 
     expect(pathsAsked(api)).toEqual([TO_REVIEW]);
     expect(outcome).toEqual({
+      sorts: {},
       underReview: null,
       toReview: [indicator],
       scheduled: null,
@@ -336,6 +340,7 @@ describe('loadDashboard', () => {
 
     expect(pathsAsked(api)).toEqual([TO_REVIEW, UNDER_REVIEW]);
     expect(outcome).toEqual({
+      sorts: {},
       underReview,
       toReview: [indicator],
       scheduled: null,
@@ -429,6 +434,7 @@ describe('loadDashboard', () => {
       '/api/internal/indicators?page=2&teams=own',
     ]);
     expect(outcome).toEqual({
+      sorts: {},
       underReview: null,
       toReview: [indicator],
       scheduled: null,

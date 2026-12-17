@@ -2630,6 +2630,55 @@ body:not(.govuk-frontend-supported) .fphd-share-link {
   }
 }
 
+// A table column heading that sorts the table by its column, as the dashboard's do. The link
+// keeps the heading's own text style and gains arrows beside it, as in the MOJ Design System's
+// sortable table. Both arrows show while the table is not sorted by the column, and only the
+// arrow for the current direction once it is. The arrows are drawn in a span hidden from
+// assistive technology, so they stay out of the link's name, and `aria-sort` on the heading
+// says the direction instead.
+.fphd-sort-link {
+  position: relative;
+  display: inline-block;
+  padding-right: 18px;
+  color: inherit;
+  text-decoration: none;
+
+  &:link,
+  &:visited {
+    color: inherit;
+  }
+
+  &:focus {
+    @include govuk-focused-text;
+  }
+}
+
+// The arrows sit beside the heading's first line, so they stay together when the heading wraps.
+// Their offsets are in the arrows' own em, half the heading's font size.
+.fphd-sort-link__arrows {
+  &::before,
+  &::after {
+    position: absolute;
+    right: 2px;
+    font-size: 0.5em;
+  }
+
+  &::before {
+    content: "\25bc";
+    top: 1.45em;
+  }
+
+  &::after {
+    content: "\25b2";
+    top: 0.4em;
+  }
+}
+
+[aria-sort="ascending"] .fphd-sort-link__arrows::before,
+[aria-sort="descending"] .fphd-sort-link__arrows::after {
+  content: none;
+}
+
 // The publisher guidance page. The row stretches the contents column to the height of the
 // guidance beside it, so the contents list can stick to the top of the window while the guidance
 // scrolls. Below tablet width the columns stack, and the list stays above the guidance.

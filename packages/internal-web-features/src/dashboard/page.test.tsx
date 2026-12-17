@@ -9,6 +9,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DashboardPage, type IndicatorList } from './page.tsx';
+import type { DashboardSorts } from './paths.ts';
 
 afterEach(cleanup);
 
@@ -160,6 +161,7 @@ describe('DashboardPage', () => {
       'Created by',
       'Last edited',
       'Last edited by',
+      'Publishing date',
       'Indicator status',
       'Publishing status',
     ]) {
@@ -320,6 +322,7 @@ describe('DashboardPage', () => {
         'Created by',
         'Last edited',
         'Last edited by',
+        'Publishing date',
         'Indicator status',
         'Publishing status',
       ]);
@@ -686,6 +689,7 @@ describe('DashboardPage', () => {
         'Created by',
         'Last edited',
         'Last edited by',
+        'Publishing date',
         'Indicator status',
         'Publishing status',
       ]);
@@ -908,6 +912,111 @@ describe('the dashboard search', () => {
     );
     expect(screen.getByRole('link', { name: '3' }).getAttribute('href')).toBe(
       '/dashboard?search=asthma&page=3',
+    );
+  });
+});
+
+describe('DashboardPage sorting', () => {
+  function renderSortedPublisher(sorts: DashboardSorts, url: string) {
+    return render(
+      <MemoryRouter initialEntries={[url]}>
+        <DashboardPage
+          sorts={sorts}
+          underReview={null}
+          toReview={null}
+          scheduled={null}
+          awaitingDecision={null}
+          list={{ canCreate: true, indicators: [indicator], page: 2, totalPages: 3 }}
+          otherList={{ ...otherTeams, page: 4, totalPages: 5 }}
+        />
+      </MemoryRouter>,
+    );
+  }
+
+  function headingLink(panelName: string, heading: string) {
+    return within(screen.getByRole('tabpanel', { name: panelName }))
+      .getByRole('link', { name: heading })
+      .getAttribute('href');
+  }
+
+  it("sorts a list from its headings on its first page, keeping the other list's page and sort", () => {
+    renderSortedPublisher(
+      { other: { column: 'name', descending: true } },
+      '/dashboard?page=2&otherPage=4&other_sort=name_desc',
+    );
+
+    expect(headingLink("Your teams' indicators", 'Publishing date')).toBe(
+      '/dashboard?otherPage=4&sort=pubdate&other_sort=name_desc&tab=your-teams',
+    );
+    expect(headingLink('All other indicators', 'Indicator name')).toBe(
+      '/dashboard?page=2&other_sort=name&tab=all-other',
+    );
+  });
+
+  it('keeps every sort in the page links', () => {
+    renderSortedPublisher(
+      { list: { column: 'pubdate', descending: false } },
+      '/dashboard?page=2&otherPage=4&sort=pubdate',
+    );
+
+    const yours = screen.getByRole('navigation', { name: "Your teams' indicators pagination" });
+
+    expect(within(yours).getByRole('link', { name: '3' }).getAttribute('href')).toBe(
+      '/dashboard?page=3&otherPage=4&sort=pubdate&tab=your-teams',
+    );
+  });
+
+  it('sends every sort with a search, and keeps them when the search is cleared', () => {
+    renderSortedPublisher(
+      {
+        list: { column: 'pubdate', descending: false },
+        other: { column: 'team', descending: true },
+      },
+      '/dashboard?sort=pubdate&other_sort=team_desc',
+    );
+
+    const form = screen.getByRole('search');
+    const hidden = [...form.querySelectorAll('input[type="hidden"]')].map((input) => [
+      input.getAttribute('name'),
+      input.getAttribute('value'),
+    ]);
+
+    expect(hidden).toEqual([
+      ['sort', 'pubdate'],
+      ['other_sort', 'team_desc'],
+    ]);
+    expect(within(form).getByRole('link', { name: 'Clear search' }).getAttribute('href')).toBe(
+      '/dashboard?sort=pubdate&other_sort=team_desc',
+    );
+  });
+
+  it("sorts an IMRG manager's two tables apart, each on its own tab", () => {
+    render(
+      <MemoryRouter initialEntries={['/dashboard?assigned_sort=team_desc']}>
+        <DashboardPage
+          sorts={{ assigned: { column: 'team', descending: true } }}
+          underReview={{ unassigned: [submitted], assigned: [inReview] }}
+          toReview={null}
+          scheduled={null}
+          awaitingDecision={null}
+          list={null}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(headingLink('Unassigned indicators', 'Team')).toBe(
+      '/dashboard?unassigned_sort=team&assigned_sort=team_desc&tab=unassigned',
+    );
+    expect(headingLink('Assigned indicators', 'Team')).toBe(
+      '/dashboard?assigned_sort=team&tab=assigned',
+    );
+  });
+
+  it('leaves the tab out of the sort links when the dashboard has one table', () => {
+    renderReviewerPage([inReview]);
+
+    expect(screen.getByRole('link', { name: 'Last edited' }).getAttribute('href')).toBe(
+      '/dashboard?review_sort=edited',
     );
   });
 });

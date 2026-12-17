@@ -1,3 +1,4 @@
+import type { IndicatorSort } from '@fphd/internal-api-features/contract';
 import {
   Button,
   ErrorMessage,
@@ -5,12 +6,16 @@ import {
   GridRow,
   NotificationBanner,
   Pagination,
-  Table,
   Tabs,
 } from '@fphd/ui';
 import type { ReactNode } from 'react';
 import { NEW_INDICATOR_PATH } from '../publish-paths.ts';
-import { INDICATOR_HEADINGS, INDICATOR_KEYS, indicatorCells } from './indicator-cells.tsx';
+import {
+  INDICATOR_HEADINGS,
+  INDICATOR_KEYS,
+  INDICATOR_SORT_COLUMNS,
+  indicatorCells,
+} from './indicator-cells.tsx';
 import type { IndicatorAdminListItem, IndicatorsUnderReview } from './loader.ts';
 import type { DashboardNotification } from './notifications.ts';
 import {
@@ -19,10 +24,13 @@ import {
   CREATE_AND_EDIT_TAB,
   type DashboardPageKey,
   type DashboardPages,
+  type DashboardSorts,
+  type DashboardTable,
   dashboardPath,
   YOUR_TEAMS_TAB,
 } from './paths.ts';
 import { DashboardSearch } from './search-form.tsx';
+import { SortableTable } from './sortable-table.tsx';
 import {
   AssignedTable,
   AwaitingDecisionTable,
@@ -38,15 +46,44 @@ export interface IndicatorList {
   totalPages: number;
 }
 
+/** The dashboard as the address shows it, which every link on it keeps. */
+interface DashboardAddress {
+  search: string | undefined;
+  sorts: DashboardSorts;
+  pages: DashboardPages;
+}
+
+/** Each paged list's page parameter. */
+const PAGE_KEYS: Partial<Record<DashboardTable, DashboardPageKey>> = {
+  list: 'page',
+  other: 'otherPage',
+};
+
+/**
+ * The address that shows `table` in a new sort, on the tab that holds it. The table goes back to
+ * its first page, and every other table keeps its page and sort.
+ */
+function sortHrefFor(address: DashboardAddress, table: DashboardTable, tab: string | undefined) {
+  const pageKey = PAGE_KEYS[table];
+  const pages = Object.fromEntries(
+    Object.entries(address.pages).filter(([key]) => key !== pageKey),
+  ) as DashboardPages;
+  return (sort: IndicatorSort) =>
+    dashboardPath({
+      search: address.search,
+      pages,
+      sorts: { ...address.sorts, [table]: sort },
+      tab,
+    });
+}
+
 interface IndicatorListSectionProps extends IndicatorList {
-  /** The tab the list is in, which its page links keep open. */
-  tab?: string | undefined;
-  /** The search the list matches, which its page links keep. */
-  search?: string | undefined;
-  /** The query parameter its page links set. */
-  pageKey?: DashboardPageKey;
-  /** The page every list on the dashboard is on, which its page links keep for the others. */
-  pages?: DashboardPages;
+  /** Which of the two lists this is: the user's own, or other teams' indicators. */
+  table: 'list' | 'other';
+  /** The tab the list is in, which its page and sort links keep open. */
+  tab: string | undefined;
+  /** The dashboard's address, which the list's links keep for the other tables. */
+  address: DashboardAddress;
   /** The list's name, beside another list, which its table and pagination are named by. */
   name?: string | undefined;
   /** Whether the list is that of a publisher in no team, which says why it is empty instead. */
@@ -75,18 +112,19 @@ function IndicatorListSection({
   indicators,
   page,
   totalPages,
+  table,
   tab,
-  search,
-  pageKey = 'page',
-  pages = {},
+  address,
   name,
   teamless = false,
 }: IndicatorListSectionProps) {
   if (teamless) return <ErrorMessage>{NO_TEAM_ERROR}</ErrorMessage>;
 
+  const { search, sorts, pages } = address;
+  const pageKey = table === 'list' ? 'page' : 'otherPage';
   // Plain anchors: the router-aware link would also mark every link to the bare path as current.
   const pageLink = (number: number) => ({
-    href: dashboardPath({ ...pages, [pageKey]: number }, tab, search),
+    href: dashboardPath({ search, sorts, pages: { ...pages, [pageKey]: number }, tab }),
     forceExternal: true,
     ...(number === page ? { 'aria-current': 'page' as const } : {}),
   });
@@ -99,11 +137,18 @@ function IndicatorListSection({
           {search === undefined ? 'There are no indicators for you to see yet.' : NO_MATCHES}
         </p>
       ) : (
-        <Table
-          aria-label={`${name ?? 'Indicators'}, most recently edited first`}
+        <SortableTable
+          name={name ?? 'Indicators'}
+          ownOrder="most recently edited first"
           headings={INDICATOR_HEADINGS}
           keys={INDICATOR_KEYS}
-          data={indicators.map(indicatorCells)}
+          sortColumns={INDICATOR_SORT_COLUMNS}
+          rows={indicators.map((indicator) => ({
+            id: indicator.id,
+            cells: indicatorCells(indicator),
+          }))}
+          sort={sorts[table]}
+          sortHref={sortHrefFor(address, table, tab)}
         />
       )}
       {totalPages > 1 ? (
@@ -124,6 +169,8 @@ function countedLabel(label: string, count: number): string {
 interface DashboardPageProps {
   /** The search every list matches; undefined when the lists are unfiltered. */
   search?: string | undefined;
+  /** The sort each table is in; a table left out is in its own order. */
+  sorts?: DashboardSorts;
   underReview: IndicatorsUnderReview | null;
   toReview: IndicatorAdminListItem[] | null;
   /** The approved indicators an admin schedules; null for anyone else. */
@@ -162,17 +209,34 @@ function listTab(list: IndicatorList, beside: boolean) {
     : { id: ALL_INDICATORS_TAB, label: 'All indicators' };
 }
 
+/**
+ * How many tables the user sees: two for an IMRG manager, one for each other role, and a second
+ * list for a publisher. More than one puts each on a tab of its own.
+ */
+function tableCount({
+  underReview,
+  toReview,
+  scheduled,
+  awaitingDecision,
+  list,
+  otherList = null,
+}: DashboardPageProps) {
+  return (
+    (underReview === null ? 0 : 2) +
+    [toReview, scheduled, awaitingDecision, list, otherList].filter((table) => table !== null)
+      .length
+  );
+}
+
 /** The list's section, and for a publisher the section of every other team's indicators. */
 function listSections(
   list: IndicatorList,
   otherList: IndicatorList | null,
   tabbed: boolean,
-  search: string | undefined,
+  address: DashboardAddress,
   teamless: boolean,
 ) {
   const tab = listTab(list, otherList !== null);
-  const pages: DashboardPages =
-    otherList === null ? { page: list.page } : { page: list.page, otherPage: otherList.page };
   const name = (label: string) => (otherList === null ? undefined : label);
   return [
     {
@@ -180,9 +244,9 @@ function listSections(
       content: (
         <IndicatorListSection
           {...list}
+          table="list"
           tab={tabbed ? tab.id : undefined}
-          search={search}
-          pages={pages}
+          address={address}
           name={name(tab.label)}
           teamless={teamless}
         />
@@ -197,10 +261,9 @@ function listSections(
             content: (
               <IndicatorListSection
                 {...otherList}
+                table="other"
                 tab={ALL_OTHER_TAB}
-                search={search}
-                pageKey="otherPage"
-                pages={pages}
+                address={address}
                 name={OTHER_LABEL}
               />
             ),
@@ -209,21 +272,50 @@ function listSections(
   ];
 }
 
+/**
+ * The props every queue table takes: its rows, its sort and where its sort links go, on its tab
+ * when the dashboard has several.
+ */
+function queueProps(
+  indicators: IndicatorAdminListItem[],
+  table: DashboardTable,
+  tab: string,
+  tabbed: boolean,
+  address: DashboardAddress,
+) {
+  return {
+    indicators,
+    sort: address.sorts[table],
+    sortHref: sortHrefFor(address, table, tabbed ? tab : undefined),
+  };
+}
+
 /** An IMRG manager's two sections: the submissions waiting for reviewers, then those in review. */
 function underReviewSections(
   { unassigned, assigned }: IndicatorsUnderReview,
-  search: string | undefined,
+  tabbed: boolean,
+  address: DashboardAddress,
 ) {
   return [
     {
       id: 'unassigned',
       label: 'Unassigned indicators',
-      content: tableOrNoMatches(search, unassigned, <UnassignedTable indicators={unassigned} />),
+      content: tableOrNoMatches(
+        address.search,
+        unassigned,
+        <UnassignedTable
+          {...queueProps(unassigned, 'unassigned', 'unassigned', tabbed, address)}
+        />,
+      ),
     },
     {
       id: 'assigned',
       label: 'Assigned indicators',
-      content: tableOrNoMatches(search, assigned, <AssignedTable indicators={assigned} />),
+      content: tableOrNoMatches(
+        address.search,
+        assigned,
+        <AssignedTable {...queueProps(assigned, 'assigned', 'assigned', tabbed, address)} />,
+      ),
     },
   ];
 }
@@ -233,18 +325,27 @@ function underReviewSections(
  * manager, Review for an IMRG reviewer, Scheduled indicators and Update decision needed for an
  * admin, then the indicator list.
  */
-function dashboardSections({
-  search,
-  underReview,
-  toReview,
-  scheduled,
-  awaitingDecision,
-  list,
-  otherList = null,
-  teamless = false,
-}: DashboardPageProps) {
+function dashboardSections(props: DashboardPageProps) {
+  const {
+    search,
+    sorts = {},
+    underReview,
+    toReview,
+    scheduled,
+    awaitingDecision,
+    list,
+    otherList = null,
+    teamless = false,
+  } = props;
+  const tabbed = tableCount(props) > 1;
+  const pages: DashboardPages = {
+    ...(list === null ? {} : { page: list.page }),
+    ...(otherList === null ? {} : { otherPage: otherList.page }),
+  };
+  const address: DashboardAddress = { search, sorts, pages };
+
   const sectionsBeforeList = [
-    ...(underReview === null ? [] : underReviewSections(underReview, search)),
+    ...(underReview === null ? [] : underReviewSections(underReview, tabbed, address)),
     toReview === null
       ? null
       : {
@@ -255,14 +356,24 @@ function dashboardSections({
             toReview.filter(({ draftSubmissionStatus }) => draftSubmissionStatus === 'in_review')
               .length,
           ),
-          content: tableOrNoMatches(search, toReview, <ReviewTable indicators={toReview} />),
+          content: tableOrNoMatches(
+            search,
+            toReview,
+            <ReviewTable {...queueProps(toReview, 'review', 'review', tabbed, address)} />,
+          ),
         },
     scheduled === null
       ? null
       : {
           id: 'scheduled',
           label: countedLabel('Scheduled indicators', scheduled.length),
-          content: tableOrNoMatches(search, scheduled, <ScheduledTable indicators={scheduled} />),
+          content: tableOrNoMatches(
+            search,
+            scheduled,
+            <ScheduledTable
+              {...queueProps(scheduled, 'scheduled', 'scheduled', tabbed, address)}
+            />,
+          ),
         },
     awaitingDecision === null
       ? null
@@ -272,7 +383,9 @@ function dashboardSections({
           content: tableOrNoMatches(
             search,
             awaitingDecision,
-            <AwaitingDecisionTable indicators={awaitingDecision} />,
+            <AwaitingDecisionTable
+              {...queueProps(awaitingDecision, 'decision', 'update-decision', tabbed, address)}
+            />,
           ),
         },
   ].filter((section) => section !== null);
@@ -281,16 +394,7 @@ function dashboardSections({
   // other sections come before it or beside it.
   return list === null
     ? sectionsBeforeList
-    : [
-        ...sectionsBeforeList,
-        ...listSections(
-          list,
-          otherList,
-          sectionsBeforeList.length > 0 || otherList !== null,
-          search,
-          teamless,
-        ),
-      ];
+    : [...sectionsBeforeList, ...listSections(list, otherList, tabbed, address, teamless)];
 }
 
 /**
@@ -315,7 +419,7 @@ export function DashboardPage(props: DashboardPageProps) {
           </NotificationBanner>
         )}
         <h1 className="govuk-heading-xl">{dashboardHeading(props)}</h1>
-        <DashboardSearch search={props.search} />
+        <DashboardSearch search={props.search} sorts={props.sorts ?? {}} />
         {tabbed ? <Tabs items={sections} paramKey="tab" /> : sections[0]?.content}
       </GridColumn>
     </GridRow>
