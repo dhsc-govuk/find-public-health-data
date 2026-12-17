@@ -142,6 +142,25 @@ describe('createApiClient', () => {
     });
   });
 
+  // The API would otherwise gzip every answer, because Node's fetch asks for gzip by default.
+  it('asks the API not to compress its answer, whatever the method', async () => {
+    // A new response for each call, because a response's body can be read only once.
+    const fetchMock = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response(JSON.stringify({ slug: 'a-topic' })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const api = createApiClient({ ...baseOptions(), headers: { cookie: 'a=b' } });
+
+    await api.get('/api/topics/a-topic', topicSchema);
+    await api.put('/api/internal/topics/1', { slug: 'a-topic' }, topicSchema, errorSchema);
+    await api.delete('/api/internal/topics/1', errorSchema);
+
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init).toMatchObject({ headers: { 'accept-encoding': 'identity', cookie: 'a=b' } });
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it('gives up on a request that never answers', async () => {
     vi.stubGlobal(
       'fetch',

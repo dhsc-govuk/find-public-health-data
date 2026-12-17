@@ -17,6 +17,7 @@ const server = startServer({
   app: createApp({
     logger,
     repositories: createRepositories(db),
+    compress: config.compress,
     revisionHeader: config.revisionHeader,
   }),
   host: config.host,

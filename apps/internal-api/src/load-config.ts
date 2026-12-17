@@ -1,4 +1,5 @@
 import {
+  boolSchema,
   checkTeamParentGroups,
   identityEnvFields,
   logEnvFields,
@@ -26,6 +27,8 @@ const envSchema = z
     ...dbEnvFields,
     ...storageEnvFields,
     ...dbAuthEnvFields,
+    // Whether to compress responses for clients that accept it. On unless set to false or 0.
+    COMPRESS_RESPONSES: boolSchema.optional(),
     INTERNAL_API_PASSWORD: z.string().min(1).optional(),
     // The API identity's Entra principal, a member of internal_api.
     DB_USER: z.string().min(1).optional(),
@@ -66,6 +69,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     port: parsed.PORT,
     revision: parsed.REVISION,
     revisionHeader: revisionHeaderFor(parsed.APP_ENV, parsed.REVISION),
+    compress: parsed.COMPRESS_RESPONSES ?? true,
     log: resolveLog(parsed.APP_ENV, parsed),
     shutdown: resolveShutdown(parsed.APP_ENV, parsed),
     identity: {

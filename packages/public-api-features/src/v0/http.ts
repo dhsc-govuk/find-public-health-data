@@ -181,7 +181,10 @@ export function notModified(
     .digest('base64url')
     .slice(0, 27);
 
-  response.set('ETag', `"${tag}"`);
+  // Weak, because the app may send the same answer gzipped, Brotli-compressed or uncompressed, and
+  // a strong ETag promises the same bytes. If-None-Match compares ETags weakly, so a 304 still
+  // follows.
+  response.set('ETag', `W/"${tag}"`);
   response.set('Cache-Control', `public, max-age=${MAX_AGE_SECONDS}`);
   response.vary('Accept');
 

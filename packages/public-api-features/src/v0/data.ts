@@ -390,19 +390,6 @@ async function withIncluded(
   return { ...query, areas: { kind: 'codes', codes: [...all] } };
 }
 
-/** Resolves once the response can take more, or the client has gone. */
-function drainedOrClosed(response: Response): Promise<void> {
-  return new Promise((resolve) => {
-    const done = () => {
-      response.off('drain', done);
-      response.off('close', done);
-      resolve();
-    };
-    response.on('drain', done);
-    response.on('close', done);
-  });
-}
-
 /**
  * Writes the rows as they arrive. The query sorts every matching row before it returns the first
  * batch, so the status is sent only once that batch is in, and a failed or timed-out query still
@@ -419,8 +406,21 @@ async function streamRows(
   if (response.destroyed) return;
   const iterator = batches[Symbol.asyncIterator]();
   let closed = false;
+  // Set while a write waits for the response to take more, and called once it can or the client
+  // has gone.
+  let resumeWriting: (() => void) | undefined;
+  const resume = () => {
+    const waiting = resumeWriting;
+    resumeWriting = undefined;
+    waiting?.();
+  };
+  // One 'drain' listener for the whole response, added before the first write. Response
+  // compression moves 'drain' listeners onto its compressor, where `off` can't remove them, so a
+  // listener added and removed for each wait would pile up there.
+  response.on('drain', resume);
   response.on('close', () => {
     closed = true;
+    resume();
   });
   let next = await iterator.next();
   // A client that left while the query ran gets nothing, and the cursor closes now.
@@ -429,7 +429,10 @@ async function streamRows(
     return;
   }
   const write = async (chunk: string) => {
-    if (!response.write(chunk)) await drainedOrClosed(response);
+    if (response.write(chunk) || closed) return;
+    await new Promise<void>((resolve) => {
+      resumeWriting = resolve;
+    });
   };
   let rows = 0;
   const chunkOf = (batch: DataRowRecord[]) =>
