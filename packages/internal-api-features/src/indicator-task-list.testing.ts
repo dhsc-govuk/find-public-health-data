@@ -102,6 +102,7 @@ export const completeTaskListDraft: IndicatorTaskListDraft = {
   ageDetail: null,
   hasLifeStage: true,
   hasFramework: false,
+  hasResearchLink: false,
   hasRiskFactor: false,
   topicIds: ['019fa38f-073f-764e-9ac6-1c4d03b10001'],
   classifications: [

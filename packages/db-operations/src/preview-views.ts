@@ -191,6 +191,15 @@ WHERE v.id = ${PREVIEW_VERSION_ID}
   )
   AND latest.update_decision IS DISTINCT FROM 'publish_without_history'`,
 
+  // The links of the preview's versions, each dated by when the version that added it was
+  // published. A link the previewed version adds is dated by when it would be published.
+  indicator_research_link: `
+SELECT cpv.indicator_id, l.position, l.url, l.link_text,
+  COALESCE(added.published_at, GREATEST(added.scheduled_publish_at, pg_catalog.now())) AS published_at
+FROM preview.current_published_version cpv
+JOIN public.indicator_version_research_link l ON l.indicator_version_id = cpv.id
+JOIN public.indicator_version added ON added.id = l.added_in_version_id`,
+
   // The read models are built only for published batches. The previewed indicator keeps its
   // published rows only while its version keeps the published batch, so an update with new data
   // never shows the old data's areas.

@@ -345,6 +345,10 @@ export const indicatorVersion = pgTable(
     // Asked only beside the Public Health Outcomes Framework, and never published.
     phofIndicatorNumber: text(),
     hasLifeStage: boolean(),
+    // GOV.UK research and statistics links
+    // Whether this version adds a link, which is a row of indicator_version_research_link: null
+    // until asked, so a draft opened from a published version starts unanswered.
+    hasResearchLink: boolean(),
     // Update frequency
     updateFrequency: text({ enum: UPDATE_FREQUENCIES }),
     updateFrequencyReason: text(),
@@ -784,6 +788,42 @@ export const indicatorVersionGoal = pgTable(
       'indicator_version_goal_values_check',
       sql`${t.lowerValue} > '-Infinity' AND ${t.lowerValue} < 'Infinity' AND ${t.upperValue} < 'Infinity'`,
     ),
+  ],
+);
+
+/**
+ * The GOV.UK research and statistics links of a version, latest first. Each names the version that
+ * added it, which a draft opened from a published version keeps, so the earlier links can be told
+ * from one the draft adds.
+ */
+export const indicatorVersionResearchLink = pgTable(
+  'indicator_version_research_link',
+  {
+    indicatorVersionId: uuid().notNull(),
+    position: smallint().notNull(),
+    url: text().notNull(),
+    linkText: text().notNull(),
+    addedInVersionId: uuid().notNull(),
+  },
+  (t) => [
+    // The generated name would be cut short at 63 bytes.
+    primaryKey({
+      name: 'indicator_version_research_link_pkey',
+      columns: [t.indicatorVersionId, t.position],
+    }),
+    foreignKey({
+      name: 'indicator_version_research_link_version_fk',
+      columns: [t.indicatorVersionId],
+      foreignColumns: [indicatorVersion.id],
+    }),
+    foreignKey({
+      name: 'indicator_version_research_link_added_in_version_fk',
+      columns: [t.addedInVersionId],
+      foreignColumns: [indicatorVersion.id],
+    }),
+    check('indicator_version_research_link_position_check', sql`${t.position} >= 0`),
+    // So deleting a version need not read every link to check none names it.
+    index('idx_indicator_version_research_link_added_in_version_id').on(t.addedInVersionId),
   ],
 );
 

@@ -23,7 +23,10 @@ const VERSION_CHILD_TABLES = [
 ] as const;
 
 /** The version child tables only publishers write, with what their rows are called. */
-const PUBLISHER_CHILD_TABLES = [['indicator_version_age_range', 'age ranges']] as const;
+const PUBLISHER_CHILD_TABLES = [
+  ['indicator_version_age_range', 'age ranges'],
+  ['indicator_version_research_link', 'research and statistics links'],
+] as const;
 
 export async function stageDeletes(
   tx: postgres.TransactionSql,

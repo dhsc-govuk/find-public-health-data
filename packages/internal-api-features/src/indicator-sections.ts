@@ -13,6 +13,7 @@ import {
   periodTypeSection,
   polaritySection,
   qaConfirmationSection,
+  researchLinksSection,
   sexGenderAndEthnicitySection,
   updateFrequencySection,
   updateSummarySection,
@@ -40,6 +41,7 @@ import {
   agesColumns,
   benchmarkingColumns,
   formatAndSourcesColumns,
+  researchLinksColumns,
   taggingColumns,
 } from './indicator-section-list-columns.ts';
 import {
@@ -49,6 +51,7 @@ import {
   publishingDateDraftContext,
   publishingDateServerSection,
   qaConfirmationDraftContext,
+  researchLinksDraftContext,
   taggingServerSection,
   valueTypeAndUnitsServerSection,
 } from './indicator-section-validators.ts';
@@ -135,6 +138,13 @@ export function indicatorSectionsRouter(
     ),
     indicatorSectionRouter(indicators, session, agesSection, agesColumns),
     indicatorSectionRouter(indicators, session, taggingServerSection(tags), taggingColumns),
+    indicatorSectionRouter(
+      indicators,
+      session,
+      researchLinksSection,
+      researchLinksColumns,
+      researchLinksDraftContext,
+    ),
     indicatorSectionRouter(indicators, session, updateSummarySection, updateSummaryColumns),
     indicatorSectionRouter(
       indicators,

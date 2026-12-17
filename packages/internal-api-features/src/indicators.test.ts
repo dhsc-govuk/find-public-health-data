@@ -1444,6 +1444,7 @@ describe('GET /api/internal/indicators/:id/task-list', () => {
         'sex-gender-and-ethnicity': 'not_started',
         ages: 'not_started',
         tagging: 'not_started',
+        'research-and-statistics-links': 'not_started',
         'update-summary': 'not_started',
       },
     });

@@ -26,6 +26,7 @@ import {
   agesColumns,
   benchmarkingColumns,
   formatAndSourcesColumns,
+  researchLinksColumns,
   taggingColumns,
 } from './indicator-section-list-columns.ts';
 import { formatAndSources, publishingDate, tagging } from './indicator-sections.testing.ts';
@@ -183,6 +184,13 @@ const SAVES: Readonly<Record<SavedTaskKey, () => string[]>> = {
       caveatsDetail: 'Survey data',
       hasOtherNotes: 'yes',
       otherNotesDetail: 'Revised',
+    }),
+  'research-and-statistics-links': () =>
+    savedFields(researchLinksColumns, {
+      hasResearchLink: 'yes',
+      researchLinkUrl: 'https://www.gov.uk/government/statistics/example',
+      researchLinkText: 'Example release',
+      earlierResearchLinks: [],
     }),
   'publishing-date': () =>
     savedFields(publishingDateColumns, {

@@ -1,10 +1,17 @@
 import { VALUE_TYPE_IDS } from '@fphd/utils/value-type-and-unit';
 import { describe, expect, it, vi } from 'vitest';
-import { formatAndSourcesSection, publishingDateSection, toFieldErrors } from './contract.ts';
+import {
+  ANSWER_NOT_READ,
+  formatAndSourcesSection,
+  publishingDateSection,
+  SELECT_RESEARCH_LINK,
+  toFieldErrors,
+} from './contract.ts';
 import {
   confidenceIntervalsServerSection,
   formatAndSourcesServerSection,
   publishingDateServerSection,
+  researchLinksDraftContext,
   taggingServerSection,
   valueTypeAndUnitsServerSection,
 } from './indicator-section-validators.ts';
@@ -20,7 +27,7 @@ import {
   tagging,
   tagOptions,
 } from './indicator-sections.testing.ts';
-import { createFakeInternalRepositories } from './testing.ts';
+import { createFakeInternalRepositories, unansweredDraft } from './testing.ts';
 
 describe('taggingServerSection', () => {
   async function fieldErrorsOf(body: object, options = tagOptions) {
@@ -425,5 +432,69 @@ describe('formatAndSourcesServerSection', () => {
 
     expect((await submission).success).toBe(false);
     expect(list).not.toHaveBeenCalled();
+  });
+});
+
+describe('researchLinksDraftContext', () => {
+  const july = {
+    url: 'https://www.gov.uk/government/statistics/profile-update-july-2026',
+    linkText: 'Profile update: July 2026',
+    addedInVersionId: '019fa38f-073f-764e-9ac6-1c4d03b10010',
+    publishedAt: '2026-07-10T09:30:00.000Z',
+  };
+  const october = {
+    url: 'https://www.gov.uk/government/statistics/profile-update-october-2026',
+    linkText: 'Profile update: October 2026',
+    addedInVersionId: '019fa38f-073f-764e-9ac6-1c4d03b10011',
+    publishedAt: '2026-10-09T09:30:00.000Z',
+  };
+  const blank = { hasResearchLink: '', researchLinkUrl: '', researchLinkText: '' };
+
+  function fieldErrorsOf(isUpdate: boolean, earlierResearchLinks: (typeof july)[]) {
+    const section = researchLinksDraftContext.sectionFor({ isUpdate }, {
+      draft: { ...unansweredDraft, researchLinks: [october, july] },
+    } as never);
+    const result = section.schema.safeParse({ ...blank, earlierResearchLinks });
+    return result.success ? undefined : toFieldErrors(result.error, section.fields);
+  }
+
+  it('lets an update keep every earlier link, or remove any of them', () => {
+    expect(fieldErrorsOf(true, [october, july])).toBeUndefined();
+    expect(fieldErrorsOf(true, [july])).toBeUndefined();
+    expect(fieldErrorsOf(true, [])).toBeUndefined();
+  });
+
+  it('refuses an earlier link the draft does not hold, or one sent out of order', () => {
+    const changed = { ...july, url: 'https://example.com/elsewhere' };
+
+    expect(fieldErrorsOf(true, [changed])).toEqual({ earlierResearchLinks: ANSWER_NOT_READ });
+    expect(fieldErrorsOf(true, [july, october])).toEqual({
+      earlierResearchLinks: ANSWER_NOT_READ,
+    });
+  });
+
+  it("requires a new indicator's draft to answer the question", () => {
+    expect(fieldErrorsOf(false, [])).toEqual({ hasResearchLink: SELECT_RESEARCH_LINK });
+  });
+
+  it('works out from the indicator whether the draft is an update', () => {
+    expect(
+      researchLinksDraftContext.contextOf(
+        { indicatorStatus: 'live' } as never,
+        {} as never,
+        {} as never,
+      ),
+    ).toEqual({
+      isUpdate: true,
+    });
+    expect(
+      researchLinksDraftContext.contextOf(
+        { indicatorStatus: 'new' } as never,
+        {} as never,
+        {} as never,
+      ),
+    ).toEqual({
+      isUpdate: false,
+    });
   });
 });

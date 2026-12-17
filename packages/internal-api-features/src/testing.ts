@@ -144,6 +144,7 @@ export const unansweredDraft: IndicatorSectionDraft = {
   qaConfirmed: false,
   ageRanges: [],
   goals: [],
+  researchLinks: [],
   topicIds: [],
   subtopicIds: [],
   classifications: [],

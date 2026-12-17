@@ -12,6 +12,7 @@ import {
   type OtherCommentsField,
   type OtherNotesAndCaveatsField,
   type PeriodTypeField,
+  type ResearchLinkChangeField,
   type SexGenderAndEthnicityField,
   type TaggingField,
   type UpdateChange,
@@ -54,6 +55,7 @@ interface SectionFields {
   'sex-gender-and-ethnicity': SexGenderAndEthnicityField;
   ages: AgesField;
   tagging: TaggingField;
+  'research-and-statistics-links': ResearchLinkChangeField;
 }
 
 /**
@@ -186,6 +188,10 @@ const PART_LABELS: { readonly [Task in keyof SectionFields]: Record<SectionField
       lifeStageIds: 'Life stages',
       hasRiskFactor: 'Risk factor',
       riskFactorIds: 'Risk factors',
+    },
+    'research-and-statistics-links': {
+      researchLinksAdded: 'Links added',
+      researchLinksRemoved: 'Links removed',
     },
   };
 

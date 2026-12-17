@@ -3,6 +3,7 @@ import { z } from '@fphd/config/zod';
 import { ukDaysUntil, ukInstant } from '@fphd/utils/uk-time';
 
 import {
+  ANSWER_NOT_READ,
   addIssues,
   CALCULATION_PART_FIELDS,
   type Calculation,
@@ -26,6 +27,11 @@ import {
   qaByCreatorMessage,
   qaConfirmationSection,
   REAL_PUBLISHING_TIME,
+  type ResearchLinks,
+  type ResearchLinksAnswers,
+  type ResearchLinksField,
+  type ResearchLinksFormValues,
+  researchLinksSectionFor,
   SELECT_VALUE_TYPE,
   SOURCE_NO_LONGER_OFFERED,
   subtopicRequiredMessage,
@@ -50,6 +56,7 @@ import type {
 } from './indicator-section-columns.ts';
 import type { IndicatorSection } from './indicator-section-contract.ts';
 import { isTagListAsked } from './indicator-section-list-columns.ts';
+import type { IndicatorDraftResearchLink } from './indicator-version-lists-repository.ts';
 import type {
   InternalCiMethodRepository,
   InternalDataProviderRepository,
@@ -344,6 +351,52 @@ export const qaConfirmationDraftContext: IndicatorSectionDraftContext<
         path: ['qaConfirmed'],
         message: changeRefusal,
       }),
+    };
+  },
+};
+
+/** Whether every link in `kept` is one of `links`, in the same order, each at most once. */
+function isKeptFrom(
+  kept: readonly ResearchLinks['earlierResearchLinks'][number][],
+  links: readonly IndicatorDraftResearchLink[],
+): boolean {
+  let next = 0;
+
+  return kept.every((link) => {
+    const found = links.findIndex(
+      (stored, at) =>
+        at >= next &&
+        stored.url === link.url &&
+        stored.linkText === link.linkText &&
+        stored.addedInVersionId === link.addedInVersionId,
+    );
+    next = found + 1;
+    return found !== -1;
+  });
+}
+
+/**
+ * The research and statistics links, judged by whether the draft updates a live indicator: a new
+ * indicator's draft must say whether it has a link. The earlier links can only be removed, so
+ * each one sent must be one the draft holds.
+ */
+export const researchLinksDraftContext: IndicatorSectionDraftContext<
+  { isUpdate: boolean },
+  ResearchLinksField,
+  ResearchLinks,
+  ResearchLinksFormValues,
+  ResearchLinksField,
+  ResearchLinksAnswers
+> = {
+  contextOf: ({ indicatorStatus }) => ({ isUpdate: indicatorStatus === 'live' }),
+  sectionFor: ({ isUpdate }, { draft }) => {
+    const section = researchLinksSectionFor(isUpdate);
+    return {
+      ...section,
+      schema: section.schema.refine(
+        ({ earlierResearchLinks }) => isKeptFrom(earlierResearchLinks, draft.researchLinks),
+        { path: ['earlierResearchLinks'], message: ANSWER_NOT_READ },
+      ),
     };
   },
 };
