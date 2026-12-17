@@ -1,8 +1,6 @@
-import { Button, createDocumentMeta, PageIntro } from '@fphd/ui';
+import { Button, PageIntro } from '@fphd/ui';
 
-export const meta = createDocumentMeta('Sign-in did not complete');
-
-export default function SignInFailedPage() {
+export function SignInFailedPage() {
   return (
     <PageIntro title="Sign-in did not complete">
       <p className="govuk-body">

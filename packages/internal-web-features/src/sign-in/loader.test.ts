@@ -2,7 +2,7 @@ import { apiRolesOf } from '@fphd/auth';
 import { createSessionContext } from '@fphd/web-server/session';
 import { describe, expect, it } from 'vitest';
 
-import { loader } from './home.tsx';
+import { loadSignInLanding } from './loader.ts';
 
 // The loader reads the person the Express host put in context.
 function runLoader(path: string, roles?: readonly string[]) {
@@ -25,10 +25,10 @@ function runLoader(path: string, roles?: readonly string[]) {
     request,
     url: new URL(request.url),
   };
-  return loader(args);
+  return loadSignInLanding(args);
 }
 
-describe('the internal home', () => {
+describe('loadSignInLanding', () => {
   it('sends a signed-in user to the dashboard', async () => {
     const result = await runLoader('/', apiRolesOf(['data-publisher']));
 

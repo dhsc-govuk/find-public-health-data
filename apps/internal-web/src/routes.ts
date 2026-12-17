@@ -6,12 +6,12 @@ export default withRouteIds([
   // Every page sits under the shell layout, whose error boundary catches any error below the
   // root. The root's own boundary then sees only a failure of the root loader.
   layout('./shell.tsx', [
-    index('./home.tsx'),
+    index('../../../packages/internal-web-features/src/sign-in/landing-route.tsx'),
     route('sign-in', './sign-in.tsx'),
-    route('access-denied', './access-denied.tsx'),
-    route('sign-in-failed', './sign-in-failed.tsx'),
+    route('access-denied', '../../../packages/internal-web-features/src/access-denied/route.tsx'),
+    route('sign-in-failed', '../../../packages/internal-web-features/src/sign-in/failed-route.tsx'),
     layout('./authenticated.tsx', [
-      route('search', './search.tsx'),
+      route('search', '../../../packages/public-web-features/src/search/all-geographies-route.tsx'),
       route('contact', '../../../packages/public-web-features/src/contact/route.tsx'),
       route('topics', '../../../packages/public-web-features/src/topic/list-route.tsx'),
       route('topics/:slug', '../../../packages/public-web-features/src/topic/route.tsx'),
