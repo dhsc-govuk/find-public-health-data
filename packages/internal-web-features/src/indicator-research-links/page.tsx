@@ -21,9 +21,9 @@ const PAGE_FIELDS: readonly ResearchLinksField[] = [
 ];
 
 /**
- * The links earlier versions added, each dated by when the version that added it was published
- * and carried in hidden fields until Continue saves it, with a Remove button that takes it out. After a Remove, the Remove button of the link before the one
- * removed takes focus.
+ * Lists the links that earlier versions added. Each link shows the date its version was published
+ * and has a Remove button. Hidden fields carry the links that are kept until Continue saves them.
+ * After a Remove, focus moves to the Remove button of the link before the one removed.
  */
 function EarlierLinks({
   focus,

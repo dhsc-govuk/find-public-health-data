@@ -168,8 +168,8 @@ export const benchmarkingColumns: IndicatorSectionColumns<
 };
 
 /**
- * The link this version adds is kept beside a yes alone, ahead of the earlier links the form kept,
- * so the latest comes first.
+ * The draft stores the link this version adds only when the answer is Yes. That link goes first,
+ * ahead of the earlier links the form kept, so the latest link comes first.
  */
 export const researchLinksColumns: IndicatorSectionColumns<
   ResearchLinksField,

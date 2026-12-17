@@ -34,8 +34,9 @@ export type IndicatorDraftGoal = Omit<
 >;
 
 /**
- * A GOV.UK research and statistics link: the version that added it, or null for the version that
- * holds it, as both its reads and its writes give it.
+ * A GOV.UK research and statistics link. `addedInVersionId` is the version that added the link,
+ * or null when the version holding the link added it. Reads return it in that form, and writes
+ * take it in that form.
  */
 export interface IndicatorDraftResearchLink {
   url: string;

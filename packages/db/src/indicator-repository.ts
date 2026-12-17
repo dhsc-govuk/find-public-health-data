@@ -191,7 +191,7 @@ export interface IndicatorDataValue {
  * A GOV.UK research and statistics release the publisher links to, with when the version that
  * added it was published.
  */
-export interface IndicatorResearchLink {
+interface IndicatorResearchLink {
   url: string;
   linkText: string;
   publishedAt: string;
