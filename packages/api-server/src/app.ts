@@ -48,7 +48,16 @@ export function createApiApp({
   // Ahead of every route, so streamed responses are compressed as they are written. The
   // middleware's defaults apply: Brotli at quality 4, otherwise gzip, and no compression for a
   // response under 1 KB whose length is known before it is sent.
-  if (compress) app.use(compression());
+  if (compress) {
+    // The middleware adds Accept-Encoding to Vary only on a response it might compress, and a 304
+    // has no body for it to look at. A 304 must name the same Vary as the 200 it stands for, so
+    // every response says it varies by Accept-Encoding.
+    app.use((_request, response, next) => {
+      response.vary('Accept-Encoding');
+      next();
+    });
+    app.use(compression());
+  }
 
   // Ahead of every route, so a miss is logged as well as a hit. The probes sit on the base app
   // above and never reach it. The id a web app forwarded is kept, so both logs share it.

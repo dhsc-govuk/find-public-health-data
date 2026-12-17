@@ -516,7 +516,7 @@ async function rawGet(
   app: ReturnType<typeof createApp>,
   path: string,
   headers: Record<string, string>,
-): Promise<{ headers: IncomingHttpHeaders; body: Buffer }> {
+): Promise<{ status: number | undefined; headers: IncomingHttpHeaders; body: Buffer }> {
   const server = createServer(app).listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
@@ -526,7 +526,7 @@ async function rawGet(
     });
     const chunks: Buffer[] = [];
     for await (const chunk of response) chunks.push(chunk as Buffer);
-    return { headers: response.headers, body: Buffer.concat(chunks) };
+    return { status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks) };
   } finally {
     server.close();
   }
@@ -580,9 +580,23 @@ describe('public API compression', () => {
     const on = await rawGet(dataApp(true), '/v0/data', { 'accept-encoding': 'br' });
     const off = await rawGet(dataApp(false), '/v0/data', { 'accept-encoding': 'br' });
 
-    expect(on.headers.vary).toBe('Accept, Accept-Encoding');
+    expect(on.headers.vary).toBe('Accept-Encoding, Accept');
     expect(off.headers.vary).toBe('Accept');
     expect(off.headers['content-encoding']).toBeUndefined();
+  });
+
+  // A cache that revalidates a compressed copy keeps the 304's Vary, so it must match the 200's.
+  it('sends a 304 the same Vary as the response it stands for', async () => {
+    const app = dataApp(true);
+    const first = await rawGet(app, '/v0/data', { 'accept-encoding': 'br' });
+    const revalidated = await rawGet(app, '/v0/data', {
+      'accept-encoding': 'br',
+      'if-none-match': String(first.headers.etag),
+    });
+
+    expect(revalidated.status).toBe(304);
+    expect(revalidated.headers.vary).toBe(first.headers.vary);
+    expect(first.headers.vary).toBe('Accept-Encoding, Accept');
   });
 });
 
