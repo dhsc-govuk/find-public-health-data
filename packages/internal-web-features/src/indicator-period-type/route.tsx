@@ -1,7 +1,7 @@
 import type { PeriodTypeField, PeriodTypeFormValues } from '@fphd/internal-api-features/contract';
 import { titleFromPage } from '@fphd/ui';
 
-import { sectionBackLinkHandle, useSectionForm } from '../indicator-section-route.ts';
+import { sectionBackLinkHandle, useSectionForm } from '../form/question-page-route.ts';
 import { loadPeriodType, submitPeriodType } from './loader.ts';
 import { PeriodTypePage } from './page.tsx';
 

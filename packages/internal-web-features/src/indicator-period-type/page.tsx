@@ -24,7 +24,7 @@ import {
 } from '@fphd/utils/period-type';
 import type { ReactNode } from 'react';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
 
 type FieldErrors = Partial<Record<PeriodTypeField, string>>;
 

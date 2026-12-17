@@ -28,8 +28,8 @@ import {
 } from '@fphd/utils/policy-goal';
 import type { ReactNode } from 'react';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
-import { ADD_INTENT, focusesItem, type ListFocus, removeIntent } from '../list-form.ts';
+import { ADD_INTENT, focusesItem, type ListFocus, removeIntent } from '../form/list-form.ts';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
 
 type FieldErrors = Partial<Record<BenchmarkingPageField, string>>;
 

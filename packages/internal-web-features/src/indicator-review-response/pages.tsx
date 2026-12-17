@@ -14,7 +14,7 @@ import {
   Textarea,
 } from '@fphd/ui';
 
-import { IndicatorSectionForm, QUESTION_HEADING_SIZE } from '../indicator-section-form.tsx';
+import { IndicatorSectionForm, QUESTION_HEADING_SIZE } from '../form/question-form.tsx';
 import { taskGroups } from '../indicator-tasks.ts';
 import {
   type ApprovalValues,

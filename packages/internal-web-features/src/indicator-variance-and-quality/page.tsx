@@ -4,7 +4,7 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { Textarea } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
 import { ReviewerUseOnly } from '../reviewer-use-only.tsx';
 
 export function VarianceAndQualityPage(form: SectionPageProps<VarianceAndQualityField>) {

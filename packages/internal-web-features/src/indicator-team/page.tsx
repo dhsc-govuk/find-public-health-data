@@ -1,7 +1,7 @@
 import type { Team } from '@fphd/auth';
 import { firstRadioId, Radios } from '@fphd/ui';
 
-import { IndicatorSectionForm, QUESTION_HEADING_SIZE } from '../indicator-section-form.tsx';
+import { IndicatorSectionForm, QUESTION_HEADING_SIZE } from '../form/question-form.tsx';
 import { type IndicatorTeamFailure, TEAM_FIELD } from './loader.ts';
 
 const TEAM_QUESTION = 'Which of your teams should own this indicator?';

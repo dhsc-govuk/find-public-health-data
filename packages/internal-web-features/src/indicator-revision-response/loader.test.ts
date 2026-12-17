@@ -11,7 +11,7 @@ import { RouterContextProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import { flashedResponse, flashLeftBy, withFlashStorage } from '../flash.testing.ts';
-import { FORM_NOT_SAVED } from '../form-refusal.ts';
+import { FORM_NOT_SAVED } from '../form/form-refusal.ts';
 import { SHOWN_VERSION } from '../testing.ts';
 import { loadRevisionResponse, REPLY_CHANGED, saveRevisionResponse } from './loader.ts';
 

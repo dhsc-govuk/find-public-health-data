@@ -1,7 +1,7 @@
 import { titleFromPage } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
-import { sectionBackLinkHandle, useSectionForm } from '../indicator-section-route.ts';
+import { sectionBackLinkHandle, useSectionForm } from '../form/question-page-route.ts';
 import type { TaggingPageField, TaggingPageValues } from './form.ts';
 import { loadTagging, submitTagging } from './loader.ts';
 import { TaggingPage } from './page.tsx';

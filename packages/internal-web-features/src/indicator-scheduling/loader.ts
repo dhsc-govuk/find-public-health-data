@@ -14,12 +14,12 @@ import { apiContext } from '@fphd/web-server/api-context';
 import { getSession } from '@fphd/web-server/session';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
-import { formRefusal } from '../form-refusal.ts';
-import { readFormValues } from '../form-values.ts';
+import { formRefusal } from '../form/form-refusal.ts';
+import { readFormValues } from '../form/form-values.ts';
+import type { FormFailure } from '../form/indicator-section.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { type OverviewFlash, setOverviewFlash } from '../indicator-overview/notifications.ts';
 import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
-import type { FormFailure } from '../indicator-section.ts';
 import { publishingDateControlNames } from '../publishing-date-form.ts';
 
 /** The hidden field carrying the date the page showed, which the save sends back. */

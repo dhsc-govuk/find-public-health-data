@@ -9,7 +9,7 @@ import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
-import { FORM_NOT_SAVED } from '../form-refusal.ts';
+import { FORM_NOT_SAVED } from '../form/form-refusal.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { lockedDraftRedirect, unlessDraftLocked } from '../locked-draft.ts';
 import {

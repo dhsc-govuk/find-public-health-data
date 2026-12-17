@@ -19,7 +19,7 @@ import { apiContext } from '@fphd/web-server/api-context';
 import { getSession } from '@fphd/web-server/session';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
-import { FORM_NOT_SAVED } from '../form-refusal.ts';
+import { FORM_NOT_SAVED } from '../form/form-refusal.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { type OverviewFlash, setOverviewFlash } from '../indicator-overview/notifications.ts';
 import {

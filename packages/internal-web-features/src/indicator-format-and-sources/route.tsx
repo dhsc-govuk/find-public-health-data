@@ -1,7 +1,7 @@
 import { titleFromPage } from '@fphd/ui';
 import { type ActionFunctionArgs, useLoaderData } from 'react-router';
 
-import { sectionBackLinkHandle, useSectionForm } from '../indicator-section-route.ts';
+import { sectionBackLinkHandle, useSectionForm } from '../form/question-page-route.ts';
 import type { FormatAndSourcesPageFormField, FormatAndSourcesPageValues } from './form.ts';
 import { loadFormatAndSources, submitFormatAndSources } from './loader.ts';
 import { FormatAndSourcesPage } from './page.tsx';

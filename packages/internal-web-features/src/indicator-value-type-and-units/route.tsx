@@ -5,8 +5,8 @@ import {
 import { titleFromPage } from '@fphd/ui';
 import { type ActionFunctionArgs, useLoaderData } from 'react-router';
 
-import { saveIndicatorSection } from '../indicator-section.ts';
-import { sectionBackLinkHandle, useSectionForm } from '../indicator-section-route.ts';
+import { saveIndicatorSection } from '../form/indicator-section.ts';
+import { sectionBackLinkHandle, useSectionForm } from '../form/question-page-route.ts';
 import { loadValueTypeAndUnits } from './loader.ts';
 import { ValueTypeAndUnitsPage } from './page.tsx';
 

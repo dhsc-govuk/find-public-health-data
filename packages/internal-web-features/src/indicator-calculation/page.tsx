@@ -3,7 +3,7 @@ import { firstRadioId, InsetText, Radios, SummaryList, Textarea } from '@fphd/ui
 import { INDICATOR_CALCULATED_BY_LABELS } from '@fphd/utils/calculated-by';
 import { NO_STANDARD_METHOD } from '@fphd/utils/standard-methods';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
 import type { CalculationValueTypeSummary } from './loader.ts';
 
 interface CalculationPageProps extends SectionPageProps<CalculationField> {

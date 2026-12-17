@@ -8,8 +8,8 @@ import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
 import type { LoaderFunctionArgs } from 'react-router';
 
+import { loadIndicatorSection } from '../form/indicator-section.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
-import { loadIndicatorSection } from '../indicator-section.ts';
 
 /**
  * The draft's answers, offering the default time until a date and time are saved, and whether

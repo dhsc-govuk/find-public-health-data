@@ -4,7 +4,7 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { Textarea } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
 
 export function DefinitionAndRationalePage(form: SectionPageProps<DefinitionAndRationaleField>) {
   const { fieldErrors, values } = form;

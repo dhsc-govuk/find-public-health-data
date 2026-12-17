@@ -11,7 +11,7 @@ import { RouterContextProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import { flashedResponse, redirectWithFlash, withFlashStorage } from '../flash.testing.ts';
-import { FORM_NOT_SAVED } from '../form-refusal.ts';
+import { FORM_NOT_SAVED } from '../form/form-refusal.ts';
 import { BATCH, DATA_TABLE, FILTERS } from './check-data.testing.ts';
 import { DATA_TABLE_CHANGED, loadDataTableCheck, submitDataTableCheck } from './check-loader.ts';
 

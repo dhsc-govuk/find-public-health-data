@@ -7,9 +7,9 @@ import {
   MAX_AGE_RANGES,
 } from '@fphd/internal-api-features/contract';
 
-import { readFormValues } from '../form-values.ts';
-import type { FormFailure } from '../indicator-section.ts';
-import { type ListIntent, readListIntent, readListItems } from '../list-form.ts';
+import { readFormValues } from '../form/form-values.ts';
+import type { FormFailure } from '../form/indicator-section.ts';
+import { type ListIntent, readListIntent, readListItems } from '../form/list-form.ts';
 
 /** The page as the action re-renders it: after a refusal, or with a range added or removed. */
 export type AgesPageState = FormFailure<AgesPageField, AgesFormValues>;

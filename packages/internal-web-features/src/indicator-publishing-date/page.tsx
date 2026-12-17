@@ -6,7 +6,7 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { Checkboxes, firstCheckboxId, Textarea } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
 import { PublishingDateFields, publishingDateFieldIds } from '../publishing-date-fields.tsx';
 
 interface PublishingDatePageProps extends SectionPageProps<PublishingDateField> {

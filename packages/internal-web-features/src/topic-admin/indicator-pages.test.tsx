@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { addIntent, removeIntent } from '../list-form.ts';
+import { addIntent, removeIntent } from '../form/list-form.ts';
 import {
   HIGHLIGHT_CHANGE_FIELD,
   HIGHLIGHT_UNANSWERED,

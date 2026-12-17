@@ -1,6 +1,6 @@
 import { TextInput } from '@fphd/ui';
 
-import { IndicatorSectionForm } from '../indicator-section-form.tsx';
+import { IndicatorSectionForm } from '../form/question-form.tsx';
 import type { IndicatorNameFailure } from './loader.ts';
 import { NEW_INDICATOR_ID_FIELD } from './new-indicator-id.ts';
 

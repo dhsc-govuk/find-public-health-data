@@ -39,8 +39,8 @@ import {
   VALUE_TYPE_IDS,
 } from '@fphd/utils/value-type-and-unit';
 
-import type { FormValues } from '../form-values.ts';
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import type { FormValues } from '../form/form-values.ts';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
 import { useLiveAnswers } from './live-answers.ts';
 
 const VALUE_TYPE_AND_UNITS_TITLE = 'Value types, counts and units';

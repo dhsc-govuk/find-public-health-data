@@ -15,7 +15,7 @@ import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
 import { setFlash } from '@fphd/web-server/flash';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
-import { type ListFocus, withListFocus } from '../list-form.ts';
+import { type ListFocus, withListFocus } from '../form/list-form.ts';
 import { type FlashKey, requireTopicId } from './loader.ts';
 import { indicatorsTabPath } from './paths.ts';
 import {

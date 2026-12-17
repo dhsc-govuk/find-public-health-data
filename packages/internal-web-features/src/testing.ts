@@ -10,7 +10,7 @@ import {
 } from '@fphd/internal-api-features/contract';
 import type { FakeApiAnswer, FakeApiCall } from '@fphd/web-server/testing';
 
-import type { SectionPageProps } from './indicator-section-form.tsx';
+import type { SectionPageProps } from './form/question-form.tsx';
 
 /** The link each section page gives to its part of the publisher guidance. */
 export const RELATED_GUIDANCE_LINK = 'Related guidance for this section (opens in new tab)';

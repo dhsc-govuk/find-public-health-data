@@ -4,7 +4,7 @@ import { createFakeApiClient, type FakeApiClient, refused } from '@fphd/web-serv
 import { RouterContextProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import { addIntent, removeIntent } from '../list-form.ts';
+import { addIntent, removeIntent } from '../form/list-form.ts';
 import { SHOWN_VERSION, savedSection } from '../testing.ts';
 import { loadTagging, submitTagging } from './loader.ts';
 

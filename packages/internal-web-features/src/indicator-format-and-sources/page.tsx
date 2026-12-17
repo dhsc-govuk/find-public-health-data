@@ -14,8 +14,8 @@ import { Button, fieldInputId, firstRadioId, Radios, SelectAutocomplete, Textare
 import { INDICATOR_DISCLOSURE_CONTROL_LABELS } from '@fphd/utils/disclosure-control';
 import { useRef } from 'react';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
-import { useSelectedValue } from '../selected-value.ts';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { useSelectedValue } from '../form/selected-value.ts';
 import {
   ADD_DATA_VALUE_INTENT,
   addSourceIntent,

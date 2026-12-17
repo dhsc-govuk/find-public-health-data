@@ -16,12 +16,12 @@ import {
   redirect,
 } from 'react-router';
 
-import { versionedAction } from './edit-version.ts';
+import { versionedAction } from '../edit-version.ts';
+import { requireIndicatorId } from '../indicator-id.ts';
+import { lockedDraftRedirect, unlessDraftLocked } from '../locked-draft.ts';
+import { indicatorTaskListPath } from '../publish-paths.ts';
 import { type FormRefusal, formRefusal } from './form-refusal.ts';
 import { type ControlNames, type FormValues, readFormValues } from './form-values.ts';
-import { requireIndicatorId } from './indicator-id.ts';
-import { lockedDraftRedirect, unlessDraftLocked } from './locked-draft.ts';
-import { indicatorTaskListPath } from './publish-paths.ts';
 
 /** Shown when a save is rejected because someone changed the section after the page loaded. */
 export const SECTION_CHANGED =

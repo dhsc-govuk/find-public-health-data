@@ -6,7 +6,7 @@ import {
   IndicatorSectionForm,
   QUESTION_HEADING_SIZE,
   type SectionPageProps,
-} from '../indicator-section-form.tsx';
+} from '../form/question-form.tsx';
 
 const POLARITY_QUESTION = 'What is the polarity of this indicator?';
 

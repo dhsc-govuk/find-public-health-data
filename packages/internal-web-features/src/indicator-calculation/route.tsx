@@ -2,7 +2,7 @@ import type { CalculationField } from '@fphd/internal-api-features/contract';
 import { titleFromPage } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
-import { sectionBackLinkHandle, useSectionForm } from '../indicator-section-route.ts';
+import { sectionBackLinkHandle, useSectionForm } from '../form/question-page-route.ts';
 import { loadCalculation, saveCalculation } from './loader.ts';
 import { CalculationPage } from './page.tsx';
 

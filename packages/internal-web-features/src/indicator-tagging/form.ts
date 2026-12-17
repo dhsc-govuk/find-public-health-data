@@ -11,9 +11,9 @@ import {
   taggingSection,
 } from '@fphd/internal-api-features/contract';
 
-import { readFormValues } from '../form-values.ts';
-import type { FormFailure, SectionAnswers } from '../indicator-section.ts';
-import { type ListIntent, readListIntent } from '../list-form.ts';
+import { readFormValues } from '../form/form-values.ts';
+import type { FormFailure, SectionAnswers } from '../form/indicator-section.ts';
+import { type ListIntent, readListIntent } from '../form/list-form.ts';
 
 /**
  * The lists built up by Add buttons. An indicator has one measure type, chosen in a select of

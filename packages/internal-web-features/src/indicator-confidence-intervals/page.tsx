@@ -9,8 +9,8 @@ import {
   STANDARD_CONFIDENCE_INTERVAL_METHODS,
 } from '@fphd/utils/standard-methods';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
-import { useSelectedValue } from '../selected-value.ts';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { useSelectedValue } from '../form/selected-value.ts';
 import { holdsMethodNoLongerOffered } from './offered.ts';
 
 interface ConfidenceIntervalsPageProps extends SectionPageProps<ConfidenceIntervalsField> {

@@ -8,7 +8,7 @@ import {
   IndicatorSectionForm,
   QUESTION_HEADING_SIZE,
   type SectionPageProps,
-} from '../indicator-section-form.tsx';
+} from '../form/question-form.tsx';
 
 interface QaConfirmationPageProps extends SectionPageProps<QaConfirmationField> {
   /** Whether the draft updates a live indicator, which the question and hint name. */

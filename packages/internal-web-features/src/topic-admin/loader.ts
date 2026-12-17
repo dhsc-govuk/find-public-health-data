@@ -25,7 +25,7 @@ import { setFlash, takeFlash } from '@fphd/web-server/flash';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
 import { versionedAction } from '../edit-version.ts';
-import { type FormRefusal, formRefusal } from '../form-refusal.ts';
+import { type FormRefusal, formRefusal } from '../form/form-refusal.ts';
 import {
   parseSubtopicForm,
   parseTopicForm,

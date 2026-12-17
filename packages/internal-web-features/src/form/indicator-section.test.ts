@@ -8,7 +8,8 @@ import { createFakeApiClient, type FakeApiClient, fails, refused } from '@fphd/w
 import { RouterContextProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import { flashedResponse, flashLeftBy, withFlashStorage } from './flash.testing.ts';
+import { flashedResponse, flashLeftBy, withFlashStorage } from '../flash.testing.ts';
+import { SHOWN_VERSION } from '../testing.ts';
 import { FORM_NOT_SAVED } from './form-refusal.ts';
 import {
   type ControlNamesOf,
@@ -17,7 +18,6 @@ import {
   saveIndicatorSection,
   saveIndicatorSectionValues,
 } from './indicator-section.ts';
-import { SHOWN_VERSION } from './testing.ts';
 
 // What every section's loader and action share, shown through the first section built on them.
 

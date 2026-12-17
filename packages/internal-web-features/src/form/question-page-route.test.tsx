@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { createRoutesStub } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { sectionBackLinkHandle, useSectionForm } from './indicator-section-route.ts';
+import { sectionBackLinkHandle, useSectionForm } from './question-page-route.ts';
 
 afterEach(cleanup);
 

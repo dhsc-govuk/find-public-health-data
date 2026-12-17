@@ -14,12 +14,12 @@ import { Button, fieldInputId, firstRadioId, Radios, Select, TextInput } from '@
 import { AGE_UNITS } from '@fphd/utils/ages';
 import type { ReactNode } from 'react';
 
+import { ADD_INTENT, focusesItem, type ListFocus, removeIntent } from '../form/list-form.ts';
 import {
   IndicatorSectionForm,
   QUESTION_HEADING_SIZE,
   type SectionPageProps,
-} from '../indicator-section-form.tsx';
-import { ADD_INTENT, focusesItem, type ListFocus, removeIntent } from '../list-form.ts';
+} from '../form/question-form.tsx';
 
 type FieldErrors = Partial<Record<AgesPageField, string>>;
 

@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ADD_INTENT, type ListFocus, removeIntent } from '../list-form.ts';
+import { ADD_INTENT, type ListFocus, removeIntent } from '../form/list-form.ts';
 import { noRefusal } from '../testing.ts';
 import type { ReviewerAssignmentValues } from './form.ts';
 import { ReviewerAssignmentPage } from './page.tsx';

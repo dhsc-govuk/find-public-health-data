@@ -3,7 +3,7 @@ import {
   publishingDateTimeFields,
 } from '@fphd/internal-api-features/contract';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
 import { PublishingDateFields, publishingDateFieldIds } from '../publishing-date-fields.tsx';
 import { SHOWN_FIELD } from './loader.ts';
 

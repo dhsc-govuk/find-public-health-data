@@ -21,9 +21,9 @@ import {
   toFieldErrors,
 } from '@fphd/internal-api-features/contract';
 
-import { readFormValues } from '../form-values.ts';
-import type { FormFailure, SectionAnswers } from '../indicator-section.ts';
-import { readListItems } from '../list-form.ts';
+import { readFormValues } from '../form/form-values.ts';
+import type { FormFailure, SectionAnswers } from '../form/indicator-section.ts';
+import { readListItems } from '../form/list-form.ts';
 
 /**
  * Where a list of sources is on the page: under the numerator, under the denominator, or under

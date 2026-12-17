@@ -11,7 +11,7 @@ import {
   type UpdateFrequency,
 } from '@fphd/utils/update-frequency';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
 
 const UPDATE_FREQUENCY_QUESTION = 'How often will this indicator be updated?';
 

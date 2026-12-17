@@ -2,11 +2,11 @@ import { Button, DocumentTitle, ErrorSummary, GridColumn, GridRow } from '@fphd/
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
-import { VERSION_FIELD } from './edit-version.ts';
+import { VERSION_FIELD } from '../edit-version.ts';
+import type { GuidanceAnchor } from '../publisher-guidance/paths.ts';
+import { RelatedGuidanceLink } from '../related-guidance-link.tsx';
 import type { FormValues } from './form-values.ts';
 import type { ListFocus } from './list-form.ts';
-import type { GuidanceAnchor } from './publisher-guidance/paths.ts';
-import { RelatedGuidanceLink } from './related-guidance-link.tsx';
 
 /**
  * The size a question keeps when it is the page heading. NotGovUK sizes an h1 label or legend

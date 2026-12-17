@@ -17,7 +17,7 @@ import { type ActionFunctionArgs, redirect } from 'react-router';
 import { setDashboardFlash } from '../dashboard/notifications.ts';
 import { DASHBOARD_PATH } from '../dashboard/paths.ts';
 import { readVersion } from '../edit-version.ts';
-import { formRefusal } from '../form-refusal.ts';
+import { formRefusal } from '../form/form-refusal.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { EDIT_NOTE_PARAM, indicatorOverviewPath } from './paths.ts';
 

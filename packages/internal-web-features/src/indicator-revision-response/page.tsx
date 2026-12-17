@@ -1,6 +1,6 @@
 import { ErrorMessage, Label, Markdown, type MarkdownHtml } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
 import { REVISION_RESPONSE_FIELD, type RevisionResponseField } from './field.ts';
 
 const REVISION_RESPONSE_TITLE = 'Response to revisions or clarifications';

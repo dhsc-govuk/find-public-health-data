@@ -24,7 +24,7 @@ import { renderToString } from 'react-dom/server';
 import { createRoutesStub, Meta, type MetaFunction, Outlet } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import { FORM_NOT_SAVED } from './form-refusal.ts';
+import { FORM_NOT_SAVED } from './form/form-refusal.ts';
 import * as ages from './indicator-ages/route.tsx';
 import * as benchmarking from './indicator-benchmarking/route.tsx';
 import * as calculation from './indicator-calculation/route.tsx';

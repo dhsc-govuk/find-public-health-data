@@ -1,7 +1,7 @@
 import type { SubtopicAdmin, TopicIndicator } from '@fphd/internal-api-features/contract';
 
-import type { FormRefusal } from '../form-refusal.ts';
-import { type ListIntent, readListIntent } from '../list-form.ts';
+import type { FormRefusal } from '../form/form-refusal.ts';
+import { type ListIntent, readListIntent } from '../form/list-form.ts';
 
 /** The tag page's selects: the indicator to add, and the sub-topic to place it under. */
 export type TagIndicatorsField = 'addIndicator' | 'addSubtopic';

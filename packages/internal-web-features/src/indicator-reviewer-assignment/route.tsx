@@ -1,8 +1,8 @@
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
+import { useSectionForm } from '../form/question-page-route.ts';
 import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
-import { useSectionForm } from '../indicator-section-route.ts';
 import type { ReviewerAssignmentField, ReviewerAssignmentValues } from './form.ts';
 import { assignReviewers, loadReviewerAssignment } from './loader.ts';
 import { ReviewerAssignmentPage } from './page.tsx';

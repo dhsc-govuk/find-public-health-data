@@ -8,8 +8,8 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { Button, firstRadioId, formatDate, Radios, TextInput } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
-import { focusesItem, type ListFocus, removeIntent } from '../list-form.ts';
+import { focusesItem, type ListFocus, removeIntent } from '../form/list-form.ts';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
 
 const RESEARCH_LINKS_TITLE = 'Do you have a GOV.UK research and statistics link to add?';
 

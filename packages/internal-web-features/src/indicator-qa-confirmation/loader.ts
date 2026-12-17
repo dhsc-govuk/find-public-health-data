@@ -5,7 +5,7 @@ import {
 } from '@fphd/internal-api-features/contract';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
-import { loadIndicatorSectionResponse, saveIndicatorSection } from '../indicator-section.ts';
+import { loadIndicatorSectionResponse, saveIndicatorSection } from '../form/indicator-section.ts';
 
 /** The draft's answer, and whether it updates a live indicator, which the page's wording says. */
 export async function loadQaConfirmation(args: LoaderFunctionArgs) {

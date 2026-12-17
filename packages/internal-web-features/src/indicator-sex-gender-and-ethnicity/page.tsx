@@ -17,7 +17,7 @@ import {
   SEXES,
 } from '@fphd/utils/sex-gender-and-ethnicity';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
 
 type FieldErrors = Partial<Record<SexGenderAndEthnicityField, string>>;
 

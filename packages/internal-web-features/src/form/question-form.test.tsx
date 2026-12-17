@@ -5,9 +5,9 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { IndicatorSectionForm } from './indicator-section-form.tsx';
-import type { GuidanceAnchor } from './publisher-guidance/paths.ts';
-import { RELATED_GUIDANCE_LINK, SHOWN_VERSION } from './testing.ts';
+import type { GuidanceAnchor } from '../publisher-guidance/paths.ts';
+import { RELATED_GUIDANCE_LINK, SHOWN_VERSION } from '../testing.ts';
+import { IndicatorSectionForm } from './question-form.tsx';
 
 afterEach(cleanup);
 

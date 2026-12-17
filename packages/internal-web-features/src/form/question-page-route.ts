@@ -1,11 +1,11 @@
 import { backLinkHandle } from '@fphd/ui';
 import { useActionData, useLoaderData } from 'react-router';
 
+import { indicatorTaskListPath } from '../publish-paths.ts';
 import type { FormValues } from './form-values.ts';
 import type { FormFailure } from './indicator-section.ts';
-import type { SectionPageProps } from './indicator-section-form.tsx';
 import type { ListFocus } from './list-form.ts';
-import { indicatorTaskListPath } from './publish-paths.ts';
+import type { SectionPageProps } from './question-form.tsx';
 
 /** Every section page links back to its draft's task list. */
 export const sectionBackLinkHandle = backLinkHandle<{ id: string }>(

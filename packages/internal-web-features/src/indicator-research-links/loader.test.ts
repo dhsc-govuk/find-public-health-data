@@ -3,7 +3,7 @@ import { createFakeApiClient, type FakeApiClient, refused } from '@fphd/web-serv
 import { RouterContextProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import { removeIntent } from '../list-form.ts';
+import { removeIntent } from '../form/list-form.ts';
 import { SAVED_VERSION, SHOWN_VERSION } from '../testing.ts';
 import { loadResearchLinks, submitResearchLinks } from './loader.ts';
 

@@ -4,7 +4,7 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { firstRadioId, Radios } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
 import { YesNoQuestion } from '../yes-no-question.tsx';
 
 const DETAIL_ROWS = 5;

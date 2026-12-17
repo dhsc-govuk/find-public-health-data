@@ -1,8 +1,8 @@
 import type { DraftReviewer, ReviewerOption } from '@fphd/internal-api-features/contract';
 import { Button, DocumentTitle, GridColumn, GridRow, Select } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
-import { ADD_INTENT, focusesPicker, removeIntent } from '../list-form.ts';
+import { ADD_INTENT, focusesPicker, removeIntent } from '../form/list-form.ts';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
 import type { ReviewerAssignmentField, ReviewerAssignmentValues } from './form.ts';
 
 const FIELDS: readonly ReviewerAssignmentField[] = ['addReviewer'];

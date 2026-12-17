@@ -1,7 +1,7 @@
 import { titleFromPage } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
-import { sectionBackLinkHandle, useSectionForm } from '../indicator-section-route.ts';
+import { sectionBackLinkHandle, useSectionForm } from '../form/question-page-route.ts';
 import type { RevisionResponseField } from './field.ts';
 import { loadRevisionResponse, type RevisionResponseData, saveRevisionResponse } from './loader.ts';
 import { RevisionResponsePage } from './page.tsx';

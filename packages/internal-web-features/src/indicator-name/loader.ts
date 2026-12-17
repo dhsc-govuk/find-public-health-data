@@ -16,10 +16,10 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { versionedAction } from '../edit-version.ts';
 import { requireEditableIndicator } from '../editable-indicator.ts';
-import { formRefusal } from '../form-refusal.ts';
-import { readFormValues } from '../form-values.ts';
+import { formRefusal } from '../form/form-refusal.ts';
+import { readFormValues } from '../form/form-values.ts';
+import type { FormFailure } from '../form/indicator-section.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
-import type { FormFailure } from '../indicator-section.ts';
 import { lockedDraftRedirect } from '../locked-draft.ts';
 import { requireNewIndicatorTeam } from '../new-indicator-team.ts';
 import { indicatorTaskListPath } from '../publish-paths.ts';

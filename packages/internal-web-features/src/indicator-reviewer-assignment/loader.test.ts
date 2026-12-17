@@ -10,7 +10,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { flashedResponse, redirectWithFlash, withFlashStorage } from '../flash.testing.ts';
-import { ADD_INTENT, removeIntent } from '../list-form.ts';
+import { ADD_INTENT, removeIntent } from '../form/list-form.ts';
 import { signedInContext } from '../session.testing.ts';
 import { indicatorDetail } from '../testing.ts';
 import { assignReviewers, loadReviewerAssignment } from './loader.ts';

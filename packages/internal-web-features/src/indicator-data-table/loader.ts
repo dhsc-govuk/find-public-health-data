@@ -13,7 +13,7 @@ import { apiContext } from '@fphd/web-server/api-context';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
 import { requireEditableIndicator } from '../editable-indicator.ts';
-import { type FormRefusal, formRefusal } from '../form-refusal.ts';
+import { type FormRefusal, formRefusal } from '../form/form-refusal.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { lockedDraftRedirect, unlessDraftLocked } from '../locked-draft.ts';
 import {

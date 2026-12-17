@@ -9,9 +9,9 @@ import { Button, fieldInputId, firstRadioId, Radios, Select, TextInput } from '@
 import { CLASSIFICATION_IDS } from '@fphd/utils/classification-dimension';
 import type { ElementType, ReactNode } from 'react';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
-import { addIntent, focusesPicker, type ListFocus, removeIntent } from '../list-form.ts';
-import { useSelectedValue } from '../selected-value.ts';
+import { addIntent, focusesPicker, type ListFocus, removeIntent } from '../form/list-form.ts';
+import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { useSelectedValue } from '../form/selected-value.ts';
 import {
   ADD_TAG_FIELDS,
   type AddedTagList,

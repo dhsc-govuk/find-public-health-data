@@ -11,7 +11,7 @@ import { setFlash } from '@fphd/web-server/flash';
 import { type LoaderFunctionArgs, redirect } from 'react-router';
 import { setDashboardFlash } from '../dashboard/notifications.ts';
 import { DASHBOARD_PATH } from '../dashboard/paths.ts';
-import { FORM_NOT_SAVED } from '../form-refusal.ts';
+import { FORM_NOT_SAVED } from '../form/form-refusal.ts';
 import { type OverviewFlash, setOverviewFlash } from '../indicator-overview/notifications.ts';
 import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
 import { reviewResponsePath } from './paths.ts';
