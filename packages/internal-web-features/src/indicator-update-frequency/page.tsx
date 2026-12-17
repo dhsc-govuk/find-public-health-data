@@ -11,13 +11,13 @@ import {
   type UpdateFrequency,
 } from '@fphd/utils/update-frequency';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 
 const UPDATE_FREQUENCY_QUESTION = 'How often will this indicator be updated?';
 
 // The question is the page's h1, with the guidance link under it. The legend repeats the question
 // for screen readers only.
-export function UpdateFrequencyPage(form: SectionPageProps<UpdateFrequencyField>) {
+export function UpdateFrequencyPage(form: QuestionPageProps<UpdateFrequencyField>) {
   const { fieldErrors, values } = form;
 
   // The details each answer reveals: the number of years under "Frequency of more than 1 year",
@@ -79,7 +79,7 @@ export function UpdateFrequencyPage(form: SectionPageProps<UpdateFrequencyField>
   ];
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       guidance="update-frequency"
       form={form}
       fieldIds={{ updateFrequency: firstRadioId('updateFrequency') }}
@@ -93,6 +93,6 @@ export function UpdateFrequencyPage(form: SectionPageProps<UpdateFrequencyField>
         name="updateFrequency"
         options={options}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

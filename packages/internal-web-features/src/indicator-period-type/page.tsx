@@ -24,7 +24,7 @@ import {
 } from '@fphd/utils/period-type';
 import type { ReactNode } from 'react';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 
 type FieldErrors = Partial<Record<PeriodTypeField, string>>;
 
@@ -163,12 +163,12 @@ function revealed(period: TimePeriod, props: QuestionProps): ReactNode {
   }
 }
 
-export function PeriodTypePage(form: SectionPageProps<PeriodTypeField, PeriodTypeFormValues>) {
+export function PeriodTypePage(form: QuestionPageProps<PeriodTypeField, PeriodTypeFormValues>) {
   const { fieldErrors, values } = form;
   const props = { fieldErrors, values };
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       fieldIds={{
         timePeriods: firstCheckboxId('timePeriods'),
         multipleYearsYearType: firstRadioId('multipleYearsYearType'),
@@ -248,6 +248,6 @@ export function PeriodTypePage(form: SectionPageProps<PeriodTypeField, PeriodTyp
         labelHeading="h2"
         name="publishedFrom"
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

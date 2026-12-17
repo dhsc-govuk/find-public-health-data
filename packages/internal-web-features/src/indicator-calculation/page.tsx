@@ -3,10 +3,10 @@ import { firstRadioId, InsetText, Radios, SummaryList, Textarea } from '@fphd/ui
 import { INDICATOR_CALCULATED_BY_LABELS } from '@fphd/utils/calculated-by';
 import { NO_STANDARD_METHOD } from '@fphd/utils/standard-methods';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 import type { CalculationValueTypeSummary } from './loader.ts';
 
-interface CalculationPageProps extends SectionPageProps<CalculationField> {
+interface CalculationPageProps extends QuestionPageProps<CalculationField> {
   /** The draft's value type, null until one is chosen. */
   valueType: CalculationValueTypeSummary | null;
 }
@@ -63,7 +63,7 @@ export function CalculationPage({ valueType, ...form }: CalculationPageProps) {
   const { fieldErrors, values } = form;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       guidance="non-standard-calculation-method"
       form={form}
       fieldIds={{
@@ -106,6 +106,6 @@ export function CalculationPage({ valueType, ...form }: CalculationPageProps) {
           },
         ]}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

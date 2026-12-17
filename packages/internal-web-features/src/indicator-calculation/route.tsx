@@ -2,7 +2,7 @@ import type { CalculationField } from '@fphd/internal-api-features/contract';
 import { titleFromPage } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
-import { sectionBackLinkHandle, useSectionForm } from '../form/question-page-route.ts';
+import { taskListBackLinkHandle, useQuestionPage } from '../form/question-page-route.ts';
 import { loadCalculation, saveCalculation } from './loader.ts';
 import { CalculationPage } from './page.tsx';
 
@@ -12,11 +12,11 @@ export const action = saveCalculation;
 
 export const meta = titleFromPage;
 
-export const handle = sectionBackLinkHandle;
+export const handle = taskListBackLinkHandle;
 
 export function CalculationRoute() {
   const { valueType } = useLoaderData<typeof loader>();
-  const form = useSectionForm<CalculationField>();
+  const form = useQuestionPage<CalculationField>();
 
   return <CalculationPage {...form} valueType={valueType} />;
 }

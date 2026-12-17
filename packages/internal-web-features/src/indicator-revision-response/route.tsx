@@ -1,7 +1,7 @@
 import { titleFromPage } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
-import { sectionBackLinkHandle, useSectionForm } from '../form/question-page-route.ts';
+import { taskListBackLinkHandle, useQuestionPage } from '../form/question-page-route.ts';
 import type { RevisionResponseField } from './field.ts';
 import { loadRevisionResponse, type RevisionResponseData, saveRevisionResponse } from './loader.ts';
 import { RevisionResponsePage } from './page.tsx';
@@ -12,7 +12,7 @@ export const action = saveRevisionResponse;
 
 export const meta = titleFromPage;
 
-export const handle = sectionBackLinkHandle;
+export const handle = taskListBackLinkHandle;
 
 export function RevisionResponseRoute() {
   const { clarificationRequest } = useLoaderData<RevisionResponseData>();
@@ -20,7 +20,7 @@ export function RevisionResponseRoute() {
   return (
     <RevisionResponsePage
       clarificationRequest={clarificationRequest}
-      {...useSectionForm<RevisionResponseField>()}
+      {...useQuestionPage<RevisionResponseField>()}
     />
   );
 }

@@ -4,7 +4,7 @@ import type {
 } from '@fphd/internal-api-features/contract';
 import { titleFromPage } from '@fphd/ui';
 
-import { sectionBackLinkHandle, useSectionForm } from '../form/question-page-route.ts';
+import { taskListBackLinkHandle, useQuestionPage } from '../form/question-page-route.ts';
 import { loadSexGenderAndEthnicity, submitSexGenderAndEthnicity } from './loader.ts';
 import { SexGenderAndEthnicityPage } from './page.tsx';
 
@@ -14,12 +14,12 @@ export const action = submitSexGenderAndEthnicity;
 
 export const meta = titleFromPage;
 
-export const handle = sectionBackLinkHandle;
+export const handle = taskListBackLinkHandle;
 
 export function SexGenderAndEthnicityRoute() {
   return (
     <SexGenderAndEthnicityPage
-      {...useSectionForm<SexGenderAndEthnicityField, SexGenderAndEthnicityFormValues>()}
+      {...useQuestionPage<SexGenderAndEthnicityField, SexGenderAndEthnicityFormValues>()}
     />
   );
 }

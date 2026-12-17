@@ -9,7 +9,7 @@ import {
 import { Button, firstRadioId, formatDate, Radios, TextInput } from '@fphd/ui';
 
 import { focusesItem, type ListFocus, removeIntent } from '../form/list-form.ts';
-import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 
 const RESEARCH_LINKS_TITLE = 'Do you have a GOV.UK research and statistics link to add?';
 
@@ -91,12 +91,12 @@ function EarlierLinks({
 // The question is the page's h1. The radios' legend repeats it for screen readers only, so the
 // earlier links can sit between the two.
 export function ResearchLinksPage(
-  form: SectionPageProps<ResearchLinksField, ResearchLinksFormValues>,
+  form: QuestionPageProps<ResearchLinksField, ResearchLinksFormValues>,
 ) {
   const { fieldErrors, focus, values } = form;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       continueOnEnter
       fieldIds={{
         earlierResearchLinks: PREVIOUS_LINKS_ID,
@@ -140,6 +140,6 @@ export function ResearchLinksPage(
           { value: 'no', label: 'No' },
         ]}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

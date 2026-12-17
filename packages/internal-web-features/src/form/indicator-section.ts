@@ -20,22 +20,12 @@ import { versionedAction } from '../edit-version.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { lockedDraftRedirect, unlessDraftLocked } from '../locked-draft.ts';
 import { indicatorTaskListPath } from '../publish-paths.ts';
-import { type FormRefusal, formRefusal } from './form-refusal.ts';
+import { type FormFailure, type FormRefusal, formRefusal } from './form-refusal.ts';
 import { type ControlNames, type FormValues, readFormValues } from './form-values.ts';
 
 /** Shown when a save is rejected because someone changed the section after the page loaded. */
 export const SECTION_CHANGED =
   'Someone else has changed this section since you opened this page. Your answers have not been saved. Select Continue to save them and replace their changes.';
-
-/**
- * A rejected submission: the form as it was sent, and the errors. A `changed` error also
- * includes the section's current version, which the page's next save sends.
- */
-export interface FormFailure<Field extends string, Values = FormValues<Field>>
-  extends FormRefusal<Field> {
-  values: Values;
-  version?: string;
-}
 
 /** The control names, or how to read them from the submission where they depend on an answer. */
 export type ControlNamesOf<Field extends string> =

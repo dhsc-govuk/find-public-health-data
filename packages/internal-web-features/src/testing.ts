@@ -10,7 +10,7 @@ import {
 } from '@fphd/internal-api-features/contract';
 import type { FakeApiAnswer, FakeApiCall } from '@fphd/web-server/testing';
 
-import type { SectionPageProps } from './form/question-form.tsx';
+import type { QuestionPageProps } from './form/question-form.tsx';
 
 /** The link each section page gives to its part of the publisher guidance. */
 export const RELATED_GUIDANCE_LINK = 'Related guidance for this section (opens in new tab)';
@@ -69,7 +69,7 @@ export function indicatorDetail(
 }
 
 /** A section page's props when the last submission was not refused, for page tests. */
-export const noRefusal: Omit<SectionPageProps<never, unknown>, 'values'> = {
+export const noRefusal: Omit<QuestionPageProps<never, unknown>, 'values'> = {
   fieldErrors: {},
   formError: undefined,
   version: SHOWN_VERSION,

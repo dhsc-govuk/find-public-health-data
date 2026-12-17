@@ -4,12 +4,12 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { firstRadioId, Radios } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 import { YesNoQuestion } from '../yes-no-question.tsx';
 
 const DETAIL_ROWS = 5;
 
-export function OtherNotesAndCaveatsPage(form: SectionPageProps<OtherNotesAndCaveatsField>) {
+export function OtherNotesAndCaveatsPage(form: QuestionPageProps<OtherNotesAndCaveatsField>) {
   const { fieldErrors, values } = form;
   const detailProps = {
     detailLabel: 'Provide details',
@@ -19,7 +19,7 @@ export function OtherNotesAndCaveatsPage(form: SectionPageProps<OtherNotesAndCav
   };
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       guidance="caveats"
       form={form}
       fieldIds={{
@@ -59,6 +59,6 @@ export function OtherNotesAndCaveatsPage(form: SectionPageProps<OtherNotesAndCav
         detail="otherNotesDetail"
         legend="Are there any additional interpretation notes needed?"
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

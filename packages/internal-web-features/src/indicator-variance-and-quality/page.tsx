@@ -4,14 +4,14 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { Textarea } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 import { ReviewerUseOnly } from '../reviewer-use-only.tsx';
 
-export function VarianceAndQualityPage(form: SectionPageProps<VarianceAndQualityField>) {
+export function VarianceAndQualityPage(form: QuestionPageProps<VarianceAndQualityField>) {
   const { fieldErrors, values } = form;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       guidance="variation"
       form={form}
       intro={<ReviewerUseOnly />}
@@ -42,6 +42,6 @@ export function VarianceAndQualityPage(form: SectionPageProps<VarianceAndQuality
         name="sourceDataIssuesDetail"
         rows={5}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

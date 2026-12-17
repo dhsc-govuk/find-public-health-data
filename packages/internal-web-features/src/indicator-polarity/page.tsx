@@ -3,19 +3,19 @@ import { firstRadioId, Radios } from '@fphd/ui';
 import { POLARITIES, POLARITY_LABELS } from '@fphd/utils/polarity';
 
 import {
-  IndicatorSectionForm,
   QUESTION_HEADING_SIZE,
-  type SectionPageProps,
+  QuestionForm,
+  type QuestionPageProps,
 } from '../form/question-form.tsx';
 
 const POLARITY_QUESTION = 'What is the polarity of this indicator?';
 
 // The question is the page's h1, inside the legend.
-export function PolarityPage(form: SectionPageProps<PolarityField>) {
+export function PolarityPage(form: QuestionPageProps<PolarityField>) {
   const { fieldErrors, values } = form;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       form={form}
       fieldIds={{ polarity: firstRadioId('polarity') }}
       section={polaritySection}
@@ -31,6 +31,6 @@ export function PolarityPage(form: SectionPageProps<PolarityField>) {
         name="polarity"
         options={POLARITIES.map((value) => ({ label: POLARITY_LABELS[value], value }))}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

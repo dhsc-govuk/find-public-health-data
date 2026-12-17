@@ -16,10 +16,10 @@ import type { ListFocus } from './list-form.ts';
 export const QUESTION_HEADING_SIZE = 'xl';
 
 /**
- * The props every section page gets: its answers, their version, and any errors from the last
+ * The props every question page gets: its answers, their version, and any errors from the last
  * submission.
  */
-export interface SectionPageProps<Field extends string, Values = FormValues<Field>> {
+export interface QuestionPageProps<Field extends string, Values = FormValues<Field>> {
   fieldErrors: Partial<Record<Field, string>>;
   /** Required, so no page can drop a refusal that names no field. */
   formError: string | undefined;
@@ -29,14 +29,14 @@ export interface SectionPageProps<Field extends string, Values = FormValues<Fiel
   focus?: ListFocus<string> | undefined;
 }
 
-type IndicatorSectionFormProps<Field extends string> = {
+type QuestionFormProps<Field extends string> = {
   /** The page's h1 and its document title. */
   title: string;
   /**
    * The errors for the error summary, and the version of the answers shown. If given, the
    * version goes in a hidden field so the save sends it back.
    */
-  form: Omit<SectionPageProps<Field, unknown>, 'values' | 'version'> & {
+  form: Omit<QuestionPageProps<Field, unknown>, 'values' | 'version'> & {
     version?: string | undefined;
   };
   /** Where a summary link goes when it is not the field's own input, such as `firstRadioId`. */
@@ -77,10 +77,8 @@ type IndicatorSectionFormProps<Field extends string> = {
       }
   );
 
-/** The frame of a section page: title, error summary, and a form that continues to the task list. */
-export function IndicatorSectionForm<Field extends string>(
-  props: IndicatorSectionFormProps<Field>,
-) {
+/** The frame of a question page: title, error summary, and a form that posts back to the page. */
+export function QuestionForm<Field extends string>(props: QuestionFormProps<Field>) {
   const {
     children,
     continueOnEnter = false,

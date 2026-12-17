@@ -6,7 +6,7 @@ import { titleFromPage } from '@fphd/ui';
 import { type ActionFunctionArgs, useLoaderData } from 'react-router';
 
 import { saveIndicatorSection } from '../form/indicator-section.ts';
-import { sectionBackLinkHandle, useSectionForm } from '../form/question-page-route.ts';
+import { taskListBackLinkHandle, useQuestionPage } from '../form/question-page-route.ts';
 import { loadConfidenceIntervals } from './loader.ts';
 import { ConfidenceIntervalsPage } from './page.tsx';
 
@@ -18,11 +18,11 @@ export const action = (args: ActionFunctionArgs) =>
 
 export const meta = titleFromPage;
 
-export const handle = sectionBackLinkHandle;
+export const handle = taskListBackLinkHandle;
 
 export function ConfidenceIntervalsRoute() {
   const { methods } = useLoaderData<typeof loader>();
-  const form = useSectionForm<ConfidenceIntervalsField>();
+  const form = useQuestionPage<ConfidenceIntervalsField>();
 
   return <ConfidenceIntervalsPage {...form} methods={methods} />;
 }

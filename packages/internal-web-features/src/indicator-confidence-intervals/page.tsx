@@ -9,11 +9,11 @@ import {
   STANDARD_CONFIDENCE_INTERVAL_METHODS,
 } from '@fphd/utils/standard-methods';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 import { useSelectedValue } from '../form/selected-value.ts';
 import { holdsMethodNoLongerOffered } from './offered.ts';
 
-interface ConfidenceIntervalsPageProps extends SectionPageProps<ConfidenceIntervalsField> {
+interface ConfidenceIntervalsPageProps extends QuestionPageProps<ConfidenceIntervalsField> {
   methods: readonly CiMethod[];
 }
 
@@ -46,7 +46,7 @@ export function ConfidenceIntervalsPage({ methods, ...form }: ConfidenceInterval
   const savedNoLongerOffered = holdsMethodNoLongerOffered(values.ciMethodId, methods);
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       guidance="other-or-modified-ci-method"
       fieldIds={{ hasCiMethodModifications: firstRadioId('hasCiMethodModifications') }}
       form={form}
@@ -116,6 +116,6 @@ export function ConfidenceIntervalsPage({ methods, ...form }: ConfidenceInterval
           name="ciMethodDetail"
         />
       </div>
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

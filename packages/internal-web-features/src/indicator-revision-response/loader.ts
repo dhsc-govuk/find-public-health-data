@@ -10,8 +10,7 @@ import { apiContext } from '@fphd/web-server/api-context';
 import { type LoaderFunctionArgs, redirect } from 'react-router';
 
 import { versionedAction } from '../edit-version.ts';
-import { formRefusal } from '../form/form-refusal.ts';
-import type { FormFailure } from '../form/indicator-section.ts';
+import { type FormFailure, formRefusal } from '../form/form-refusal.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { lockedDraftRedirect, unlessDraftLocked } from '../locked-draft.ts';
 import { indicatorTaskListPath } from '../publish-paths.ts';

@@ -4,7 +4,7 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { firstRadioId, Textarea } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 import { ReviewerUseOnly } from '../reviewer-use-only.tsx';
 import { YesNoQuestion } from '../yes-no-question.tsx';
 
@@ -14,11 +14,11 @@ const TEXT_QUESTIONS = [
   { name: 'inequalitiesIncluded', label: 'What health inequalities have been included?' },
 ] as const;
 
-export function JustificationsPage(form: SectionPageProps<JustificationsField>) {
+export function JustificationsPage(form: QuestionPageProps<JustificationsField>) {
   const { fieldErrors, values } = form;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       guidance="ci-method-justification"
       form={form}
       intro={<ReviewerUseOnly />}
@@ -59,6 +59,6 @@ export function JustificationsPage(form: SectionPageProps<JustificationsField>) 
         noDetail={{ name: 'noAutomationReason', label: 'Enter reasons why not' }}
         values={values}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

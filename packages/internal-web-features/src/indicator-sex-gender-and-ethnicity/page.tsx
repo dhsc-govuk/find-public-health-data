@@ -17,7 +17,7 @@ import {
   SEXES,
 } from '@fphd/utils/sex-gender-and-ethnicity';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 
 type FieldErrors = Partial<Record<SexGenderAndEthnicityField, string>>;
 
@@ -81,12 +81,12 @@ function Demographics({
 }
 
 export function SexGenderAndEthnicityPage(
-  form: SectionPageProps<SexGenderAndEthnicityField, SexGenderAndEthnicityFormValues>,
+  form: QuestionPageProps<SexGenderAndEthnicityField, SexGenderAndEthnicityFormValues>,
 ) {
   const { fieldErrors, values } = form;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       guidance="sex-gender-and-ethnicity"
       fieldIds={{
         demographics: firstCheckboxId('demographics'),
@@ -99,6 +99,6 @@ export function SexGenderAndEthnicityPage(
       title={TITLE}
     >
       <Demographics fieldErrors={fieldErrors} values={values} />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

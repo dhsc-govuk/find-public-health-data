@@ -3,7 +3,7 @@ import {
   indicatorAssignReviewersSchema,
 } from '@fphd/internal-api-features/contract';
 
-import type { FormFailure } from '../form/indicator-section.ts';
+import type { FormFailure } from '../form/form-refusal.ts';
 import { type ListIntent, readListIntent } from '../form/list-form.ts';
 
 export const SELECT_A_REVIEWER = 'Select a reviewer';

@@ -29,7 +29,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { ADD_INTENT, focusesItem, type ListFocus, removeIntent } from '../form/list-form.ts';
-import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 
 type FieldErrors = Partial<Record<BenchmarkingPageField, string>>;
 
@@ -234,12 +234,12 @@ function PolicyGoals({
 // The question is the page's h1, with the guidance link under it. The radios' legend repeats the
 // question for screen readers only.
 export function BenchmarkingPage(
-  form: SectionPageProps<BenchmarkingPageField, BenchmarkingFormValues>,
+  form: QuestionPageProps<BenchmarkingPageField, BenchmarkingFormValues>,
 ) {
   const { fieldErrors, focus, values } = form;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       continueOnEnter
       fieldIds={pageFieldIds(values.goals.length)}
       fields={pageFields(values.goals.length)}
@@ -273,6 +273,6 @@ export function BenchmarkingPage(
           { value: 'no', label: 'No' },
         ]}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

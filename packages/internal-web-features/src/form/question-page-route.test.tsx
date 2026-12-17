@@ -3,25 +3,25 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { createRoutesStub } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { sectionBackLinkHandle, useSectionForm } from './question-page-route.ts';
+import { taskListBackLinkHandle, useQuestionPage } from './question-page-route.ts';
 
 afterEach(cleanup);
 
-describe('sectionBackLinkHandle', () => {
+describe('taskListBackLinkHandle', () => {
   it("links back to the draft's task list from above the page", () => {
-    if (typeof sectionBackLinkHandle.backHref !== 'function') {
+    if (typeof taskListBackLinkHandle.backHref !== 'function') {
       throw new Error('back link needs the loader');
     }
 
     const id = '019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b';
 
-    expect(sectionBackLinkHandle.backHref({ id })).toBe(`/publish/indicators/${id}/task-list`);
+    expect(taskListBackLinkHandle.backHref({ id })).toBe(`/publish/indicators/${id}/task-list`);
   });
 });
 
-describe('useSectionForm', () => {
+describe('useQuestionPage', () => {
   function SectionForm() {
-    const { values, version, fieldErrors } = useSectionForm<'answer'>();
+    const { values, version, fieldErrors } = useQuestionPage<'answer'>();
 
     return (
       <>

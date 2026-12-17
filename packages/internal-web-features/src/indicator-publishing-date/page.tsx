@@ -6,10 +6,10 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { Checkboxes, firstCheckboxId, Textarea } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 import { PublishingDateFields, publishingDateFieldIds } from '../publishing-date-fields.tsx';
 
-interface PublishingDatePageProps extends SectionPageProps<PublishingDateField> {
+interface PublishingDatePageProps extends QuestionPageProps<PublishingDateField> {
   /** Whether the draft updates a live indicator. */
   isUpdate?: boolean;
 }
@@ -29,7 +29,7 @@ export function PublishingDatePage({ isUpdate = false, ...form }: PublishingDate
   const wording = isUpdate ? UPDATE_WORDING : NEW_INDICATOR_WORDING;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       guidance="publishing-date"
       fieldIds={{ ...publishingDateFieldIds, fastTracked: firstCheckboxId('fastTracked') }}
       form={form}
@@ -63,6 +63,6 @@ export function PublishingDatePage({ isUpdate = false, ...form }: PublishingDate
           </div>
         </div>
       </PublishingDateFields>
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

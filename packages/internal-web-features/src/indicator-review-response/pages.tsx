@@ -14,7 +14,7 @@ import {
   Textarea,
 } from '@fphd/ui';
 
-import { IndicatorSectionForm, QUESTION_HEADING_SIZE } from '../form/question-form.tsx';
+import { QUESTION_HEADING_SIZE, QuestionForm } from '../form/question-form.tsx';
 import { taskGroups } from '../indicator-tasks.ts';
 import {
   type ApprovalValues,
@@ -65,7 +65,7 @@ export function ResponseTypePage({
   ...form
 }: ReviewPageProps<'responseType', ResponseTypeValues> & { submissionNumber: number }) {
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       fieldIds={{ responseType: firstRadioId('responseType') }}
       fields={['responseType']}
       form={form}
@@ -85,7 +85,7 @@ export function ResponseTypePage({
           { value: 'imrg_decision', label: 'IMRG review decision' },
         ]}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }
 
@@ -104,7 +104,7 @@ export function ReviewDatePage({
   );
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       fieldIds={Object.fromEntries(
         DATE_FIELDS.map((field) => [field, datePartId(REVIEW_DATE, REVIEW_DATE_PARTS[field])]),
       )}
@@ -131,7 +131,7 @@ export function ReviewDatePage({
         labelHeading="h1"
         name={REVIEW_DATE}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }
 
@@ -144,7 +144,7 @@ export function ApprovalPage({
   const { fieldErrors, values } = form;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       fieldIds={{
         approved: firstRadioId('approved'),
         revisionsKind: firstRadioId('revisionsKind'),
@@ -185,7 +185,7 @@ export function ApprovalPage({
           },
         ]}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }
 
@@ -206,7 +206,7 @@ export function UpdateApprovalPage({
   const { fieldErrors, values } = form;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       fieldIds={{ approved: firstRadioId('approved') }}
       fields={['approved']}
       form={form}
@@ -227,7 +227,7 @@ export function UpdateApprovalPage({
           { value: 'no', label: 'No' },
         ]}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }
 
@@ -275,7 +275,7 @@ export function RevisionsPage({
       : 'Enter required revisions';
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       fieldIds={{ flags: firstCheckboxId('clarification') }}
       fields={fields}
       form={form}
@@ -333,6 +333,6 @@ export function RevisionsPage({
           })}
         />
       ))}
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

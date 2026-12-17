@@ -11,8 +11,9 @@ import {
   taggingSection,
 } from '@fphd/internal-api-features/contract';
 
+import type { FormFailure } from '../form/form-refusal.ts';
 import { readFormValues } from '../form/form-values.ts';
-import type { FormFailure, SectionAnswers } from '../form/indicator-section.ts';
+import type { SectionAnswers } from '../form/indicator-section.ts';
 import { type ListIntent, readListIntent } from '../form/list-form.ts';
 
 /**

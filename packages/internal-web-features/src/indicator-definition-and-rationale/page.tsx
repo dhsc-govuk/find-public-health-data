@@ -4,13 +4,13 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { Textarea } from '@fphd/ui';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../form/question-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 
-export function DefinitionAndRationalePage(form: SectionPageProps<DefinitionAndRationaleField>) {
+export function DefinitionAndRationalePage(form: QuestionPageProps<DefinitionAndRationaleField>) {
   const { fieldErrors, values } = form;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       guidance="definition"
       form={form}
       section={definitionAndRationaleSection}
@@ -32,6 +32,6 @@ export function DefinitionAndRationalePage(form: SectionPageProps<DefinitionAndR
         name="rationale"
         rows={15}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

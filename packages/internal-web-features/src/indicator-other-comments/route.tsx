@@ -6,7 +6,7 @@ import { titleFromPage } from '@fphd/ui';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
 import { loadIndicatorSection, saveIndicatorSection } from '../form/indicator-section.ts';
-import { sectionBackLinkHandle, useSectionForm } from '../form/question-page-route.ts';
+import { taskListBackLinkHandle, useQuestionPage } from '../form/question-page-route.ts';
 import { OtherCommentsPage } from './page.tsx';
 
 export const loader = (args: LoaderFunctionArgs) =>
@@ -17,10 +17,10 @@ export const action = (args: ActionFunctionArgs) =>
 
 export const meta = titleFromPage;
 
-export const handle = sectionBackLinkHandle;
+export const handle = taskListBackLinkHandle;
 
 export function OtherCommentsRoute() {
-  return <OtherCommentsPage {...useSectionForm<OtherCommentsField>()} />;
+  return <OtherCommentsPage {...useQuestionPage<OtherCommentsField>()} />;
 }
 
 export default OtherCommentsRoute;

@@ -5,12 +5,12 @@ import {
 import { Checkboxes, firstCheckboxId } from '@fphd/ui';
 
 import {
-  IndicatorSectionForm,
   QUESTION_HEADING_SIZE,
-  type SectionPageProps,
+  QuestionForm,
+  type QuestionPageProps,
 } from '../form/question-form.tsx';
 
-interface QaConfirmationPageProps extends SectionPageProps<QaConfirmationField> {
+interface QaConfirmationPageProps extends QuestionPageProps<QaConfirmationField> {
   /** Whether the draft updates a live indicator, which the question and hint name. */
   isUpdate: boolean;
 }
@@ -22,7 +22,7 @@ export function QaConfirmationPage({ isUpdate, ...form }: QaConfirmationPageProp
   const question = `Have you done a QA check for this ${draft}?`;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       form={form}
       fieldIds={{ qaConfirmed: firstCheckboxId('qaConfirmed') }}
       section={qaConfirmationSection}
@@ -39,6 +39,6 @@ export function QaConfirmationPage({ isUpdate, ...form }: QaConfirmationPageProp
         name="qaConfirmed"
         options={[{ label: 'Yes', value: 'yes' }]}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }
