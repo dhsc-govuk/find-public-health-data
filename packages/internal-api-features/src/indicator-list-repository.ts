@@ -54,7 +54,7 @@ import {
   publishedVersion,
   publishedVersionJoin,
   submissionsWithdrawn,
-} from './indicator-repository-sql.ts';
+} from './indicator-repository-fragments.ts';
 
 const {
   appUser,

@@ -9,7 +9,7 @@ import type {
 } from './data-table-reference-contract.ts';
 import type { DataTableReferences } from './data-table-rows.ts';
 import { type DataTableProblem, dataTableProblemSchema } from './data-upload-contract.ts';
-import { draftJoin, draftVersion } from './indicator-repository-sql.ts';
+import { draftJoin, draftVersion } from './indicator-repository-fragments.ts';
 
 const { area, areaType, dimensionType, dimensionValue, indicator, noteType, uploadBatch } = schema;
 

@@ -5,7 +5,7 @@ import type { CarriedReviewer } from '@fphd/internal-workflow';
 import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
 
 import type { ReviewerOption } from './contract.ts';
-import { indicatorCreatedBy } from './indicator-repository-sql.ts';
+import { indicatorCreatedBy } from './indicator-repository-fragments.ts';
 
 const {
   appUser,
