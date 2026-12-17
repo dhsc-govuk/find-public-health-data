@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isWebUrl,
+  RESEARCH_LINK_ALREADY_KEPT,
   RESEARCH_LINK_URL_SCHEME,
   researchLinksSection,
   researchLinksSectionFor,
@@ -78,6 +79,45 @@ describe('researchLinksSectionFor', () => {
         researchLinkText: 'Profile update',
       }),
     ).toEqual({ researchLinkUrl: RESEARCH_LINK_URL_SCHEME });
+  });
+
+  it('refuses a new link with the URL and link text of an earlier link the update keeps, ignoring spaces at the ends', () => {
+    expect(
+      refusals(researchLinksSectionFor(true).schema, {
+        ...blank,
+        hasResearchLink: 'yes',
+        researchLinkUrl: ` ${earlier.url} `,
+        researchLinkText: `${earlier.linkText} `,
+        earlierResearchLinks: [earlier],
+      }),
+    ).toEqual({ researchLinkUrl: RESEARCH_LINK_ALREADY_KEPT });
+  });
+
+  it('accepts a new link that shares only its URL or its link text with an earlier link', () => {
+    const schema = researchLinksSectionFor(true).schema;
+    const withLink = (researchLinkUrl: string, researchLinkText: string) => ({
+      ...blank,
+      hasResearchLink: 'yes',
+      researchLinkUrl,
+      researchLinkText,
+      earlierResearchLinks: [earlier],
+    });
+
+    expect(refusals(schema, withLink(earlier.url, 'Profile update: corrected'))).toEqual({});
+    expect(refusals(schema, withLink('https://www.gov.uk/elsewhere', earlier.linkText))).toEqual(
+      {},
+    );
+  });
+
+  it('accepts a new link matching an earlier link the update removed', () => {
+    expect(
+      refusals(researchLinksSectionFor(true).schema, {
+        ...blank,
+        hasResearchLink: 'yes',
+        researchLinkUrl: earlier.url,
+        researchLinkText: earlier.linkText,
+      }),
+    ).toEqual({});
   });
 
   it('accepts a No with nothing else', () => {

@@ -57,6 +57,8 @@ export const SELECT_RESEARCH_LINK =
 
 export const RESEARCH_LINK_URL_SCHEME = 'Enter a URL that starts with http:// or https://';
 
+export const RESEARCH_LINK_ALREADY_KEPT = 'Enter a link that is not already in Previous links';
+
 /**
  * Whether the text is a URL a browser opens as a web page, so a link to it is safe to show. The
  * text must spell out `http://` or `https://` itself. The URL parser accepts `https:example.com`
@@ -74,6 +76,20 @@ const earlierResearchLink = z.object({
 });
 
 /**
+ * Whether the new link has the same URL and link text as an earlier link the form keeps, compared
+ * as the API stores them, trimmed. The check also runs when another answer is refused, so the
+ * values may not have been parsed yet.
+ */
+function repeatsEarlierLink(url: string, linkText: string, earlier: unknown): boolean {
+  if (!Array.isArray(earlier)) return false;
+  return earlier.some(
+    (link: Partial<EarlierResearchLinkFormValues> | null) =>
+      String(link?.url ?? '').trim() === String(url).trim() &&
+      String(link?.linkText ?? '').trim() === String(linkText).trim(),
+  );
+}
+
+/**
  * The question may be left unanswered, as it is on an update, where it asks only whether the
  * update adds a link. A new indicator's draft must answer it, which `researchLinksSectionFor`
  * adds. A Yes needs the URL and the link text.
@@ -86,7 +102,7 @@ const schema = z
     earlierResearchLinks: z.array(earlierResearchLink),
   })
   .superRefine(
-    ({ hasResearchLink, researchLinkUrl, researchLinkText }, ctx) => {
+    ({ hasResearchLink, researchLinkUrl, researchLinkText, earlierResearchLinks }, ctx) => {
       if (hasResearchLink !== 'yes') return;
 
       if (researchLinkUrl === '') {
@@ -96,6 +112,12 @@ const schema = z
           code: 'custom',
           path: ['researchLinkUrl'],
           message: RESEARCH_LINK_URL_SCHEME,
+        });
+      } else if (repeatsEarlierLink(researchLinkUrl, researchLinkText, earlierResearchLinks)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['researchLinkUrl'],
+          message: RESEARCH_LINK_ALREADY_KEPT,
         });
       }
 
