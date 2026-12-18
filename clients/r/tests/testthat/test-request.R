@@ -1,5 +1,4 @@
-test_that("a request goes to the v0 route at FPHD_API_URL", {
-  withr::local_envvar(FPHD_API_URL = "https://api.example.test")
+test_that("a request goes to the v0 route at the configured address", {
   last_request <- mock_api()
 
   fphd_area_types()
@@ -52,24 +51,20 @@ test_that("a table asks for CSV and a resource asks for JSON", {
   last_request <- mock_api('{"code": "E06000047"}', content_type = "application/json")
   area <- fphd_area("E06000047")
   expect_equal(last_request()$headers$Accept, "application/json")
-  expect_equal(last_request()$url, paste0(fphd:::default_api_url, "/v0/areas/E06000047"))
+  expect_equal(last_request()$url, "https://api.example.test/v0/areas/E06000047")
   expect_equal(area$code, "E06000047")
 })
 
-test_that("the credentials in the environment are sent with basic auth", {
-  withr::local_envvar(FPHD_API_USERNAME = "analyst", FPHD_API_PASSWORD = "secret")
+test_that("the configured credentials are sent with basic auth", {
   last_request <- mock_api()
+  fphd_config(username = "analyst", password = "secret")
 
   fphd_area_types()
 
-  expect_equal(
-    httr2::req_get_headers(last_request(), redacted = "reveal")$Authorization,
-    "Basic YW5hbHlzdDpzZWNyZXQ="
-  )
+  expect_equal(authorization(last_request()), "Basic YW5hbHlzdDpzZWNyZXQ=")
 })
 
 test_that("no credentials are sent when none are set", {
-  withr::local_envvar(FPHD_API_USERNAME = NA, FPHD_API_PASSWORD = NA)
   last_request <- mock_api()
 
   fphd_area_types()
@@ -90,5 +85,5 @@ test_that("an error shows the API's explanation", {
 test_that("a 401 says which variables hold the credentials", {
   mock_api("Unauthorized", status = 401, content_type = "text/plain")
 
-  expect_error(fphd_area_types(), "FPHD_API_USERNAME and FPHD_API_PASSWORD")
+  expect_error(fphd_area_types(), "fphd_config(username = , password = )", fixed = TRUE)
 })

@@ -1,5 +1,3 @@
-default_api_url <- "https://api.dev.find-public-health-data.uk"
-
 # Builds a request to a v0 route. NULL arguments are left out of the query string, and
 # vectors become comma-separated lists, as the API expects. An empty string is kept, because
 # the API reads `sex=` as "not broken down by sex".
@@ -7,15 +5,15 @@ api_request <- function(path, query = list()) {
   query <- Filter(Negate(is.null), query)
   query <- lapply(query, function(value) if (inherits(value, "Date")) format(value) else value)
 
-  req <- httr2::request(Sys.getenv("FPHD_API_URL", default_api_url)) |>
+  req <- httr2::request(api_url()) |>
     httr2::req_url_path_append("v0", path) |>
     httr2::req_url_query(!!!query, .multi = "comma") |>
     httr2::req_user_agent(paste0("fphd-r/", utils::packageVersion("fphd"))) |>
     httr2::req_error(body = error_body)
 
-  username <- Sys.getenv("FPHD_API_USERNAME")
-  password <- Sys.getenv("FPHD_API_PASSWORD")
-  if (nzchar(username) && nzchar(password)) {
+  username <- setting("username")
+  password <- setting("password")
+  if (!is.null(username) && !is.null(password)) {
     req <- httr2::req_auth_basic(req, username, password)
   }
   req
@@ -25,7 +23,10 @@ api_request <- function(path, query = list()) {
 # the explanation in `detail`.
 error_body <- function(resp) {
   if (httr2::resp_status(resp) == 401) {
-    return("Set FPHD_API_USERNAME and FPHD_API_PASSWORD to the credentials you were given.")
+    return(paste(
+      "Give the credentials you were given with fphd_config(username = , password = ),",
+      "or FPHD_API_USERNAME and FPHD_API_PASSWORD."
+    ))
   }
   tryCatch(httr2::resp_body_json(resp)$detail, error = function(e) NULL)
 }

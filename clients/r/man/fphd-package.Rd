@@ -16,13 +16,9 @@ Version 0 of the API can change without notice until private beta ends.
 }
 \section{Configuration}{
 
-The package reads three environment variables, which you can set in \code{.Renviron}:
-\itemize{
-\item \code{FPHD_API_URL}: the API's address, without \verb{/v0}. It defaults to the development
-environment, \verb{https://api.dev.find-public-health-data.uk}.
-\item \code{FPHD_API_USERNAME} and \code{FPHD_API_PASSWORD}: the credentials you were given. The API
-asks for them during private beta.
-}
+Start each script with \code{\link[=fphd_config]{fphd_config()}}, which sets the API's address and your credentials.
+The package has no default address. Each setting you leave out of \code{\link[=fphd_config]{fphd_config()}} comes from
+an environment variable instead: \code{FPHD_API_URL}, \code{FPHD_API_USERNAME} or \code{FPHD_API_PASSWORD}.
 }
 
 \section{Errors}{

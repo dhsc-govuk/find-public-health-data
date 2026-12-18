@@ -3,6 +3,7 @@
 export(fphd_area)
 export(fphd_area_types)
 export(fphd_areas)
+export(fphd_config)
 export(fphd_data)
 export(fphd_dimension)
 export(fphd_dimension_scheme)

@@ -24,22 +24,27 @@ It needs R 4.1 or later.
 
 ## Setting it up
 
-During private beta the API needs a username and password. Put them in your `.Renviron`, which
-`usethis::edit_r_environ()` opens, and restart R:
-
-```sh
-FPHD_API_USERNAME=your-username
-FPHD_API_PASSWORD=your-password
-```
-
-The package calls the development environment, `https://api.dev.find-public-health-data.uk`. Set
-`FPHD_API_URL` to call another one.
-
-## Using it
+Start each script by saying which environment to call. During private beta, also give the username
+and password you were given:
 
 ```r
 library(fphd)
 
+fphd_config(
+  url = "https://api.dev.find-public-health-data.uk",
+  username = "your-username",
+  password = "your-password"
+)
+```
+
+The package has no default address. Each setting left out of `fphd_config()` comes from an
+environment variable instead: `FPHD_API_URL`, `FPHD_API_USERNAME` or `FPHD_API_PASSWORD`. Set them
+in your `.Renviron`, which `usethis::edit_r_environ()` opens, to keep the password out of scripts
+you share.
+
+## Using it
+
+```r
 # Find an indicator and an area
 fphd_indicators(q = "mortality")
 fphd_areas(q = "durham", area_type = "counties-and-unitary-authorities")
@@ -100,6 +105,7 @@ none of them call the API.
 
 ## Structure
 
+- `R/config.R` holds `fphd_config()` and reads the settings.
 - `R/request.R` builds and sends requests, and reads responses.
 - `R/data.R`, `R/indicators.R`, `R/areas.R`, `R/lookups.R` and `R/dimensions.R` hold one function
   for each route.
