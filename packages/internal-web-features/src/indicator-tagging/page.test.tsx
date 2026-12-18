@@ -175,7 +175,7 @@ describe('TaggingPage', () => {
     expect(select('Select a topic').value).toBe(cancer);
     expect(
       [...select('Select a subtopic for Cancer').options].map((option) => option.text),
-    ).toEqual(['Select', 'All cancers', 'Bowel cancer']);
+    ).toEqual(['Select', 'No sub-topic', 'All cancers', 'Bowel cancer']);
     expect(select('Select a subtopic for Cancer').value).toBe(bowelCancer);
     expect(addButtons()[0]).toEqual(['Add topic and subtopic', addIntent('subtopicIds')]);
     expect(screen.queryByRole('button', { name: 'Add topic' })).toBeNull();

@@ -6,6 +6,12 @@
     "description": "How long people live, how long they live in good health, what people die from, and where."
   },
   {
+    "id": "01a28900-12a8-757c-9052-e6077fbe9e98",
+    "slug": "palliative-and-end-of-life-care",
+    "title": "Palliative and end of life care",
+    "description": "Where people die, and the care and support they have towards the end of their life."
+  },
+  {
     "id": "019f93b8-2b47-75d0-b03a-edb3edd0ffbc",
     "slug": "cancer",
     "title": "Cancer",
@@ -24,10 +30,28 @@
     "description": "Diabetes is one of the most common long-term conditions. More than 3 million people in England have it. Managing and monitoring it well can reduce illness and early death."
   },
   {
-    "id": "019f93b8-2b47-75d0-b03a-edc440dd6701",
-    "slug": "mental-health-and-wellbeing",
-    "title": "Mental health and wellbeing",
-    "description": "Mental health conditions, wellbeing, self-harm and suicide, and mental health services."
+    "id": "01a28900-12af-713e-9d1b-10d204c79ad6",
+    "slug": "adult-mental-health-and-wellbeing",
+    "title": "Adult mental health and wellbeing",
+    "description": "Mental health conditions, wellbeing and mental health services for adults."
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-2b4eaea51588",
+    "slug": "mental-health-and-wellbeing-in-pregnancy-and-early-parenthood",
+    "title": "Mental health and wellbeing in pregnancy and early parenthood",
+    "description": "Mental health and wellbeing during pregnancy and in the early years of parenthood (perinatal mental health)."
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-41b67bbf75da",
+    "slug": "childrens-and-young-peoples-mental-health-and-wellbeing",
+    "title": "Children's and young people's mental health and wellbeing",
+    "description": "Mental health and wellbeing of children and young people, and the services that support them."
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-5866893b6b92",
+    "slug": "suicide-prevention",
+    "title": "Suicide prevention",
+    "description": "Suicide, self-harm and the factors that affect them."
   },
   {
     "id": "01a15bd5-b819-7198-9a23-2c264cf46783",
@@ -90,10 +114,34 @@
     "description": "Falls, road traffic injuries and injuries to children and young people."
   },
   {
-    "id": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
-    "slug": "health-behaviours",
-    "title": "Health behaviours",
-    "description": "Everyday behaviours that affect health, such as smoking, alcohol, drugs, diet, physical activity and weight."
+    "id": "01a28900-12af-713e-9d1b-840c8ccc1edd",
+    "slug": "smoking-and-vaping",
+    "title": "Smoking and vaping",
+    "description": "Smoking and vaping, and help to stop."
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-8a95fe9380f0",
+    "slug": "alcohol",
+    "title": "Alcohol",
+    "description": "Drinking, alcohol-related harm and alcohol services."
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-8ef1e3380f82",
+    "slug": "drugs-and-substance-misuse",
+    "title": "Drugs and substance misuse",
+    "description": "Drug use, drug-related harm and treatment services."
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-93f071de9a9d",
+    "slug": "diet-weight-obesity-and-physical-activity",
+    "title": "Diet, weight, obesity and physical activity",
+    "description": "Diet, healthy weight, obesity and physical activity."
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-9665c0a4251d",
+    "slug": "gambling",
+    "title": "Gambling",
+    "description": "Gambling and gambling-related harm."
   },
   {
     "id": "01a15bd5-b819-7198-9a23-2c3159517a82",

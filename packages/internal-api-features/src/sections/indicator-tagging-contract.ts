@@ -76,12 +76,12 @@ export function unknownTagMessage(list: TagList): string {
   return `Select ${article} ${noun} from the list`;
 }
 
-/** "Select a subtopic for Cancer", for a topic chosen without one of its subtopics. */
+/** "Select a subtopic for Cancer", for a topic added with neither a subtopic nor "No sub-topic". */
 export function subtopicRequiredMessage(topic: TagOption): string {
   return `Select a subtopic for ${topic.name}`;
 }
 
-/** The subtopics the page offers under a topic, which must have one of them if it has any. */
+/** The subtopics the page offers under a topic. */
 export function subtopicsOf(options: TagOptions, topicId: string): TagOptions['subtopics'] {
   return options.subtopics.filter((subtopic) => subtopic.topicId === topicId);
 }

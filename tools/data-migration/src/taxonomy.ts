@@ -49,12 +49,6 @@ const SUBTOPIC_NAMES: Readonly<Record<string, string | null>> = {
   'Mortality and life expectancy > Life expectancy and healthy life expectancy': 'Life expectancy',
   'Mortality and life expectancy > All-cause and winter mortality': 'All-cause mortality',
   'Cancer > Cervical cancer': 'Other cancers',
-  'Cancer > Lung cancer': 'Other cancers',
-  "Mental health and wellbeing > Adult's common mental health conditions":
-    'Adult common mental health conditions',
-  "Mental health and wellbeing > Adult's severe mental illness": 'Adult severe mental illness',
-  'Mental health and wellbeing > Wellbeing': 'Mental wellbeing',
-  'Liver disease > Non-alcoholic fatty liver disease': 'All liver disease',
   'Muscles, bones and joints > Living with MSK conditions': null,
   'Muscles, bones and joints > Arthritis and joint problems': null,
   'Muscles, bones and joints > Back pain': null,
@@ -66,9 +60,49 @@ const SUBTOPIC_NAMES: Readonly<Record<string, string | null>> = {
   'Stopping the spread of infection > Infection prevention and control':
     'Other infections and antibiotic use',
   'Stopping the spread of infection > Other infections': 'Other infections and antibiotic use',
+  'What shapes our health > Food security': 'Access to affordable, safe and nutritious food',
   'Fairness in health and vulnerable groups > Disability, long-term conditions and mental health':
     'Disability and long-term conditions',
 };
+
+/**
+ * The workbook's subtopics, as "Topic > Subtopic", that became topics of their own in tagging
+ * framework v3. Each is placed at the new topic's level, because none of them has subtopics.
+ */
+const SUBTOPICS_MADE_TOPICS: Readonly<Record<string, string>> = {
+  'Mortality and life expectancy > Place of death and end of life care':
+    'Palliative and end of life care',
+  'Health behaviours > Smoking and vaping': 'Smoking and vaping',
+  'Health behaviours > Alcohol': 'Alcohol',
+  'Health behaviours > Drugs and substance misuse': 'Drugs and substance misuse',
+  'Health behaviours > Diet, weight and obesity': 'Diet, weight, obesity and physical activity',
+  'Health behaviours > Physical activity': 'Diet, weight, obesity and physical activity',
+  'Health behaviours > Gambling': 'Gambling',
+};
+
+/**
+ * The workbook's topics and subtopics that tagging framework v3 removed without a single
+ * successor. Each placement under one of them is replaced, indicator by indicator, from the
+ * replacements file (data/taxonomy-v3-placements.json).
+ */
+const REPLACED_TOPICS: ReadonlySet<string> = new Set(['Mental health and wellbeing']);
+const REPLACED_SUBTOPICS: ReadonlySet<string> = new Set([
+  'Cancer > All cancers',
+  'Breathing and respiratory disease > All respiratory disease',
+  'Liver disease > All liver disease',
+]);
+
+const replacementsSchema = z.object({
+  placements: z.array(
+    z.object({
+      fingertipsId: z.number().int().positive(),
+      placement: z.string(),
+      replacements: z
+        .array(z.object({ topic: z.string(), subtopic: z.string().nullable() }))
+        .min(1),
+    }),
+  ),
+});
 
 /**
  * The workbook's tags, as "dimension: name", that the service's lists have renamed or dropped
@@ -104,13 +138,75 @@ function renamed(names: Readonly<Record<string, string | null>>, key: string, na
   return Object.hasOwn(names, key) ? (names[key] ?? null) : name;
 }
 
+/** A placement on the service's lists; a null subtopic places the indicator at topic level. */
+interface Placement {
+  topic: string;
+  subtopic: string | null;
+}
+
+/** The replacements file's placements, by "fingertipsId:Topic > Subtopic". */
+type Replacements = ReadonlyMap<string, readonly Placement[]>;
+
+/**
+ * The service placements one workbook placement becomes, through the name maps or the
+ * replacements file. `chosen` marks a replacement, whose topic-level placement under a topic
+ * with subtopics is a deliberate "No sub-topic" rather than a gap in the maps.
+ */
+function servicePlacements(
+  fingertipsId: number,
+  placement: { topic: string; subtopic: string },
+  replacements: Replacements,
+): { placements: readonly Placement[]; chosen: boolean } {
+  const key = `${placement.topic} > ${placement.subtopic}`;
+  if (REPLACED_TOPICS.has(placement.topic) || REPLACED_SUBTOPICS.has(key)) {
+    const replacement = replacements.get(`${fingertipsId}:${key}`);
+    if (!replacement)
+      throw new Error(`No replacement for taxonomy placement: ${fingertipsId}: ${key}`);
+    return { placements: replacement, chosen: true };
+  }
+  const topic = SUBTOPICS_MADE_TOPICS[key];
+  if (topic) return { placements: [{ topic, subtopic: null }], chosen: false };
+  const subtopic = renamed(SUBTOPIC_NAMES, key, placement.subtopic);
+  return {
+    placements: [
+      {
+        topic: TOPIC_NAMES[placement.topic] ?? placement.topic,
+        subtopic: subtopic === placement.topic ? null : subtopic,
+      },
+    ],
+    chosen: false,
+  };
+}
+
+/** Reads the replacements file, refusing an entry for a placement the workbook does not make. */
+function parseReplacements(
+  value: unknown,
+  indicators: readonly z.infer<typeof indicatorSchema>[],
+): Replacements {
+  const made = new Set(
+    indicators.flatMap(({ fingertipsId, placements }) =>
+      placements.map(({ topic, subtopic }) => `${fingertipsId}:${topic} > ${subtopic}`),
+    ),
+  );
+  const replacements = new Map<string, readonly Placement[]>();
+  for (const entry of replacementsSchema.parse(value).placements) {
+    const key = `${entry.fingertipsId}:${entry.placement}`;
+    if (!made.has(key)) throw new Error(`Replacement for a placement the workbook lacks: ${key}`);
+    if (replacements.has(key)) throw new Error(`Duplicate replacement: ${key}`);
+    replacements.set(key, entry.replacements);
+  }
+  return replacements;
+}
+
 /**
  * Translates explicit workbook placements onto the service's topics, subtopics and tags, through
- * the name maps above; names and profiles never supply inferred links. A placement under a topic
- * that has subtopics must name one of them.
+ * the name maps above and, for the topics and subtopics tagging framework v3 removed, the
+ * replacements file; names and profiles never supply inferred links. A placement under a topic
+ * that has subtopics must name one of them, unless a replacement places it at topic level.
  */
 export function taxonomyRelationships(
   value: unknown,
+  replacementsFile: unknown,
   topics: readonly Topic[],
   subtopics: readonly Subtopic[],
   classifications: readonly Classification[],
@@ -122,6 +218,7 @@ export function taxonomyRelationships(
   const sourceById = new Map(indicators.map((indicator) => [indicator.fingertipsId, indicator]));
   if (sourceById.size !== indicators.length)
     throw new Error('Taxonomy contains duplicate indicator ids');
+  const replacements = parseReplacements(replacementsFile, indicators);
   const selected = selection ?? indicators.map(({ fingertipsId }) => fingertipsId);
   if (new Set(selected).size !== selected.length)
     throw new Error('Taxonomy selection contains duplicate indicator ids');
@@ -165,22 +262,19 @@ export function taxonomyRelationships(
     const topicIds = new Set<string>();
     const subtopicIds = new Map<string, string>();
     for (const placement of indicator.placements) {
-      const title = TOPIC_NAMES[placement.topic] ?? placement.topic;
-      const topicId = topicByTitle.get(title);
-      if (!topicId) throw new Error(`Unknown taxonomy topic: ${placement.topic}`);
-      topicIds.add(topicId);
-      const subtopic = renamed(
-        SUBTOPIC_NAMES,
-        `${placement.topic} > ${placement.subtopic}`,
-        placement.subtopic,
-      );
-      const atTopicLevel = subtopic === null || subtopic === placement.topic;
-      const subtopicId = atTopicLevel ? undefined : subtopicByTitle.get(`${topicId}:${subtopic}`);
-      if (subtopicId) subtopicIds.set(subtopicId, topicId);
-      else if (!atTopicLevel)
-        throw new Error(`Unknown taxonomy subtopic: ${placement.topic} > ${placement.subtopic}`);
-      else if (topicsWithSubtopics.has(topicId))
-        throw new Error(`Taxonomy topic needs a subtopic: ${fingertipsId}: ${title}`);
+      const mapped = servicePlacements(fingertipsId, placement, replacements);
+      for (const { topic, subtopic } of mapped.placements) {
+        const topicId = topicByTitle.get(topic);
+        if (!topicId) throw new Error(`Unknown taxonomy topic: ${placement.topic}`);
+        topicIds.add(topicId);
+        const subtopicId =
+          subtopic === null ? undefined : subtopicByTitle.get(`${topicId}:${subtopic}`);
+        if (subtopicId) subtopicIds.set(subtopicId, topicId);
+        else if (subtopic !== null)
+          throw new Error(`Unknown taxonomy subtopic: ${placement.topic} > ${placement.subtopic}`);
+        else if (topicsWithSubtopics.has(topicId) && !mapped.chosen)
+          throw new Error(`Taxonomy topic needs a subtopic: ${fingertipsId}: ${topic}`);
+      }
     }
     for (const topicId of topicIds) file.indicatorTopics.push({ fingertipsId, topicId });
     for (const [subtopicId, topicId] of subtopicIds)

@@ -87,10 +87,8 @@ describe('taggingServerSection', () => {
       ).toEqual({ subtopicIds: 'Select subtopics belonging to the topics added' });
     });
 
-    it('refuses a topic that has subtopics without one of them', async () => {
-      expect(await fieldErrorsOf(tagging, options)).toEqual({
-        subtopicIds: 'Select a subtopic for Alcohol',
-      });
+    it('accepts a topic that has subtopics with none of them, as "No sub-topic" adds it', async () => {
+      expect(await fieldErrorsOf(tagging, options)).toBeUndefined();
     });
   });
 });

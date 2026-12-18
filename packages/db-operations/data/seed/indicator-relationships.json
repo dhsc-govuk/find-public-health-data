@@ -40,7 +40,7 @@
       "fingertipsId": 40501
     },
     {
-      "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
+      "topicId": "01a28900-12af-713e-9d1b-93f071de9a9d",
       "fingertipsId": 92026
     },
     {
@@ -52,11 +52,11 @@
       "fingertipsId": 92031
     },
     {
-      "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
+      "topicId": "01a28900-12af-713e-9d1b-93f071de9a9d",
       "fingertipsId": 92033
     },
     {
-      "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
+      "topicId": "01a28900-12af-713e-9d1b-840c8ccc1edd",
       "fingertipsId": 92443
     },
     {
@@ -64,7 +64,7 @@
       "fingertipsId": 93279
     },
     {
-      "topicId": "019f93b8-2b47-75d0-b03a-edc440dd6701",
+      "topicId": "01a28900-12af-713e-9d1b-10d204c79ad6",
       "fingertipsId": 93622
     },
     {
@@ -111,18 +111,13 @@
     },
     {
       "topicId": "019f93b8-2b47-75d0-b03a-edb3edd0ffbc",
-      "subtopicId": "01a15bd8-dac0-7004-9175-39f2106f3ce5",
+      "subtopicId": "01a15bd8-dac0-7004-9175-39f77bce1c87",
       "fingertipsId": 40501
     },
     {
       "topicId": "019f93b8-2b47-75d0-b03a-edc56969334f",
       "subtopicId": "01a15bd8-dac0-7004-9175-39ef2b2888fe",
       "fingertipsId": 40501
-    },
-    {
-      "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
-      "subtopicId": "01a15bd8-dac0-7004-9175-3a3343a50906",
-      "fingertipsId": 92026
     },
     {
       "topicId": "019f93b8-2b47-75d0-b03a-edc56969334f",
@@ -135,23 +130,13 @@
       "fingertipsId": 92031
     },
     {
-      "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
-      "subtopicId": "01a15bd8-dac0-7004-9175-3a3343a50906",
-      "fingertipsId": 92033
-    },
-    {
-      "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
-      "subtopicId": "01a15bd8-dac0-7004-9175-3a30eed415bf",
-      "fingertipsId": 92443
-    },
-    {
       "topicId": "01a15bd5-b819-7198-9a23-2c3159517a82",
       "subtopicId": "01a15bd8-dac0-7004-9175-3a35fa7957c0",
       "fingertipsId": 93279
     },
     {
-      "topicId": "019f93b8-2b47-75d0-b03a-edc440dd6701",
-      "subtopicId": "01a15bd8-dac0-7004-9175-3a08b2a7b87f",
+      "topicId": "01a28900-12af-713e-9d1b-10d204c79ad6",
+      "subtopicId": "01a28900-12af-713e-9d1b-217fac781c0b",
       "fingertipsId": 93622
     },
     {

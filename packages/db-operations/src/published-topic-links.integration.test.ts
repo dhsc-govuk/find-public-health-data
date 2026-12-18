@@ -36,7 +36,7 @@ describe('published workbook topic links', () => {
 
     expect(summary.unknownTopics).toEqual([]);
     expect(summary.links).toBe(17);
-    expect(summary.subtopicLinks).toBe(18);
+    expect(summary.subtopicLinks).toBe(15);
     expect(row?.count).toBe(summary.links);
   });
 });

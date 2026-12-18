@@ -97,13 +97,20 @@ async function main(argv: readonly string[]): Promise<void> {
     case 'generate-taxonomy-relationships': {
       const json = async (name: string) =>
         JSON.parse(await readFile(required(values, name), 'utf8'));
-      const [source, topics, subtopics, classifications] = await Promise.all(
-        ['source', 'topics', 'subtopics', 'classifications'].map(json),
+      const [source, replacements, topics, subtopics, classifications] = await Promise.all(
+        ['source', 'replacements', 'topics', 'subtopics', 'classifications'].map(json),
       );
       const selection = values.has('indicators')
         ? parseIndicatorIds(await readFile(required(values, 'indicators'), 'utf8'))
         : undefined;
-      const file = taxonomyRelationships(source, topics, subtopics, classifications, selection);
+      const file = taxonomyRelationships(
+        source,
+        replacements,
+        topics,
+        subtopics,
+        classifications,
+        selection,
+      );
       await writeFile(required(values, 'output'), `${JSON.stringify(file, null, 2)}\n`);
       return;
     }

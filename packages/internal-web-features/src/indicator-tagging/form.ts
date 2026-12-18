@@ -15,6 +15,7 @@ import type { FormFailure } from '../form/form-refusal.ts';
 import { readFormValues } from '../form/form-values.ts';
 import type { SectionAnswers } from '../form/indicator-section.ts';
 import { type ListIntent, readListIntent } from '../form/list-form.ts';
+import { NO_SUBTOPIC } from '../topic-admin/tag-form.ts';
 
 /**
  * The lists built up by Add buttons. An indicator has one measure type, chosen in a select of
@@ -131,7 +132,8 @@ function topicNotOffered(values: TaggingPageValues): TaggingPageState {
 
 /**
  * The topic chosen, added at once if it has no subtopics. A topic with subtopics stays chosen,
- * so the page asks for one of them, or refuses if one was asked for but not chosen.
+ * so the page asks for one of them or "No sub-topic", which adds the topic alone, or refuses if
+ * one was asked for but neither chosen.
  */
 function withChosenTopic(
   values: TaggingPageValues,
@@ -139,7 +141,9 @@ function withChosenTopic(
   subtopicAsked: boolean,
 ): TaggingPageValues | TaggingPageState {
   const subtopics = subtopicsOf(options, values.addTopic);
-  if (subtopics.length === 0) return withTopicAndSubtopic(values);
+  if (subtopics.length === 0 || values.addSubtopic === NO_SUBTOPIC) {
+    return withTopicAndSubtopic(values);
+  }
 
   const chosen = subtopics.find(({ id }) => id === values.addSubtopic);
   if (chosen !== undefined) return withTopicAndSubtopic(values, chosen.id);
@@ -185,7 +189,8 @@ export function withTagAdded(
 
 /**
  * The page without the tag at `index` of `list`, keeping everything else as sent. A topic is
- * shown with each subtopic chosen under it, so removing its last subtopic removes the topic.
+ * shown with each subtopic chosen under it, so removing its last subtopic removes the topic
+ * rather than leaving it with no subtopic, which only "No sub-topic" chooses.
  */
 export function withTagRemoved(
   values: TaggingPageValues,
@@ -219,7 +224,7 @@ function withOtherTagsTakenIn(sent: TaggingPageValues): TaggingPageValues {
 
 /**
  * The answers with every tag chosen but not added taken in, except beside a "No". A topic with
- * subtopics is taken in only with one of them, and a topic the page does not offer, such as one
+ * subtopics is taken in only with one of them or "No sub-topic", and a topic the page does not offer, such as one
  * retired since the page was shown, is refused. Without one, the page is refused with every other
  * refusal of the answers beside it, but without asking for a topic, as one is chosen.
  */

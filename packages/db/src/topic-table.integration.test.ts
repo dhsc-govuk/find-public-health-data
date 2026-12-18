@@ -198,7 +198,7 @@ it('filters subtopics within their topic before paginating', async () => {
         publishedViews,
         filters({
           topics: ['diabetes'],
-          subtopics: ['all-cancers'],
+          subtopics: ['other-cancers'],
         }),
       )
     ).total,

@@ -1231,7 +1231,7 @@ describe('searchIndicators', () => {
     const { indicators } = await searchIndicators(
       db,
       publishedViews,
-      noFilters({ topics: ['health-behaviours'] }),
+      noFilters({ topics: ['diet-weight-obesity-and-physical-activity'] }),
     );
 
     expect(indicators.length).toBeGreaterThan(0);

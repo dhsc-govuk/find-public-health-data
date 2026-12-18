@@ -71,12 +71,14 @@ do.
 ## Core data import
 
 The topics, subtopics and tags follow the publisher design's tagging page, which DHSC has still to
-agree. `topics.json` contains its 19 topics and `subtopics.json` its 87 subtopics. Dental and oral
-health, Muscles, bones and joints, and Sight and hearing have no subtopics. `classifications.json`
-holds its measure types (`indicator_type`), frameworks and programmes (`framework`), life stages
-(`life_stage`) and risk factors (`risk_factor`), each dimension in the order the page lists it. The
-import stores each classification's place in the file as its `position`, and the tagging page lists
-each dimension in that order.
+agree. `topics.json` contains the 27 topics of tagging framework v3 and `subtopics.json` their 96
+subtopics. Alcohol, Dental and oral health, Diet, weight, obesity and physical activity, Drugs and
+substance misuse, Gambling, Muscles, bones and joints, Palliative and end of life care, Sight and
+hearing, and Smoking and vaping have no subtopics. `classifications.json` holds its measure types
+(`indicator_type`), frameworks and programmes (`framework`), life stages (`life_stage`) and risk
+factors (`risk_factor`), each dimension in the order the page lists it. The import stores each
+classification's place in the file as its `position`, and the tagging page lists each dimension in
+that order.
 
 The Fingertips indicators' placements come from the V2
 [taxonomy workbook](https://docs.google.com/spreadsheets/d/1BEmVbqbxgjD2fbvX6Fg9GlAQ44eKioII/edit).
@@ -87,12 +89,21 @@ to a framework the lists hold. The snapshot's `overrides` records provisional pl
 from the source workbook, including indicator 276 under Cancer → All cancers; confirm that placement
 before launch.
 
+Tagging framework v3 made Health behaviours' subtopics and Place of death and end of life care
+topics of their own, which the name maps follow. It removed Mental health and wellbeing and the
+subtopics All cancers, All respiratory disease and All liver disease, which have no single
+successor. `data/taxonomy-v3-placements.json` replaces each workbook placement under them, indicator
+by indicator: from the consumer prototype's v3 tags where it has them, otherwise with the nearest
+new subtopic. Those tags are a first pass that a subject expert has still to check.
+
 An indicator may have several subtopic placements under the same topic. The subtopic bridge's
-foreign keys require both that topic membership and a subtopic belonging to it. A topic with
-subtopics needs at least one of them, which the tagging page and the migration tool both check.
-Draft copies preserve placements. The workbook leaves 15 population and area-context indicators
-untagged, and the relationship files list them in `areaContextIndicators`, with no topic or
-classification.
+foreign keys require both that topic membership and a subtopic belonging to it. An indicator may
+also have a topic that has subtopics with none of them: the tagging page and the topic pages offer
+"No sub-topic". The migration tool still stops on a workbook placement at the level of a topic that
+has subtopics, as a gap in its name maps, but takes one from the replacements file: four self-harm
+and suicide indicators sit under Suicide prevention with no subtopic. Draft copies preserve
+placements. The workbook leaves 15 population and area-context indicators untagged, and the
+relationship files list them in `areaContextIndicators`, with no topic or classification.
 
 The source's measure types and life-stage tags remain a first pass needing subject matter review;
 this snapshot does not constitute production approval or change the launch indicator selection.

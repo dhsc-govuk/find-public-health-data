@@ -12,6 +12,7 @@ import type { ElementType, ReactNode } from 'react';
 import { addIntent, focusesPicker, type ListFocus, removeIntent } from '../form/list-form.ts';
 import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 import { useSelectedValue } from '../form/selected-value.ts';
+import { NO_SUBTOPIC } from '../topic-admin/tag-form.ts';
 import {
   ADD_TAG_FIELDS,
   type AddedTagList,
@@ -118,7 +119,8 @@ function addedTopics(
 
 /**
  * The topic question: a select and its Add button. Choosing a topic with subtopics asks for one
- * of them instead, in a select whose button adds the two together. In the browser the subtopic
+ * of them instead, in a select whose button adds the two together; its "No sub-topic" adds the
+ * topic alone. In the browser the subtopic
  * select follows the topic as it is chosen. Without JavaScript, Add topic sends the form back
  * to ask for the subtopic, so it stays under the topic select. After an Add or a Remove, focus
  * goes to the subtopic select if it is shown, as it is when the page asks for a subtopic, and
@@ -177,7 +179,11 @@ function TopicPicker({
             label={`Select a subtopic for ${chosen.name}`}
             labelHeading="h3"
             name="addSubtopic"
-            options={selectOptions(subtopics)}
+            options={[
+              { label: 'Select', value: '' },
+              { label: 'No sub-topic', value: NO_SUBTOPIC },
+              ...subtopics.map(({ id, name }) => ({ label: name, value: id })),
+            ]}
           />
           <Button className="fphd-add-button" name="intent" value={addIntent('subtopicIds')}>
             Add topic and subtopic

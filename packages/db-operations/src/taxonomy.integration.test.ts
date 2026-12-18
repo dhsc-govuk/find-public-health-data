@@ -66,18 +66,18 @@ describe('the V2 taxonomy import', () => {
       sql`INSERT INTO indicator_version_subtopic (indicator_version_id, topic_id, subtopic_id) VALUES (${version?.id ?? ''}, ${version?.topic_id ?? ''}, ${child?.id ?? ''})`,
     ).rejects.toThrow(/indicator_version_subtopic_subtopic_fk/);
   });
-  it('imports only the 19 topics and their 87 subtopics', async () => {
-    expect((await sql`SELECT id FROM published.topic`).length).toBe(19);
-    expect((await sql`SELECT id FROM topic`).length).toBe(19);
-    expect((await sql`SELECT id FROM published.subtopic`).length).toBe(87);
+  it('imports only the 27 topics and their 96 subtopics', async () => {
+    expect((await sql`SELECT id FROM published.topic`).length).toBe(27);
+    expect((await sql`SELECT id FROM topic`).length).toBe(27);
+    expect((await sql`SELECT id FROM published.subtopic`).length).toBe(96);
     const imported = await importCoreData(sql);
     expect(imported.subtopics).toEqual({
-      summary: { inserted: 0, updated: 0, unchanged: 87 },
+      summary: { inserted: 0, updated: 0, unchanged: 96 },
       orphaned: [],
       kept: [],
       skipped: [],
     });
-    expect(imported.topics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 19 });
+    expect(imported.topics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 27 });
   });
 
   it("keeps an admin's rename of a subtopic the file still lists", async () => {
@@ -88,7 +88,7 @@ describe('the V2 taxonomy import', () => {
 
     const imported = await importCoreData(sql);
 
-    expect(imported.subtopics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 87 });
+    expect(imported.subtopics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 96 });
     expect(imported.subtopics.kept).toEqual([
       { id: child?.id, topicId: expect.any(String), slug: 'dementias', title: 'Dementias' },
     ]);

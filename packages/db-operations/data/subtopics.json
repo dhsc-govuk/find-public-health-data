@@ -30,18 +30,6 @@
     "title": "Infant and child mortality"
   },
   {
-    "id": "01a15bd8-dac0-7004-9175-39f19e2a5c3c",
-    "topicId": "019f93b8-2b47-75d0-b03a-edc56969334f",
-    "slug": "place-of-death-and-end-of-life-care",
-    "title": "Place of death and end of life care"
-  },
-  {
-    "id": "01a15bd8-dac0-7004-9175-39f2106f3ce5",
-    "topicId": "019f93b8-2b47-75d0-b03a-edb3edd0ffbc",
-    "slug": "all-cancers",
-    "title": "All cancers"
-  },
-  {
     "id": "01a15bd8-dac0-7004-9175-39f306562afb",
     "topicId": "019f93b8-2b47-75d0-b03a-edb3edd0ffbc",
     "slug": "bowel-cancer",
@@ -52,6 +40,18 @@
     "topicId": "019f93b8-2b47-75d0-b03a-edb3edd0ffbc",
     "slug": "breast-cancer",
     "title": "Breast cancer"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-066b1a283d39",
+    "topicId": "019f93b8-2b47-75d0-b03a-edb3edd0ffbc",
+    "slug": "lung-cancer",
+    "title": "Lung cancer"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-0aee5ca3fc8a",
+    "topicId": "019f93b8-2b47-75d0-b03a-edb3edd0ffbc",
+    "slug": "prostate-cancer",
+    "title": "Prostate cancer"
   },
   {
     "id": "01a15bd8-dac0-7004-9175-39f77bce1c87",
@@ -96,6 +96,12 @@
     "title": "NHS Health Check"
   },
   {
+    "id": "01a28900-12af-713e-9d1b-0d143a36b1db",
+    "topicId": "01a15bd5-b818-7422-881d-f1afe8ece458",
+    "slug": "diabetes",
+    "title": "Diabetes"
+  },
+  {
     "id": "01a15bd8-dac0-7004-9175-39fe82a6643b",
     "topicId": "019f93b8-2b47-75d0-b03a-edb8e3fdd4b8",
     "slug": "prevalence-and-risk",
@@ -114,58 +120,106 @@
     "title": "Complications"
   },
   {
-    "id": "01a15bd8-dac0-7004-9175-3a01d42b514f",
-    "topicId": "019f93b8-2b47-75d0-b03a-edc440dd6701",
-    "slug": "adult-common-mental-health-conditions",
-    "title": "Adult common mental health conditions"
+    "id": "01a28900-12af-713e-9d1b-17e05300e4d3",
+    "topicId": "01a28900-12af-713e-9d1b-10d204c79ad6",
+    "slug": "mental-health-needs",
+    "title": "Mental health needs"
   },
   {
-    "id": "01a15bd8-dac0-7004-9175-3a02e29941d5",
-    "topicId": "019f93b8-2b47-75d0-b03a-edc440dd6701",
-    "slug": "adult-severe-mental-illness",
-    "title": "Adult severe mental illness"
+    "id": "01a28900-12af-713e-9d1b-18da3a4707a7",
+    "topicId": "01a28900-12af-713e-9d1b-10d204c79ad6",
+    "slug": "factors-affecting-mental-health",
+    "title": "Factors affecting mental health"
   },
   {
-    "id": "01a15bd8-dac0-7004-9175-3a031c2d7d35",
-    "topicId": "019f93b8-2b47-75d0-b03a-edc440dd6701",
-    "slug": "perinatal-mental-health",
-    "title": "Perinatal mental health"
-  },
-  {
-    "id": "01a15bd8-dac0-7004-9175-3a044010f781",
-    "topicId": "019f93b8-2b47-75d0-b03a-edc440dd6701",
-    "slug": "children-and-young-peoples-mental-health",
-    "title": "Children and young people's mental health"
-  },
-  {
-    "id": "01a15bd8-dac0-7004-9175-3a05bfba85fe",
-    "topicId": "019f93b8-2b47-75d0-b03a-edc440dd6701",
-    "slug": "self-harm-and-suicide",
-    "title": "Self-harm and suicide"
-  },
-  {
-    "id": "01a15bd8-dac0-7004-9175-3a06d8cb9297",
-    "topicId": "019f93b8-2b47-75d0-b03a-edc440dd6701",
+    "id": "01a28900-12af-713e-9d1b-1fd347ee60a1",
+    "topicId": "01a28900-12af-713e-9d1b-10d204c79ad6",
     "slug": "mental-wellbeing",
     "title": "Mental wellbeing"
   },
   {
-    "id": "01a15bd8-dac0-7004-9175-3a07fbd71064",
-    "topicId": "019f93b8-2b47-75d0-b03a-edc440dd6701",
-    "slug": "physical-health-of-people-with-mental-illness",
-    "title": "Physical health of people with mental illness"
+    "id": "01a28900-12af-713e-9d1b-217fac781c0b",
+    "topicId": "01a28900-12af-713e-9d1b-10d204c79ad6",
+    "slug": "mental-health-services-and-access",
+    "title": "Mental health services and access"
   },
   {
-    "id": "01a15bd8-dac0-7004-9175-3a08b2a7b87f",
-    "topicId": "019f93b8-2b47-75d0-b03a-edc440dd6701",
-    "slug": "mental-health-services",
-    "title": "Mental health services"
+    "id": "01a28900-12af-713e-9d1b-24a70c5e6cb3",
+    "topicId": "01a28900-12af-713e-9d1b-10d204c79ad6",
+    "slug": "mental-health-quality-and-outcomes",
+    "title": "Mental health quality and outcomes"
   },
   {
-    "id": "01a1e2b1-9d6c-729d-8993-59df98c113d0",
-    "topicId": "019f93b8-2b47-75d0-b03a-edc440dd6701",
-    "slug": "other-mental-health-conditions",
-    "title": "Other mental health conditions"
+    "id": "01a28900-12af-713e-9d1b-2e05af0439af",
+    "topicId": "01a28900-12af-713e-9d1b-2b4eaea51588",
+    "slug": "mental-health-needs",
+    "title": "Mental health needs"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-32e83c854b79",
+    "topicId": "01a28900-12af-713e-9d1b-2b4eaea51588",
+    "slug": "factors-affecting-mental-health",
+    "title": "Factors affecting mental health"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-360d83e1363f",
+    "topicId": "01a28900-12af-713e-9d1b-2b4eaea51588",
+    "slug": "mental-wellbeing",
+    "title": "Mental wellbeing"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-39b5a10630e4",
+    "topicId": "01a28900-12af-713e-9d1b-2b4eaea51588",
+    "slug": "mental-health-services-and-access",
+    "title": "Mental health services and access"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-3fe0350b23d3",
+    "topicId": "01a28900-12af-713e-9d1b-2b4eaea51588",
+    "slug": "mental-health-quality-and-outcomes",
+    "title": "Mental health quality and outcomes"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-4691015122f6",
+    "topicId": "01a28900-12af-713e-9d1b-41b67bbf75da",
+    "slug": "mental-health-needs",
+    "title": "Mental health needs"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-49b1b39826e6",
+    "topicId": "01a28900-12af-713e-9d1b-41b67bbf75da",
+    "slug": "factors-affecting-mental-health",
+    "title": "Factors affecting mental health"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-4de8084e91ce",
+    "topicId": "01a28900-12af-713e-9d1b-41b67bbf75da",
+    "slug": "mental-wellbeing",
+    "title": "Mental wellbeing"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-504b78ad6ccd",
+    "topicId": "01a28900-12af-713e-9d1b-41b67bbf75da",
+    "slug": "mental-health-services-and-access",
+    "title": "Mental health services and access"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-57f9008ba14e",
+    "topicId": "01a28900-12af-713e-9d1b-41b67bbf75da",
+    "slug": "mental-health-quality-and-outcomes",
+    "title": "Mental health quality and outcomes"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-5cb5c2f85f94",
+    "topicId": "01a28900-12af-713e-9d1b-5866893b6b92",
+    "slug": "suicide-rates",
+    "title": "Suicide rates"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-634c228178a2",
+    "topicId": "01a28900-12af-713e-9d1b-5866893b6b92",
+    "slug": "factors-affecting-suicide",
+    "title": "Factors affecting suicide"
   },
   {
     "id": "01a15bd8-dac0-7004-9175-3a099e3822d2",
@@ -174,22 +228,22 @@
     "title": "Dementia"
   },
   {
-    "id": "01a15bd8-dac0-7004-9175-3a0a64e50e3b",
-    "topicId": "01a15bd5-b819-7198-9a23-2c264cf46783",
-    "slug": "epilepsy",
-    "title": "Epilepsy"
-  },
-  {
     "id": "01a15bd8-dac0-7004-9175-3a0b58b9c689",
     "topicId": "01a15bd5-b819-7198-9a23-2c264cf46783",
     "slug": "stroke",
     "title": "Stroke"
   },
   {
-    "id": "01a15bd8-dac0-7004-9175-3a0cdc9376b3",
+    "id": "01a15bd8-dac0-7004-9175-3a0a64e50e3b",
+    "topicId": "01a15bd5-b819-7198-9a23-2c264cf46783",
+    "slug": "epilepsy",
+    "title": "Epilepsy"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-6641d0cdb8a1",
     "topicId": "01a15bd5-b819-7198-9a23-2c2747eea2e0",
-    "slug": "all-respiratory-disease",
-    "title": "All respiratory disease"
+    "slug": "other-respiratory-disease",
+    "title": "Other respiratory disease"
   },
   {
     "id": "01a15bd8-dac0-7004-9175-3a0d2e7b004d",
@@ -210,16 +264,40 @@
     "title": "Pneumonia and influenza"
   },
   {
-    "id": "01a15bd8-dac0-7004-9175-3a10910e8a5f",
+    "id": "01a28900-12af-713e-9d1b-6933708ca270",
+    "topicId": "01a15bd5-b819-7198-9a23-2c2747eea2e0",
+    "slug": "covid-19",
+    "title": "COVID-19"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-6d8384193cba",
+    "topicId": "01a15bd5-b819-7198-9a23-2c2747eea2e0",
+    "slug": "tuberculosis",
+    "title": "Tuberculosis"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-73acbe7a1b5a",
     "topicId": "019f93b8-2b47-75d0-b03a-edc26d6344d9",
-    "slug": "all-liver-disease",
-    "title": "All liver disease"
+    "slug": "other-liver-disease",
+    "title": "Other liver disease"
   },
   {
     "id": "01a15bd8-dac0-7004-9175-3a11fd123985",
     "topicId": "019f93b8-2b47-75d0-b03a-edc26d6344d9",
     "slug": "alcohol-related-liver-disease",
     "title": "Alcohol-related liver disease"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-76bfe25cda19",
+    "topicId": "019f93b8-2b47-75d0-b03a-edc26d6344d9",
+    "slug": "hepatitis",
+    "title": "Hepatitis"
+  },
+  {
+    "id": "01a28900-12af-713e-9d1b-7a549d3229a3",
+    "topicId": "019f93b8-2b47-75d0-b03a-edc26d6344d9",
+    "slug": "non-alcoholic-fatty-liver-disease",
+    "title": "Non-alcoholic fatty liver disease"
   },
   {
     "id": "01a15bd8-dac0-7004-9175-3a17fec28074",
@@ -302,8 +380,8 @@
   {
     "id": "01a1e2b1-9d6f-78da-8c58-464b93255c5f",
     "topicId": "019f93b8-2b47-75d0-b03a-edcd10805883",
-    "slug": "conditions-related-to-reproductive-health",
-    "title": "Conditions related to reproductive health"
+    "slug": "reproductive-health",
+    "title": "Reproductive health"
   },
   {
     "id": "01a15bd8-dac0-7004-9175-3a27fa7912a7",
@@ -360,40 +438,16 @@
     "title": "Accidental deaths"
   },
   {
-    "id": "01a15bd8-dac0-7004-9175-3a30eed415bf",
-    "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
-    "slug": "smoking-and-vaping",
-    "title": "Smoking and vaping"
+    "id": "01a28900-12af-713e-9d1b-7ca55b23da02",
+    "topicId": "01a15bd5-b819-7198-9a23-2c2fb38ab121",
+    "slug": "self-harm",
+    "title": "Self-harm"
   },
   {
-    "id": "01a15bd8-dac0-7004-9175-3a315cb240eb",
-    "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
-    "slug": "alcohol",
-    "title": "Alcohol"
-  },
-  {
-    "id": "01a15bd8-dac0-7004-9175-3a322143c741",
-    "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
-    "slug": "drugs-and-substance-misuse",
-    "title": "Drugs and substance misuse"
-  },
-  {
-    "id": "01a15bd8-dac0-7004-9175-3a3343a50906",
-    "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
-    "slug": "diet-weight-and-obesity",
-    "title": "Diet, weight and obesity"
-  },
-  {
-    "id": "01a15bd8-dac0-7004-9175-3a346ffb9431",
-    "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
-    "slug": "physical-activity",
-    "title": "Physical activity"
-  },
-  {
-    "id": "01a1ea83-34f9-79e7-ab52-278e895e8bcd",
-    "topicId": "01a15bd5-b819-7198-9a23-2c3099dc95e7",
-    "slug": "gambling",
-    "title": "Gambling"
+    "id": "01a28900-12af-713e-9d1b-834e79f8eaa4",
+    "topicId": "01a15bd5-b819-7198-9a23-2c2fb38ab121",
+    "slug": "violence-and-assault",
+    "title": "Violence and assault"
   },
   {
     "id": "01a15bd8-dac0-7004-9175-3a35fa7957c0",
@@ -446,8 +500,8 @@
   {
     "id": "01a15bd8-dac1-7141-b626-3132ec26769a",
     "topicId": "01a15bd5-b819-7198-9a23-2c3159517a82",
-    "slug": "food-security",
-    "title": "Food security"
+    "slug": "access-to-affordable-safe-and-nutritious-food",
+    "title": "Access to affordable, safe and nutritious food"
   },
   {
     "id": "01a15bd8-dac1-7141-b626-313375e9b55d",
@@ -466,6 +520,12 @@
     "topicId": "01a15bd5-b819-7198-9a23-2c32f52ed884",
     "slug": "disability-and-long-term-conditions",
     "title": "Disability and long-term conditions"
+  },
+  {
+    "id": "01a1e2b1-9d71-77b4-951f-657a5b340da1",
+    "topicId": "01a15bd5-b819-7198-9a23-2c32f52ed884",
+    "slug": "mental-health",
+    "title": "Mental health"
   },
   {
     "id": "01a15bd8-dac1-7141-b626-3136a867bd58",
@@ -492,16 +552,16 @@
     "title": "People in contact with the justice system"
   },
   {
-    "id": "01a1e2b1-9d71-77b4-951f-657a5b340da1",
-    "topicId": "01a15bd5-b819-7198-9a23-2c32f52ed884",
-    "slug": "mental-health",
-    "title": "Mental health"
-  },
-  {
     "id": "01a15bd8-dac1-7141-b626-313a3173906f",
     "topicId": "01a15bd5-b819-7198-9a23-2c33ea1f3e73",
     "slug": "hospital-admissions-and-ae",
     "title": "Hospital admissions and A&E"
+  },
+  {
+    "id": "01a1e2b1-9d74-7b51-95b0-557dc78643bc",
+    "topicId": "01a15bd5-b819-7198-9a23-2c33ea1f3e73",
+    "slug": "outpatient-services",
+    "title": "Outpatient services"
   },
   {
     "id": "01a15bd8-dac1-7141-b626-313b2b80d97b",
@@ -514,11 +574,5 @@
     "topicId": "01a15bd5-b819-7198-9a23-2c33ea1f3e73",
     "slug": "social-care-services-and-experience",
     "title": "Social care services and experience"
-  },
-  {
-    "id": "01a1e2b1-9d74-7b51-95b0-557dc78643bc",
-    "topicId": "01a15bd5-b819-7198-9a23-2c33ea1f3e73",
-    "slug": "outpatient-services",
-    "title": "Outpatient services"
   }
 ]
