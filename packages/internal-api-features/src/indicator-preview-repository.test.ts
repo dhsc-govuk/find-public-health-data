@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { expect, it } from 'vitest';
 
-import { previewViews } from './preview-repository.ts';
+import { previewViews } from './indicator-preview-repository.ts';
 
 const db = drizzle.mock({ casing: 'snake_case' });
 

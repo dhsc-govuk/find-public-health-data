@@ -11,15 +11,14 @@ import { slugOnPublicationOf } from '@fphd/internal-workflow';
 import { Column, eq, is } from 'drizzle-orm';
 import { getViewConfig } from 'drizzle-orm/pg-core';
 import { afterAll, describe, expect, it } from 'vitest';
-
-import { createDraftFromPublished } from './indicator-publish-repository.ts';
-import { AS_ACTOR, newDraft } from './indicator-repository.testing.ts';
-import { answerUpdate, openedUpdate } from './indicator-workflow.testing.ts';
 import {
   PREVIEW_SLUG_SETTING,
   PREVIEW_VERSION_SETTING,
   previewViews,
-} from './preview-repository.ts';
+} from './indicator-preview-repository.ts';
+import { createDraftFromPublished } from './indicator-publish-repository.ts';
+import { AS_ACTOR, newDraft } from './indicator-repository.testing.ts';
+import { answerUpdate, openedUpdate } from './indicator-workflow.testing.ts';
 
 const { indicatorVersion, indicatorVersionGoal } = schema;
 

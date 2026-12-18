@@ -10,7 +10,7 @@ import {
   indicatorPreviewRouter,
   type PublicApiRoutes,
 } from './indicator-preview.ts';
-import type { PreviewRepositories } from './preview-repository.ts';
+import type { PreviewRepositories } from './indicator-preview-repository.ts';
 import {
   createFakeInternalRepositories,
   createRouterTestApp,

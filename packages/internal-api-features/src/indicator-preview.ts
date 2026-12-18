@@ -6,7 +6,7 @@ import { Router } from 'express';
 
 import { PREVIEW_API_PATH } from './contract.ts';
 import { guardedIndicator, requireIndicatorViewer } from './indicator-access.ts';
-import type { PreviewRepositories, PreviewVersion } from './preview-repository.ts';
+import type { PreviewRepositories, PreviewVersion } from './indicator-preview-repository.ts';
 import type { InternalIndicatorRepository } from './repositories.ts';
 
 /**
