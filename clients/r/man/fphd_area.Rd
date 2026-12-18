@@ -7,17 +7,31 @@
 fphd_area(code)
 }
 \arguments{
-\item{code}{The area's GSS or NHS code.}
+\item{code}{The area's code.}
 }
 \value{
 A list.
 }
 \description{
-Calls \verb{/v0/areas/\{code\}}, which returns an area with its parents and statistical
-neighbours.
+Calls \code{GET /v0/areas/{code}}, \code{getArea} in the API reference.
 }
 \examples{
 \dontrun{
 fphd_area("E06000047")$statistical_neighbours$areas
 }
 }
+\seealso{
+\link{fphd-package} for how arguments are sent, and where to find the API reference.
+
+Other routes:
+\code{\link[=fphd_area_types]{fphd_area_types()}},
+\code{\link[=fphd_areas]{fphd_areas()}},
+\code{\link[=fphd_data]{fphd_data()}},
+\code{\link[=fphd_dimension]{fphd_dimension()}},
+\code{\link[=fphd_dimension_scheme]{fphd_dimension_scheme()}},
+\code{\link[=fphd_dimensions]{fphd_dimensions()}},
+\code{\link[=fphd_indicator]{fphd_indicator()}},
+\code{\link[=fphd_indicators]{fphd_indicators()}},
+\code{\link{lookups}}
+}
+\concept{routes}

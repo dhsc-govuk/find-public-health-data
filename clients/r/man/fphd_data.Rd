@@ -43,84 +43,21 @@ fphd_data(
 )
 }
 \arguments{
-\item{indicator}{Indicator short ids. Leave out for every indicator.}
+\item{indicator, topic, indicator_type, life_stage, risk_factor, breakdown_available, framework, value_type, source}{Choose indicators.}
 
-\item{topic}{Only indicators in any of these topics or subtopics, by slug from
-\code{\link[=fphd_topics]{fphd_topics()}}.}
+\item{area, area_type, parent, boundaries, include}{Choose areas.}
 
-\item{indicator_type}{Only indicators of any of these types, by slug from
-\code{\link[=fphd_indicator_types]{fphd_indicator_types()}}.}
+\item{from, to, latest}{Choose periods.}
 
-\item{life_stage}{Only indicators in any of these life stages, by slug from
-\code{\link[=fphd_life_stages]{fphd_life_stages()}}.}
+\item{benchmark}{Chooses what each value is compared with.}
 
-\item{risk_factor}{Only indicators related to any of these risk factors, by slug from
-\code{\link[=fphd_risk_factors]{fphd_risk_factors()}}.}
-
-\item{breakdown_available}{Only indicators broken down by any of these dimensions, by slug
-from \code{\link[=fphd_dimensions]{fphd_dimensions()}}. This chooses whole indicators, not rows.}
-
-\item{framework}{Only indicators in any of these frameworks, by slug from
-\code{\link[=fphd_frameworks]{fphd_frameworks()}}.}
-
-\item{value_type}{Only indicators with any of these value types, by slug from
-\code{\link[=fphd_value_types]{fphd_value_types()}}.}
-
-\item{source}{Only indicators from any of these data sources, by slug from
-\code{\link[=fphd_sources]{fphd_sources()}}.}
-
-\item{area}{Area codes. Can't be combined with \code{area_type}.}
-
-\item{area_type}{Every area of this type, by slug from \code{\link[=fphd_area_types]{fphd_area_types()}}. Can't be
-combined with \code{area}.}
-
-\item{parent}{Only areas within this area. Needs \code{area_type}.}
-
-\item{boundaries}{Areas as they stood on this date, rather than at the most recent
-boundaries. Needs \code{area_type}.}
-
-\item{include}{Adds areas related to the ones in \code{area}: any of \code{"parents"}, \code{"siblings"}
-and \code{"statistical-neighbours"}.}
-
-\item{from}{Leaves out periods that end before this date. Can't be used with \code{latest}.}
-
-\item{to}{Leaves out periods that end after this date.}
-
-\item{latest}{Only the N most recent periods of each indicator, for each area type.}
-
-\item{benchmark}{What \code{compared_to_benchmark} compares each area with: \code{"england"}, the
-default, or an area type, such as \code{"regions"}.}
-
-\item{sex, age, deprivation, ethnicity, socioeconomic_group, religion, sexuality}{Only these
-values of the dimension. An empty string keeps the rows not broken down by it.}
-
-\item{age_from, age_under}{Only age bands wholly within this range, as ISO 8601 durations
-such as \code{"P50Y"}.}
-
-\item{deprivation_groups}{Only deciles (\code{10}) or quintiles (\code{5}).}
-
-\item{deprivation_scheme, ethnicity_scheme, socioeconomic_group_scheme, religion_scheme, sexuality_scheme}{Only these schemes of the dimension, by slug from \code{\link[=fphd_dimension]{fphd_dimension()}}.}
-
-\item{category1_type}{Only these custom dimensions. An empty string keeps rows with no
-custom dimension.}
-
-\item{category1}{Only these custom dimension values. Use with \code{category1_type}.}
+\item{sex, age, age_from, age_under, deprivation, deprivation_groups, deprivation_scheme, ethnicity, ethnicity_scheme, socioeconomic_group, socioeconomic_group_scheme, religion, religion_scheme, sexuality, sexuality_scheme, category1_type, category1}{Choose breakdowns. An empty string keeps the rows not broken down by that dimension.}
 }
 \value{
 A tibble, one row per value.
 }
 \description{
-Calls \verb{/v0/data}, which returns one row per value. Every response has the same columns,
-whatever you ask for.
-}
-\details{
-Every argument narrows the result, apart from \code{include}, which adds related areas. Leave an
-argument out for every value it would filter. A request returns every breakdown unless you
-filter it. An empty string in a dimension's argument keeps the rows not broken down by that
-dimension, so \code{sex = ""} is persons only and \code{sex = c("m", "")} is males and persons.
-
-Arguments that take several values take a vector, such as \code{area = c("E06000047", "E92000001")}. Dates are ISO 8601 strings at any precision, such as \code{"2020"} or
-\code{"2020-04"}, or \code{Date} objects.
+Calls \code{GET /v0/data}, \code{getData} in the API reference.
 }
 \examples{
 \dontrun{
@@ -129,6 +66,17 @@ fphd_data(indicator = 108, area = "E06000047", latest = 1, sex = "", deprivation
 }
 }
 \seealso{
-The API's reference, in its OpenAPI document at \verb{/v0/openapi.yaml}, describes
-every argument and column in full.
+\link{fphd-package} for how arguments are sent, and where to find the API reference.
+
+Other routes:
+\code{\link[=fphd_area]{fphd_area()}},
+\code{\link[=fphd_area_types]{fphd_area_types()}},
+\code{\link[=fphd_areas]{fphd_areas()}},
+\code{\link[=fphd_dimension]{fphd_dimension()}},
+\code{\link[=fphd_dimension_scheme]{fphd_dimension_scheme()}},
+\code{\link[=fphd_dimensions]{fphd_dimensions()}},
+\code{\link[=fphd_indicator]{fphd_indicator()}},
+\code{\link[=fphd_indicators]{fphd_indicators()}},
+\code{\link{lookups}}
 }
+\concept{routes}

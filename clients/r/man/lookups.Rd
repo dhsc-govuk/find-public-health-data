@@ -26,22 +26,44 @@ fphd_value_types(slug = NULL)
 fphd_sources(q = NULL, slug = NULL)
 }
 \arguments{
-\item{q}{Search text. Matches by name and description.}
-
-\item{slug}{Only these values, by slug.}
+\item{q, slug}{Query parameters of the same name.}
 }
 \value{
 A tibble, one row per value.
 }
 \description{
-Each function calls the route that lists one group of values. Their slugs fill in the
-argument of the same name in \code{\link[=fphd_data]{fphd_data()}} and \code{\link[=fphd_indicators]{fphd_indicators()}}.
+Each function calls one route, named here with its operation in the API reference:
 }
 \details{
-Topics have subtopics, whose slugs are their topic's slug, two hyphens and their own.
+\itemize{
+\item \code{fphd_topics()} calls \code{GET /v0/topics}, \code{listTopics}.
+\item \code{fphd_indicator_types()} calls \code{GET /v0/indicator-types}, \code{listIndicatorTypes}.
+\item \code{fphd_life_stages()} calls \code{GET /v0/life-stages}, \code{listLifeStages}.
+\item \code{fphd_risk_factors()} calls \code{GET /v0/risk-factors}, \code{listRiskFactors}.
+\item \code{fphd_frameworks()} calls \code{GET /v0/frameworks}, \code{listFrameworks}.
+\item \code{fphd_value_types()} calls \code{GET /v0/value-types}, \code{listValueTypes}.
+\item \code{fphd_sources()} calls \code{GET /v0/sources}, \code{listSources}.
+}
+
+Their slugs fill in the argument of the same name in \code{\link[=fphd_data]{fphd_data()}} and \code{\link[=fphd_indicators]{fphd_indicators()}}.
 }
 \examples{
 \dontrun{
 fphd_topics(q = "smoking")
 }
 }
+\seealso{
+\link{fphd-package} for how arguments are sent, and where to find the API reference.
+
+Other routes:
+\code{\link[=fphd_area]{fphd_area()}},
+\code{\link[=fphd_area_types]{fphd_area_types()}},
+\code{\link[=fphd_areas]{fphd_areas()}},
+\code{\link[=fphd_data]{fphd_data()}},
+\code{\link[=fphd_dimension]{fphd_dimension()}},
+\code{\link[=fphd_dimension_scheme]{fphd_dimension_scheme()}},
+\code{\link[=fphd_dimensions]{fphd_dimensions()}},
+\code{\link[=fphd_indicator]{fphd_indicator()}},
+\code{\link[=fphd_indicators]{fphd_indicators()}}
+}
+\concept{routes}

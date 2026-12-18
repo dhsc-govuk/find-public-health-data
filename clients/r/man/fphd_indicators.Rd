@@ -23,54 +23,31 @@ fphd_indicators(
 )
 }
 \arguments{
-\item{q}{Search text. Matches indicators by name, short id, slug, topic and tags.}
-
-\item{short_id}{Only these indicators, by short id.}
-
-\item{topic}{Only indicators in any of these topics or subtopics, by slug from
-\code{\link[=fphd_topics]{fphd_topics()}}.}
-
-\item{indicator_type}{Only indicators of any of these types, by slug from
-\code{\link[=fphd_indicator_types]{fphd_indicator_types()}}.}
-
-\item{life_stage}{Only indicators in any of these life stages, by slug from
-\code{\link[=fphd_life_stages]{fphd_life_stages()}}.}
-
-\item{risk_factor}{Only indicators related to any of these risk factors, by slug from
-\code{\link[=fphd_risk_factors]{fphd_risk_factors()}}.}
-
-\item{breakdown_available}{Only indicators broken down by any of these dimensions, by slug
-from \code{\link[=fphd_dimensions]{fphd_dimensions()}}. This chooses whole indicators, not rows.}
-
-\item{framework}{Only indicators in any of these frameworks, by slug from
-\code{\link[=fphd_frameworks]{fphd_frameworks()}}.}
-
-\item{value_type}{Only indicators with any of these value types, by slug from
-\code{\link[=fphd_value_types]{fphd_value_types()}}.}
-
-\item{source}{Only indicators from any of these data sources, by slug from
-\code{\link[=fphd_sources]{fphd_sources()}}.}
-
-\item{area_type}{Only indicators with data for any of these area types.}
-
-\item{area}{Only indicators with data for any of these areas, by code.}
-
-\item{from}{Only indicators with data for a period that ends on or after this date.}
-
-\item{to}{Only indicators with data for a period that ends on or before this date.}
-
-\item{updated_since}{Only indicators whose data was published on or after this date.}
+\item{q, short_id, topic, indicator_type, life_stage, risk_factor, breakdown_available, framework, value_type, source, area_type, area, from, to, updated_since}{Query parameters of the same name.}
 }
 \value{
 A tibble, one row per indicator.
 }
 \description{
-Calls \verb{/v0/indicators}, which lists a summary of each indicator. An indicator matches if
-it has any of the values given for an argument, and must match every argument given.
+Calls \code{GET /v0/indicators}, \code{listIndicators} in the API reference.
 }
 \examples{
 \dontrun{
 fphd_indicators(q = "obesity")
-fphd_indicators(topic = "mortality-and-life-expectancy")
 }
 }
+\seealso{
+\link{fphd-package} for how arguments are sent, and where to find the API reference.
+
+Other routes:
+\code{\link[=fphd_area]{fphd_area()}},
+\code{\link[=fphd_area_types]{fphd_area_types()}},
+\code{\link[=fphd_areas]{fphd_areas()}},
+\code{\link[=fphd_data]{fphd_data()}},
+\code{\link[=fphd_dimension]{fphd_dimension()}},
+\code{\link[=fphd_dimension_scheme]{fphd_dimension_scheme()}},
+\code{\link[=fphd_dimensions]{fphd_dimensions()}},
+\code{\link[=fphd_indicator]{fphd_indicator()}},
+\code{\link{lookups}}
+}
+\concept{routes}

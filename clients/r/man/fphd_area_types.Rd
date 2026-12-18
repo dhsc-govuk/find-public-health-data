@@ -7,11 +7,26 @@
 fphd_area_types(slug = NULL)
 }
 \arguments{
-\item{slug}{Only these area types, by slug.}
+\item{slug}{Query parameters of the same name.}
 }
 \value{
 A tibble, one row per area type.
 }
 \description{
-Calls \verb{/v0/area-types}. An area type is a level of geography, such as regions.
+Calls \code{GET /v0/area-types}, \code{listAreaTypes} in the API reference.
 }
+\seealso{
+\link{fphd-package} for how arguments are sent, and where to find the API reference.
+
+Other routes:
+\code{\link[=fphd_area]{fphd_area()}},
+\code{\link[=fphd_areas]{fphd_areas()}},
+\code{\link[=fphd_data]{fphd_data()}},
+\code{\link[=fphd_dimension]{fphd_dimension()}},
+\code{\link[=fphd_dimension_scheme]{fphd_dimension_scheme()}},
+\code{\link[=fphd_dimensions]{fphd_dimensions()}},
+\code{\link[=fphd_indicator]{fphd_indicator()}},
+\code{\link[=fphd_indicators]{fphd_indicators()}},
+\code{\link{lookups}}
+}
+\concept{routes}

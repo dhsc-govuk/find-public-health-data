@@ -13,12 +13,25 @@ fphd_indicator(indicator)
 A list.
 }
 \description{
-Calls \verb{/v0/indicators/\{indicator\}}, which returns an indicator's full metadata: its
-definition and methods, the periods and area types it has data for, and the breakdowns
-available.
+Calls \code{GET /v0/indicators/{indicator}}, \code{getIndicator} in the API reference.
 }
 \examples{
 \dontrun{
 fphd_indicator(108)$breakdowns_available
 }
 }
+\seealso{
+\link{fphd-package} for how arguments are sent, and where to find the API reference.
+
+Other routes:
+\code{\link[=fphd_area]{fphd_area()}},
+\code{\link[=fphd_area_types]{fphd_area_types()}},
+\code{\link[=fphd_areas]{fphd_areas()}},
+\code{\link[=fphd_data]{fphd_data()}},
+\code{\link[=fphd_dimension]{fphd_dimension()}},
+\code{\link[=fphd_dimension_scheme]{fphd_dimension_scheme()}},
+\code{\link[=fphd_dimensions]{fphd_dimensions()}},
+\code{\link[=fphd_indicators]{fphd_indicators()}},
+\code{\link{lookups}}
+}
+\concept{routes}

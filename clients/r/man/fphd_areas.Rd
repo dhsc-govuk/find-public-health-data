@@ -2,7 +2,7 @@
 % Please edit documentation in R/areas.R
 \name{fphd_areas}
 \alias{fphd_areas}
-\title{Find areas}
+\title{List areas}
 \usage{
 fphd_areas(
   area = NULL,
@@ -14,28 +14,31 @@ fphd_areas(
 )
 }
 \arguments{
-\item{area}{Area codes. Can't be combined with \code{area_type}.}
-
-\item{area_type}{Every area of this type, by slug from \code{\link[=fphd_area_types]{fphd_area_types()}}. Can't be
-combined with \code{area}.}
-
-\item{parent}{Only areas within this area. Needs \code{area_type}.}
-
-\item{boundaries}{Areas as they stood on this date, rather than at the most recent
-boundaries. Needs \code{area_type}.}
-
-\item{indicator}{Only areas with data for any of these indicators, by short id.}
-
-\item{q}{Search text. Matches areas by name and code.}
+\item{area, area_type, parent, boundaries, indicator, q}{Query parameters of the same name.}
 }
 \value{
 A tibble, one row per area.
 }
 \description{
-Calls \verb{/v0/areas}, which lists a summary of each area.
+Calls \code{GET /v0/areas}, \code{listAreas} in the API reference.
 }
 \examples{
 \dontrun{
 fphd_areas(q = "durham", area_type = "counties-and-unitary-authorities")
 }
 }
+\seealso{
+\link{fphd-package} for how arguments are sent, and where to find the API reference.
+
+Other routes:
+\code{\link[=fphd_area]{fphd_area()}},
+\code{\link[=fphd_area_types]{fphd_area_types()}},
+\code{\link[=fphd_data]{fphd_data()}},
+\code{\link[=fphd_dimension]{fphd_dimension()}},
+\code{\link[=fphd_dimension_scheme]{fphd_dimension_scheme()}},
+\code{\link[=fphd_dimensions]{fphd_dimensions()}},
+\code{\link[=fphd_indicator]{fphd_indicator()}},
+\code{\link[=fphd_indicators]{fphd_indicators()}},
+\code{\link{lookups}}
+}
+\concept{routes}

@@ -14,6 +14,23 @@ further.
 \details{
 Version 0 of the API can change without notice until private beta ends.
 }
+\section{Arguments}{
+
+Each function's help page names the route it calls and the route's operation in the API
+reference. The reference is the OpenAPI document at \verb{/v0/openapi.yaml} on the API's address, and
+describes every parameter and column.
+
+A function's arguments are its route's parameters, with the same names:
+\itemize{
+\item An argument left as \code{NULL}, the default, is left out of the request.
+\item A vector becomes a comma-separated list, so \code{area = c("E06000047", "E92000001")} is
+\verb{area=E06000047,E92000001}.
+\item An empty string is sent as it is. In a dimension's argument, it keeps the rows not broken down
+by that dimension, so \code{sex = ""} is persons only and \code{sex = c("m", "")} is males and persons.
+\item A \code{Date} is sent as \code{YYYY-MM-DD}.
+}
+}
+
 \section{Configuration}{
 
 Start each script with \code{\link[=fphd_config]{fphd_config()}}, which sets the API's address, your credentials and any
@@ -29,6 +46,9 @@ that doesn't exist. The error message gives its explanation. A filter that match
 returns an empty tibble.
 }
 
+\seealso{
+\code{\link[=fphd_config]{fphd_config()}} to configure the package.
+}
 \author{
 \strong{Maintainer}: Department of Health and Social Care \email{fphd@example.com} [copyright holder]
 

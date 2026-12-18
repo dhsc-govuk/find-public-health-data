@@ -1,13 +1,21 @@
 #' List the values that choose indicators
 #'
-#' Each function calls the route that lists one group of values. Their slugs fill in the
-#' argument of the same name in [fphd_data()] and [fphd_indicators()].
+#' Each function calls one route, named here with its operation in the API reference:
 #'
-#' Topics have subtopics, whose slugs are their topic's slug, two hyphens and their own.
+#' - `fphd_topics()` calls `GET /v0/topics`, `listTopics`.
+#' - `fphd_indicator_types()` calls `GET /v0/indicator-types`, `listIndicatorTypes`.
+#' - `fphd_life_stages()` calls `GET /v0/life-stages`, `listLifeStages`.
+#' - `fphd_risk_factors()` calls `GET /v0/risk-factors`, `listRiskFactors`.
+#' - `fphd_frameworks()` calls `GET /v0/frameworks`, `listFrameworks`.
+#' - `fphd_value_types()` calls `GET /v0/value-types`, `listValueTypes`.
+#' - `fphd_sources()` calls `GET /v0/sources`, `listSources`.
 #'
-#' @param slug Only these values, by slug.
-#' @param q Search text. Matches by name and description.
+#' Their slugs fill in the argument of the same name in [fphd_data()] and [fphd_indicators()].
+#'
+#' @param q,slug Query parameters of the same name.
 #' @returns A tibble, one row per value.
+#' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
+#' @family routes
 #' @examples
 #' \dontrun{
 #' fphd_topics(q = "smoking")

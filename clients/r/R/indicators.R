@@ -1,21 +1,15 @@
 #' List indicators
 #'
-#' Calls `/v0/indicators`, which lists a summary of each indicator. An indicator matches if
-#' it has any of the values given for an argument, and must match every argument given.
+#' Calls `GET /v0/indicators`, `listIndicators` in the API reference.
 #'
-#' @inheritParams fphd_data
-#' @param q Search text. Matches indicators by name, short id, slug, topic and tags.
-#' @param short_id Only these indicators, by short id.
-#' @param area_type Only indicators with data for any of these area types.
-#' @param area Only indicators with data for any of these areas, by code.
-#' @param from Only indicators with data for a period that ends on or after this date.
-#' @param to Only indicators with data for a period that ends on or before this date.
-#' @param updated_since Only indicators whose data was published on or after this date.
+#' @param q,short_id,topic,indicator_type,life_stage,risk_factor,breakdown_available,framework,value_type,source,area_type,area,from,to,updated_since
+#'   Query parameters of the same name.
 #' @returns A tibble, one row per indicator.
+#' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
+#' @family routes
 #' @examples
 #' \dontrun{
 #' fphd_indicators(q = "obesity")
-#' fphd_indicators(topic = "mortality-and-life-expectancy")
 #' }
 #' @export
 fphd_indicators <- function(
@@ -40,12 +34,12 @@ fphd_indicators <- function(
 
 #' Get an indicator's metadata
 #'
-#' Calls `/v0/indicators/{indicator}`, which returns an indicator's full metadata: its
-#' definition and methods, the periods and area types it has data for, and the breakdowns
-#' available.
+#' Calls `GET /v0/indicators/{indicator}`, `getIndicator` in the API reference.
 #'
 #' @param indicator The indicator's short id or slug.
 #' @returns A list.
+#' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
+#' @family routes
 #' @examples
 #' \dontrun{
 #' fphd_indicator(108)$breakdowns_available

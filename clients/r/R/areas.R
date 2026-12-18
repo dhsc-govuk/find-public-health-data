@@ -1,11 +1,11 @@
-#' Find areas
+#' List areas
 #'
-#' Calls `/v0/areas`, which lists a summary of each area.
+#' Calls `GET /v0/areas`, `listAreas` in the API reference.
 #'
-#' @inheritParams fphd_data
-#' @param indicator Only areas with data for any of these indicators, by short id.
-#' @param q Search text. Matches areas by name and code.
+#' @param area,area_type,parent,boundaries,indicator,q Query parameters of the same name.
 #' @returns A tibble, one row per area.
+#' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
+#' @family routes
 #' @examples
 #' \dontrun{
 #' fphd_areas(q = "durham", area_type = "counties-and-unitary-authorities")
@@ -24,11 +24,12 @@ fphd_areas <- function(
 
 #' Get an area
 #'
-#' Calls `/v0/areas/{code}`, which returns an area with its parents and statistical
-#' neighbours.
+#' Calls `GET /v0/areas/{code}`, `getArea` in the API reference.
 #'
-#' @param code The area's GSS or NHS code.
+#' @param code The area's code.
 #' @returns A list.
+#' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
+#' @family routes
 #' @examples
 #' \dontrun{
 #' fphd_area("E06000047")$statistical_neighbours$areas
@@ -40,10 +41,12 @@ fphd_area <- function(code) {
 
 #' List area types
 #'
-#' Calls `/v0/area-types`. An area type is a level of geography, such as regions.
+#' Calls `GET /v0/area-types`, `listAreaTypes` in the API reference.
 #'
-#' @param slug Only these area types, by slug.
+#' @param slug Query parameters of the same name.
 #' @returns A tibble, one row per area type.
+#' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
+#' @family routes
 #' @export
 fphd_area_types <- function(slug = NULL) {
   get_table("area-types", as.list(environment()))

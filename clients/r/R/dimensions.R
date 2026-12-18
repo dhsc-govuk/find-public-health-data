@@ -1,10 +1,11 @@
 #' List dimensions
 #'
-#' Calls `/v0/dimensions`. A dimension is a way a value can be broken down, such as sex or
-#' deprivation. Its slug is the [fphd_data()] argument that filters it.
+#' Calls `GET /v0/dimensions`, `listDimensions` in the API reference.
 #'
-#' @param slug Only these dimensions, by slug.
+#' @param slug Query parameters of the same name.
 #' @returns A tibble, one row per dimension.
+#' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
+#' @family routes
 #' @export
 fphd_dimensions <- function(slug = NULL) {
   get_table("dimensions", as.list(environment()))
@@ -12,10 +13,16 @@ fphd_dimensions <- function(slug = NULL) {
 
 #' Get a dimension
 #'
-#' Calls `/v0/dimensions/{dimension}`, which returns a dimension with its values and schemes.
+#' Calls `GET /v0/dimensions/{dimension}`, `getDimension` in the API reference.
 #'
 #' @param dimension The dimension's slug, such as `"sex"`.
 #' @returns A list.
+#' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
+#' @family routes
+#' @examples
+#' \dontrun{
+#' fphd_dimension("sex")$values
+#' }
 #' @export
 fphd_dimension <- function(dimension) {
   get_json(c("dimensions", dimension))
@@ -23,12 +30,13 @@ fphd_dimension <- function(dimension) {
 
 #' Get a dimension's scheme
 #'
-#' Calls `/v0/dimensions/{dimension}/schemes/{scheme}`, which returns how a scheme was
-#' built, such as how areas were ranked into deprivation deciles.
+#' Calls `GET /v0/dimensions/{dimension}/schemes/{scheme}`, `getScheme` in the API reference.
 #'
 #' @param dimension The dimension's slug, such as `"deprivation"`.
 #' @param scheme The scheme's slug.
 #' @returns A list.
+#' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
+#' @family routes
 #' @examples
 #' \dontrun{
 #' fphd_dimension_scheme("deprivation", "imd2019-county-ua-2023")

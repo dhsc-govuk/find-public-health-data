@@ -82,8 +82,9 @@ Each function calls one route:
 - `fphd_dimensions()`, `fphd_dimension()` and `fphd_dimension_scheme()` list the ways values are
   broken down.
 
-Each function's help page, such as `?fphd_data`, lists its arguments. The API's OpenAPI document, at
-`/v0/openapi.yaml`, describes them and every column in full.
+Each function's help page, such as `?fphd_data`, names the route it calls and its operation in the
+API reference, and `?fphd` explains how arguments are sent. The API reference is the OpenAPI
+document at `/v0/openapi.yaml`, which describes every parameter and column in full.
 
 When the API rejects a request, the error gives its explanation.
 

@@ -13,5 +13,25 @@ fphd_dimension(dimension)
 A list.
 }
 \description{
-Calls \verb{/v0/dimensions/\{dimension\}}, which returns a dimension with its values and schemes.
+Calls \code{GET /v0/dimensions/{dimension}}, \code{getDimension} in the API reference.
 }
+\examples{
+\dontrun{
+fphd_dimension("sex")$values
+}
+}
+\seealso{
+\link{fphd-package} for how arguments are sent, and where to find the API reference.
+
+Other routes:
+\code{\link[=fphd_area]{fphd_area()}},
+\code{\link[=fphd_area_types]{fphd_area_types()}},
+\code{\link[=fphd_areas]{fphd_areas()}},
+\code{\link[=fphd_data]{fphd_data()}},
+\code{\link[=fphd_dimension_scheme]{fphd_dimension_scheme()}},
+\code{\link[=fphd_dimensions]{fphd_dimensions()}},
+\code{\link[=fphd_indicator]{fphd_indicator()}},
+\code{\link[=fphd_indicators]{fphd_indicators()}},
+\code{\link{lookups}}
+}
+\concept{routes}
