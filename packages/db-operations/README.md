@@ -86,8 +86,8 @@ The Fingertips indicators' placements come from the V2
 migration tool's `generate-taxonomy-relationships` maps the workbook's names onto the lists above,
 and stops on a name it has no mapping for. Only the workbook's Public Health Outcomes Framework maps
 to a framework the lists hold. The snapshot's `overrides` records provisional placements separately
-from the source workbook, including indicator 276 under Cancer → All cancers; confirm that placement
-before launch.
+from the source workbook, including indicator 276 under Cancer → All cancers, which the replacements
+file below moves to Cancer → Other cancers; confirm that placement before launch.
 
 Tagging framework v3 made Health behaviours' subtopics and Place of death and end of life care
 topics of their own, which the name maps follow. It removed Mental health and wellbeing and the
