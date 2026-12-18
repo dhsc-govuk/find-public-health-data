@@ -33,8 +33,6 @@ import {
   researchLinksSectionFor,
   SELECT_VALUE_TYPE,
   SOURCE_NO_LONGER_OFFERED,
-  subtopicRequiredMessage,
-  subtopicsOf,
   TAG_LIST_DETAILS,
   TAG_LISTS,
   type Tagging,
@@ -65,7 +63,8 @@ import type { IndicatorSectionDraftContext } from './indicator-section-router.ts
 
 /**
  * The form's schema, then that every tag asked for is one the page offers under its question,
- * that each subtopic is under a topic added, and that each topic with subtopics has one.
+ * and that each subtopic is under a topic added. A topic with subtopics may have none of them:
+ * the page's "No sub-topic" tags the indicator with the topic alone.
  */
 export function taggingServerSection(
   tags: InternalTagRepository,
@@ -93,20 +92,6 @@ export function taggingServerSection(
           code: 'custom',
           path: ['subtopicIds'],
           message: 'Select subtopics belonging to the topics added',
-        });
-        refused = true;
-      }
-      const withoutSubtopic = options.topics.find(
-        ({ id }) =>
-          answers.topicIds.includes(id) &&
-          subtopicsOf(options, id).length > 0 &&
-          !selectedSubtopics.some(({ topicId }) => topicId === id),
-      );
-      if (withoutSubtopic !== undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['subtopicIds'],
-          message: subtopicRequiredMessage(withoutSubtopic),
         });
         refused = true;
       }

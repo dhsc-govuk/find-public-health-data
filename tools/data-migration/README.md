@@ -271,11 +271,15 @@ committing.
 Generate draft relationships from the committed V2 workbook snapshot. The command maps the
 workbook's topic, subtopic and tag names onto the core data's lists through the name maps in
 `src/taxonomy.ts`, and stops on a name they don't cover or a topic-level placement under a topic
-that has subtopics. Frameworks other than the Public Health Outcomes Framework are dropped:
+that has subtopics. A placement under a topic or subtopic that tagging framework v3 removed without
+a single successor is replaced from `taxonomy-v3-placements.json`, which must cover each one and may
+place an indicator at the level of a topic that has subtopics. Frameworks other than the Public
+Health Outcomes Framework are dropped:
 
 ```sh
 pnpm --filter @fphd/data-migration data-migration generate-taxonomy-relationships \
   --source ../../packages/db-operations/data/taxonomy-v2.json \
+  --replacements ../../packages/db-operations/data/taxonomy-v3-placements.json \
   --topics ../../packages/db-operations/data/topics.json \
   --subtopics ../../packages/db-operations/data/subtopics.json \
   --classifications ../../packages/db-operations/data/classifications.json \
@@ -284,12 +288,12 @@ pnpm --filter @fphd/data-migration data-migration generate-taxonomy-relationship
 
 `--indicators /secure/indicator-ids.json` limits the output to an exact selection and refuses ids
 outside the workbook's in-scope list, except the reviewed provisional Cancer → All cancers placement
-for explicitly selected indicator 276. That exception checks the excluded source entry and carries a
-TODO for review before launch. It does not change publication eligibility or supply approval
-metadata. Resolve differences with the launch list during review. The workbook marks 15 indicators
-as area context and excludes other indicators; neither status is replaced with a guessed assignment.
-The snapshot remains a proposal for iteration and user testing, and its generated relationships
-require review before production use.
+for explicitly selected indicator 276, which the replacements file moves to Other cancers. That
+exception checks the excluded source entry and carries a TODO for review before launch. It does not
+change publication eligibility or supply approval metadata. Resolve differences with the launch list
+during review. The workbook marks 15 indicators as area context and excludes other indicators;
+neither status is replaced with a guessed assignment. The snapshot remains a proposal for iteration
+and user testing, and its generated relationships require review before production use.
 
 ## Export pre-flight checks
 

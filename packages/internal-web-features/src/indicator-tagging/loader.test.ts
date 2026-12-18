@@ -201,6 +201,32 @@ describe('submitTagging', () => {
     });
   });
 
+  it('adds a topic alone when "No sub-topic" is chosen under it', async () => {
+    const outcome = await submit([
+      ['addTopic', cancer],
+      ['addSubtopic', `none:${cancer}`],
+      ['intent', addIntent('subtopicIds')],
+    ]);
+
+    expect(outcome).toMatchObject({
+      values: { topicIds: [cancer], subtopicIds: [], addTopic: '', addSubtopic: '' },
+      fieldErrors: {},
+    });
+  });
+
+  it('refuses a "No sub-topic" left chosen for another topic', async () => {
+    const outcome = await submit([
+      ['addTopic', cancer],
+      ['addSubtopic', 'none:019fa38f-073f-764e-9ac6-1c4d03b10009'],
+      ['intent', addIntent('subtopicIds')],
+    ]);
+
+    expect(outcome).toMatchObject({
+      values: { topicIds: [], addTopic: cancer },
+      fieldErrors: { addSubtopic: 'Select a subtopic for Cancer' },
+    });
+  });
+
   it('asks for a subtopic when Add topic and subtopic is pressed with none chosen', async () => {
     const outcome = await submit([
       ['addTopic', cancer],
@@ -339,6 +365,16 @@ describe('submitTagging', () => {
       version: SHOWN_VERSION,
     });
     expect(outcome).toSatisfy(isRedirectToTaskList);
+  });
+
+  it('takes in on Continue a topic chosen with "No sub-topic", with no subtopic', async () => {
+    const api = apiWith({ [`PUT ${sectionPath}`]: savedSection });
+
+    await submit([...answered, ['addTopic', cancer], ['addSubtopic', `none:${cancer}`]], api);
+
+    expect(api.calls.find(({ method }) => method === 'PUT')?.body).toMatchObject({
+      answers: { topicIds: [dental, cancer], subtopicIds: [] },
+    });
   });
 
   it('refuses on Continue a chosen topic that is no longer live', async () => {

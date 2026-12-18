@@ -56,8 +56,8 @@ info:
     that are about children.
 
     `topic` takes topics and subtopics. A subtopic doesn't narrow its topic, so
-    `topic=health-behaviours,health-behaviours--smoking-and-vaping` is every health behaviours
-    indicator. Send the subtopic alone for only its indicators.
+    `topic=cancer,cancer--lung-cancer` is every cancer indicator. Send the subtopic alone for only
+    its indicators.
 
     ## Lists in query strings
 

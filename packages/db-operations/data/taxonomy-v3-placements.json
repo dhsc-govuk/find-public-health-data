@@ -1,0 +1,1132 @@
+{
+  "source": {
+    "title": "Tagging framework v3 placements for the V2 workbook's retired topics and subtopics",
+    "basis": "Each entry replaces one workbook placement under Mental health and wellbeing, Cancer > All cancers, Breathing and respiratory disease > All respiratory disease or Liver disease > All liver disease. Entries marked prototype copy the consumer prototype's v3 tags (beta-4a, metadata manager first pass of 8 December 2026, not yet checked by a subject expert) under the topics that replaced the placement. Entries marked default are indicators the prototype does not tag there, given the nearest new subtopic.",
+    "retrievedOn": "2026-12-18"
+  },
+  "placements": [
+    {
+      "fingertipsId": 276,
+      "placement": "Cancer > All cancers",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Cancer",
+          "subtopic": "Other cancers"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 848,
+      "placement": "Mental health and wellbeing > Adult's common mental health conditions",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 21001,
+      "placement": "Mental health and wellbeing > Self-harm and suicide",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Suicide prevention",
+          "subtopic": null
+        },
+        {
+          "topic": "Injuries",
+          "subtopic": "Self-harm"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 22301,
+      "placement": "Mental health and wellbeing > Wellbeing",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental wellbeing"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 22302,
+      "placement": "Mental health and wellbeing > Wellbeing",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental wellbeing"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 22303,
+      "placement": "Mental health and wellbeing > Wellbeing",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental wellbeing"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 22304,
+      "placement": "Mental health and wellbeing > Wellbeing",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental wellbeing"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 40501,
+      "placement": "Cancer > All cancers",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Cancer",
+          "subtopic": "Other cancers"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 40601,
+      "placement": "Liver disease > All liver disease",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Liver disease",
+          "subtopic": "Other liver disease"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 40701,
+      "placement": "Breathing and respiratory disease > All respiratory disease",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Breathing and respiratory disease",
+          "subtopic": "Other respiratory disease"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 41001,
+      "placement": "Mental health and wellbeing > Self-harm and suicide",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Suicide prevention",
+          "subtopic": "Suicide rates"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90413,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90535,
+      "placement": "Mental health and wellbeing > Adult's common mental health conditions",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90581,
+      "placement": "Mental health and wellbeing > Adult's severe mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90592,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90593,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90600,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90603,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90646,
+      "placement": "Mental health and wellbeing > Adult's common mental health conditions",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90747,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90748,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90799,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90812,
+      "placement": "Mental health and wellbeing > Children and young people's mental health",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Children's and young people's mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90813,
+      "placement": "Mental health and wellbeing > Self-harm and suicide",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Suicide prevention",
+          "subtopic": null
+        },
+        {
+          "topic": "Injuries",
+          "subtopic": "Self-harm"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90878,
+      "placement": "Liver disease > All liver disease",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Liver disease",
+          "subtopic": "Hepatitis"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90879,
+      "placement": "Liver disease > All liver disease",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Liver disease",
+          "subtopic": "Hepatitis"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 90892,
+      "placement": "Liver disease > All liver disease",
+      "basis": "default",
+      "replacements": [
+        {
+          "topic": "Liver disease",
+          "subtopic": "Other liver disease"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 91243,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 91381,
+      "placement": "Liver disease > All liver disease",
+      "basis": "default",
+      "replacements": [
+        {
+          "topic": "Liver disease",
+          "subtopic": "Other liver disease"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 91404,
+      "placement": "Mental health and wellbeing > Self-harm and suicide",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Suicide prevention",
+          "subtopic": "Suicide rates"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 91871,
+      "placement": "Mental health and wellbeing > Children and young people's mental health",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Children's and young people's mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 91920,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 92010,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 92220,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 92275,
+      "placement": "Mental health and wellbeing > Perinatal mental health",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Mental health and wellbeing in pregnancy and early parenthood",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 92315,
+      "placement": "Mental health and wellbeing > Children and young people's mental health",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Children's and young people's mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 92323,
+      "placement": "Cancer > All cancers",
+      "basis": "default",
+      "replacements": [
+        {
+          "topic": "Cancer",
+          "subtopic": "Other cancers"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 92536,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "default",
+      "replacements": [
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 92616,
+      "placement": "Mental health and wellbeing > Wellbeing",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental wellbeing"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 92617,
+      "placement": "Mental health and wellbeing > Wellbeing",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental wellbeing"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 92838,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93124,
+      "placement": "Liver disease > All liver disease",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Liver disease",
+          "subtopic": "Hepatitis"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93177,
+      "placement": "Liver disease > All liver disease",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Liver disease",
+          "subtopic": "Hepatitis"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93234,
+      "placement": "Cancer > All cancers",
+      "basis": "default",
+      "replacements": [
+        {
+          "topic": "Cancer",
+          "subtopic": "Other cancers"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93239,
+      "placement": "Mental health and wellbeing > Self-harm and suicide",
+      "basis": "default",
+      "replacements": [
+        {
+          "topic": "Suicide prevention",
+          "subtopic": null
+        },
+        {
+          "topic": "Injuries",
+          "subtopic": "Self-harm"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93253,
+      "placement": "Cancer > All cancers",
+      "basis": "default",
+      "replacements": [
+        {
+          "topic": "Cancer",
+          "subtopic": "Other cancers"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93254,
+      "placement": "Cancer > All cancers",
+      "basis": "default",
+      "replacements": [
+        {
+          "topic": "Cancer",
+          "subtopic": "Other cancers"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93260,
+      "placement": "Breathing and respiratory disease > All respiratory disease",
+      "basis": "default",
+      "replacements": [
+        {
+          "topic": "Breathing and respiratory disease",
+          "subtopic": "Other respiratory disease"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93376,
+      "placement": "Mental health and wellbeing > Adult's common mental health conditions",
+      "basis": "default",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93444,
+      "placement": "Mental health and wellbeing > Adult's common mental health conditions",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93454,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93455,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "default",
+      "replacements": [
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93495,
+      "placement": "Mental health and wellbeing > Adult's common mental health conditions",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93496,
+      "placement": "Mental health and wellbeing > Adult's common mental health conditions",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93575,
+      "placement": "Breathing and respiratory disease > All respiratory disease",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Breathing and respiratory disease",
+          "subtopic": "Other respiratory disease"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93581,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        },
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93582,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        },
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93587,
+      "placement": "Mental health and wellbeing > Children and young people's mental health",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Children's and young people's mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93622,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93623,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93624,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93670,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93671,
+      "placement": "Cancer > All cancers",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Cancer",
+          "subtopic": "Other cancers"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93719,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93720,
+      "placement": "Liver disease > All liver disease",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Liver disease",
+          "subtopic": "Other liver disease"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93723,
+      "placement": "Cancer > All cancers",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Cancer",
+          "subtopic": "Other cancers"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93724,
+      "placement": "Breathing and respiratory disease > All respiratory disease",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Breathing and respiratory disease",
+          "subtopic": "Other respiratory disease"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93727,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        },
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93728,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        },
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93729,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        },
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93730,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        },
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93731,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        },
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93732,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        },
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93733,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        },
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93734,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        },
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93742,
+      "placement": "Mental health and wellbeing > Adult's common mental health conditions",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93749,
+      "placement": "Cancer > All cancers",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Cancer",
+          "subtopic": "Other cancers"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93768,
+      "placement": "Mental health and wellbeing > Self-harm and suicide",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Suicide prevention",
+          "subtopic": null
+        },
+        {
+          "topic": "Injuries",
+          "subtopic": "Self-harm"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93869,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93878,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93919,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93920,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93921,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health quality and outcomes"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93959,
+      "placement": "Cancer > All cancers",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Cancer",
+          "subtopic": "Other cancers"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93962,
+      "placement": "Liver disease > All liver disease",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Liver disease",
+          "subtopic": "Other liver disease"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93963,
+      "placement": "Breathing and respiratory disease > All respiratory disease",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Breathing and respiratory disease",
+          "subtopic": "Other respiratory disease"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 93972,
+      "placement": "Mental health and wellbeing > Self-harm and suicide",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Suicide prevention",
+          "subtopic": "Suicide rates"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 94000,
+      "placement": "Breathing and respiratory disease > All respiratory disease",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Breathing and respiratory disease",
+          "subtopic": "COPD"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 94074,
+      "placement": "Breathing and respiratory disease > All respiratory disease",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Breathing and respiratory disease",
+          "subtopic": "COPD"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 94089,
+      "placement": "Mental health and wellbeing > Mental health services",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Mental health and wellbeing in pregnancy and early parenthood",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 94089,
+      "placement": "Mental health and wellbeing > Perinatal mental health",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Mental health and wellbeing in pregnancy and early parenthood",
+          "subtopic": "Mental health services and access"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 94103,
+      "placement": "Mental health and wellbeing > Perinatal mental health",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Mental health and wellbeing in pregnancy and early parenthood",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 94202,
+      "placement": "Liver disease > All liver disease",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Liver disease",
+          "subtopic": "Other liver disease"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 94212,
+      "placement": "Mental health and wellbeing > Adult's common mental health conditions",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 94237,
+      "placement": "Mental health and wellbeing > Adult's severe mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Adult mental health and wellbeing",
+          "subtopic": "Mental health needs"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 94247,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    },
+    {
+      "fingertipsId": 94248,
+      "placement": "Mental health and wellbeing > Physical health of people with mental illness",
+      "basis": "prototype",
+      "replacements": [
+        {
+          "topic": "Fairness in health and vulnerable groups",
+          "subtopic": "Mental health"
+        }
+      ]
+    }
+  ]
+}
