@@ -94,6 +94,9 @@ it('chooses age parents only from dimension values that were emitted', async () 
   expect(values.some((row) => row.id === String(ageDimensionValueId(209)))).toBe(false);
 });
 
+/** The queries the observation export streamed CoreDataSet with, for a test to read. */
+const streamQueries: string[] = [];
+
 function sourceObservations(
   sourceRows: object[],
   groupings: object[] = [
@@ -108,8 +111,13 @@ function sourceObservations(
     },
   ],
 ) {
+  streamQueries.length = 0;
   vi.mocked(streamPholio).mockImplementation(async (_pool, query, consume) => {
-    const sorted = [...sourceRows] as Record<string, unknown>[];
+    streamQueries.push(query);
+    const indicators = /c\.IndicatorID IN \(([^)]*)\)/.exec(query)?.[1]?.split(',').map(Number);
+    const sorted = (sourceRows as Record<string, unknown>[]).filter(
+      (row) => indicators === undefined || indicators.includes(Number(row.IndicatorID)),
+    );
     sorted.sort((a, b) =>
       query.includes('ORDER BY c.IndicatorID')
         ? Number(a.IndicatorID) - Number(b.IndicatorID) || Number(a.uid) - Number(b.uid)
@@ -120,6 +128,18 @@ function sourceObservations(
   });
   vi.mocked(queryPholio).mockImplementation(async (_pool, query) => {
     if (query.includes('FROM dbo.Grouping')) return groupings as Record<string, unknown>[];
+    const unselected = /WHEN IndicatorID IN \(([^)]*)\) THEN 1 ELSE 0 END = 0/.exec(query);
+    if (unselected) {
+      const selected = (unselected[1] ?? '').split(',').map(Number);
+      const counts = new Map<string, number>();
+      for (const row of sourceRows as Record<string, unknown>[]) {
+        if (selected.includes(Number(row.IndicatorID))) continue;
+        const reason = row.IndicatorID === 94204 ? 'test_indicator' : 'not_approved';
+        const compound = [209, 212, 274].includes(Number(row.AgeID)) && row.SexID === 4;
+        counts.set(reason, (counts.get(reason) ?? 0) + (compound ? 2 : 1));
+      }
+      return [...counts].map(([reason, observations]) => ({ reason, observations }));
+    }
     const uids = new Set((/uid IN \(([^)]*)\)/.exec(query)?.[1] ?? '').split(',').map(Number));
     return (sourceRows as Record<string, unknown>[]).filter((row) => uids.has(Number(row.uid)));
   });
@@ -362,6 +382,47 @@ it('counts every intentional observation exclusion separately', async () => {
   expect(result.scannedObservations).toBe(7);
   expect(result.excludedObservations).toBe(1);
 });
+
+it.each([
+  { selection: [108, 110], ids: '108,110' },
+  { selection: [108, 110, 94204], ids: '108,110,94204' },
+])(
+  'streams indicators $ids alone and counts every other row as the full scan did',
+  async ({ selection, ids }) => {
+    sourceObservations([
+      observation(),
+      observation({ uid: 2, IndicatorID: 109 }),
+      observation({ uid: 3, IndicatorID: 109, AgeID: 209 }),
+      observation({ uid: 4, IndicatorID: 94204 }),
+      observation({ uid: 5, IndicatorID: null }),
+      observation({ uid: 6, IndicatorID: 110 }),
+    ]);
+    const input = observationOptions();
+    input.indicatorSelection = { kind: 'approved', indicators: selection };
+    input.excludedIndicators = [110];
+    const result = await exportObservations(input);
+    expect(streamQueries).toHaveLength(2);
+    expect(streamQueries[0]).toContain(
+      `WHERE c.IndicatorID IN (${ids}) ORDER BY c.IndicatorID, c.uid`,
+    );
+    expect(streamQueries[1]).toContain(`WHERE c.IndicatorID IN (${ids}) ORDER BY c.uid`);
+    const aggregate = vi
+      .mocked(queryPholio)
+      .mock.calls.map(([, query]) => query)
+      .find((query) => query.includes('GROUP BY'));
+    expect(aggregate).toContain(`WHERE CASE WHEN IndicatorID IN (${ids}) THEN 1 ELSE 0 END = 0`);
+    expect(aggregate).not.toContain('NOT IN');
+    expect(result.observationExclusions).toMatchObject({
+      not_approved: 4,
+      test_indicator: 1,
+      excluded_indicator: 1,
+    });
+    expect(result.scannedObservations).toBe(7);
+    expect(result.sourceObservations).toBe(2);
+    expect(result.excludedObservations).toBe(1);
+    expect((await rows('observation')).map(({ id }) => id)).toEqual([String(observationId(1))]);
+  },
+);
 
 it.each(['missing', 'extra'])('refuses an %s observation in the writing pass', async (change) => {
   sourceObservations([observation()]);
@@ -1467,6 +1528,20 @@ it('streams the period shapes of the selected indicators alone', async () => {
   await exportIndicators(options);
   expect(periodQueries).toHaveLength(1);
   expect(periodQueries[0]).toContain('WHERE c.IndicatorID IN (108)');
+});
+
+it('reads confidence levels, formatting limits and upload dates of the selected indicators alone', async () => {
+  indicatorQueries();
+  await exportIndicators(options);
+  const coreDataSetQueries = vi
+    .mocked(queryPholio)
+    .mock.calls.map(([, query]) => query)
+    .filter((query) => query.includes('dbo.CoreDataSet'));
+  expect(coreDataSetQueries).toHaveLength(2);
+  expect(coreDataSetQueries[0]).toMatch(/WHERE IndicatorID IN \(108\)\s+GROUP BY IndicatorID/);
+  expect(coreDataSetQueries[1]).toContain(
+    'WHERE UploadBatchId IS NOT NULL AND IndicatorID IN (108)',
+  );
 });
 
 it('judges overlap within each sex and age series', async () => {

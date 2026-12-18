@@ -51,13 +51,14 @@ moves to this service. The operations image applies the packages with `db migrat
   package, then rebuild read models. Migration alone leaves existing versions' dates null and their
   rows visible. Incremental snapshots must use matching column headers, so regenerate the previous
   prepared snapshot with the new exporter before diffing it against the new snapshot.
-- `scanned_observations` counts all source observations, including compound-age expansion.
-  `source_observations` counts the selected observations after the base filters (test id, unapproved
-  ids, note 506, empty sentinel rows and years before 1900). `excluded_observations` totals the
-  remaining explicit-indicator, publication-format and duplicate exclusions, each counted
-  independently during pre-flight. Written observations plus those exclusions must equal
-  `source_observations`; written observations plus every reason in `observation_exclusions` must
-  equal `scanned_observations`. A mismatch fails export.
+- `scanned_observations` counts all source observations, including compound-age expansion. SQL
+  Server counts the observations of unselected indicators, so only the selected indicators' rows
+  stream into the export. `source_observations` counts the selected observations after the base
+  filters (test id, unapproved ids, note 506, empty sentinel rows and years before 1900).
+  `excluded_observations` totals the remaining explicit-indicator, publication-format and duplicate
+  exclusions, each counted independently during pre-flight. Written observations plus those
+  exclusions must equal `source_observations`; written observations plus every reason in
+  `observation_exclusions` must equal `scanned_observations`. A mismatch fails export.
 - Area codes retain their exact source spelling, including upper- and lower-case N prefixes. No
   prefix is stripped and no area identities are merged. `L_Areas.IsCurrent` supplies
   `area.is_current`; area and relationship validity dates stay null because Pholio does not supply
@@ -94,6 +95,8 @@ moves to this service. The operations image applies the packages with `db migrat
   data writes the same rows, so an increment carries only real changes. The export time appears only
   in the manifest.
 - The expected live database name must match `DB_NAME()`.
+- `export-pholio` logs how long each stage took as it finishes, such as
+  `stage observations: 41m 12s`.
 - Analytical settings use the owning profile's groupings. The verified 91871 and 93553
   reconciliations require an exact match against the recorded owner and source grouping settings.
   Their evidence and original settings are retained as `analytical_reconciliations` in package
