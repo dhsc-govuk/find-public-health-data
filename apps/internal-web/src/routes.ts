@@ -1,6 +1,6 @@
 import { index, layout, type RouteConfig, route } from '@react-router/dev/routes';
 
-import { withRouteIds } from '../../route-ids.ts';
+import { withRouteIds } from '../../../route-ids.ts';
 
 export default withRouteIds([
   // Every page sits under the shell layout, whose error boundary catches any error below the

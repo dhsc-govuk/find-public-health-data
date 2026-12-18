@@ -2,6 +2,8 @@ import type { Config } from '@react-router/dev/config';
 import { reactRouter } from '@react-router/dev/vite';
 import type { UserConfig } from 'vite';
 
+import { notGovukAlias, notGovukInlineDeps } from './not-govuk-config.ts';
+
 interface WebViteConfigOptions {
   hmrPort: number;
 }
@@ -17,12 +19,10 @@ export function createWebViteConfig({ hmrPort }: WebViteConfigOptions): UserConf
       },
     },
     resolve: {
-      alias: {
-        '@not-govuk/sass-base': '@not-govuk/sass-base/vite',
-      },
+      alias: notGovukAlias,
     },
     ssr: {
-      noExternal: [/@not-govuk/, /@react-foundry/],
+      noExternal: notGovukInlineDeps,
     },
     server: {
       hmr: {

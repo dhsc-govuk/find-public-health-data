@@ -1,4 +1,4 @@
 {
-  "extends": "../tsconfig.api.json",
+  "extends": "../../tsconfig.api.json",
   "include": ["src"]
 }

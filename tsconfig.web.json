@@ -1,5 +1,5 @@
 {
-  "extends": "../tsconfig.base.json",
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
     // Recharts dependencies include declaration files that fail exactOptionalPropertyTypes.
     "skipLibCheck": true,
