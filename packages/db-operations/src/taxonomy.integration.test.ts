@@ -113,7 +113,7 @@ describe('the V2 taxonomy import', () => {
 
     const imported = await importCoreData(sql);
 
-    expect(imported.subtopics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 86 });
+    expect(imported.subtopics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 95 });
     expect(imported.subtopics.skipped).toEqual([
       { id: child?.id, topicId: child?.topic_id, slug: 'dementia', title: child?.title },
     ]);
