@@ -1,4 +1,8 @@
-import type { ObservationExportOptions } from './context.ts';
+import {
+  type ObservationExportOptions,
+  type SelectedIndicators,
+  selectedIndicators,
+} from './context.ts';
 import { ageValueIdForObservation, sexValueIdForObservation } from './dimensions.ts';
 import {
   type GroupingExclusion,
@@ -282,12 +286,11 @@ export type ObservationExclusionRow = Pick<
 export function exclusionReason(
   c: ObservationExclusionRow,
   excluded: ReadonlySet<number>,
-  selection: ObservationExportOptions['indicatorSelection'],
   selected: ReadonlySet<number>,
   groupings: ObservationGroupings,
 ): keyof ObservationExclusions | undefined {
   if (c.IndicatorID === 94204) return 'test_indicator';
-  if (selection.kind === 'approved' && !selected.has(c.IndicatorID)) return 'not_approved';
+  if (!selected.has(c.IndicatorID)) return 'not_approved';
   if (c.ValueNoteId === 506) return 'note_506';
   if (c.Value === -1 && c.Count === -1 && c.Denominator === -1 && c.ValueNoteId === 0)
     return 'empty_observation';
@@ -315,21 +318,21 @@ const observationQuery = `
  * so their rows never stream. The selection test is written so that a row whose IndicatorID is
  * NULL still counts as not approved, as exclusionReason would count it.
  */
-function unselectedObservationsQuery(selectedIds: string): string {
+function unselectedObservationsQuery(selectedSql: string): string {
   const reason = "CASE WHEN IndicatorID = 94204 THEN 'test_indicator' ELSE 'not_approved' END";
   return `
     SELECT ${reason} AS reason,
       SUM(CASE WHEN AgeID IN (${[...COMPOUND_AGE_IDS].join(', ')}) AND SexID = 4 THEN 2 ELSE 1 END)
         AS observations
     FROM dbo.CoreDataSet
-    WHERE CASE WHEN IndicatorID IN (${selectedIds}) THEN 1 ELSE 0 END = 0
+    WHERE CASE WHEN IndicatorID IN (${selectedSql}) THEN 1 ELSE 0 END = 0
     GROUP BY ${reason}`;
 }
 
 async function assertDistinctObservations(
   context: ObservationExportOptions,
   groupings: ObservationGroupings,
-  selectedIds: string,
+  selected: SelectedIndicators,
 ): Promise<{
   exclusions: ObservationExclusions;
   dropped: ReadonlySet<number>;
@@ -352,9 +355,6 @@ async function assertDistinctObservations(
   };
   const duplicates = new Map<string, number[]>();
   const excluded = new Set(context.excludedIndicators);
-  const selected = new Set(
-    context.indicatorSelection.kind === 'approved' ? context.indicatorSelection.indicators : [],
-  );
   const seen = new Map<string, number>();
   let indicator: number | undefined;
   let sourceObservations = 0;
@@ -362,15 +362,15 @@ async function assertDistinctObservations(
   const unselected = await queryPholio<{
     reason: 'test_indicator' | 'not_approved';
     observations: number;
-  }>(context.pool, unselectedObservationsQuery(selectedIds));
+  }>(context.pool, unselectedObservationsQuery(selected.sql));
   for (const { reason, observations } of unselected) {
     exclusions[reason] += observations;
     scannedObservations += observations;
   }
-  const scanQuery = `${observationQuery} WHERE c.IndicatorID IN (${selectedIds}) ORDER BY c.IndicatorID, c.uid`;
+  const scanQuery = `${observationQuery} WHERE c.IndicatorID IN (${selected.sql}) ORDER BY c.IndicatorID, c.uid`;
   await streamPholio<CdsRow>(context.pool, scanQuery, (raw) => {
     let c = raw;
-    const reason = exclusionReason(c, excluded, context.indicatorSelection, selected, groupings);
+    const reason = exclusionReason(c, excluded, selected.ids, groupings);
     const observationsInRow = COMPOUND_AGE_IDS.has(c.AgeID) && c.SexID === 4 ? 2 : 1;
     scannedObservations += observationsInRow;
     if (!reason || !BASE_OBSERVATION_FILTERS.has(reason)) {
@@ -487,14 +487,11 @@ export async function exportObservations(context: ObservationExportOptions) {
   const appliedCorrections = new Map<number, ObservationCorrection>();
   const groupings = await loadObservationGroupings(context.pool);
   const excluded = new Set(context.excludedIndicators);
-  const selected = new Set(
-    context.indicatorSelection.kind === 'approved' ? context.indicatorSelection.indicators : [],
-  );
   // CoreDataSet holds tens of millions of rows, so both passes stream the selected indicators'
   // rows alone.
-  const selectedIds = [...selected].map((id) => Number(id)).join(',') || 'NULL';
+  const selected = selectedIndicators(context.indicatorSelection);
   const { exclusions, dropped, sourceObservations, scannedObservations } =
-    await assertDistinctObservations(context, groupings, selectedIds);
+    await assertDistinctObservations(context, groupings, selected);
   const tuples = new Map<number, ExportRow>();
   for (const grouping of groupings.rows) {
     if (!context.indicatorIds.has(grouping.IndicatorID)) continue;
@@ -540,10 +537,10 @@ export async function exportObservations(context: ObservationExportOptions) {
   await using obsWriter = new TableWriter(context.outDir, 'observation');
   await using dimWriter = new TableWriter(context.outDir, 'observation_dimension');
   await using noteWriter = new TableWriter(context.outDir, 'observation_note');
-  const writeQuery = `${observationQuery} WHERE c.IndicatorID IN (${selectedIds}) ORDER BY c.uid`;
+  const writeQuery = `${observationQuery} WHERE c.IndicatorID IN (${selected.sql}) ORDER BY c.uid`;
   await streamPholio<CdsRow>(context.pool, writeQuery, async (raw) => {
     let c = raw;
-    if (exclusionReason(c, excluded, context.indicatorSelection, selected, groupings)) return;
+    if (exclusionReason(c, excluded, selected.ids, groupings)) return;
     c = correctObservationInterval(c, appliedCorrections);
     const areaId = context.areaIdByPholioCode.get(c.AreaCode);
     const enteredAt = context.indicatorEnteredAt.get(c.IndicatorID);

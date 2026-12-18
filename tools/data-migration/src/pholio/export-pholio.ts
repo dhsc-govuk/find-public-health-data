@@ -30,10 +30,7 @@ export interface ExportPholioOptions {
  * the same tables and columns export-live wrote from the alpha intermediate database.
  */
 export async function exportPholio(options: ExportPholioOptions): Promise<void> {
-  if (
-    options.indicatorSelection.kind === 'approved' &&
-    options.indicatorSelection.indicators.length === 0
-  ) {
+  if (options.indicatorSelection.indicators.length === 0) {
     throw new Error('The approved indicator list is empty');
   }
   await ensureDirectory(options.outDir);
