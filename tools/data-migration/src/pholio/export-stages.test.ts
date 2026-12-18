@@ -383,28 +383,46 @@ it('counts every intentional observation exclusion separately', async () => {
   expect(result.excludedObservations).toBe(1);
 });
 
-it('streams the selected indicators alone and counts the rest in SQL Server', async () => {
-  sourceObservations([
-    observation(),
-    observation({ uid: 2, IndicatorID: 109 }),
-    observation({ uid: 3, IndicatorID: 109, AgeID: 209 }),
-    observation({ uid: 4, IndicatorID: 94204 }),
-  ]);
-  const result = await exportObservations(observationOptions());
-  expect(streamQueries).toHaveLength(2);
-  expect(streamQueries[0]).toContain('WHERE c.IndicatorID IN (108) ORDER BY c.IndicatorID, c.uid');
-  expect(streamQueries[1]).toContain('WHERE c.IndicatorID IN (108) ORDER BY c.uid');
-  const aggregate = vi
-    .mocked(queryPholio)
-    .mock.calls.map(([, query]) => query)
-    .find((query) => query.includes('GROUP BY'));
-  expect(aggregate).toContain('WHERE CASE WHEN IndicatorID IN (108) THEN 1 ELSE 0 END = 0');
-  expect(aggregate).not.toContain('NOT IN');
-  expect(result.observationExclusions).toMatchObject({ not_approved: 3, test_indicator: 1 });
-  expect(result.scannedObservations).toBe(5);
-  expect(result.sourceObservations).toBe(1);
-  expect((await rows('observation')).map(({ id }) => id)).toEqual([String(observationId(1))]);
-});
+it.each([
+  { selection: [108, 110], ids: '108,110' },
+  { selection: [108, 110, 94204], ids: '108,110,94204' },
+])(
+  'streams indicators $ids alone and counts every other row as the full scan did',
+  async ({ selection, ids }) => {
+    sourceObservations([
+      observation(),
+      observation({ uid: 2, IndicatorID: 109 }),
+      observation({ uid: 3, IndicatorID: 109, AgeID: 209 }),
+      observation({ uid: 4, IndicatorID: 94204 }),
+      observation({ uid: 5, IndicatorID: null }),
+      observation({ uid: 6, IndicatorID: 110 }),
+    ]);
+    const input = observationOptions();
+    input.indicatorSelection = { kind: 'approved', indicators: selection };
+    input.excludedIndicators = [110];
+    const result = await exportObservations(input);
+    expect(streamQueries).toHaveLength(2);
+    expect(streamQueries[0]).toContain(
+      `WHERE c.IndicatorID IN (${ids}) ORDER BY c.IndicatorID, c.uid`,
+    );
+    expect(streamQueries[1]).toContain(`WHERE c.IndicatorID IN (${ids}) ORDER BY c.uid`);
+    const aggregate = vi
+      .mocked(queryPholio)
+      .mock.calls.map(([, query]) => query)
+      .find((query) => query.includes('GROUP BY'));
+    expect(aggregate).toContain(`WHERE CASE WHEN IndicatorID IN (${ids}) THEN 1 ELSE 0 END = 0`);
+    expect(aggregate).not.toContain('NOT IN');
+    expect(result.observationExclusions).toMatchObject({
+      not_approved: 4,
+      test_indicator: 1,
+      excluded_indicator: 1,
+    });
+    expect(result.scannedObservations).toBe(7);
+    expect(result.sourceObservations).toBe(2);
+    expect(result.excludedObservations).toBe(1);
+    expect((await rows('observation')).map(({ id }) => id)).toEqual([String(observationId(1))]);
+  },
+);
 
 it.each(['missing', 'extra'])('refuses an %s observation in the writing pass', async (change) => {
   sourceObservations([observation()]);
