@@ -1,17 +1,23 @@
 #' Configure the package
 #'
-#' Sets the API's address and the credentials for the rest of the R session. Call it at the top
-#' of a script, before any other fphd function.
+#' Sets the API's address, the credentials and any proxy for the rest of the R session. Call it
+#' at the top of a script, before any other fphd function.
 #'
-#' A setting not given here comes from an environment variable: `FPHD_API_URL`,
+#' The address or a credential not given here comes from an environment variable: `FPHD_API_URL`,
 #' `FPHD_API_USERNAME` or `FPHD_API_PASSWORD`. Environment variables set in `.Renviron` keep the
 #' password out of scripts you share.
+#'
+#' Without `proxy`, requests use the proxy in the `https_proxy` environment variable, if it is set,
+#' as other R packages that use curl do.
 #'
 #' @param url The API's address, without `/v0`, such as
 #'   `"https://api.dev.find-public-health-data.uk"`. The package has no default, so every
 #'   script says which environment it uses.
 #' @param username,password The credentials you were given. The API asks for them during private
 #'   beta.
+#' @param proxy The address of the proxy to send requests through, such as
+#'   `"http://proxy.example.com:8080"`. Use it when your network only reaches the internet through
+#'   a proxy and `https_proxy` isn't set.
 #' @returns The previous settings, invisibly.
 #' @examples
 #' \dontrun{
@@ -22,8 +28,13 @@
 #' )
 #' }
 #' @export
-fphd_config <- function(url = NULL, username = NULL, password = NULL) {
-  settings <- list(fphd.url = url, fphd.username = username, fphd.password = password)
+fphd_config <- function(url = NULL, username = NULL, password = NULL, proxy = NULL) {
+  settings <- list(
+    fphd.url = url,
+    fphd.username = username,
+    fphd.password = password,
+    fphd.proxy = proxy
+  )
   invisible(options(Filter(Negate(is.null), settings)))
 }
 

@@ -33,6 +33,23 @@ test_that("fphd_config() takes precedence over the environment", {
   expect_equal(last_request()$url, "https://config.example.test/v0/area-types")
 })
 
+test_that("requests go through the configured proxy", {
+  last_request <- mock_api()
+  fphd_config(proxy = "http://proxy.example.test:8080")
+
+  fphd_area_types()
+
+  expect_equal(last_request()$options$proxy, "http://proxy.example.test:8080")
+})
+
+test_that("requests leave the proxy to curl when none is configured", {
+  last_request <- mock_api()
+
+  fphd_area_types()
+
+  expect_null(last_request()$options$proxy)
+})
+
 test_that("fphd_config() changes only the settings it is given", {
   local_no_settings()
   fphd_config(url = "https://api.example.test", username = "analyst")

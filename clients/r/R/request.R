@@ -16,6 +16,11 @@ api_request <- function(path, query = list()) {
   if (!is.null(username) && !is.null(password)) {
     req <- httr2::req_auth_basic(req, username, password)
   }
+  # Without a proxy here, curl uses the one in `https_proxy`, if any.
+  proxy <- getOption("fphd.proxy")
+  if (!is.null(proxy)) {
+    req <- httr2::req_proxy(req, proxy)
+  }
   req
 }
 

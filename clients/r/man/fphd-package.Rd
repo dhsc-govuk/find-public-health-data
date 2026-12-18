@@ -16,9 +16,10 @@ Version 0 of the API can change without notice until private beta ends.
 }
 \section{Configuration}{
 
-Start each script with \code{\link[=fphd_config]{fphd_config()}}, which sets the API's address and your credentials.
-The package has no default address. Each setting you leave out of \code{\link[=fphd_config]{fphd_config()}} comes from
-an environment variable instead: \code{FPHD_API_URL}, \code{FPHD_API_USERNAME} or \code{FPHD_API_PASSWORD}.
+Start each script with \code{\link[=fphd_config]{fphd_config()}}, which sets the API's address, your credentials and any
+proxy. The package has no default address. The address and credentials you leave out of
+\code{\link[=fphd_config]{fphd_config()}} come from environment variables instead: \code{FPHD_API_URL}, \code{FPHD_API_USERNAME}
+and \code{FPHD_API_PASSWORD}. Without a proxy, requests use the one in \code{https_proxy}, if it is set.
 }
 
 \section{Errors}{

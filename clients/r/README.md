@@ -42,6 +42,10 @@ environment variable instead: `FPHD_API_URL`, `FPHD_API_USERNAME` or `FPHD_API_P
 in your `.Renviron`, which `usethis::edit_r_environ()` opens, to keep the password out of scripts
 you share.
 
+If your network reaches the internet through a proxy, give its address as well, such as
+`fphd_config(proxy = "http://proxy.example.com:8080")`. Without it, the package uses the proxy in
+the `https_proxy` environment variable, if that is set.
+
 ## Using it
 
 ```r

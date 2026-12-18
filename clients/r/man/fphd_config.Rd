@@ -4,7 +4,7 @@
 \alias{fphd_config}
 \title{Configure the package}
 \usage{
-fphd_config(url = NULL, username = NULL, password = NULL)
+fphd_config(url = NULL, username = NULL, password = NULL, proxy = NULL)
 }
 \arguments{
 \item{url}{The API's address, without \verb{/v0}, such as
@@ -13,18 +13,25 @@ script says which environment it uses.}
 
 \item{username, password}{The credentials you were given. The API asks for them during private
 beta.}
+
+\item{proxy}{The address of the proxy to send requests through, such as
+\code{"http://proxy.example.com:8080"}. Use it when your network only reaches the internet through
+a proxy and \code{https_proxy} isn't set.}
 }
 \value{
 The previous settings, invisibly.
 }
 \description{
-Sets the API's address and the credentials for the rest of the R session. Call it at the top
-of a script, before any other fphd function.
+Sets the API's address, the credentials and any proxy for the rest of the R session. Call it
+at the top of a script, before any other fphd function.
 }
 \details{
-A setting not given here comes from an environment variable: \code{FPHD_API_URL},
+The address or a credential not given here comes from an environment variable: \code{FPHD_API_URL},
 \code{FPHD_API_USERNAME} or \code{FPHD_API_PASSWORD}. Environment variables set in \code{.Renviron} keep the
 password out of scripts you share.
+
+Without \code{proxy}, requests use the proxy in the \code{https_proxy} environment variable, if it is set,
+as other R packages that use curl do.
 }
 \examples{
 \dontrun{
