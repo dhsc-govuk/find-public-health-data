@@ -15,6 +15,11 @@
       "types": "./src/audit-log.ts",
       "default": "./dist/audit-log.js"
     },
+    "./owner-env": {
+      "development": "./src/scripts/owner-env.ts",
+      "types": "./src/scripts/owner-env.ts",
+      "default": "./dist/scripts/owner-env.js"
+    },
     "./testing": {
       "development": "./src/testing.ts",
       "types": "./src/testing.ts",

@@ -17,8 +17,10 @@ src/
     user.ts           app_user, the system user ids, and the actor columns (actorId, audit)
     team.ts           team, and the team imported indicators join
     published.ts      The public read surface: views declared as already existing
-  scripts/            owner-client.ts — the owner-role connection helper the test harness
-                      uses; the runnable commands live in apps/operations
+  scripts/            owner-env.ts — the owner-role connection settings drizzle-kit and the
+                      test harness read (@fphd/db/owner-env); owner-client.ts — the
+                      owner-role connection helper the test harness uses; the runnable
+                      commands live in apps/operations
   audit-log.ts        recordAudit and the change diffs every write records (@fphd/db/audit-log)
   client.ts           createDb + Database/Schema types
   env.ts              dbEnvFields — shared connection env fragment
