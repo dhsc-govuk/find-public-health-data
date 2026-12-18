@@ -277,13 +277,14 @@ export function taxonomyRelationships(
       const mapped = servicePlacements(fingertipsId, placement, replacements);
       for (const { topic, subtopic } of mapped.placements) {
         const topicId = topicByTitle.get(topic);
-        if (!topicId) throw new Error(`Unknown taxonomy topic: ${placement.topic}`);
+        const from = `${placement.topic} > ${placement.subtopic}`;
+        if (!topicId) throw new Error(`Unknown taxonomy topic: ${topic} (from ${from})`);
         topicIds.add(topicId);
         const subtopicId =
           subtopic === null ? undefined : subtopicByTitle.get(`${topicId}:${subtopic}`);
         if (subtopicId) subtopicIds.set(subtopicId, topicId);
         else if (subtopic !== null)
-          throw new Error(`Unknown taxonomy subtopic: ${placement.topic} > ${placement.subtopic}`);
+          throw new Error(`Unknown taxonomy subtopic: ${topic} > ${subtopic} (from ${from})`);
         else if (topicsWithSubtopics.has(topicId) && !mapped.chosen)
           throw new Error(`Taxonomy topic needs a subtopic: ${fingertipsId}: ${topic}`);
       }

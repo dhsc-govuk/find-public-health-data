@@ -52,6 +52,14 @@ export type TaggingPageState = FormFailure<TaggingPageField, TaggingPageValues>;
 /** The lists a topic and its subtopic are added to together, and removed from together. */
 const TOPIC_LISTS: readonly AddedTagList[] = ['topicIds', 'subtopicIds'];
 
+/**
+ * The subtopic select's "No sub-topic" for one topic. It names the topic, so a choice left in
+ * the select for one topic, as it can be without JavaScript, doesn't add another topic alone.
+ */
+export function noSubtopicFor(topicId: string): string {
+  return `${NO_SUBTOPIC}:${topicId}`;
+}
+
 /** The page with nothing chosen in the selects that add a tag. */
 export function taggingPageValues(values: TaggingFormValues): TaggingPageValues {
   return {
@@ -141,7 +149,7 @@ function withChosenTopic(
   subtopicAsked: boolean,
 ): TaggingPageValues | TaggingPageState {
   const subtopics = subtopicsOf(options, values.addTopic);
-  if (subtopics.length === 0 || values.addSubtopic === NO_SUBTOPIC) {
+  if (subtopics.length === 0 || values.addSubtopic === noSubtopicFor(values.addTopic)) {
     return withTopicAndSubtopic(values);
   }
 

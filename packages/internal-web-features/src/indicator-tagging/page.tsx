@@ -12,10 +12,10 @@ import type { ElementType, ReactNode } from 'react';
 import { addIntent, focusesPicker, type ListFocus, removeIntent } from '../form/list-form.ts';
 import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 import { useSelectedValue } from '../form/selected-value.ts';
-import { NO_SUBTOPIC } from '../topic-admin/tag-form.ts';
 import {
   ADD_TAG_FIELDS,
   type AddedTagList,
+  noSubtopicFor,
   type TaggingPageField,
   type TaggingPageValues,
 } from './form.ts';
@@ -181,7 +181,7 @@ function TopicPicker({
             name="addSubtopic"
             options={[
               { label: 'Select', value: '' },
-              { label: 'No sub-topic', value: NO_SUBTOPIC },
+              { label: 'No sub-topic', value: noSubtopicFor(chosen.id) },
               ...subtopics.map(({ id, name }) => ({ label: name, value: id })),
             ]}
           />

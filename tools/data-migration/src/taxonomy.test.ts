@@ -211,7 +211,7 @@ describe('the V2 workbook assignments', () => {
     const replaced = structuredClone(replacements);
     replaced.placements[0].replacements = [{ topic: 'Cancer', subtopic: 'All cancers' }];
     expect(() => build(source, [276], replaced)).toThrow(
-      'Unknown taxonomy subtopic: Cancer > All cancers',
+      'Unknown taxonomy subtopic: Cancer > All cancers (from Cancer > All cancers)',
     );
   });
 
