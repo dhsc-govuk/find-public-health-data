@@ -1469,6 +1469,20 @@ it('streams the period shapes of the selected indicators alone', async () => {
   expect(periodQueries[0]).toContain('WHERE c.IndicatorID IN (108)');
 });
 
+it('reads confidence levels, formatting limits and upload dates of the selected indicators alone', async () => {
+  indicatorQueries();
+  await exportIndicators(options);
+  const coreDataSetQueries = vi
+    .mocked(queryPholio)
+    .mock.calls.map(([, query]) => query)
+    .filter((query) => query.includes('dbo.CoreDataSet'));
+  expect(coreDataSetQueries).toHaveLength(2);
+  expect(coreDataSetQueries[0]).toMatch(/WHERE IndicatorID IN \(108\)\s+GROUP BY IndicatorID/);
+  expect(coreDataSetQueries[1]).toContain(
+    'WHERE UploadBatchId IS NOT NULL AND IndicatorID IN (108)',
+  );
+});
+
 it('judges overlap within each sex and age series', async () => {
   indicatorQueries('No unit', undefined, [], {
     periods: [

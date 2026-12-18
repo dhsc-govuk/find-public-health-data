@@ -76,6 +76,9 @@ export async function exportIndicators(context: PholioExportOptions) {
   const excluded = new Set(excludedIndicators);
   // Always exclude the one test indicator the alpha migration hard-coded.
   excluded.add(94204);
+  // Each query of CoreDataSet reads only the rows of the selected indicators, because the table
+  // holds tens of millions of rows.
+  const selectedIds = [...selected].map((id) => Number(id)).join(',') || 'NULL';
 
   const analyticalRows = await queryPholio<SourceGroupingSetting>(
     pool,
@@ -117,6 +120,7 @@ export async function exportIndicators(context: PholioExportOptions) {
          ELSE NULL
        END AS ci_confidence_level
      FROM dbo.CoreDataSet
+     WHERE IndicatorID IN (${selectedIds})
      GROUP BY IndicatorID`,
   );
   const formattingMaximumById = new Map(
@@ -198,10 +202,6 @@ export async function exportIndicators(context: PholioExportOptions) {
   // with the same period, so duplicates change no shape. CoreDataSet holds tens of millions of
   // rows, so the distinct shapes stream in and only what judging the time periods needs is kept.
   const shapesById = new Map<number, PeriodShapes>();
-  const inSelection =
-    context.indicatorSelection.kind === 'approved'
-      ? `WHERE c.IndicatorID IN (${[...selected].map((id) => Number(id)).join(',') || 'NULL'})`
-      : '';
   await streamPholio<ObservationExclusionRow>(
     pool,
     `SELECT DISTINCT c.IndicatorID, c.SexID, c.AgeID, c.Year, c.YearRange, c.Quarter, c.Month,
@@ -211,7 +211,7 @@ export async function exportIndicators(context: PholioExportOptions) {
        CASE WHEN c.Denominator = -1 THEN -1 END AS Denominator
      FROM dbo.CoreDataSet c
      LEFT JOIN dbo.IndicatorMetadata im ON c.IndicatorID = im.IndicatorID
-     ${inSelection}`,
+     WHERE c.IndicatorID IN (${selectedIds})`,
     (row) => {
       const reason = observationExclusionReason(
         row,
@@ -239,7 +239,7 @@ export async function exportIndicators(context: PholioExportOptions) {
      FROM (
        SELECT DISTINCT IndicatorID, UploadBatchId
        FROM dbo.CoreDataSet
-       WHERE UploadBatchId IS NOT NULL
+       WHERE UploadBatchId IS NOT NULL AND IndicatorID IN (${selectedIds})
      ) d
      INNER JOIN dbo.UploadJob u ON u.Guid = CONVERT(varchar(36), d.UploadBatchId)
      WHERE u.Status = 1000
