@@ -9,9 +9,11 @@ import { createDbFromClient, createPostgresClient, type Database } from './clien
 import { resolveDbTls } from './env.ts';
 import type { Repositories } from './repositories.ts';
 import { auditLog, publishedViews } from './schema/index.ts';
-import { createOwnerClient, loadOwnerEnv } from './scripts/owner-client.ts';
+import { createOwnerClient } from './scripts/owner-client.ts';
+import { loadOwnerEnv } from './scripts/owner-env.ts';
 
-export { createOwnerClient, loadOwnerEnv } from './scripts/owner-client.ts';
+export { createOwnerClient } from './scripts/owner-client.ts';
+export { loadOwnerEnv } from './scripts/owner-env.ts';
 
 /**
  * Schema, core-data and seeded templates are built once by @fphd/db-operations/testing.
