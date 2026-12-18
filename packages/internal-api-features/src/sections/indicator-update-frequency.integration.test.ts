@@ -13,7 +13,7 @@ import {
   testAuthorization,
 } from '../testing.ts';
 import { updateFrequencyColumns } from './indicator-section-columns.ts';
-import { createIndicatorSectionRouter } from './indicator-section-router.ts';
+import { indicatorSectionRouter } from './indicator-section-router.ts';
 
 describe('update frequency endpoint', () => {
   repositoryTest(
@@ -28,7 +28,7 @@ describe('update frequency endpoint', () => {
         },
       });
       const app = createRouterTestApp(
-        createIndicatorSectionRouter(
+        indicatorSectionRouter(
           repositories.indicators,
           testAuthenticator,
           updateFrequencySection,

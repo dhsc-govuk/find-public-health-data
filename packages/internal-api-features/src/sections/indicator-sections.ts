@@ -44,7 +44,7 @@ import {
   researchLinksColumns,
   taggingColumns,
 } from './indicator-section-list-columns.ts';
-import { createIndicatorSectionRouter } from './indicator-section-router.ts';
+import { indicatorSectionRouter } from './indicator-section-router.ts';
 import {
   calculationDraftContext,
   confidenceIntervalsServerSection,
@@ -73,52 +73,47 @@ export function indicatorSectionsRouter(
   now: () => Date = () => new Date(),
 ): Router {
   return Router().use(
-    createIndicatorSectionRouter(
+    indicatorSectionRouter(
       indicators,
       session,
       definitionAndRationaleSection,
       definitionAndRationaleColumns,
     ),
-    createIndicatorSectionRouter(indicators, session, polaritySection, polarityColumns),
-    createIndicatorSectionRouter(
+    indicatorSectionRouter(indicators, session, polaritySection, polarityColumns),
+    indicatorSectionRouter(
       indicators,
       session,
       formatAndSourcesServerSection(formatAndSourcesSection, dataProviders),
       formatAndSourcesColumns,
     ),
-    createIndicatorSectionRouter(
+    indicatorSectionRouter(
       indicators,
       session,
       calculationSection,
       calculationColumns,
       calculationDraftContext,
     ),
-    createIndicatorSectionRouter(
+    indicatorSectionRouter(
       indicators,
       session,
       confidenceIntervalsServerSection(ciMethods),
       confidenceIntervalsColumns,
     ),
-    createIndicatorSectionRouter(
-      indicators,
-      session,
-      updateFrequencySection,
-      updateFrequencyColumns,
-    ),
-    createIndicatorSectionRouter(indicators, session, periodTypeSection, periodTypeColumns),
-    createIndicatorSectionRouter(
+    indicatorSectionRouter(indicators, session, updateFrequencySection, updateFrequencyColumns),
+    indicatorSectionRouter(indicators, session, periodTypeSection, periodTypeColumns),
+    indicatorSectionRouter(
       indicators,
       session,
       valueTypeAndUnitsServerSection(valueTypesAndUnits),
       valueTypeAndUnitsColumns,
     ),
-    createIndicatorSectionRouter(
+    indicatorSectionRouter(
       indicators,
       session,
       otherNotesAndCaveatsSection,
       otherNotesAndCaveatsColumns,
     ),
-    createIndicatorSectionRouter(
+    indicatorSectionRouter(
       indicators,
       session,
       // The section is judged by the draft's context, which knows whether it is an update.
@@ -126,32 +121,32 @@ export function indicatorSectionsRouter(
       publishingDateColumns,
       publishingDateDraftContext(now),
     ),
-    createIndicatorSectionRouter(
+    indicatorSectionRouter(
       indicators,
       session,
       varianceAndQualitySection,
       varianceAndQualityColumns,
     ),
-    createIndicatorSectionRouter(indicators, session, justificationsSection, justificationsColumns),
-    createIndicatorSectionRouter(indicators, session, otherCommentsSection, otherCommentsColumns),
-    createIndicatorSectionRouter(indicators, session, benchmarkingSection, benchmarkingColumns),
-    createIndicatorSectionRouter(
+    indicatorSectionRouter(indicators, session, justificationsSection, justificationsColumns),
+    indicatorSectionRouter(indicators, session, otherCommentsSection, otherCommentsColumns),
+    indicatorSectionRouter(indicators, session, benchmarkingSection, benchmarkingColumns),
+    indicatorSectionRouter(
       indicators,
       session,
       sexGenderAndEthnicitySection,
       sexGenderAndEthnicityColumns,
     ),
-    createIndicatorSectionRouter(indicators, session, agesSection, agesColumns),
-    createIndicatorSectionRouter(indicators, session, taggingServerSection(tags), taggingColumns),
-    createIndicatorSectionRouter(
+    indicatorSectionRouter(indicators, session, agesSection, agesColumns),
+    indicatorSectionRouter(indicators, session, taggingServerSection(tags), taggingColumns),
+    indicatorSectionRouter(
       indicators,
       session,
       researchLinksSection,
       researchLinksColumns,
       researchLinksDraftContext,
     ),
-    createIndicatorSectionRouter(indicators, session, updateSummarySection, updateSummaryColumns),
-    createIndicatorSectionRouter(
+    indicatorSectionRouter(indicators, session, updateSummarySection, updateSummaryColumns),
+    indicatorSectionRouter(
       indicators,
       session,
       qaConfirmationSection,

@@ -61,7 +61,7 @@ export function indicatorSectionPath(key: IndicatorTaskKey): string {
  * A section given a `draftContext` also returns that context from both, and its PUT reads the
  * draft before judging the answers.
  */
-export function createIndicatorSectionRouter<
+export function indicatorSectionRouter<
   Field extends string,
   Values,
   Input,
