@@ -15,7 +15,7 @@ import type {
   ValueTypeAndUnitOptions,
 } from './contract.ts';
 import { type DataProviderRow, listDataProviders } from './data-provider-repository.ts';
-import type { DataTablePage } from './data-table-check-contract.ts';
+import type { DataTablePage } from './data-table/data-table-check-contract.ts';
 import {
   type ConfirmDataTableResult,
   confirmDataTable,
@@ -24,25 +24,31 @@ import {
   type FindDraftDataTableResult,
   findDraftDataTable,
   readDataTablePage,
-} from './data-table-check-repository.ts';
-import type { DataTableColumnValues, DataTableValuesQuery } from './data-table-filter-contract.ts';
-import { type FilterableDataTable, listDataTableValues } from './data-table-filter-repository.ts';
+} from './data-table/data-table-check-repository.ts';
+import type {
+  DataTableColumnValues,
+  DataTableValuesQuery,
+} from './data-table/data-table-filter-contract.ts';
+import {
+  type FilterableDataTable,
+  listDataTableValues,
+} from './data-table/data-table-filter-repository.ts';
 import type {
   DataTableReferenceList,
   DataTableReferenceRows,
-} from './data-table-reference-contract.ts';
+} from './data-table/data-table-reference-contract.ts';
 import {
   type DataUpload,
   type ProcessDataUploadResult,
   processDataUpload,
-} from './data-upload-load-repository.ts';
+} from './data-table/data-upload-load-repository.ts';
 import {
   findUploadDraftVersion,
   getLatestDataUpload,
   type LatestDataUploadRow,
   listDataTableReferenceData,
   type UploadDraftRow,
-} from './data-upload-repository.ts';
+} from './data-table/data-upload-repository.ts';
 import type { EditPrecondition } from './edit-version.ts';
 import { type DiscardDraftResult, discardDraft } from './indicator-discard-repository.ts';
 import {
@@ -75,6 +81,8 @@ import {
   listIndicatorsUnderReview,
   listUpdatesAwaitingDecision,
 } from './indicator-list-repository.ts';
+import type { InternalPreviewRepository } from './indicator-preview.ts';
+import { createPreviewRepositories, findPreviewVersion } from './indicator-preview-repository.ts';
 import {
   type CreateDraftFromPublishedResult,
   createDraftFromPublished,
@@ -90,8 +98,6 @@ import {
   submitIndicator,
   withdrawSubmission,
 } from './indicator-workflow-repository.ts';
-import type { InternalPreviewRepository } from './preview.ts';
-import { createPreviewRepositories, findPreviewVersion } from './preview-repository.ts';
 import {
   type RespondToReviewResult,
   type ReviewResponse,

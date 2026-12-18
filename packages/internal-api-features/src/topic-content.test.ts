@@ -15,7 +15,7 @@ import {
   testAuthenticator,
   testAuthorization,
 } from './testing.ts';
-import { internalTopicContentRouter, topicContentVersion } from './topic-content.ts';
+import { topicContentRouter, topicContentVersion } from './topic-content.ts';
 
 const TOPIC_ID = '00000000-0000-7000-8000-000000000001';
 const PATH = `/api/internal/topics/${TOPIC_ID}/content/overview-summary`;
@@ -27,10 +27,7 @@ function createTestApp(
 ): Express {
   const repositories = createFakeInternalRepositories({ topics: overrides });
 
-  return createRouterTestApp(
-    internalTopicContentRouter(repositories.topics, testAuthenticator),
-    logger,
-  );
+  return createRouterTestApp(topicContentRouter(repositories.topics, testAuthenticator), logger);
 }
 
 async function put(app: Express, body: object, path = PATH) {

@@ -17,7 +17,7 @@ import {
   testAuthorization,
 } from './testing.ts';
 import type { TopicWithEditor } from './topic-repository.ts';
-import { internalTopicsRouter } from './topics.ts';
+import { topicsRouter } from './topics.ts';
 
 const topic: TopicWithEditor = {
   id: '00000000-0000-7000-8000-000000000001',
@@ -52,7 +52,7 @@ function createTestApp(
 ): Express {
   const repositories = createFakeInternalRepositories({ topics: overrides });
 
-  return createRouterTestApp(internalTopicsRouter(repositories.topics, testAuthenticator), logger);
+  return createRouterTestApp(topicsRouter(repositories.topics, testAuthenticator), logger);
 }
 
 function adminAuthorization(roles: readonly string[] = ['data-publisher', 'core-admin']) {

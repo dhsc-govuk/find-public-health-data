@@ -26,7 +26,7 @@ export function topicContentVersion(text: string): string {
  * Editing a topic's page content, one field at a time, from its Page content tab. The overview's
  * read in `topics.ts` returns the fields and their versions. Mounted only by `internal-api`.
  */
-export function internalTopicContentRouter(
+export function topicContentRouter(
   topics: InternalTopicRepository,
   session: RequestAuthenticator,
 ): Router {

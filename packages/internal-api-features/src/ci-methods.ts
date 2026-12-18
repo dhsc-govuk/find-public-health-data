@@ -6,7 +6,7 @@ import type { CiMethod } from './contract.ts';
 import type { InternalCiMethodRepository } from './repositories.ts';
 
 /** The confidence interval methods a publisher chooses from, with what each asks next. */
-export function internalCiMethodsRouter(
+export function ciMethodsRouter(
   ciMethods: InternalCiMethodRepository,
   session: RequestAuthenticator,
 ): Router {

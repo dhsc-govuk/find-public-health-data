@@ -7,7 +7,7 @@ import { guardedIndicator, requireIndicatorAccess } from './indicator-access.ts'
 import type { InternalIndicatorRepository, InternalReviewerRepository } from './repositories.ts';
 
 /** The reviewers an IMRG manager may assign to an indicator. */
-export function internalReviewersRouter(
+export function reviewersRouter(
   reviewers: InternalReviewerRepository,
   indicators: Pick<InternalIndicatorRepository, 'findAccess'>,
   session: RequestAuthenticator,

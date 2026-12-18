@@ -26,6 +26,14 @@ Built package; consumed by `internal-api`, and by `@fphd/internal-web-features` 
 Queries live in this package's repository files rather than `@fphd/db`, which is the public read
 surface.
 
+Each resource has its own file in `src/`. Two groups have a subfolder: `src/sections/` holds the
+task list's sections, and `src/data-table/` holds the data table and its upload.
+
+A function that returns one resource's router is named for its file, in camelCase, with `Router` on
+the end: `tags.ts` exports `tagsRouter`. Routers don't take the `create` prefix that other factories
+take. That includes the section router, `indicatorSectionRouter`, which builds a new router for each
+section it is given. The router that composes them all is `internalApiRoutes`.
+
 The workflow's state machine, its step engine and scheduled publication are in
 `@fphd/internal-workflow`; the step functions the routes call, and who may take each step, are here.
 

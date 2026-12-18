@@ -3,7 +3,7 @@ import type { Express } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type TagOptions, tagOptionsSchema } from './contract.ts';
-import { internalTagsRouter } from './tags.ts';
+import { tagsRouter } from './tags.ts';
 import {
   createFakeInternalRepositories,
   createRouterTestApp,
@@ -26,7 +26,7 @@ const options: TagOptions = {
 function createTestApp(overrides: FakeInternalRepositoryOverrides['tags'] = {}): Express {
   const repositories = createFakeInternalRepositories({ tags: overrides });
 
-  return createRouterTestApp(internalTagsRouter(repositories.tags, testAuthenticator));
+  return createRouterTestApp(tagsRouter(repositories.tags, testAuthenticator));
 }
 
 describe('GET /api/internal/tags', () => {

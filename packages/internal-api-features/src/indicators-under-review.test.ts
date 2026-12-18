@@ -10,7 +10,7 @@ import {
   updatesAwaitingDecisionSchema,
 } from './contract.ts';
 import type { IndicatorAdminListRow } from './indicator-list-repository.ts';
-import { internalIndicatorsUnderReviewRouter } from './indicators-under-review.ts';
+import { indicatorsUnderReviewRouter } from './indicators-under-review.ts';
 import type { InternalIndicatorRepository } from './repositories.ts';
 import {
   createRouterTestApp,
@@ -79,7 +79,7 @@ function createTestApp(
     .mockResolvedValue([awaitingDecision]),
 ): Express {
   return createRouterTestApp(
-    internalIndicatorsUnderReviewRouter(
+    indicatorsUnderReviewRouter(
       { listUnderReview, listToReview, listScheduled, listAwaitingDecision },
       testAuthenticator,
     ),

@@ -46,7 +46,7 @@ async function sendIndicators(
  * changes the indicator's published version and its open update alike; see
  * `topic-membership-repository.ts`. Mounted only by `internal-api`.
  */
-export function internalTopicIndicatorsRouter(
+export function topicIndicatorsRouter(
   topics: InternalTopicRepository,
   session: RequestAuthenticator,
 ): Router {

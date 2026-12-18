@@ -6,7 +6,7 @@ import type { DataProvider } from './contract.ts';
 import type { InternalDataProviderRepository } from './repositories.ts';
 
 /** The providers a publisher chooses a numerator's or denominator's sources from. */
-export function internalDataProvidersRouter(
+export function dataProvidersRouter(
   dataProviders: InternalDataProviderRepository,
   session: RequestAuthenticator,
 ): Router {

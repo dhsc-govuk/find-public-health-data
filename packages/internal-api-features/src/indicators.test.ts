@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ANSWER_NOT_READ } from './contract.ts';
 import { editVersion } from './edit-version.ts';
 import type { IndicatorAdminDetailRow, IndicatorAdminRow } from './indicator-list-repository.ts';
-import { INDICATORS_PAGE_SIZE, internalIndicatorsRouter } from './indicators.ts';
+import { INDICATORS_PAGE_SIZE, indicatorsRouter } from './indicators.ts';
 import type { RevisionRoundRow } from './revision-response-repository.ts';
 import {
   createFakeInternalRepositories,
@@ -88,10 +88,7 @@ function createTestApp(
     indicators: { ...inTestTeam, ...overrides },
   });
 
-  return createRouterTestApp(
-    internalIndicatorsRouter(repositories.indicators, testAuthenticator),
-    logger,
-  );
+  return createRouterTestApp(indicatorsRouter(repositories.indicators, testAuthenticator), logger);
 }
 
 function publisherAuthorization(roles: readonly string[] = ['data-publisher']) {

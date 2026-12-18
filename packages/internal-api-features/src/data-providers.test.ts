@@ -2,7 +2,7 @@ import { request } from '@fphd/express/testing';
 import type { Express } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 import { dataProviderListSchema } from './contract.ts';
-import { internalDataProvidersRouter } from './data-providers.ts';
+import { dataProvidersRouter } from './data-providers.ts';
 import {
   createFakeInternalRepositories,
   createRouterTestApp,
@@ -25,9 +25,7 @@ const providers = [
 function createTestApp(overrides: FakeInternalRepositoryOverrides['dataProviders'] = {}): Express {
   const repositories = createFakeInternalRepositories({ dataProviders: overrides });
 
-  return createRouterTestApp(
-    internalDataProvidersRouter(repositories.dataProviders, testAuthenticator),
-  );
+  return createRouterTestApp(dataProvidersRouter(repositories.dataProviders, testAuthenticator));
 }
 
 describe('GET /api/internal/data-providers', () => {

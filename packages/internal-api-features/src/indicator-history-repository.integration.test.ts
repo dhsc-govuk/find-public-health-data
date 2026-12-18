@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { describe, expect } from 'vitest';
 
 import { indicatorHistorySchema } from './contract.ts';
-import { confirmDataTable } from './data-table-check-repository.ts';
+import { confirmDataTable } from './data-table/data-table-check-repository.ts';
 import { updateIndicatorDraft } from './indicator-draft-repository.ts';
 import { historyEntries } from './indicator-history-entries.ts';
 import { findIndicatorHistory } from './indicator-history-repository.ts';

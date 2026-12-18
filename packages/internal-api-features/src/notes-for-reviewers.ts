@@ -4,19 +4,19 @@ import { Router } from 'express';
 
 import type { NotesForReviewers } from './contract.ts';
 import { guardedIndicator, requireIndicatorAccess } from './indicator-access.ts';
+import type { InternalIndicatorRepository } from './repositories.ts';
 import {
   justificationsColumns,
   otherCommentsColumns,
   varianceAndQualityColumns,
-} from './indicator-section-columns.ts';
-import type { InternalIndicatorRepository } from './repositories.ts';
+} from './sections/indicator-section-columns.ts';
 
 /**
  * GET `/api/internal/indicators/:id/notes-for-reviewers`: the answers to the sections the
  * publisher writes for its reviewers, from the draft or, with none, the published version, for
  * those `canSeeNotesForReviewers` allows.
  */
-export function internalNotesForReviewersRouter(
+export function notesForReviewersRouter(
   indicators: Pick<InternalIndicatorRepository, 'findAccess' | 'findNotesForReviewers'>,
   session: RequestAuthenticator,
 ): Router {

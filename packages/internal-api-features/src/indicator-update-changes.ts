@@ -60,7 +60,8 @@ import {
   valueTypeAndUnitsSection,
   varianceAndQualitySection,
 } from './contract.ts';
-import type { IndicatorSectionColumns } from './indicator-section.ts';
+import { changedTasks, type IndicatorTaskAnswers } from './indicator-task-list.ts';
+import type { IndicatorSectionColumns } from './sections/indicator-section-column-helpers.ts';
 import {
   calculationColumns,
   confidenceIntervalsColumns,
@@ -74,14 +75,13 @@ import {
   updateFrequencyColumns,
   valueTypeAndUnitsColumns,
   varianceAndQualityColumns,
-} from './indicator-section-columns.ts';
+} from './sections/indicator-section-columns.ts';
 import {
   agesColumns,
   benchmarkingColumns,
   formatAndSourcesColumns,
   taggingColumns,
-} from './indicator-section-list-columns.ts';
-import { changedTasks, type IndicatorTaskAnswers } from './indicator-task-list.ts';
+} from './sections/indicator-section-list-columns.ts';
 
 /** The names of the core data an answer refers to by id, such as a CI method or a topic, by id. */
 export type ReferenceNames = ReadonlyMap<string, string>;
