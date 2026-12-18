@@ -138,6 +138,11 @@ function renamed(names: Readonly<Record<string, string | null>>, key: string, na
   return Object.hasOwn(names, key) ? (names[key] ?? null) : name;
 }
 
+/** Whether tagging framework v3 retired the workbook placement `key`, "Topic > Subtopic". */
+function isReplaced(topic: string, key: string): boolean {
+  return REPLACED_TOPICS.has(topic) || REPLACED_SUBTOPICS.has(key);
+}
+
 /** A placement on the service's lists; a null subtopic places the indicator at topic level. */
 interface Placement {
   topic: string;
@@ -158,7 +163,7 @@ function servicePlacements(
   replacements: Replacements,
 ): { placements: readonly Placement[]; chosen: boolean } {
   const key = `${placement.topic} > ${placement.subtopic}`;
-  if (REPLACED_TOPICS.has(placement.topic) || REPLACED_SUBTOPICS.has(key)) {
+  if (isReplaced(placement.topic, key)) {
     const replacement = replacements.get(`${fingertipsId}:${key}`);
     if (!replacement)
       throw new Error(`No replacement for taxonomy placement: ${fingertipsId}: ${key}`);
@@ -178,20 +183,27 @@ function servicePlacements(
   };
 }
 
-/** Reads the replacements file, refusing an entry for a placement the workbook does not make. */
+/**
+ * Reads the replacements file, refusing an entry for a placement the workbook does not make or
+ * one tagging framework v3 kept, which would never be applied.
+ */
 function parseReplacements(
   value: unknown,
   indicators: readonly z.infer<typeof indicatorSchema>[],
 ): Replacements {
-  const made = new Set(
+  const made = new Map(
     indicators.flatMap(({ fingertipsId, placements }) =>
-      placements.map(({ topic, subtopic }) => `${fingertipsId}:${topic} > ${subtopic}`),
+      placements.map(({ topic, subtopic }) => [`${fingertipsId}:${topic} > ${subtopic}`, topic]),
     ),
   );
   const replacements = new Map<string, readonly Placement[]>();
   for (const entry of replacementsSchema.parse(value).placements) {
     const key = `${entry.fingertipsId}:${entry.placement}`;
-    if (!made.has(key)) throw new Error(`Replacement for a placement the workbook lacks: ${key}`);
+    const topic = made.get(key);
+    if (topic === undefined)
+      throw new Error(`Replacement for a placement the workbook lacks: ${key}`);
+    if (!isReplaced(topic, entry.placement))
+      throw new Error(`Replacement for a placement tagging framework v3 kept: ${key}`);
     if (replacements.has(key)) throw new Error(`Duplicate replacement: ${key}`);
     replacements.set(key, entry.replacements);
   }

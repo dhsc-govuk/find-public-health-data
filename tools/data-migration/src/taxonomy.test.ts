@@ -194,6 +194,19 @@ describe('the V2 workbook assignments', () => {
     );
   });
 
+  it('refuses a replacement for a placement tagging framework v3 kept', () => {
+    const replaced = structuredClone(replacements);
+    replaced.placements.push({
+      fingertipsId: 108,
+      placement: 'Mortality and life expectancy > All-cause and winter mortality',
+      basis: 'default',
+      replacements: [{ topic: 'Cancer', subtopic: 'Other cancers' }],
+    });
+    expect(() => build(source, [108], replaced)).toThrow(
+      'Replacement for a placement tagging framework v3 kept: 108:Mortality and life expectancy > All-cause and winter mortality',
+    );
+  });
+
   it('refuses a replacement under a subtopic the lists do not hold', () => {
     const replaced = structuredClone(replacements);
     replaced.placements[0].replacements = [{ topic: 'Cancer', subtopic: 'All cancers' }];
