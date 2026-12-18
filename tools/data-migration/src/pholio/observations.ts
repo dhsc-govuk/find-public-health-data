@@ -511,7 +511,11 @@ export async function exportObservations(context: ObservationExportOptions) {
   const selected = new Set(
     context.indicatorSelection.kind === 'approved' ? context.indicatorSelection.indicators : [],
   );
-  await streamPholio<CdsRow>(context.pool, `${observationQuery} ORDER BY c.uid`, async (raw) => {
+  // The pre-flight reads every row, because the manifest counts the rows of indicators the export
+  // leaves out. Writing skips those rows anyway, so it reads only the selected indicators.
+  const selectedIds = [...selected].map((id) => Number(id)).join(',') || 'NULL';
+  const writeQuery = `${observationQuery} WHERE c.IndicatorID IN (${selectedIds}) ORDER BY c.uid`;
+  await streamPholio<CdsRow>(context.pool, writeQuery, async (raw) => {
     let c = raw;
     if (exclusionReason(c, excluded, context.indicatorSelection, selected, groupings)) return;
     c = correctObservationInterval(c, appliedCorrections);

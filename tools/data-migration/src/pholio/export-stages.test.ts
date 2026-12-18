@@ -94,6 +94,9 @@ it('chooses age parents only from dimension values that were emitted', async () 
   expect(values.some((row) => row.id === String(ageDimensionValueId(209)))).toBe(false);
 });
 
+/** The queries the observation export streamed CoreDataSet with, for a test to read. */
+const streamQueries: string[] = [];
+
 function sourceObservations(
   sourceRows: object[],
   groupings: object[] = [
@@ -108,8 +111,13 @@ function sourceObservations(
     },
   ],
 ) {
+  streamQueries.length = 0;
   vi.mocked(streamPholio).mockImplementation(async (_pool, query, consume) => {
-    const sorted = [...sourceRows] as Record<string, unknown>[];
+    streamQueries.push(query);
+    const indicators = /c\.IndicatorID IN \(([^)]*)\)/.exec(query)?.[1]?.split(',').map(Number);
+    const sorted = (sourceRows as Record<string, unknown>[]).filter(
+      (row) => indicators === undefined || indicators.includes(Number(row.IndicatorID)),
+    );
     sorted.sort((a, b) =>
       query.includes('ORDER BY c.IndicatorID')
         ? Number(a.IndicatorID) - Number(b.IndicatorID) || Number(a.uid) - Number(b.uid)
@@ -361,6 +369,17 @@ it('counts every intentional observation exclusion separately', async () => {
   expect(result.sourceObservations).toBe(2);
   expect(result.scannedObservations).toBe(7);
   expect(result.excludedObservations).toBe(1);
+});
+
+it('checks every source row but writes from the selected indicators alone', async () => {
+  sourceObservations([observation(), observation({ uid: 2, IndicatorID: 109 })]);
+  const result = await exportObservations(observationOptions());
+  expect(streamQueries).toHaveLength(2);
+  expect(streamQueries[0]).not.toContain('WHERE');
+  expect(streamQueries[1]).toContain('WHERE c.IndicatorID IN (108) ORDER BY c.uid');
+  expect(result.observationExclusions.not_approved).toBe(1);
+  expect(result.scannedObservations).toBe(2);
+  expect((await rows('observation')).map(({ id }) => id)).toEqual([String(observationId(1))]);
 });
 
 it.each(['missing', 'extra'])('refuses an %s observation in the writing pass', async (change) => {
