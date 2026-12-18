@@ -3,12 +3,11 @@ import { z } from '@fphd/config/zod';
 import { INDICATOR_STATUSES, type IndicatorStatus } from '@fphd/utils/indicator-status';
 import { INDICATOR_STEPS, type IndicatorStep } from '@fphd/utils/indicator-step';
 import { INDICATOR_SUBMISSION_STATUSES } from '@fphd/utils/indicator-submission-status';
-import { slugProblem } from '@fphd/utils/slug';
 import { UPDATE_DECISIONS } from '@fphd/utils/update-decision';
 
 import { editVersionSchema } from './edit-version-contract.ts';
 import { reviewResponseKindSchema } from './review-response-contract.ts';
-import { SLUG_PROBLEM_MESSAGES, shortText } from './text-contract.ts';
+import { checkSlugRule, shortText } from './text-contract.ts';
 
 /**
  * Where the internal API mounts the public API again for the preview of indicator `:id`. A public
@@ -203,13 +202,7 @@ export const indicatorAdminDetailSchema = indicatorAdminSummarySchema.extend({
 export const indicatorNameSchema = z.object({
   name: shortText('Indicator name')
     .min(1, 'Enter the name of the indicator')
-    .superRefine((name, ctx) => {
-      const problem = slugProblem(name);
-
-      if (problem !== undefined) {
-        ctx.addIssue({ code: 'custom', message: SLUG_PROBLEM_MESSAGES[problem] });
-      }
-    }),
+    .superRefine(checkSlugRule),
 });
 
 /** The team a new indicator joins, which its creator chooses from their own before naming it. */

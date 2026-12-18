@@ -1,8 +1,7 @@
 import { z } from '@fphd/config/zod';
-import { slugProblem } from '@fphd/utils/slug';
 
 import { editVersionSchema } from './edit-version-contract.ts';
-import { SLUG_PROBLEM_MESSAGES } from './text-contract.ts';
+import { checkSlugRule } from './text-contract.ts';
 import { topicContentItemSchema } from './topic-content-contract.ts';
 
 export const topicIdSchema = z.uuid();
@@ -52,17 +51,7 @@ export const topicOverviewSchema = topicAdminDetailSchema.extend({
  * another row has used the slug is left to the database, which reports it on the name.
  */
 function sluggedName(emptyMessage: string) {
-  return z
-    .string()
-    .trim()
-    .min(1, emptyMessage)
-    .superRefine((title, ctx) => {
-      const problem = slugProblem(title);
-
-      if (problem !== undefined) {
-        ctx.addIssue({ code: 'custom', message: SLUG_PROBLEM_MESSAGES[problem] });
-      }
-    });
+  return z.string().trim().min(1, emptyMessage).superRefine(checkSlugRule);
 }
 
 /** What the add and rename topic forms ask for, with the messages they show. */
