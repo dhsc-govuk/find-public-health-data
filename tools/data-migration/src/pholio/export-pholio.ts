@@ -12,6 +12,7 @@ import { exportIndicators } from './indicators.ts';
 import { exportLookups } from './lookups.ts';
 import { exportObservations } from './observations.ts';
 import { connectToPholio, queryPholio } from './source.ts';
+import { timedStage } from './stage-timing.ts';
 
 export interface ExportPholioOptions {
   connectionString: string;
@@ -54,21 +55,23 @@ export async function exportPholio(options: ExportPholioOptions): Promise<void> 
       excludedIndicators: options.excludedIndicators ?? [],
       indicatorSelection: options.indicatorSelection,
     };
-    const lookups = await exportLookups(context);
-    const geography = await exportGeography(context);
-    const dimensions = await exportDimensions(context);
-    const indicators = await exportIndicators(context);
+    const lookups = await timedStage('lookups', () => exportLookups(context));
+    const geography = await timedStage('geography', () => exportGeography(context));
+    const dimensions = await timedStage('dimensions', () => exportDimensions(context));
+    const indicators = await timedStage('indicators', () => exportIndicators(context));
     checkSlugs([...indicators.indicatorNames].map(([id, name]) => ({ id, name })));
-    const observations = await exportObservations({
-      ...context,
-      noteTypeCategory: lookups.noteTypeCategory,
-      areaIdByPholioCode: geography.areaIdByPholioCode,
-      dimensionValueIds: dimensions.dimensionValueIds,
-      indicatorIds: indicators.indicatorIds,
-      indicatorEnteredAt: indicators.indicatorEnteredAt,
-      countIsNumerator: indicators.countIsNumerator,
-      supersededSentinelIndicators: options.supersededSentinelIndicators ?? [],
-    });
+    const observations = await timedStage('observations', () =>
+      exportObservations({
+        ...context,
+        noteTypeCategory: lookups.noteTypeCategory,
+        areaIdByPholioCode: geography.areaIdByPholioCode,
+        dimensionValueIds: dimensions.dimensionValueIds,
+        indicatorIds: indicators.indicatorIds,
+        indicatorEnteredAt: indicators.indicatorEnteredAt,
+        countIsNumerator: indicators.countIsNumerator,
+        supersededSentinelIndicators: options.supersededSentinelIndicators ?? [],
+      }),
+    );
     const tables: StageResult = {
       ...lookups.tables,
       ...geography.tables,

@@ -94,6 +94,8 @@ moves to this service. The operations image applies the packages with `db migrat
   data writes the same rows, so an increment carries only real changes. The export time appears only
   in the manifest.
 - The expected live database name must match `DB_NAME()`.
+- `export-pholio` logs how long each stage took as it finishes, such as
+  `stage observations: 41m 12s`.
 - Analytical settings use the owning profile's groupings. The verified 91871 and 93553
   reconciliations require an exact match against the recorded owner and source grouping settings.
   Their evidence and original settings are retained as `analytical_reconciliations` in package
