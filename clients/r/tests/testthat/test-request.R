@@ -69,7 +69,7 @@ test_that("no credentials are sent when none are set", {
 
   fphd_area_types()
 
-  expect_null(last_request()$headers$Authorization)
+  expect_null(authorization(last_request()))
 })
 
 test_that("an error shows the API's explanation", {
@@ -82,8 +82,22 @@ test_that("an error shows the API's explanation", {
   expect_error(fphd_area_types(), "Unknown parameter indicatr.")
 })
 
-test_that("a 401 says which variables hold the credentials", {
+test_that("a 401 without credentials says how to give them", {
   mock_api("Unauthorized", status = 401, content_type = "text/plain")
 
   expect_error(fphd_area_types(), "fphd_config(username = , password = )", fixed = TRUE)
+})
+
+test_that("a 401 with credentials says the API rejected them", {
+  mock_api("Unauthorized", status = 401, content_type = "text/plain")
+  fphd_config(username = "analyst", password = "wrong")
+
+  expect_error(fphd_area_types(), "rejected the username and password")
+})
+
+test_that("a username without a password is an error", {
+  mock_api()
+  fphd_config(username = "analyst")
+
+  expect_error(fphd_area_types(), "both a username and a password")
 })

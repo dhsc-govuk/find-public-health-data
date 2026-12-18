@@ -13,7 +13,10 @@ api_request <- function(path, query = list()) {
 
   username <- setting("username")
   password <- setting("password")
-  if (!is.null(username) && !is.null(password)) {
+  if (is.null(username) != is.null(password)) {
+    stop("Give both a username and a password, or neither.", call. = FALSE)
+  }
+  if (!is.null(username)) {
     req <- httr2::req_auth_basic(req, username, password)
   }
   # Without a proxy here, curl uses the one in `https_proxy`, if any.
@@ -27,11 +30,14 @@ api_request <- function(path, query = list()) {
 # Adds the API's own explanation to an error. Errors from the API are problem details, with
 # the explanation in `detail`.
 error_body <- function(resp) {
-  if (httr2::resp_status(resp) == 401) {
+  if (httr2::resp_status(resp) == 401 && is.null(setting("username"))) {
     return(paste(
       "Give the credentials you were given with fphd_config(username = , password = ),",
       "or FPHD_API_USERNAME and FPHD_API_PASSWORD."
     ))
+  }
+  if (httr2::resp_status(resp) == 401) {
+    return("The API rejected the username and password. Check the ones you gave.")
   }
   tryCatch(httr2::resp_body_json(resp)$detail, error = function(e) NULL)
 }

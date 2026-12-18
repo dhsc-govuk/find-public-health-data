@@ -18,7 +18,7 @@
 #' @param proxy The address of the proxy to send requests through, such as
 #'   `"http://proxy.example.com:8080"`. Use it when your network only reaches the internet through
 #'   a proxy and `https_proxy` isn't set.
-#' @returns The previous settings, invisibly.
+#' @returns The previous values of the settings given, invisibly, as [options()] returns them.
 #' @examples
 #' \dontrun{
 #' fphd_config(

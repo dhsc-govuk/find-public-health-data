@@ -19,7 +19,7 @@ beta.}
 a proxy and \code{https_proxy} isn't set.}
 }
 \value{
-The previous settings, invisibly.
+The previous values of the settings given, invisibly, as \code{\link[=options]{options()}} returns them.
 }
 \description{
 Sets the API's address, the credentials and any proxy for the rest of the R session. Call it
