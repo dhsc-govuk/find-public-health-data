@@ -127,6 +127,11 @@ left alone, never deleted. Re-runs are true no-ops (`updated_at` untouched), so 
 to run repeatedly, in any environment. The import writes as the Core data import system user. It
 records nothing in the audit log, which is for changes made through the service.
 
+Topics and subtopics are the exception: the import only inserts the ones a database lacks, so a
+topic manager's edits survive a re-run. A change to an existing topic's description in `topics.json`
+reaches a database that holds the topic through a migration that changes it only while it still has
+the imported wording, as 0127 does for Diabetes and 0130 for three topics.
+
 `topic-content.json` holds the page content a topic's More information tab shows. A topic's overview
 summary is its `description` in `topics.json`. Topic content is only ever inserted, for a topic with
 no content row, so a re-run keeps whatever a topic manager has since saved or cleared.
