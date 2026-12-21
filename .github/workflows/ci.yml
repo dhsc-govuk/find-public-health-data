@@ -913,6 +913,60 @@ jobs:
           warn_unless_labelled import-core-data "${core_data}"
           warn_unless_labelled rebuild-read-models "${read_models}"
 
+  # The R client in clients/r needs R rather than the Node workspace. Its tests compare its
+  # functions with the OpenAPI document, which isn't part of the package, so they are told where
+  # the document is. They fail rather than skip under CI if it is missing.
+  r-client:
+    name: R client (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows because most analysts run R there.
+        os: [ubuntu-24.04, windows-2025]
+    defaults:
+      run:
+        working-directory: clients/r
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        with:
+          extra-packages: any::rcmdcheck, any::lintr
+          needs: check
+          working-directory: clients/r
+      # Formatting and linting give the same result on every platform, so they run once.
+      - name: Install Air
+        if: runner.os == 'Linux'
+        env:
+          VERSION: 0.13.0
+          SHA256: 3909b12870df0b6a44e3f40376cd59aca373791c0abedd02dcbda7b136e4573c
+        run: |
+          set -euo pipefail
+          curl -sSfL -o air.tar.gz \
+            "https://github.com/posit-dev/air/releases/download/${VERSION}/air-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${SHA256}  air.tar.gz" | sha256sum -c -
+          sudo tar -xzf air.tar.gz -C /usr/local/bin --strip-components 1 air-x86_64-unknown-linux-gnu/air
+          rm air.tar.gz
+      - name: Check formatting
+        if: runner.os == 'Linux'
+        run: air format --check .
+      - name: Lint
+        if: runner.os == 'Linux'
+        env:
+          LINTR_ERROR_ON_LINT: true
+        run: Rscript -e 'lintr::lint_package()'
+      - uses: r-lib/actions/check-r-package@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        env:
+          FPHD_OPENAPI_SPEC: ${{ github.workspace }}/packages/public-api-features/openapi.yaml
+        with:
+          working-directory: clients/r
+
   all-checks-pass:
     name: All checks pass
     # The required status check in branch protection for every job in this workflow; pr-body.yml's
@@ -937,6 +991,7 @@ jobs:
         artefact-boundary,
         migration-drift,
         e2e-coverage,
+        r-client,
         web-changes-need-e2e,
         database-changes-may-need-labels,
       ]
