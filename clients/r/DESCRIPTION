@@ -15,6 +15,7 @@ Depends:
     R (>= 4.1)
 Imports:
     httr2 (>= 1.0.0),
+    jsonlite,
     readr
 Suggests:
     testthat (>= 3.0.0),
