@@ -16,9 +16,9 @@ A list.
 Calls \code{GET /v0/indicators/{indicator}}, \code{getIndicator} in the API reference.
 }
 \examples{
-\dontrun{
+\dontshow{if (!is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))) withAutoprint(\{ # examplesIf}
 fphd_indicator(108)$breakdowns_available
-}
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \link{fphd-package} for how arguments are sent, and where to find the API reference.

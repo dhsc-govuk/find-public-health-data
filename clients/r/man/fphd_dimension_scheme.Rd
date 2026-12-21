@@ -18,9 +18,9 @@ A list.
 Calls \code{GET /v0/dimensions/{dimension}/schemes/{scheme}}, \code{getScheme} in the API reference.
 }
 \examples{
-\dontrun{
+\dontshow{if (!is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))) withAutoprint(\{ # examplesIf}
 fphd_dimension_scheme("deprivation", "imd2019-county-ua-2023")
-}
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \link{fphd-package} for how arguments are sent, and where to find the API reference.

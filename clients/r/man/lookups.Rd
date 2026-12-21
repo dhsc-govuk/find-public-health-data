@@ -48,9 +48,9 @@ Each function calls one route, named here with its operation in the API referenc
 Their slugs fill in the argument of the same name in \code{\link[=fphd_data]{fphd_data()}} and \code{\link[=fphd_indicators]{fphd_indicators()}}.
 }
 \examples{
-\dontrun{
+\dontshow{if (!is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))) withAutoprint(\{ # examplesIf}
 fphd_topics(q = "smoking")
-}
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \link{fphd-package} for how arguments are sent, and where to find the API reference.

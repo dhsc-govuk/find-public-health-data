@@ -99,7 +99,11 @@ Rscript -e 'lintr::lint_package()'           # lint it, using .lintr
 Rscript -e 'roxygen2::roxygenise()'          # regenerate NAMESPACE and man/ after editing R/
 Rscript -e 'testthat::test_local()'          # run the tests
 Rscript -e 'rcmdcheck::rcmdcheck(args = "--no-manual")'
+R CMD Rd2pdf --output=fphd.pdf .             # build the help pages into one PDF, which needs LaTeX
 ```
+
+R CMD check runs the examples only when `FPHD_API_URL` is set, so CI skips them. Set it, with the
+credentials, to check them against an API.
 
 CI checks the formatting and lint on Linux, and runs R CMD check on Linux and Windows.
 

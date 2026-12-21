@@ -74,10 +74,10 @@ Calls \code{GET /v0/data}, \code{getData} in the API reference.
 An empty string in a dimension's argument keeps the rows not broken down by that dimension.
 }
 \examples{
-\dontrun{
+\dontshow{if (!is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))) withAutoprint(\{ # examplesIf}
 # Under-75 mortality for County Durham, latest period, persons only
 fphd_data(indicator = 108, area = "E06000047", latest = 1, sex = "", deprivation = "")
-}
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \link{fphd-package} for how arguments are sent, and where to find the API reference.

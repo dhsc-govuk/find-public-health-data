@@ -19,10 +19,8 @@ fphd_dimensions <- function(slug = NULL) {
 #' @returns A list.
 #' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
 #' @family routes
-#' @examples
-#' \dontrun{
+#' @examplesIf !is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))
 #' fphd_dimension("sex")$values
-#' }
 #' @export
 fphd_dimension <- function(dimension) {
   get_json(c("dimensions", dimension))
@@ -37,10 +35,8 @@ fphd_dimension <- function(dimension) {
 #' @returns A list.
 #' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
 #' @family routes
-#' @examples
-#' \dontrun{
+#' @examplesIf !is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))
 #' fphd_dimension_scheme("deprivation", "imd2019-county-ua-2023")
-#' }
 #' @export
 fphd_dimension_scheme <- function(dimension, scheme) {
   get_json(c("dimensions", dimension, "schemes", scheme))

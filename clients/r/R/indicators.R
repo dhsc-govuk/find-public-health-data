@@ -8,10 +8,8 @@
 #' @returns A tibble, one row per indicator.
 #' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
 #' @family routes
-#' @examples
-#' \dontrun{
+#' @examplesIf !is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))
 #' fphd_indicators(q = "obesity")
-#' }
 #' @export
 fphd_indicators <- function(
   q = NULL,
@@ -41,10 +39,8 @@ fphd_indicators <- function(
 #' @returns A list.
 #' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
 #' @family routes
-#' @examples
-#' \dontrun{
+#' @examplesIf !is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))
 #' fphd_indicator(108)$breakdowns_available
-#' }
 #' @export
 fphd_indicator <- function(indicator) {
   get_json(c("indicators", indicator))
