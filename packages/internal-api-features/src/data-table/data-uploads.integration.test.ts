@@ -353,6 +353,7 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
         'noteMs',
         'deleteEarlierMs',
         'commitMs',
+        'analyzeMs',
         'totalMs',
       ].sort(),
     );
