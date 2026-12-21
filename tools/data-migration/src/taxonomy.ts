@@ -87,10 +87,16 @@ const SUBTOPICS_MADE_TOPICS: Readonly<Record<string, string>> = {
  */
 const REPLACED_TOPICS: ReadonlySet<string> = new Set(['Mental health and wellbeing']);
 const REPLACED_SUBTOPICS: ReadonlySet<string> = new Set([
-  'Cancer > All cancers',
   'Breathing and respiratory disease > All respiratory disease',
   'Liver disease > All liver disease',
 ]);
+
+/**
+ * The workbook's subtopics that tagging framework v3 removed in favour of their topic: every
+ * placement under one goes to the topic with no subtopic, so it needs no entry in the
+ * replacements file. The framework moved All cancers to Cancer on 25 November 2026.
+ */
+const SUBTOPICS_FOLDED_INTO_TOPICS: ReadonlySet<string> = new Set(['Cancer > All cancers']);
 
 const replacementsSchema = z.object({
   placements: z.array(
@@ -153,9 +159,10 @@ interface Placement {
 type Replacements = ReadonlyMap<string, readonly Placement[]>;
 
 /**
- * The service placements one workbook placement becomes, through the name maps or the
- * replacements file. `chosen` marks a replacement, whose topic-level placement under a topic
- * with subtopics is a deliberate "No sub-topic" rather than a gap in the maps.
+ * The service placements one workbook placement becomes, through the name maps, the folded
+ * subtopics or the replacements file. `chosen` marks a folded subtopic or a replacement, whose
+ * topic-level placement under a topic with subtopics is a deliberate "No sub-topic" rather than a
+ * gap in the maps.
  */
 function servicePlacements(
   fingertipsId: number,
@@ -168,6 +175,10 @@ function servicePlacements(
     if (!replacement)
       throw new Error(`No replacement for taxonomy placement: ${fingertipsId}: ${key}`);
     return { placements: replacement, chosen: true };
+  }
+  if (SUBTOPICS_FOLDED_INTO_TOPICS.has(key)) {
+    const topic = TOPIC_NAMES[placement.topic] ?? placement.topic;
+    return { placements: [{ topic, subtopic: null }], chosen: true };
   }
   const topic = SUBTOPICS_MADE_TOPICS[key];
   if (topic) return { placements: [{ topic, subtopic: null }], chosen: false };
@@ -202,6 +213,8 @@ function parseReplacements(
     const topic = made.get(key);
     if (topic === undefined)
       throw new Error(`Replacement for a placement the workbook lacks: ${key}`);
+    if (SUBTOPICS_FOLDED_INTO_TOPICS.has(entry.placement))
+      throw new Error(`Replacement for a placement that goes to its topic alone: ${key}`);
     if (!isReplaced(topic, entry.placement))
       throw new Error(`Replacement for a placement tagging framework v3 kept: ${key}`);
     if (replacements.has(key)) throw new Error(`Duplicate replacement: ${key}`);

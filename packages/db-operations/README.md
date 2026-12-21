@@ -86,24 +86,27 @@ The Fingertips indicators' placements come from the V2
 migration tool's `generate-taxonomy-relationships` maps the workbook's names onto the lists above,
 and stops on a name it has no mapping for. Only the workbook's Public Health Outcomes Framework maps
 to a framework the lists hold. The snapshot's `overrides` records provisional placements separately
-from the source workbook, including indicator 276 under Cancer → All cancers, which the replacements
-file below moves to Cancer → Other cancers; confirm that placement before launch.
+from the source workbook, including indicator 276 under Cancer → All cancers, which the migration
+tool moves to Cancer with no subtopic; confirm that placement before launch.
 
 Tagging framework v3 made Health behaviours' subtopics and Place of death and end of life care
 topics of their own, which the name maps follow. It removed Mental health and wellbeing and the
-subtopics All cancers, All respiratory disease and All liver disease, which have no single
-successor. `data/taxonomy-v3-placements.json` replaces each workbook placement under them, indicator
-by indicator: from the consumer prototype's v3 tags where it has them, otherwise with the nearest
-new subtopic. Those tags are a first pass that a subject expert has still to check.
+subtopics All respiratory disease and All liver disease, which have no single successor.
+`data/taxonomy-v3-placements.json` replaces each workbook placement under them, indicator by
+indicator: from the consumer prototype's v3 tags where it has them, otherwise with the nearest new
+subtopic. Those tags are a first pass that a subject expert has still to check. It also removed All
+cancers: following the framework's decision of 25 November 2026, the migration tool places every All
+cancers placement under Cancer with no subtopic, with no entry in the replacements file.
 
 An indicator may have several subtopic placements under the same topic. The subtopic bridge's
 foreign keys require both that topic membership and a subtopic belonging to it. An indicator may
 also have a topic that has subtopics with none of them: the tagging page and the topic pages offer
 "No sub-topic". The migration tool still stops on a workbook placement at the level of a topic that
-has subtopics, as a gap in its name maps, but takes one from the replacements file: four self-harm
-and suicide indicators sit under Suicide prevention with no subtopic. Draft copies preserve
-placements. The workbook leaves 15 population and area-context indicators untagged, and the
-relationship files list them in `areaContextIndicators`, with no topic or classification.
+has subtopics, as a gap in its name maps, but makes two on purpose: the replacements file puts four
+self-harm and suicide indicators under Suicide prevention, and the All cancers indicators go to
+Cancer, both with no subtopic. Draft copies preserve placements. The workbook leaves 15 population
+and area-context indicators untagged, and the relationship files list them in
+`areaContextIndicators`, with no topic or classification.
 
 The source's measure types and life-stage tags remain a first pass needing subject matter review;
 this snapshot does not constitute production approval or change the launch indicator selection.
@@ -124,6 +127,11 @@ without changing the primary key. Rows in the database but absent from the file 
 left alone, never deleted. Re-runs are true no-ops (`updated_at` untouched), so the import is safe
 to run repeatedly, in any environment. The import writes as the Core data import system user. It
 records nothing in the audit log, which is for changes made through the service.
+
+Topics and subtopics are the exception: the import only inserts the ones a database lacks, so a
+topic manager's edits survive a re-run. A change to an existing topic's description in `topics.json`
+reaches a database that holds the topic through a migration that changes it only while it still has
+the imported wording, as 0127 does for Diabetes and 0130 for three topics.
 
 `topic-content.json` holds the page content a topic's More information tab shows. A topic's overview
 summary is its `description` in `topics.json`. Topic content is only ever inserted, for a topic with
