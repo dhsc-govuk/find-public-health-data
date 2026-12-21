@@ -18,11 +18,9 @@
 #' @returns A tibble, one row per value.
 #' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
 #' @family routes
-#' @examples
-#' \dontrun{
+#' @examplesIf !is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))
 #' # Under-75 mortality for County Durham, latest period, persons only
 #' fphd_data(indicator = 108, area = "E06000047", latest = 1, sex = "", deprivation = "")
-#' }
 #' @export
 fphd_data <- function(
   indicator = NULL,

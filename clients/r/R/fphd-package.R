@@ -15,8 +15,7 @@
 #' A function's arguments are its route's parameters, with the same names:
 #'
 #' - An argument left as `NULL`, the default, is left out of the request.
-#' - A vector becomes a comma-separated list, so `area = c("E06000047", "E92000001")` is
-#'   `area=E06000047,E92000001`.
+#' - A vector becomes a comma-separated list, so `sex = c("m", "f")` is `sex=m,f`.
 #' - An empty string is sent as it is. In a dimension's argument, it keeps the rows not broken down
 #'   by that dimension, so `sex = ""` is persons only and `sex = c("m", "")` is males and persons.
 #' - A `Date` is sent as `YYYY-MM-DD`.
@@ -33,5 +32,4 @@
 #' returns an empty tibble.
 #'
 #' @seealso [fphd_config()] to configure the package.
-#' @keywords internal
 "_PACKAGE"

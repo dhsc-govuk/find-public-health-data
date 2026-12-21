@@ -6,10 +6,8 @@
 #' @returns A tibble, one row per area.
 #' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
 #' @family routes
-#' @examples
-#' \dontrun{
+#' @examplesIf !is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))
 #' fphd_areas(q = "durham", area_type = "counties-and-unitary-authorities")
-#' }
 #' @export
 fphd_areas <- function(
   area = NULL,
@@ -30,10 +28,8 @@ fphd_areas <- function(
 #' @returns A list.
 #' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
 #' @family routes
-#' @examples
-#' \dontrun{
+#' @examplesIf !is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))
 #' fphd_area("E06000047")$statistical_neighbours$areas
-#' }
 #' @export
 fphd_area <- function(code) {
   get_json(c("areas", code))

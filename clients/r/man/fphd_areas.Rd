@@ -23,9 +23,9 @@ A tibble, one row per area.
 Calls \code{GET /v0/areas}, \code{listAreas} in the API reference.
 }
 \examples{
-\dontrun{
+\dontshow{if (!is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))) withAutoprint(\{ # examplesIf}
 fphd_areas(q = "durham", area_type = "counties-and-unitary-authorities")
-}
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \link{fphd-package} for how arguments are sent, and where to find the API reference.

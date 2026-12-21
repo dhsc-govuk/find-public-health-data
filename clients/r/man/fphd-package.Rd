@@ -23,8 +23,7 @@ describes every parameter and column.
 A function's arguments are its route's parameters, with the same names:
 \itemize{
 \item An argument left as \code{NULL}, the default, is left out of the request.
-\item A vector becomes a comma-separated list, so \code{area = c("E06000047", "E92000001")} is
-\verb{area=E06000047,E92000001}.
+\item A vector becomes a comma-separated list, so \code{sex = c("m", "f")} is \verb{sex=m,f}.
 \item An empty string is sent as it is. In a dimension's argument, it keeps the rows not broken down
 by that dimension, so \code{sex = ""} is persons only and \code{sex = c("m", "")} is males and persons.
 \item A \code{Date} is sent as \code{YYYY-MM-DD}.
@@ -58,4 +57,3 @@ Authors:
 }
 
 }
-\keyword{internal}

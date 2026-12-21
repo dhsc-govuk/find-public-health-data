@@ -16,9 +16,9 @@ A list.
 Calls \code{GET /v0/areas/{code}}, \code{getArea} in the API reference.
 }
 \examples{
-\dontrun{
+\dontshow{if (!is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))) withAutoprint(\{ # examplesIf}
 fphd_area("E06000047")$statistical_neighbours$areas
-}
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \link{fphd-package} for how arguments are sent, and where to find the API reference.

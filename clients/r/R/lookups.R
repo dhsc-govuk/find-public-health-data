@@ -16,10 +16,8 @@
 #' @returns A tibble, one row per value.
 #' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
 #' @family routes
-#' @examples
-#' \dontrun{
+#' @examplesIf !is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))
 #' fphd_topics(q = "smoking")
-#' }
 #' @name lookups
 NULL
 

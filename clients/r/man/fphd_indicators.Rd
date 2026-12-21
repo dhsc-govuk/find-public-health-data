@@ -34,9 +34,9 @@ A tibble, one row per indicator.
 Calls \code{GET /v0/indicators}, \code{listIndicators} in the API reference.
 }
 \examples{
-\dontrun{
+\dontshow{if (!is.null(getOption("fphd.url")) || nzchar(Sys.getenv("FPHD_API_URL"))) withAutoprint(\{ # examplesIf}
 fphd_indicators(q = "obesity")
-}
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \link{fphd-package} for how arguments are sent, and where to find the API reference.
