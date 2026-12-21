@@ -201,6 +201,31 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
     );
   });
 
+  it('keeps a loaded upload whose statistics were not refreshed, logging a warning', async () => {
+    const storage = createFakeBlobStorage();
+    const { logger, lines } = createCapturingLogger('internal-api');
+    const process = vi.fn().mockResolvedValue({
+      ok: true,
+      rowCount: 1,
+      deletedBlobNames: [],
+      statisticsError: new Error('canceling statement due to lock timeout'),
+    });
+
+    const response = await upload(createTestApp({ process }, storage, logger));
+
+    expect(response.status).toBe(201);
+    expect(await text(await storage.get(`${INDICATOR}/${response.body.id}.csv`))).toBe(CSV);
+    expect(await handlerLogLines(lines)).toEqual([
+      expect.objectContaining({
+        level: 40,
+        msg: 'Observation statistics not refreshed after upload',
+        indicatorId: INDICATOR,
+        uploadBatchId: response.body.id,
+      }),
+      expect.objectContaining({ msg: 'Data table uploaded' }),
+    ]);
+  });
+
   it('answers 422 with the problems, keeping the file the failed batch records', async () => {
     const storage = createFakeBlobStorage();
     const { logger, lines } = createCapturingLogger('internal-api');

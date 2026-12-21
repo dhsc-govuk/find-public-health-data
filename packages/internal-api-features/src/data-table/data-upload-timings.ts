@@ -10,6 +10,7 @@ export interface UploadTimings {
   noteMs?: number;
   deleteEarlierMs?: number;
   commitMs?: number;
+  analyzeMs?: number;
   totalMs?: number;
 }
 

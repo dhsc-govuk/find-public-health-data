@@ -118,6 +118,12 @@ export function dataUploadsRouter(
         }
 
         const timings = timingsWith(result.timings);
+        if (result.ok && result.statisticsError !== undefined) {
+          request.log.warn(
+            { ...logFields, err: result.statisticsError },
+            'Observation statistics not refreshed after upload',
+          );
+        }
         if (result.ok) {
           request.log.info(
             { ...logFields, byteSize: file.byteSize, rowCount: result.rowCount, timings },

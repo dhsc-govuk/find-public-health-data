@@ -47,7 +47,13 @@ export interface DataUpload {
 }
 
 export type ProcessDataUploadResult = (
-  | { ok: true; rowCount: number; deletedBlobNames: string[] }
+  | {
+      ok: true;
+      rowCount: number;
+      deletedBlobNames: string[];
+      /** Why observation's statistics were not refreshed after the load, when they were not. */
+      statisticsError?: unknown;
+    }
   | { ok: false; reason: 'invalid'; problems: DataTableProblem[]; deletedBlobNames: string[] }
   | { ok: false; reason: 'locked' | 'no_draft' }
 ) & { timings: UploadTimings };
@@ -104,10 +110,29 @@ const COPY_CHUNK = 64 * 1024;
  * Stores the file's rows under a new batch and points the draft at it, in one transaction
  * under a lock per draft, so concurrent uploads queue. A refused file keeps its batch, marked
  * failed with its problems, and loads nothing. Either way the uploads it replaces are deleted
- * (see deleteEarlierBatches) and their blob names returned for deleting after commit. Answers
- * how long each stage took; a failure part way throws `TimedUploadError` with the stages reached.
+ * (see deleteEarlierBatches) and their blob names returned for deleting after commit. A loaded
+ * file then refreshes observation's statistics (see analyzeObservations). Answers how long each
+ * stage took; a failure part way throws `TimedUploadError` with the stages reached.
  */
 export async function processDataUpload(
+  db: Database,
+  upload: DataUpload,
+  openFile: () => Promise<Readable>,
+  signal: AbortSignal,
+): Promise<ProcessDataUploadResult> {
+  const committed = await loadAndCommit(db, upload, openFile, signal);
+  if (!committed.ok) return committed;
+
+  const [statisticsError, analyzeMs] = await timed(() => analyzeObservations(db));
+  return {
+    ...committed,
+    ...(statisticsError === undefined ? {} : { statisticsError }),
+    timings: { ...committed.timings, analyzeMs },
+  };
+}
+
+/** The upload's transaction, answering how long each stage and the commit took. */
+async function loadAndCommit(
   db: Database,
   upload: DataUpload,
   openFile: () => Promise<Readable>,
@@ -128,6 +153,35 @@ export async function processDataUpload(
     const cause = error instanceof TimedUploadError ? error.cause : error;
     if (cause instanceof DraftGoneError) return { ok: false, reason: cause.reason, timings };
     throw error instanceof TimedUploadError ? error : new TimedUploadError(timings, error);
+  }
+}
+
+// How long the analyze waits for another analyze or vacuum of observation to finish. Another
+// upload's analyze takes a second or two. Autovacuum gives way to it. A vacuum that does not give
+// way, such as one preventing transaction ID wraparound, can run for much longer than a publisher
+// should wait.
+const ANALYZE_LOCK_TIMEOUT = '5s';
+
+/**
+ * Refreshes the planner's statistics for observation, so it knows about the batch just loaded.
+ *
+ * Autovacuum analyzes observation only once about a tenth of its rows have changed, and a single
+ * upload is far smaller than that. Until the table is analyzed, the planner may expect a new batch
+ * to have almost no rows, and the queries that read it pick plans that take minutes instead of
+ * seconds. The data table check pages read the batch next, and publication rebuilds the read
+ * models from it. Runs after the commit, so the lock is held for the analyze alone and concurrent
+ * uploads do not queue behind it. Answers the failure rather than throwing it, since the upload has
+ * already committed.
+ */
+async function analyzeObservations(db: Database): Promise<unknown> {
+  try {
+    await db.$client.begin(async (tx) => {
+      await tx`SELECT set_config('lock_timeout', ${ANALYZE_LOCK_TIMEOUT}, true)`;
+      await tx`ANALYZE observation`;
+    });
+    return undefined;
+  } catch (error) {
+    return error;
   }
 }
 

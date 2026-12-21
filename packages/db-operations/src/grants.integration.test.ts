@@ -387,6 +387,16 @@ describe('the internal role', () => {
     expect(row?.granted).toBe(true);
   });
 
+  // The upload analyzes observation after loading a batch. Without MAINTAIN, Postgres skips the
+  // table with only a warning.
+  it('may MAINTAIN observation', async () => {
+    const [row] = await owner<{ granted: boolean }[]>`
+      SELECT has_table_privilege(${API_ROLES.internalApi}, 'public.observation', 'MAINTAIN') AS granted
+    `;
+
+    expect(row?.granted).toBe(true);
+  });
+
   // People and their teams' names are recorded when someone signs in, and only the columns that
   // takes are writable.
   it.each([

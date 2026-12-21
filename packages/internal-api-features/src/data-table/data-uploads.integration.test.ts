@@ -742,6 +742,33 @@ describe('processDataUpload', () => {
     expect((await draftOf(ownerDb, indicatorId)).definition).toBe('Saved meanwhile');
   });
 
+  /** How many times observation has been analyzed by an ANALYZE statement, not by autovacuum. */
+  async function observationAnalyzeCount(): Promise<number> {
+    const [row] = await ownerDb.execute<{ analyzed: string }>(sql`
+      SELECT analyze_count AS analyzed
+      FROM pg_stat_user_tables WHERE relid = 'public.observation'::regclass`);
+    return Number(row?.analyzed);
+  }
+
+  // The count only rises if the analyze really ran: without MAINTAIN, Postgres skips the table
+  // with a warning and the statement still succeeds. Autovacuum's analyses are counted apart, so
+  // one running meanwhile cannot pass the test.
+  it('analyzes observation once a file has loaded', async () => {
+    const { blobName, upload } = await storedUpload('Upload analyzed');
+    const before = await observationAnalyzeCount();
+
+    const result = await processDataUpload(
+      internalDb,
+      upload,
+      () => storage.get(blobName),
+      new AbortController().signal,
+    );
+
+    expect(result).toMatchObject({ ok: true, timings: { analyzeMs: expect.any(Number) } });
+    expect(result).not.toHaveProperty('statisticsError');
+    expect(await observationAnalyzeCount()).toBeGreaterThan(before);
+  });
+
   /** Starts loading `upload`, waits until it opens its file, and answers how to finish it. */
   async function startLoading(upload: DataUpload) {
     const file = new PassThrough();
