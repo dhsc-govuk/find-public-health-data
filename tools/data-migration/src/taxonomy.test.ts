@@ -61,15 +61,14 @@ describe('the V2 workbook assignments', () => {
     expect(() => build(source, [359])).toThrow('Indicators absent from the in-scope taxonomy: 359');
   });
 
-  it('keeps the explicitly selected cancer dataset under its provisional reviewed placement', () => {
+  it('keeps the explicitly selected cancer dataset under Cancer with no subtopic', () => {
     const file = build(source, [276]);
     const topicId = idOfTopic('Cancer');
-    const subtopicId = idOfSubtopic('Cancer', 'Other cancers');
     expect(file).toMatchObject({
       indicators: [276],
       areaContextIndicators: [],
       indicatorTopics: [{ fingertipsId: 276, topicId }],
-      indicatorSubtopics: [{ fingertipsId: 276, topicId, subtopicId }],
+      indicatorSubtopics: [],
       indicatorClassifications: [],
     });
     expect(build().indicators).toContain(276);
@@ -109,16 +108,21 @@ describe('the V2 workbook assignments', () => {
       file.indicatorSubtopics.map(({ fingertipsId, topicId }) => `${fingertipsId}:${topicId}`),
     );
     const suicidePrevention = idOfTopic('Suicide prevention');
+    const cancer = idOfTopic('Cancer');
+    const allCancers = [276, 40501, 92323, 93234, 93253, 93254, 93671, 93723, 93749, 93959];
     expect(
       file.indicatorTopics.filter(
         ({ fingertipsId, topicId }) =>
           withSubtopics.has(topicId) && !placed.has(`${fingertipsId}:${topicId}`),
       ),
     ).toEqual(
-      [21001, 90813, 93239, 93768].map((fingertipsId) => ({
-        fingertipsId,
-        topicId: suicidePrevention,
-      })),
+      [
+        ...[21001, 90813, 93239, 93768].map((fingertipsId) => ({
+          fingertipsId,
+          topicId: suicidePrevention,
+        })),
+        ...allCancers.map((fingertipsId) => ({ fingertipsId, topicId: cancer })),
+      ].sort((left, right) => left.fingertipsId - right.fingertipsId),
     );
   });
 

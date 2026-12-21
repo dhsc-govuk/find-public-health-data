@@ -1,7 +1,7 @@
 {
   "source": {
     "title": "Tagging framework v3 placements for the V2 workbook's retired topics and subtopics",
-    "basis": "Each entry replaces one workbook placement under Mental health and wellbeing, Cancer > All cancers, Breathing and respiratory disease > All respiratory disease or Liver disease > All liver disease. Entries marked prototype copy the consumer prototype's v3 tags (beta-4a, metadata manager first pass of 8 December 2026, not yet checked by a subject expert) under the topics that replaced the placement. Entries marked default are indicators the prototype does not tag there, given the nearest new subtopic.",
+    "basis": "Each entry replaces one workbook placement under Mental health and wellbeing, Cancer > All cancers, Breathing and respiratory disease > All respiratory disease or Liver disease > All liver disease. Entries marked prototype copy the consumer prototype's v3 tags (beta-4a, metadata manager first pass of 8 December 2026, not yet checked by a subject expert) under the topics that replaced the placement. Entries marked default are indicators the prototype does not tag there, given the nearest new subtopic. Every Cancer > All cancers placement goes to Cancer with no subtopic, following the framework's decision of 25 November 2026.",
     "retrievedOn": "2026-12-18"
   },
   "placements": [
@@ -12,7 +12,7 @@
       "replacements": [
         {
           "topic": "Cancer",
-          "subtopic": "Other cancers"
+          "subtopic": null
         }
       ]
     },
@@ -93,7 +93,7 @@
       "replacements": [
         {
           "topic": "Cancer",
-          "subtopic": "Other cancers"
+          "subtopic": null
         }
       ]
     },
@@ -416,7 +416,7 @@
       "replacements": [
         {
           "topic": "Cancer",
-          "subtopic": "Other cancers"
+          "subtopic": null
         }
       ]
     },
@@ -493,7 +493,7 @@
       "replacements": [
         {
           "topic": "Cancer",
-          "subtopic": "Other cancers"
+          "subtopic": null
         }
       ]
     },
@@ -519,7 +519,7 @@
       "replacements": [
         {
           "topic": "Cancer",
-          "subtopic": "Other cancers"
+          "subtopic": null
         }
       ]
     },
@@ -530,7 +530,7 @@
       "replacements": [
         {
           "topic": "Cancer",
-          "subtopic": "Other cancers"
+          "subtopic": null
         }
       ]
     },
@@ -714,7 +714,7 @@
       "replacements": [
         {
           "topic": "Cancer",
-          "subtopic": "Other cancers"
+          "subtopic": null
         }
       ]
     },
@@ -747,7 +747,7 @@
       "replacements": [
         {
           "topic": "Cancer",
-          "subtopic": "Other cancers"
+          "subtopic": null
         }
       ]
     },
@@ -900,7 +900,7 @@
       "replacements": [
         {
           "topic": "Cancer",
-          "subtopic": "Other cancers"
+          "subtopic": null
         }
       ]
     },
@@ -981,7 +981,7 @@
       "replacements": [
         {
           "topic": "Cancer",
-          "subtopic": "Other cancers"
+          "subtopic": null
         }
       ]
     },

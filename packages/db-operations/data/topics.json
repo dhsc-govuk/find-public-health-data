@@ -69,7 +69,7 @@
     "id": "019f93b8-2b47-75d0-b03a-edc26d6344d9",
     "slug": "liver-disease",
     "title": "Liver disease",
-    "description": "Liver disease, including disease linked to alcohol and fatty liver."
+    "description": "Liver disease, including disease linked to alcohol."
   },
   {
     "id": "01a15bd5-b819-7198-9a23-2c297f283a45",
@@ -93,7 +93,7 @@
     "id": "01a15bd5-b819-7198-9a23-2c2c9834e0f9",
     "slug": "stopping-the-spread-of-infection",
     "title": "Stopping the spread of infection",
-    "description": "How infections are prevented, detected and controlled, including vaccination, healthcare-associated infections and antibiotic resistance (health protection)."
+    "description": "How infections are prevented, detected and controlled, including vaccination (health protection)."
   },
   {
     "id": "019f93b8-2b47-75d0-b03a-edcd10805883",
@@ -153,7 +153,7 @@
     "id": "01a15bd5-b819-7198-9a23-2c32f52ed884",
     "slug": "fairness-in-health-and-vulnerable-groups",
     "title": "Fairness in health and vulnerable groups",
-    "description": "Differences in health between areas and groups, and the health of groups at greater risk of poor health."
+    "description": "Differences in health and inequalities between areas and groups, and the health of groups at greater risk of poor health."
   },
   {
     "id": "01a15bd5-b819-7198-9a23-2c33ea1f3e73",
