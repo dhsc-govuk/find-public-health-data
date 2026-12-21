@@ -194,7 +194,7 @@ describe('the V2 workbook assignments', () => {
     const replaced = structuredClone(replacements);
     replaced.placements[0].placement = 'Cancer > Bowel cancer';
     expect(() => build(source, [108], replaced)).toThrow(
-      'Replacement for a placement the workbook lacks: 276:Cancer > Bowel cancer',
+      'Replacement for a placement the workbook lacks: 848:Cancer > Bowel cancer',
     );
   });
 
@@ -213,9 +213,24 @@ describe('the V2 workbook assignments', () => {
 
   it('refuses a replacement under a subtopic the lists do not hold', () => {
     const replaced = structuredClone(replacements);
-    replaced.placements[0].replacements = [{ topic: 'Cancer', subtopic: 'All cancers' }];
+    replaced.placements[0].replacements = [
+      { topic: 'Adult mental health and wellbeing', subtopic: 'Wellbeing and mood' },
+    ];
+    expect(() => build(source, [848], replaced)).toThrow(
+      "Unknown taxonomy subtopic: Adult mental health and wellbeing > Wellbeing and mood (from Mental health and wellbeing > Adult's common mental health conditions)",
+    );
+  });
+
+  it('refuses a replacement for an All cancers placement, which goes to Cancer alone', () => {
+    const replaced = structuredClone(replacements);
+    replaced.placements.push({
+      fingertipsId: 276,
+      placement: 'Cancer > All cancers',
+      basis: 'prototype',
+      replacements: [{ topic: 'Cancer', subtopic: 'Other cancers' }],
+    });
     expect(() => build(source, [276], replaced)).toThrow(
-      'Unknown taxonomy subtopic: Cancer > All cancers (from Cancer > All cancers)',
+      'Replacement for a placement that goes to its topic alone: 276:Cancer > All cancers',
     );
   });
 
