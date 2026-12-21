@@ -58,5 +58,6 @@ get_json <- function(path) {
   api_request(path) |>
     httr2::req_headers(Accept = "application/json") |>
     httr2::req_perform() |>
-    httr2::resp_body_json(simplifyVector = TRUE)
+    httr2::resp_body_string() |>
+    jsonlite::fromJSON()
 }
