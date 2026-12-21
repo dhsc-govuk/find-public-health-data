@@ -182,6 +182,17 @@ describe('publicDimensions', () => {
     expect(result.types).toEqual([{ id: 'tenure', standardDimension: null, slug: 'tenure-4' }]);
   });
 
+  it('names the NHS ethnicity scheme from the hand-written table', () => {
+    const result = publicDimensions(
+      [{ id: 'nhs', name: 'Ethnic groups [249]', granularity: null }],
+      [],
+    );
+
+    expect(result.types).toEqual([
+      { id: 'nhs', standardDimension: 'ethnicity', slug: 'nhs-broad-8' },
+    ]);
+  });
+
   it('refuses two values of one type that would share a slug', () => {
     expect(() =>
       publicDimensions(
