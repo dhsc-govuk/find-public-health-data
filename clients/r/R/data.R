@@ -2,13 +2,19 @@
 #'
 #' Calls `GET /v0/data`, `getData` in the API reference.
 #'
-#' @param indicator,topic,indicator_type,life_stage,risk_factor,breakdown_available,framework,value_type,source
-#'   Choose indicators.
+#' An empty string in a dimension's argument keeps the rows not broken down by that dimension.
+#'
+#' @param indicator,topic,indicator_type,life_stage,risk_factor Choose indicators.
+#' @param breakdown_available,framework,value_type,source Choose indicators.
 #' @param area,area_type,parent,boundaries,include Choose areas.
 #' @param from,to,latest Choose periods.
 #' @param benchmark Chooses what each value is compared with.
-#' @param sex,age,age_from,age_under,deprivation,deprivation_groups,deprivation_scheme,ethnicity,ethnicity_scheme,socioeconomic_group,socioeconomic_group_scheme,religion,religion_scheme,sexuality,sexuality_scheme,category1_type,category1
-#'   Choose breakdowns. An empty string keeps the rows not broken down by that dimension.
+#' @param sex,age,age_from,age_under Choose breakdowns by sex and age.
+#' @param deprivation,deprivation_groups,deprivation_scheme Choose breakdowns by deprivation.
+#' @param ethnicity,ethnicity_scheme,religion,religion_scheme,sexuality,sexuality_scheme Choose
+#'   breakdowns by ethnicity, religion and sexuality.
+#' @param socioeconomic_group,socioeconomic_group_scheme Choose breakdowns by socioeconomic group.
+#' @param category1_type,category1 Choose breakdowns by a custom dimension.
 #' @returns A tibble, one row per value.
 #' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
 #' @family routes

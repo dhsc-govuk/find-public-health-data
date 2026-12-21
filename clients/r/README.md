@@ -90,14 +90,18 @@ When the API rejects a request, the error gives its explanation.
 
 ## Developing it
 
-You need R and the packages in `DESCRIPTION`'s `Imports` and `Suggests`, plus roxygen2 and
-rcmdcheck. From this directory:
+You need R and the packages in `DESCRIPTION`'s `Imports` and `Suggests`, plus roxygen2, rcmdcheck
+and lintr, and [Air](https://posit-dev.github.io/air/) for formatting. From this directory:
 
 ```sh
+air format .                                 # format the R code, using air.toml
+Rscript -e 'lintr::lint_package()'           # lint it, using .lintr
 Rscript -e 'roxygen2::roxygenise()'          # regenerate NAMESPACE and man/ after editing R/
 Rscript -e 'testthat::test_local()'          # run the tests
 Rscript -e 'rcmdcheck::rcmdcheck(args = "--no-manual")'
 ```
+
+CI checks the formatting and lint on Linux, and runs R CMD check on Linux and Windows.
 
 Commit the generated `NAMESPACE` and `man/` files, because installing from GitHub doesn't run
 roxygen2.

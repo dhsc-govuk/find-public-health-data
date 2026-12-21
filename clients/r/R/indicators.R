@@ -2,8 +2,9 @@
 #'
 #' Calls `GET /v0/indicators`, `listIndicators` in the API reference.
 #'
-#' @param q,short_id,topic,indicator_type,life_stage,risk_factor,breakdown_available,framework,value_type,source,area_type,area,from,to,updated_since
+#' @param q,short_id,topic,indicator_type,life_stage,risk_factor,breakdown_available,framework
 #'   Query parameters of the same name.
+#' @param value_type,source,area_type,area,from,to,updated_since Query parameters of the same name.
 #' @returns A tibble, one row per indicator.
 #' @seealso [fphd-package] for how arguments are sent, and where to find the API reference.
 #' @family routes

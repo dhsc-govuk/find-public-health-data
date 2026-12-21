@@ -23,7 +23,9 @@ fphd_indicators(
 )
 }
 \arguments{
-\item{q, short_id, topic, indicator_type, life_stage, risk_factor, breakdown_available, framework, value_type, source, area_type, area, from, to, updated_since}{Query parameters of the same name.}
+\item{q, short_id, topic, indicator_type, life_stage, risk_factor, breakdown_available, framework}{Query parameters of the same name.}
+
+\item{value_type, source, area_type, area, from, to, updated_since}{Query parameters of the same name.}
 }
 \value{
 A tibble, one row per indicator.

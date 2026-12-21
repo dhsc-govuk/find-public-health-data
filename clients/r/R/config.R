@@ -42,7 +42,9 @@ fphd_config <- function(url = NULL, username = NULL, password = NULL, proxy = NU
 # is set.
 setting <- function(name) {
   value <- getOption(paste0("fphd.", name))
-  if (is.null(value)) value <- Sys.getenv(paste0("FPHD_API_", toupper(name)))
+  if (is.null(value)) {
+    value <- Sys.getenv(paste0("FPHD_API_", toupper(name)))
+  }
   if (nzchar(value)) value else NULL
 }
 

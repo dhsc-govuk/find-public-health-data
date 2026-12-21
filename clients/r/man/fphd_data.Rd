@@ -43,7 +43,9 @@ fphd_data(
 )
 }
 \arguments{
-\item{indicator, topic, indicator_type, life_stage, risk_factor, breakdown_available, framework, value_type, source}{Choose indicators.}
+\item{indicator, topic, indicator_type, life_stage, risk_factor}{Choose indicators.}
+
+\item{breakdown_available, framework, value_type, source}{Choose indicators.}
 
 \item{area, area_type, parent, boundaries, include}{Choose areas.}
 
@@ -51,13 +53,25 @@ fphd_data(
 
 \item{benchmark}{Chooses what each value is compared with.}
 
-\item{sex, age, age_from, age_under, deprivation, deprivation_groups, deprivation_scheme, ethnicity, ethnicity_scheme, socioeconomic_group, socioeconomic_group_scheme, religion, religion_scheme, sexuality, sexuality_scheme, category1_type, category1}{Choose breakdowns. An empty string keeps the rows not broken down by that dimension.}
+\item{sex, age, age_from, age_under}{Choose breakdowns by sex and age.}
+
+\item{deprivation, deprivation_groups, deprivation_scheme}{Choose breakdowns by deprivation.}
+
+\item{ethnicity, ethnicity_scheme, religion, religion_scheme, sexuality, sexuality_scheme}{Choose
+breakdowns by ethnicity, religion and sexuality.}
+
+\item{socioeconomic_group, socioeconomic_group_scheme}{Choose breakdowns by socioeconomic group.}
+
+\item{category1_type, category1}{Choose breakdowns by a custom dimension.}
 }
 \value{
 A tibble, one row per value.
 }
 \description{
 Calls \code{GET /v0/data}, \code{getData} in the API reference.
+}
+\details{
+An empty string in a dimension's argument keeps the rows not broken down by that dimension.
 }
 \examples{
 \dontrun{

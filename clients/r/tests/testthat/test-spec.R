@@ -9,7 +9,9 @@ spec_path <- function() {
   if (!file.exists(path)) {
     # The spec is in the repository, not in the package, so a check of the built package can't
     # find it. CI runs these tests in the repository, where it must be found.
-    if (nzchar(Sys.getenv("CI"))) stop("The OpenAPI document isn't at ", path)
+    if (nzchar(Sys.getenv("CI"))) {
+      stop("The OpenAPI document isn't at ", path)
+    }
     skip("The OpenAPI document isn't available")
   }
   path
