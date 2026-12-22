@@ -49,6 +49,20 @@ describe('the seeded data', () => {
     expect(unpointed).toEqual([]);
   });
 
+  it("gives every version a list holding only its indicator's batch", async () => {
+    const lists = await sql`
+      SELECT indicator_version_id, position, upload_batch_id FROM indicator_version_batch
+      ORDER BY indicator_version_id
+    `;
+
+    expect(lists).toEqual(
+      await sql`
+        SELECT id AS indicator_version_id, 0 AS position, upload_batch_id FROM indicator_version
+        ORDER BY id
+      `,
+    );
+  });
+
   it('keys every observation by its dimension values', async () => {
     const mismatched = await sql`
       SELECT o.id FROM observation o
@@ -96,6 +110,7 @@ describe('the upload tables', () => {
   let indicatorId: string;
   let versionId: string;
   let batchId: string;
+  let otherIndicatorId: string;
   let otherVersionId: string;
   let otherBatchId: string;
 
@@ -133,7 +148,7 @@ describe('the upload tables', () => {
 
   beforeAll(async () => {
     [indicatorId, versionId, batchId] = await seededVersion(0);
-    [, otherVersionId, otherBatchId] = await seededVersion(1);
+    [otherIndicatorId, otherVersionId, otherBatchId] = await seededVersion(1);
   });
 
   it('holds what an upload records about its file', async () => {
@@ -152,8 +167,75 @@ describe('the upload tables', () => {
     ['a status outside the vocabulary', () => ({ status: 'superseded' })],
     ['a hash in capitals', () => ({ sha256: 'A'.repeat(64) })],
     ['a hash of the wrong length', () => ({ sha256: 'a'.repeat(63) })],
+    ['a kind of update outside the vocabulary', () => ({ update_kinds: ['remove'] })],
+    ['an empty list of kinds', () => ({ update_kinds: [] })],
+    ['replacing all the data beside another kind', () => ({ update_kinds: ['add', 'replace'] })],
   ])('refuses %s', async (_, columns) => {
     await expect(insertBatch(columns())).rejects.toMatchObject({ code: CHECK_VIOLATION });
+  });
+
+  it.each([[['replace']], [['add']], [['add', 'revise', 'correct']]])(
+    'takes %j as the kinds of update',
+    async (kinds) => {
+      await expect(insertBatch({ update_kinds: kinds })).resolves.toBeDefined();
+    },
+  );
+
+  /** Adds a batch to the end of the first seeded version's list. */
+  function listBatch(batch: string, batchIndicatorId = indicatorId) {
+    return sql`
+      INSERT INTO indicator_version_batch
+        (indicator_version_id, position, upload_batch_id, indicator_id)
+      VALUES (${versionId}, 1, ${batch}, ${batchIndicatorId})
+    `;
+  }
+
+  it("refuses another indicator's batch in a version's list", async () => {
+    await expect(listBatch(otherBatchId)).rejects.toMatchObject({ code: FOREIGN_KEY_VIOLATION });
+    await expect(listBatch(otherBatchId, otherIndicatorId)).rejects.toMatchObject({
+      code: FOREIGN_KEY_VIOLATION,
+    });
+  });
+
+  it("refuses a batch twice in a version's list", async () => {
+    await expect(listBatch(batchId)).rejects.toMatchObject({ code: UNIQUE_VIOLATION });
+  });
+
+  it("refuses to delete a batch that is in a version's list", async () => {
+    const [listed] = await sql<{ id: string }[]>`
+      INSERT INTO upload_batch (indicator_id, indicator_version_id, original_filename, uploaded_by)
+      VALUES (${indicatorId}, ${versionId}, 'listed.csv', ${ACTOR})
+      RETURNING id
+    `;
+    await listBatch(listed?.id ?? '');
+
+    await expect(
+      sql`DELETE FROM upload_batch WHERE id = ${listed?.id ?? ''}`,
+    ).rejects.toMatchObject({ code: FOREIGN_KEY_VIOLATION });
+  });
+
+  it('deletes the records of the rows a batch replaced with the batch, or with the row', async () => {
+    const [replacing] = await sql<{ id: string }[]>`
+      INSERT INTO upload_batch (indicator_id, indicator_version_id, original_filename, uploaded_by)
+      VALUES (${indicatorId}, ${versionId}, 'replacing.csv', ${ACTOR})
+      RETURNING id
+    `;
+    await insertObservation(batchId, 'replaced-first');
+    await insertObservation(batchId, 'replaced-second');
+    const replaced = await sql<{ id: string }[]>`
+      INSERT INTO observation_superseded (observation_id, superseded_by, change_type)
+      SELECT id, ${replacing?.id ?? ''}, 'revised' FROM observation
+      WHERE dimension_key IN ('replaced-first', 'replaced-second')
+      RETURNING observation_id AS id
+    `;
+    const remaining = () => sql`SELECT observation_id AS id FROM observation_superseded`;
+    expect(replaced).toHaveLength(2);
+
+    await sql`DELETE FROM observation WHERE id = ${replaced[0]?.id ?? ''}`;
+    expect(await remaining()).toEqual([{ id: replaced[1]?.id }]);
+
+    await sql`DELETE FROM upload_batch WHERE id = ${replacing?.id ?? ''}`;
+    expect(await remaining()).toEqual([]);
   });
 
   it('refuses a batch on a version of another indicator', async () => {

@@ -121,6 +121,44 @@ export const observation = pgTable(
   ],
 );
 
+/** Why an update replaced a published row: the figure was updated, or it was wrong. */
+export const OBSERVATION_CHANGE_TYPES = ['revised', 'corrected'] as const;
+
+export type ObservationChangeType = (typeof OBSERVATION_CHANGE_TYPES)[number];
+
+/**
+ * The rows an upload replaced with rows of its own. A replaced row stays part of any version whose
+ * list of batches does not include the batch in `superseded_by`, such as the published version while
+ * the update is a draft.
+ */
+export const observationSuperseded = pgTable(
+  'observation_superseded',
+  {
+    observationId: uuid().notNull(),
+    supersededBy: uuid().notNull(),
+    // Null when the upload does not say why it replaced the row.
+    changeType: text({ enum: OBSERVATION_CHANGE_TYPES }),
+  },
+  (t) => [
+    // The observation comes first, because reads look up each observation's records by this key.
+    primaryKey({ columns: [t.observationId, t.supersededBy] }),
+    foreignKey({
+      name: 'observation_superseded_observation_fk',
+      columns: [t.observationId],
+      foreignColumns: [observation.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'observation_superseded_superseded_by_fk',
+      columns: [t.supersededBy],
+      foreignColumns: [uploadBatch.id],
+    }).onDelete('cascade'),
+    check(
+      'observation_superseded_change_type_check',
+      sql`${t.changeType} IN (${literals(OBSERVATION_CHANGE_TYPES)})`,
+    ),
+  ],
+);
+
 // dimension_type_id is denormalised onto the bridge so its primary key can hold
 // an observation to one value per dimension type; the composite foreign key
 // keeps it consistent with the referenced dimension value.

@@ -69,6 +69,10 @@ export async function createDataTableDraft(sql: postgres.Sql): Promise<void> {
     }
     await tx`
       update indicator_version set upload_batch_id = ${batchId} where id = ${versionId}`;
+    await tx`
+      insert into indicator_version_batch
+        (indicator_version_id, position, upload_batch_id, indicator_id)
+      values (${versionId}, 0, ${batchId}, ${indicatorId})`;
   });
 }
 
@@ -77,6 +81,7 @@ export async function deleteDataTableDraft(sql: postgres.Sql): Promise<void> {
   const { indicatorId, versionId, batchId } = DATA_TABLE_DRAFT;
   await sql.begin(async (tx) => {
     await tx`update indicator_version set upload_batch_id = null where id = ${versionId}`;
+    await tx`delete from indicator_version_batch where indicator_version_id = ${versionId}`;
     await tx`delete from observation where upload_batch_id = ${batchId}`;
     await tx`delete from upload_batch where id = ${batchId}`;
     await tx`delete from indicator_version where id = ${versionId}`;

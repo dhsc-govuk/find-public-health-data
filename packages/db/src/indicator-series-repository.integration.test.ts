@@ -35,7 +35,13 @@ import {
   uploadBatch,
   valueType,
 } from './schema/index.ts';
-import { apiLogin, createTestDb, publishedTrendSettings, type TestDb } from './testing.ts';
+import {
+  apiLogin,
+  createTestDb,
+  giveVersionBatch,
+  publishedTrendSettings,
+  type TestDb,
+} from './testing.ts';
 
 const { indicator: publishedIndicator, observationSeries: publishedObservationSeries } =
   publishedViews;
@@ -693,10 +699,7 @@ async function publishNextBatch(id: string) {
     })
     .returning();
   if (!batch) throw new Error('Expected a new batch');
-  await database.db
-    .update(indicatorVersion)
-    .set({ uploadBatchId: batch.id })
-    .where(eq(indicatorVersion.id, version.id));
+  await giveVersionBatch(database.db, version.id, batch.id);
   await database.db.insert(observation).values({
     indicatorId: id,
     areaId: england.id,

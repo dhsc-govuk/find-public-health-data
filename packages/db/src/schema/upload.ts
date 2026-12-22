@@ -8,6 +8,8 @@ import {
   jsonb,
   type PgTableExtraConfigValue,
   pgTable,
+  primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -22,6 +24,16 @@ import { actorId } from './user.ts';
 export const UPLOAD_BATCH_STATUSES = ['received', 'processed', 'failed'] as const;
 
 export type UploadBatchStatus = (typeof UPLOAD_BATCH_STATUSES)[number];
+
+/**
+ * What an upload to a live indicator does to its published data. `replace` replaces all of it. The
+ * others change part of it, and an upload may do any mix of them.
+ */
+export const DATA_UPDATE_KINDS = ['add', 'revise', 'correct', 'replace'] as const;
+
+export type DataUpdateKind = (typeof DATA_UPDATE_KINDS)[number];
+
+const PARTIAL_UPDATE_KINDS = DATA_UPDATE_KINDS.filter((kind) => kind !== 'replace');
 
 export const uploadBatch = pgTable(
   'upload_batch',
@@ -42,11 +54,26 @@ export const uploadBatch = pgTable(
     sha256: text(),
     rowCount: integer(),
     columnNames: text().array(),
+    // The kinds of update the publisher chose. Null when the indicator had no published data.
+    updateKinds: text({ enum: DATA_UPDATE_KINDS }).array(),
+    // How the upload's rows differ from the published version's. Null until they are compared.
+    addedCount: integer(),
+    revisedCount: integer(),
+    correctedCount: integer(),
+    // The counts below are for an upload that replaces all the data: the rows whose values it
+    // changes, and the published rows it leaves out.
+    replacedCount: integer(),
+    removedCount: integer(),
   },
   // Annotated because indicator_version's foreign key refers back to this table.
   (t): PgTableExtraConfigValue[] => [
     check('upload_batch_status_check', sql`${t.status} IN (${literals(UPLOAD_BATCH_STATUSES)})`),
     check('upload_batch_sha256_check', sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
+    // At least one kind, and never `replace` with another.
+    check(
+      'upload_batch_update_kinds_check',
+      sql`${t.updateKinds} = ARRAY[${literals(['replace' satisfies DataUpdateKind])}]::text[] OR (cardinality(${t.updateKinds}) > 0 AND ${t.updateKinds} <@ ARRAY[${literals(PARTIAL_UPDATE_KINDS)}]::text[])`,
+    ),
     // Target for the composite (batch, indicator) foreign keys of observation and indicator_version.
     unique('upload_batch_id_indicator_id_unique').on(t.id, t.indicatorId),
     // Pairing the version with indicator_id keeps a batch on a version of its own indicator.
@@ -56,5 +83,41 @@ export const uploadBatch = pgTable(
       name: 'upload_batch_indicator_version_fk',
     }),
     index('idx_upload_batch_indicator_version').on(t.indicatorVersionId),
+  ],
+);
+
+/**
+ * The upload batches that make up a version's data, oldest first. A version whose data was uploaded
+ * whole has one batch. An update that adds or changes rows has its published version's batches and
+ * then its own. `indicator_version.upload_batch_id` is always the last batch in the list, so
+ * whatever writes one writes the other.
+ */
+export const indicatorVersionBatch = pgTable(
+  'indicator_version_batch',
+  {
+    indicatorVersionId: uuid().notNull(),
+    position: smallint().notNull(),
+    uploadBatchId: uuid().notNull(),
+    indicatorId: uuid().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.indicatorVersionId, t.position] }),
+    // Leading with the batch, it also finds the versions that use a batch.
+    unique('indicator_version_batch_upload_batch_version_unique').on(
+      t.uploadBatchId,
+      t.indicatorVersionId,
+    ),
+    // Pairing both keys with indicator_id keeps another indicator's batch out of the list.
+    foreignKey({
+      name: 'indicator_version_batch_version_fk',
+      columns: [t.indicatorVersionId, t.indicatorId],
+      foreignColumns: [indicatorVersion.id, indicatorVersion.indicatorId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'indicator_version_batch_upload_batch_fk',
+      columns: [t.uploadBatchId, t.indicatorId],
+      foreignColumns: [uploadBatch.id, uploadBatch.indicatorId],
+    }),
+    check('indicator_version_batch_position_check', sql`${t.position} >= 0`),
   ],
 );
