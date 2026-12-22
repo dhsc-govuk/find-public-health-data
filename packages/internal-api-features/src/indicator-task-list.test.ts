@@ -392,6 +392,21 @@ describe('the changes an update makes', () => {
     expect(indicatorTaskList(unchanged).canSubmit).toBe(false);
   });
 
+  it('counts an upload of the same data as no change, so it cannot be submitted alone', () => {
+    const sameData = withChange({
+      uploadBatchId: '019fa38f-073f-764e-9ac6-1c4d03b1cb94',
+      uploadChangesData: false,
+      scheduledPublishAt: complete.scheduledPublishAt,
+      updateSummary: 'Uploaded the same file again.',
+    });
+
+    expect(indicatorTaskList(sameData).changedTasks).toEqual([]);
+    expect(indicatorTaskList(sameData).canSubmit).toBe(false);
+    expect(
+      indicatorTaskList(withChange({ ...sameData.draft, polarity: 'higher-is-better' })).canSubmit,
+    ).toBe(true);
+  });
+
   it('holds back an update while a task it did not change is incomplete', () => {
     const inherited = {
       ...withChange({

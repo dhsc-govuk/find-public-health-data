@@ -27,6 +27,7 @@ const {
   observation,
   observationDimension,
   observationNote,
+  UPLOAD_CHANGES_DATA,
   uploadBatch,
 } = schema;
 
@@ -37,9 +38,9 @@ export interface DraftDataTableRow {
   rowCount: number;
   yearType: PublicYearType | null;
   /**
-   * True when the draft updates a live indicator and has a data table of its own, which replaces
-   * the published version's. False for a new indicator, and for an update still on the published
-   * version's data table.
+   * True when the draft updates a live indicator and has an upload of its own that changes the
+   * published data. False for a new indicator, for an update still on the published version's data
+   * table, and for one whose upload holds the same data.
    */
   replacesPublished: boolean;
 }
@@ -77,6 +78,7 @@ export async function findDraftDataTable(
       rollingFrequency: draftVersion.rollingFrequency,
       publishedId: publishedVersion.id,
       publishedBatchId: publishedVersion.uploadBatchId,
+      changesData: sql<boolean | null>`${sql.raw(UPLOAD_CHANGES_DATA)}`,
     })
     .from(indicator)
     .leftJoin(draftVersion, draftJoin)
@@ -97,7 +99,10 @@ export async function findDraftDataTable(
       columns: columnsOf(row.columnNames ?? []),
       rowCount: row.rowCount ?? 0,
       yearType: shownYearType(row),
-      replacesPublished: row.publishedId !== null && row.publishedBatchId !== row.batchId,
+      replacesPublished:
+        row.publishedId !== null &&
+        row.publishedBatchId !== row.batchId &&
+        row.changesData === true,
     },
   };
 }

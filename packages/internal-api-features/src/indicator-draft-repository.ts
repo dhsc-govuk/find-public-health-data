@@ -57,8 +57,16 @@ import {
 } from './indicator-version-lists-repository.ts';
 import { clearFlag } from './review-flag-repository.ts';
 
-const { ciMethod, currentPublishedVersion, indicator, indicatorVersion, isUnpublished, valueType } =
-  schema;
+const {
+  ciMethod,
+  currentPublishedVersion,
+  indicator,
+  indicatorVersion,
+  isUnpublished,
+  UPLOAD_CHANGES_DATA,
+  uploadBatch,
+  valueType,
+} = schema;
 
 export type { IndicatorDraftVersion };
 
@@ -74,6 +82,11 @@ export type IndicatorDraft = IndicatorDraftVersion &
     topicIds: string[];
     /** Ordered by name, as the tagging page lists them. */
     classifications: IndicatorDraftClassification[];
+    /**
+     * False when the version's latest upload held the same data as the version published at the time.
+     * An update with that upload has no change to its data.
+     */
+    uploadChangesData: boolean;
   };
 
 export interface IndicatorDraftStateRow {
@@ -211,21 +224,44 @@ export async function getIndicatorNotesForReviewers(
   return { version };
 }
 
-/** The lists a draft holds in tables of its own, as the sections read them. */
+/** Whether the version's latest upload changed the published data. True with no upload. */
+async function uploadChangesDataOf(
+  db: Database | Transaction,
+  versionId: string,
+): Promise<boolean> {
+  const [batch] = await db
+    .select({ changes: sql<boolean>`${sql.raw(UPLOAD_CHANGES_DATA)}` })
+    .from(indicatorVersion)
+    .innerJoin(uploadBatch, eq(uploadBatch.id, indicatorVersion.uploadBatchId))
+    .where(eq(indicatorVersion.id, versionId));
+  return batch?.changes ?? true;
+}
+
+/** What a draft holds in tables of its own: the lists its sections read, and its upload. */
 export async function draftListsOf(
   db: Database | Transaction,
   draftId: string,
 ): Promise<Omit<IndicatorDraft, keyof IndicatorDraftVersion>> {
-  const [ageRanges, goals, researchLinks, taxonomy, classifications, sources] = await Promise.all([
-    ageRangesOf(db, draftId),
-    goalsOf(db, draftId),
-    researchLinksOf(db, draftId),
-    taxonomyOf(db, draftId),
-    classificationsOf(db, draftId),
-    sourcesOf(db, draftId),
-  ]);
+  const [ageRanges, goals, researchLinks, taxonomy, classifications, sources, uploadChangesData] =
+    await Promise.all([
+      ageRangesOf(db, draftId),
+      goalsOf(db, draftId),
+      researchLinksOf(db, draftId),
+      taxonomyOf(db, draftId),
+      classificationsOf(db, draftId),
+      sourcesOf(db, draftId),
+      uploadChangesDataOf(db, draftId),
+    ]);
 
-  return { ...sources, ...taxonomy, ageRanges, goals, researchLinks, classifications };
+  return {
+    ...sources,
+    ...taxonomy,
+    ageRanges,
+    goals,
+    researchLinks,
+    classifications,
+    uploadChangesData,
+  };
 }
 
 /**

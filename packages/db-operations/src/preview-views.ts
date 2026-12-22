@@ -1,3 +1,4 @@
+import { schema } from '@fphd/db';
 import type postgres from 'postgres';
 
 /**
@@ -82,13 +83,15 @@ WHERE EXISTS (SELECT 1 FROM preview.observation o WHERE o.id = onote.observation
 
   // The published view, on the preview's versions. The previewed version's publication dates
   // and data date are those it would have if it were published now. Its data date changes only
-  // when its batch differs from the published version's, as publication does.
+  // when it has a batch of its own that changes the published data, as at publication.
   indicator: `
 SELECT i.id,
   i.short_id,
   CASE
     WHEN v.published_at IS NULL AND v.upload_batch_id IS NOT NULL
       AND v.upload_batch_id IS DISTINCT FROM ${PUBLISHED_BATCH}
+      AND (SELECT ${schema.UPLOAD_CHANGES_DATA} FROM public.upload_batch b
+        WHERE b.id = v.upload_batch_id)
     THEN ${WOULD_BE_PUBLISHED_AT}
     ELSE i.data_updated_at
   END AS data_updated_at,

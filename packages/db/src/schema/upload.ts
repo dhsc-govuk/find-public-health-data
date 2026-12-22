@@ -80,6 +80,18 @@ export const uploadBatch = pgTable(
 );
 
 /**
+ * SQL that is true when an `upload_batch` row changes the published data it was compared with: it
+ * adds, changes or leaves out at least one row. An upload with no counts was never compared, so it
+ * counts as a change.
+ *
+ * It decides whether an update has new data for its task list and its data date. The read models are
+ * rebuilt whenever a version's batch changes, even for the same data, because the public views show
+ * only the published batch's series.
+ */
+export const UPLOAD_CHANGES_DATA =
+  'coalesce(added_count + revised_count + corrected_count + replaced_count + removed_count, 1) > 0';
+
+/**
  * The upload batches that make up a version's data, oldest first. A version whose data was uploaded
  * whole has one batch. An update that adds or changes rows has its published version's batches and
  * then its own. `indicator_version.upload_batch_id` is always the last batch in the list, so

@@ -374,6 +374,62 @@ describe('publishing a scheduled update', () => {
       dataUpdatedAt: { before: null, after: result.publishedAt.toISOString() },
     });
   });
+
+  it('rebuilds the read models but keeps the data date for an upload of the same data', async () => {
+    const { indicatorId, versionId, publishedId } = await dueUpdate(
+      db,
+      'Update with the same data',
+      'publish_with_history',
+    );
+    const [published] = await db
+      .select({ batchId: indicatorVersion.uploadBatchId })
+      .from(indicatorVersion)
+      .where(eq(indicatorVersion.id, publishedId));
+    if (!published?.batchId) throw new Error('expected the published version to have data');
+    await addObservation(indicatorId, published.batchId, 1);
+    await db.transaction((tx) => refreshIndicatorReadModels(tx, indicatorId));
+    const dataDate = new Date('2026-01-01T00:00:00Z');
+    await db
+      .update(schema.indicator)
+      .set({ dataUpdatedAt: dataDate })
+      .where(eq(schema.indicator.id, indicatorId));
+    const [batch] = await db
+      .insert(uploadBatch)
+      .values({
+        indicatorId,
+        indicatorVersionId: versionId,
+        originalFilename: 'same.csv',
+        uploadedBy: ACTOR,
+        status: 'processed',
+        updateKinds: ['replace'],
+        addedCount: 0,
+        revisedCount: 0,
+        correctedCount: 0,
+        replacedCount: 0,
+        removedCount: 0,
+      })
+      .returning({ id: uploadBatch.id });
+    if (batch === undefined) throw new Error('inserted no batch');
+    await addObservation(indicatorId, batch.id, 1);
+    await giveVersionBatch(db, versionId, batch.id);
+
+    await publishNext();
+
+    expect(await publicValuesOf(indicatorId)).toEqual([1]);
+    expect(await dataUpdatedAtOf(db, indicatorId)).toEqual(dataDate);
+    expect((await publishedEntriesFor(indicatorId))[0]?.changes).not.toHaveProperty(
+      'dataUpdatedAt',
+    );
+    // The public views show only the series built for the published batch.
+    const builtFor = await db.execute(sql`
+      SELECT DISTINCT upload_batch_id AS id FROM observation_series_batch
+      WHERE indicator_id = ${indicatorId}
+    `);
+    expect(builtFor).toEqual([{ id: batch.id }]);
+    expect(await readModelRowsOf(db, indicatorId)).toEqual(
+      await rowsAfterWholeRebuild(db, indicatorId),
+    );
+  });
 });
 
 describe('publishing a renamed update', () => {

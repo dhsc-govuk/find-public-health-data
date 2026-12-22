@@ -7,9 +7,11 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { v7 as randomUuidV7 } from 'uuid';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { getIndicatorDraftState } from '../indicator-draft-repository.ts';
 import { createDraftFromPublished } from '../indicator-publish-repository.ts';
 import { AS_ACTOR, newDraft } from '../indicator-repository.testing.ts';
 import { versionBatchIdsOf } from '../indicator-version-batches-repository.ts';
+import { findDraftDataTable } from './data-table-check-repository.ts';
 import { analyzeObservations, processDataUpload } from './data-upload-load-repository.ts';
 
 const {
@@ -575,6 +577,30 @@ describe('an upload that replaces all the published data', () => {
     );
 
     expect(result).toMatchObject({ ok: true, rowCount: 3, counts: NO_COUNTS });
+  });
+
+  it.each<[string, DataUpdateKind[], number, boolean]>([
+    ['the same rows as a replacement', ['replace'], 20, false],
+    ['the same row as a revision', ['revise'], 20, false],
+    ['a changed row as a revision', ['revise'], 20.5, true],
+    ['a changed row in a replacement', ['replace'], 20.5, true],
+  ])('says whether %s changes the draft’s data', async (name, kinds, value, changes) => {
+    const { indicatorId } = await published(`Says whether ${name}`);
+    const changed = row(2020, { value: String(value), denominator: '200' });
+
+    const { batchId } = await upload(
+      indicatorId,
+      kinds.includes('replace')
+        ? PUBLISHED.replace(row(2020, { value: '20', denominator: '200' }), changed)
+        : file(changed),
+      kinds,
+    );
+
+    const draft = (await getIndicatorDraftState(internalDb, indicatorId))?.draft;
+    expect(draft).toMatchObject({ uploadBatchId: batchId, uploadChangesData: changes });
+    expect(await findDraftDataTable(internalDb, indicatorId)).toMatchObject({
+      dataTable: { batchId, replacesPublished: changes },
+    });
   });
 
   it('leaves the counts of the first upload of an indicator empty', async () => {
