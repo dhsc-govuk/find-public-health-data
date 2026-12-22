@@ -67,13 +67,18 @@ describe('an update that adds and revises rows', () => {
     });
   }
 
-  /** Copies a row into the update's batch, with a new value and any other dates given. */
-  async function insertCopy(observationId: string, fromDate?: string, toDate?: string) {
+  /** Copies a row into an update's batch, with a new value and any other dates given. */
+  async function insertCopy(
+    batchId: string,
+    observationId: string,
+    fromDate?: string,
+    toDate?: string,
+  ) {
     const [copy] = await sql<{ id: string }[]>`
       INSERT INTO observation (indicator_id, area_id, from_date, to_date, value, upload_batch_id,
         dimension_key, period_type, is_current_series)
       SELECT indicator_id, area_id, COALESCE(${fromDate ?? null}::date, from_date),
-        COALESCE(${toDate ?? null}::date, to_date), ${NEW_VALUE}, ${draftBatchId},
+        COALESCE(${toDate ?? null}::date, to_date), ${NEW_VALUE}, ${batchId},
         dimension_key, period_type, is_current_series
       FROM observation WHERE id = ${observationId}
       RETURNING id
@@ -84,6 +89,49 @@ describe('an update that adds and revises rows', () => {
       SELECT ${copy.id}, dimension_value_id, dimension_type_id
       FROM observation_dimension WHERE observation_id = ${observationId}`;
     return copy.id;
+  }
+
+  /** An update of a published version: a draft with the version's batches and an empty one after. */
+  async function openUpdate(fromVersionId: string) {
+    const [draft] = await sql<{ id: string }[]>`
+      INSERT INTO indicator_version
+        (indicator_id, status, name, slug, published_from, created_by, updated_by)
+      SELECT indicator_id, 'draft', name, slug, published_from, ${ACTOR}::uuid, ${ACTOR}::uuid
+      FROM indicator_version WHERE id = ${fromVersionId}
+      RETURNING id`;
+    const versionId = draft?.id ?? '';
+    const [batch] = await sql<{ id: string }[]>`
+      INSERT INTO upload_batch (indicator_id, indicator_version_id, original_filename, uploaded_by)
+      VALUES (${indicatorId}, ${versionId}, 'update.csv', ${ACTOR})
+      RETURNING id`;
+    const batchId = batch?.id ?? '';
+    await sql`
+      INSERT INTO indicator_version_batch
+        (indicator_version_id, position, upload_batch_id, indicator_id)
+      SELECT ${versionId}::uuid, position, upload_batch_id, indicator_id
+      FROM indicator_version_batch WHERE indicator_version_id = ${fromVersionId}
+      UNION ALL
+      SELECT ${versionId}::uuid, count(*), ${batchId}::uuid, ${indicatorId}::uuid
+      FROM indicator_version_batch WHERE indicator_version_id = ${fromVersionId}`;
+    await sql`UPDATE indicator_version SET upload_batch_id = ${batchId} WHERE id = ${versionId}`;
+    return { versionId, batchId };
+  }
+
+  /** Records that the update's batch revises the published row. */
+  async function supersede(observationId: string, batchId: string) {
+    await sql`
+      INSERT INTO observation_superseded (observation_id, superseded_by, change_type)
+      VALUES (${observationId}, ${batchId}, 'revised')`;
+  }
+
+  /** The ids of the observations the rebuilt series refer to. */
+  function idsInSeries({ series }: Awaited<ReturnType<typeof publicState>>) {
+    return new Set(
+      series.flatMap((row) => [
+        row.latest_observation_id as string,
+        ...(row.recent_observation_ids as string[]),
+      ]),
+    );
   }
 
   beforeAll(async () => {
@@ -97,25 +145,7 @@ describe('an update that adds and revises rows', () => {
     publishedId = subject.id;
     otherId = other.indicatorId;
 
-    const [draft] = await sql<{ id: string }[]>`
-      INSERT INTO indicator_version
-        (indicator_id, status, name, slug, published_from, created_by, updated_by)
-      SELECT indicator_id, 'draft', name, slug, published_from, ${ACTOR}::uuid, ${ACTOR}::uuid
-      FROM indicator_version WHERE id = ${publishedId}
-      RETURNING id`;
-    draftId = draft?.id ?? '';
-    const [batch] = await sql<{ id: string }[]>`
-      INSERT INTO upload_batch (indicator_id, indicator_version_id, original_filename, uploaded_by)
-      VALUES (${indicatorId}, ${draftId}, 'update.csv', ${ACTOR})
-      RETURNING id`;
-    draftBatchId = batch?.id ?? '';
-    await sql`
-      INSERT INTO indicator_version_batch
-        (indicator_version_id, position, upload_batch_id, indicator_id)
-      SELECT ${draftId}::uuid, position, upload_batch_id, indicator_id
-      FROM indicator_version_batch WHERE indicator_version_id = ${publishedId}
-      UNION ALL SELECT ${draftId}::uuid, 1, ${draftBatchId}::uuid, ${indicatorId}::uuid`;
-    await sql`UPDATE indicator_version SET upload_batch_id = ${draftBatchId} WHERE id = ${draftId}`;
+    ({ versionId: draftId, batchId: draftBatchId } = await openUpdate(publishedId));
   });
 
   afterAll(async () => {
@@ -129,11 +159,9 @@ describe('an update that adds and revises rows', () => {
       WHERE indicator_id = ${indicatorId} AND value IS NOT NULL
       ORDER BY to_date DESC, id LIMIT 1`;
     replacedId = latest?.id ?? '';
-    revisedId = await insertCopy(replacedId);
-    addedId = await insertCopy(replacedId, '2098-01-01', '2098-12-31');
-    await sql`
-      INSERT INTO observation_superseded (observation_id, superseded_by, change_type)
-      VALUES (${replacedId}, ${draftBatchId}, 'revised')`;
+    revisedId = await insertCopy(draftBatchId, replacedId);
+    addedId = await insertCopy(draftBatchId, replacedId, '2098-01-01', '2098-12-31');
+    await supersede(replacedId, draftBatchId);
 
     expect(await publicState()).toEqual(before);
 
@@ -150,12 +178,39 @@ describe('an update that adds and revises rows', () => {
     expect(after.observations.map(({ id }) => id)).toEqual(newIds);
     expect(after.seriesBatch).toMatchObject([{ upload_batch_id: draftBatchId }]);
     expect(after.ranges).not.toEqual(before.ranges);
-    expect(after.series).not.toEqual(before.series);
+    expect(idsInSeries(before)).toContain(replacedId);
+    expect(idsInSeries(after)).toContain(revisedId);
+    expect(idsInSeries(after)).not.toContain(replacedId);
 
     // The app can't make an earlier version current again, so this changes the database directly.
     await sql`
       UPDATE indicator_version SET published_at = '2000-01-01T00:00:00Z' WHERE id = ${draftId}`;
     expect(await publicState()).toEqual(before);
+  });
+
+  // The published version has two batches here, so its rebuild looks up which rows were replaced.
+  it('can be revised again, and only once that second update is published', async () => {
+    await sql`
+      UPDATE indicator_version SET published_at = now() WHERE id = ${draftId}`;
+    const before = await publicState();
+    const second = await openUpdate(draftId);
+    const revisedAgainId = await insertCopy(second.batchId, revisedId);
+    await supersede(revisedId, second.batchId);
+
+    expect(await publicState()).toEqual(before);
+
+    await sql`
+      UPDATE indicator_version SET status = 'published', published_at = now()
+      WHERE id = ${second.versionId}`;
+    const after = await publicState();
+    const oldIds = before.observations.map(({ id }) => id as string);
+    expect(after.observations.map(({ id }) => id)).toEqual(
+      [...oldIds.filter((id) => id !== revisedId), revisedAgainId].sort(),
+    );
+    expect(idsInSeries(before)).toContain(revisedId);
+    expect(idsInSeries(after)).toContain(revisedAgainId);
+    expect(idsInSeries(after)).not.toContain(revisedId);
+    expect(idsInSeries(after)).not.toContain(replacedId);
   });
 
   it("isn't rebuilt from a list that does not end with the version's batch", async () => {

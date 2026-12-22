@@ -83,12 +83,14 @@ export async function completeDraft(
     })
     .returning({ id: uploadBatch.id });
   if (batch === undefined) throw new Error('inserted no batch');
+  // The data table can only be confirmed once the draft has a batch.
+  await giveVersionBatch(db, versionId, batch.id);
 
   const saved = await updateIndicatorDraft(
     db,
     indicatorId,
     'tagging',
-    { ...answers, uploadBatchId: batch.id },
+    answers,
     {
       ageRanges,
       goals,
@@ -100,7 +102,6 @@ export async function completeDraft(
     AS_ACTOR,
   );
   if (!saved.ok) throw new Error(`completeDraft could not save the draft: ${saved.reason}`);
-  await giveVersionBatch(db, versionId, batch.id);
 
   return draftUpdatedAt(db, versionId);
 }

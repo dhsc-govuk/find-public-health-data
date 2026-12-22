@@ -1,7 +1,7 @@
 import { FAKE_USER_IDS, TEAM_IDS } from '@fphd/auth';
 import { type Database, schema } from '@fphd/db';
 import type { Actor } from '@fphd/db/audit-log';
-import { auditEntriesFor } from '@fphd/db/testing';
+import { auditEntriesFor, giveVersionBatch } from '@fphd/db/testing';
 import { takeIndicatorStep } from '@fphd/internal-workflow';
 import { asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { v7 as randomUuidV7 } from 'uuid';
@@ -350,12 +350,12 @@ describe('submitIndicator', () => {
           rowCount: 2094,
         })
         .returning({ id: schema.uploadBatch.id });
+      await giveVersionBatch(db, versionId, batch?.id ?? '');
       const shown = await answerUpdate(
         db,
         update,
         {
           ciMethodId: await ciMethodId(db, 'Wilson Score method'),
-          uploadBatchId: batch?.id,
           dataTableConfirmedAt: new Date(),
         },
         { topicIds },
