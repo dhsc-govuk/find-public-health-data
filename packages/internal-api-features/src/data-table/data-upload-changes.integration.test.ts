@@ -570,6 +570,16 @@ describe('an upload with rows for areas that are no longer current', () => {
     expect(await replacedBy(batchId)).toEqual([{ value: 20, changeType: 'corrected' }]);
   });
 
+  it('adds a new row for one the published data has', async () => {
+    const { indicatorId, former } = await withFormerArea('Adds to a former area');
+
+    const { result } = await upload(indicatorId, file(row(2019, { area: former, value: '19' })), [
+      'add',
+    ]);
+
+    expect(result).toMatchObject({ ok: true, counts: { addedCount: 1 } });
+  });
+
   it('includes one in a replacement', async () => {
     const { indicatorId, former } = await withFormerArea('Replaces with a former area');
 

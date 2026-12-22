@@ -82,8 +82,9 @@ export async function publishedDataOf(
 
 /**
  * The areas by code that the published data has rows for but that are no longer current, such as
- * abolished wards and closed GP practices. An update can change those rows, or include them in a
- * replacement. Its other rows must be for current areas, like those of a new indicator.
+ * abolished wards and closed GP practices. An update's file can have rows for these areas, new ones
+ * included, so the indicator's older data can be completed as well as changed. Any other area that
+ * is not current is refused, as it is for a new indicator.
  */
 export async function formerAreaIdsOf(
   tx: TransactionSql,
