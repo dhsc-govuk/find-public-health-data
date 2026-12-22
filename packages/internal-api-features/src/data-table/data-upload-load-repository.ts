@@ -29,6 +29,7 @@ import { cancellable } from './data-upload-cancellation.ts';
 import {
   changesPart,
   countChanges,
+  formerAreaIdsOf,
   matchPublishedRows,
   mismatchedRows,
   publishedDataOf,
@@ -257,12 +258,17 @@ async function loadInTransaction(
         ${upload.actor.userId}, ${upload.blobName}, ${upload.byteSize}, ${upload.sha256},
         ${upload.updateKinds === null ? null : [...upload.updateKinds]}::text[])`;
 
+    const published = await publishedDataOf(tx, upload.indicatorId);
+    const formerAreaIds = await formerAreaIdsOf(tx, published);
+    const updateReferences = {
+      ...references,
+      areaIds: new Map([...references.areaIds, ...formerAreaIds]),
+    };
     const staged = await time('stageMs', async () =>
-      stageRows(tx, readDataTable(await openFile(), references), signal),
+      stageRows(tx, readDataTable(await openFile(), updateReferences), signal),
     );
     const duplicates = await time('duplicatesMs', () => duplicateRows(tx, signal));
     const columns = columnsOf(staged.columnNames);
-    const published = await publishedDataOf(tx, upload.indicatorId);
     const unusable = [...staged.problems, ...duplicates];
     // Rows are matched only once every row can be read and none repeats another.
     const problems =
