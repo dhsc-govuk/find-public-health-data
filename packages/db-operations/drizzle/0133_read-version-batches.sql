@@ -1,3 +1,7 @@
+-- Starting an update copies the published version's list. The lock makes a new draft wait until the
+-- lists are repaired, or the repair wait for the draft. Otherwise the draft could copy a missing list
+-- that the repair then never saw, and publishing it would hide the indicator's data.
+LOCK TABLE "indicator_version" IN SHARE ROW EXCLUSIVE MODE;--> statement-breakpoint
 -- Every version whose list of batches is missing or does not end with its batch gets a list holding
 -- that batch alone. These are the drafts from before the lists, and versions written by the app that
 -- ran while the lists were being added. Every upload so far holds the whole of its version's data.
