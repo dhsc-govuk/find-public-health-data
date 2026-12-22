@@ -47,13 +47,7 @@ export interface DataUpload {
 }
 
 export type ProcessDataUploadResult = (
-  | {
-      ok: true;
-      rowCount: number;
-      deletedBlobNames: string[];
-      /** Why observation's statistics were not refreshed after the load, when they were not. */
-      statisticsError?: unknown;
-    }
+  | { ok: true; rowCount: number; deletedBlobNames: string[] }
   | { ok: false; reason: 'invalid'; problems: DataTableProblem[]; deletedBlobNames: string[] }
   | { ok: false; reason: 'locked' | 'no_draft' }
 ) & { timings: UploadTimings };
@@ -110,29 +104,10 @@ const COPY_CHUNK = 64 * 1024;
  * Stores the file's rows under a new batch and points the draft at it, in one transaction
  * under a lock per draft, so concurrent uploads queue. A refused file keeps its batch, marked
  * failed with its problems, and loads nothing. Either way the uploads it replaces are deleted
- * (see deleteEarlierBatches) and their blob names returned for deleting after commit. A loaded
- * file then refreshes observation's statistics (see analyzeObservations). Answers how long each
- * stage took; a failure part way throws `TimedUploadError` with the stages reached.
+ * (see deleteEarlierBatches) and their blob names returned for deleting after commit. Answers
+ * how long each stage took; a failure part way throws `TimedUploadError` with the stages reached.
  */
 export async function processDataUpload(
-  db: Database,
-  upload: DataUpload,
-  openFile: () => Promise<Readable>,
-  signal: AbortSignal,
-): Promise<ProcessDataUploadResult> {
-  const committed = await loadAndCommit(db, upload, openFile, signal);
-  if (!committed.ok) return committed;
-
-  const [statisticsError, analyzeMs] = await timed(() => analyzeObservations(db));
-  return {
-    ...committed,
-    ...(statisticsError === undefined ? {} : { statisticsError }),
-    timings: { ...committed.timings, analyzeMs },
-  };
-}
-
-/** The upload's transaction, answering how long each stage and the commit took. */
-async function loadAndCommit(
   db: Database,
   upload: DataUpload,
   openFile: () => Promise<Readable>,
@@ -157,32 +132,33 @@ async function loadAndCommit(
 }
 
 // How long the analyze waits for another analyze or vacuum of observation to finish. Another
-// upload's analyze takes a second or two. Autovacuum gives way to it. A vacuum that does not give
-// way, such as one preventing transaction ID wraparound, can run for much longer than a publisher
-// should wait.
+// upload's analyze takes a second or two, and autovacuum gives way. A vacuum that does not give way,
+// such as one preventing transaction ID wraparound, can run for hours.
 const ANALYZE_LOCK_TIMEOUT = '5s';
 
+// How long the analyze may take in all, so that a slow one cannot hold its connection for good.
+const ANALYZE_STATEMENT_TIMEOUT = '30s';
+
 /**
- * Refreshes the planner's statistics for observation, so it knows about the batch just loaded.
+ * Refreshes the planner's statistics for observation after an upload has loaded a batch, and
+ * answers the whole milliseconds it took.
  *
  * Autovacuum analyzes observation only once about a tenth of its rows have changed, and a single
- * upload is far smaller than that. Until the table is analyzed, the planner may expect a new batch
- * to have almost no rows, and the queries that read it pick plans that take minutes instead of
- * seconds. The data table check pages read the batch next, and publication rebuilds the read
- * models from it. Runs after the commit, so the lock is held for the analyze alone and concurrent
- * uploads do not queue behind it. Answers the failure rather than throwing it, since the upload has
- * already committed.
+ * upload is far smaller than that. Without fresh statistics the planner may expect a new batch to
+ * have almost no rows, and the read-model rebuild at publication can then pick a plan that takes
+ * minutes instead of seconds. Run this after the upload has committed: inside its transaction the
+ * analyze would hold its lock until the commit, and other uploads' analyzes would queue behind it.
  */
-async function analyzeObservations(db: Database): Promise<unknown> {
-  try {
-    await db.$client.begin(async (tx) => {
-      await tx`SELECT set_config('lock_timeout', ${ANALYZE_LOCK_TIMEOUT}, true)`;
+export async function analyzeObservations(db: Database): Promise<number> {
+  const [, ms] = await timed(() =>
+    db.$client.begin(async (tx) => {
+      await tx`
+        SELECT set_config('lock_timeout', ${ANALYZE_LOCK_TIMEOUT}, true),
+          set_config('statement_timeout', ${ANALYZE_STATEMENT_TIMEOUT}, true)`;
       await tx`ANALYZE observation`;
-    });
-    return undefined;
-  } catch (error) {
-    return error;
-  }
+    }),
+  );
+  return ms;
 }
 
 /** The draft stopped being an editable draft while its upload loaded, so nothing is kept. */
