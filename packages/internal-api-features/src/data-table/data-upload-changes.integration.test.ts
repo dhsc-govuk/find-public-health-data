@@ -426,7 +426,7 @@ describe('an upload that changes part of the published data', () => {
     expect(await publicValues(indicatorId)).toEqual([21, 22]);
   });
 
-  it("keeps the published version's formatting, even after a replacement cleared it", async () => {
+  it("keeps the published version's formatting unless a replacement changes the data", async () => {
     const { indicatorId, versionId } = await newDraft(db, 'Keeps formatting');
     await upload(indicatorId, PUBLISHED, null);
     const fingertipsFormatting = { maximum: 90, decimalPlaces: 2 };
@@ -445,6 +445,9 @@ describe('an upload that changes part of the published data', () => {
     };
 
     await upload(indicatorId, PUBLISHED, ['replace']);
+    expect(await formattingOf()).toEqual(fingertipsFormatting);
+
+    await upload(indicatorId, file(row(2020, { value: '20' })), ['replace']);
     expect(await formattingOf()).toBeNull();
 
     await upload(indicatorId, file(row(2023, { value: '23' })), ['add']);
@@ -692,12 +695,17 @@ describe('an upload that does not fit the kinds of update chosen', () => {
       expect(await rowsOf(batchId)).toEqual([expect.objectContaining({ value: 20.5, periodType })]);
     });
 
-    it('replaces all the data', async () => {
+    it('replaces all the data, losing the period type', async () => {
       const { indicatorId } = await cumulative('Replaces cumulative quarters');
 
-      const { result } = await upload(indicatorId, file(row(2023, { value: '23' })), ['replace']);
+      const { batchId, result } = await upload(
+        indicatorId,
+        file(row(2020, { value: '20', denominator: '200' }), row(2023, { value: '23' })),
+        ['replace'],
+      );
 
       expect(result).toMatchObject({ ok: true });
+      expect((await rowsOf(batchId)).map((loaded) => loaded.periodType)).toEqual([null, null]);
     });
   });
 });
@@ -756,22 +764,43 @@ describe('an upload that replaces all the published data', () => {
     expect(result).toMatchObject({ ok: true, rowCount: 3, counts: NO_COUNTS });
   });
 
-  it.each<[string, DataUpdateKind[], number, boolean]>([
-    ['the same rows as a replacement', ['replace'], 20, false],
-    ['the same row as a revision', ['revise'], 20, false],
-    ['a changed row as a revision', ['revise'], 20.5, true],
-    ['a changed row in a replacement', ['replace'], 20.5, true],
-  ])('says whether %s changes the draft’s data', async (name, kinds, value, changes) => {
-    const { indicatorId } = await published(`Says whether ${name}`);
-    const changed = row(2020, { value: String(value), denominator: '200' });
+  it('keeps what a file cannot hold when the data is the same', async () => {
+    const { indicatorId, batchId: first } = await published('Keeps details of the same data');
+    const details = {
+      denominator2: 2000,
+      isCurrentSeries: false,
+      periodType: 'cumulative-quarter-2020-01-01' as const,
+    };
+    await db
+      .update(observation)
+      .set(details)
+      .where(and(eq(observation.uploadBatchId, first), eq(observation.value, 20)));
 
-    const { batchId } = await upload(
-      indicatorId,
-      kinds.includes('replace')
-        ? PUBLISHED.replace(row(2020, { value: '20', denominator: '200' }), changed)
-        : file(changed),
-      kinds,
-    );
+    const { batchId, result } = await upload(indicatorId, PUBLISHED, ['replace']);
+
+    expect(result).toMatchObject({ ok: true, rowCount: 3, counts: NO_COUNTS });
+    const withoutIds = async (id: string) =>
+      (await rowsOf(id)).map(({ id: _id, ...figures }) => figures);
+    expect(await withoutIds(batchId)).toEqual(await withoutIds(first));
+    expect((await rowsOf(batchId))[0]).toMatchObject(details);
+  });
+
+  const SAME = row(2020, { value: '20', denominator: '200' });
+  const CHANGED = row(2020, { value: '20.5', denominator: '200' });
+
+  // Each change is the only one, so a kind of change missing from the rule would fail its case.
+  it.each<[string, DataUpdateKind[], string, boolean]>([
+    ['the same rows as a replacement', ['replace'], PUBLISHED, false],
+    ['the same row as a revision', ['revise'], file(SAME), false],
+    ['a new row', ['add'], file(row(2023, { value: '23' })), true],
+    ['a revised row', ['revise'], file(CHANGED), true],
+    ['a corrected row', ['correct'], file(CHANGED), true],
+    ['a changed row in a replacement', ['replace'], PUBLISHED.replace(SAME, CHANGED), true],
+    ['a row left out of a replacement', ['replace'], PUBLISHED.replace(`${SAME}\n`, ''), true],
+  ])('says whether %s changes the draft’s data', async (name, kinds, content, changes) => {
+    const { indicatorId } = await published(`Says whether ${name}`);
+
+    const { batchId } = await upload(indicatorId, content, kinds);
 
     const draft = (await getIndicatorDraftState(internalDb, indicatorId))?.draft;
     expect(draft).toMatchObject({ uploadBatchId: batchId, uploadChangesData: changes });
