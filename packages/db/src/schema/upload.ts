@@ -1,3 +1,4 @@
+import { DATA_UPDATE_KINDS, type DataUpdateKind } from '@fphd/utils/data-update';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -24,14 +25,6 @@ import { actorId } from './user.ts';
 export const UPLOAD_BATCH_STATUSES = ['received', 'processed', 'failed'] as const;
 
 export type UploadBatchStatus = (typeof UPLOAD_BATCH_STATUSES)[number];
-
-/**
- * What an upload to a live indicator does to its published data. `replace` replaces all of it. The
- * others change part of it, and an upload may do any mix of them.
- */
-export const DATA_UPDATE_KINDS = ['add', 'revise', 'correct', 'replace'] as const;
-
-export type DataUpdateKind = (typeof DATA_UPDATE_KINDS)[number];
 
 const PARTIAL_UPDATE_KINDS = DATA_UPDATE_KINDS.filter((kind) => kind !== 'replace');
 
