@@ -39,8 +39,9 @@ choice elects one of those histories rather than combining lengths. The batch ma
 series algorithm version. Readers use canonical histories for older versions until publication or
 `pnpm db:rebuild-read-models` refreshes them. That fallback is correct but too slow for the full
 data: a large topic page's tables time out. So when a change raises the version, rebuild the read
-models straight after deploying it to each environment. The cache period column remains PostgreSQL
-`text`; widening its TypeScript type needs no migration.
+models straight after deploying it to each environment. On dev, the PR label `rebuild-read-models`
+does this. The cache period column remains PostgreSQL `text`; widening its TypeScript type needs no
+migration.
 
 Cumulative financial quarters carry `cumulative-quarter-YYYY-MM-DD`, where the date is the baseline.
 Every endpoint shares that identity, including endpoints covering whole years. The newest published

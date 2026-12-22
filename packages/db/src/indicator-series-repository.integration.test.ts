@@ -506,10 +506,14 @@ it('matches canonical topic trends when published-batch trend inputs are availab
 });
 
 it.each(['latest', 'recent', 'ranking', 'sparkline'] as const)(
-  'uses canonical reads if publication changes while fetching cached %s points',
+  'uses canonical reads only for the indicator whose publication changes while fetching cached %s points',
   async (mode) => {
     const id = ids[1 + ['latest', 'recent', 'ranking', 'sparkline'].indexOf(mode)];
-    if (!id) throw new Error('Expected a seeded indicator');
+    const unaffected = ids[5];
+    if (!id || !unaffected) throw new Error('Expected seeded indicators');
+    const codes = ['E92000001'];
+    const before = await getIndicatorSeriesData(db, publishedViews, [unaffected], codes, mode);
+    expect(before?.has(unaffected)).toBe(true);
     let switched = false;
     const changing = new Proxy(db, {
       get(target, property, receiver) {
@@ -523,10 +527,15 @@ it.each(['latest', 'recent', 'ranking', 'sparkline'] as const)(
         };
       },
     });
-    expect(
-      await getIndicatorSeriesData(changing, publishedViews, [id], ['E92000001'], mode),
-    ).toBeUndefined();
+    const cached = await getIndicatorSeriesData(
+      changing,
+      publishedViews,
+      [id, unaffected],
+      codes,
+      mode,
+    );
     expect(switched).toBe(true);
+    expect(cached).toEqual(before);
     const [identity] = await database.sql<{ shortId: number }[]>`
       select short_id as "shortId" from indicator where id = ${id}`;
     const [loaded] = await getIndicatorTableData(
