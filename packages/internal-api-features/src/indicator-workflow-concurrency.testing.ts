@@ -47,6 +47,19 @@ export async function writeWhileStepHolds<Result>(
 }
 
 /**
+ * Sessions waiting to write to the audit log. A write can wait for some other lock before it gets
+ * that far, such as one that autovacuum holds for a moment.
+ */
+async function auditLogWaiters(db: Database): Promise<number> {
+  const [row] = (await db.execute(sql`
+    SELECT count(*)::int AS waiting FROM pg_locks
+    WHERE NOT granted AND relation = 'audit_log'::regclass
+      AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+  `)) as unknown as { waiting: number }[];
+  return row?.waiting ?? 0;
+}
+
+/**
  * Runs `write` until it has written the draft's row and waits to record its audit entry, starts
  * `step` waiting behind it, then lets the write commit, and answers what each returned.
  */
@@ -60,7 +73,7 @@ export async function stepWhileWriteHolds<Written, Stepped>(
     // each with the row written and its transaction open. A timeout rolls this back, freeing it.
     await tx.execute(sql`LOCK TABLE audit_log IN EXCLUSIVE MODE`);
     const written = write();
-    await expect.poll(() => lockWaiters(db), LOCK_WAIT).toBe(1);
+    await expect.poll(() => auditLogWaiters(db), LOCK_WAIT).toBe(1);
     const stepped = step();
     await expect.poll(() => lockWaiters(db), LOCK_WAIT).toBe(2);
     return { written, stepped };

@@ -128,17 +128,18 @@ describe('migrateToLatest', () => {
     expect(await previewViews(sql)).toEqual(before);
   });
 
-  // Every migration from 0112 on is pending, and 0112 runs first. Its CREATE STATISTICS waits
-  // for the SHARE UPDATE EXCLUSIVE lock held here, while recreating the preview views needs
-  // only the ACCESS SHARE lock it leaves free, as a slow read would.
+  // Every migration from 0133 on is pending, and 0133 runs first. Replacing published.observation
+  // waits for the ACCESS SHARE lock held here, as a slow read would hold. Recreating the preview
+  // views is not blocked by it. They read columns that 0132 adds, so they can't be recreated on a
+  // database from before that.
   it('fails a pending migration that waits too long for a lock, and recreates the preview views', async () => {
     const unmigrated = await createTestDb({ template: 'unmigrated' });
     const holder = unmigrated.connect({ max: 1 });
     try {
-      await migrateBefore(unmigrated.sql, '0112_observation-indicator-batch-statistics');
+      await migrateBefore(unmigrated.sql, '0133_read-version-batches');
       let lost: unknown;
       await holder.begin(async (tx) => {
-        await tx`LOCK TABLE observation IN SHARE UPDATE EXCLUSIVE MODE`;
+        await tx`LOCK TABLE published.observation IN ACCESS SHARE MODE`;
         await expect(
           migrateToLatest(unmigrated.sql, {
             lockTimeoutMs: 100,
