@@ -297,9 +297,9 @@ export function nullColumns<T extends Table>(table: T): Record<keyof T['$inferSe
 }
 
 /**
- * Makes the batch the whole of the version's data, as an upload does: the version points at it, and
- * the version's list of batches holds it alone. Takes a Drizzle database or transaction, or a raw
- * client.
+ * Makes the batch the whole of the version's data: the version points at it, and the version's list
+ * of batches holds it alone. Unlike an upload, it doesn't clear `data_table_confirmed_at`. Takes a
+ * Drizzle database or transaction, or a raw client.
  */
 export async function giveVersionBatch(
   client: Database | Transaction | postgres.Sql | postgres.TransactionSql,
