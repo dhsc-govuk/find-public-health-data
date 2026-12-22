@@ -89,7 +89,7 @@ it('hydrates every area headline for aggregate comparisons alongside sexed-only 
           value: 10,
         })),
       );
-      await replaceObservationSeries(tx, model.indicatorId, model.uploadBatchId, null);
+      await replaceObservationSeries(tx, model.indicatorId, [model.uploadBatchId], null);
       for (const mode of ['latest', 'recent', 'sparkline'] as const) {
         const cached = await getIndicatorSeriesData(
           tx,
@@ -163,7 +163,7 @@ it.each([
               }),
           )
           .returning();
-        await replaceObservationSeries(tx, model.indicatorId, model.uploadBatchId, null);
+        await replaceObservationSeries(tx, model.indicatorId, [model.uploadBatchId], null);
         rows.sort((a, b) => a.fromDate.localeCompare(b.fromDate));
         const summary = seriesTrend(rows);
         expect(summary).toMatchObject({
@@ -840,7 +840,7 @@ it('keeps imported annual and historical rows while cached and full reads select
           value: 80,
         },
       ]);
-      await replaceObservationSeries(tx, model.indicatorId, model.uploadBatchId, null);
+      await replaceObservationSeries(tx, model.indicatorId, [model.uploadBatchId], null);
       const full = await getIndicatorObservationData(
         tx,
         publishedViews,

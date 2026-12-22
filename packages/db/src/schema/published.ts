@@ -265,6 +265,18 @@ export const publishedNoteTypePublic = publishedSchema
   .view('note_type_public', { id: uuid('id').notNull(), code: text('code').notNull() })
   .existing();
 
+/**
+ * Every batch in the list of a current published version, with the date the version's data starts.
+ * As a scalar subquery it runs once for a whole query, however many observations are read. Joining
+ * to these tables instead made one indicator's data API more than 20 times slower.
+ */
+const PUBLISHED_BATCHES = sql`(
+        SELECT jsonb_object_agg(b.upload_batch_id, COALESCE(v.published_from, '-infinity'::date))
+        FROM public.current_published_version cpv
+        JOIN public.indicator_version v ON v.id = cpv.id
+        JOIN public.indicator_version_batch b ON b.indicator_version_id = cpv.id
+      )`;
+
 function observationView(schema: PgSchema<string>) {
   const view = schema.view('observation', {
     id: uuid('id').notNull(),
@@ -291,12 +303,12 @@ function observationView(schema: PgSchema<string>) {
         o.count, o.denominator, o.denominator_2, o.lower_ci_95, o.upper_ci_95,
         o.lower_ci_998, o.upper_ci_998, o.created_at, o.numerator, o.dimension_key, o.period_type
       FROM public.observation o
-      WHERE o.is_current_series AND o.from_date >= ((
-        SELECT jsonb_object_agg(v.upload_batch_id, COALESCE(v.published_from, '-infinity'::date))
-        FROM public.current_published_version cpv
-        JOIN public.indicator_version v ON v.id = cpv.id
-        WHERE v.upload_batch_id IS NOT NULL
-      ) ->> o.upload_batch_id::text)::date`)
+      WHERE o.is_current_series
+        AND o.from_date >= (${PUBLISHED_BATCHES} ->> o.upload_batch_id::text)::date
+        AND NOT EXISTS (
+          SELECT 1 FROM public.observation_superseded s
+          WHERE s.observation_id = o.id AND ${PUBLISHED_BATCHES} ? s.superseded_by::text
+        )`)
     : view.existing();
 }
 

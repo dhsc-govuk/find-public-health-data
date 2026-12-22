@@ -100,6 +100,50 @@ describe('explainIndicatorReadModels', () => {
     expect(await readModelRowCounts()).toEqual(before);
   });
 
+  it('looks up replaced observations by primary key, with no statistics for them', async () => {
+    const plans = async () => {
+      const inserts: string[] = [];
+      await explainIndicatorReadModels(database.sql, indicatorId, ({ statement, plan }) => {
+        if (/insert into "(available_data|observation_range|observation_series)"/.test(statement)) {
+          inserts.push(plan.join('\n'));
+        }
+      });
+      expect(inserts).toHaveLength(3);
+      return inserts;
+    };
+    // With one batch there is nothing to look up.
+    for (const plan of await plans()) expect(plan).not.toContain('observation_superseded');
+
+    await database.sql.begin(async (tx) => {
+      const [batch] = await tx<{ id: string; versionId: string }[]>`
+          INSERT INTO upload_batch
+            (indicator_id, indicator_version_id, original_filename, uploaded_by)
+          SELECT indicator_id, id, 'update.csv', created_by FROM indicator_version
+          WHERE id IN (SELECT id FROM current_published_version)
+          RETURNING id, indicator_version_id AS "versionId"`;
+      if (!batch) throw new Error('inserted no batch');
+      await tx`
+          INSERT INTO observation_superseded (observation_id, superseded_by)
+          SELECT id, ${batch.id} FROM observation`;
+      await tx`
+          INSERT INTO indicator_version_batch
+            (indicator_version_id, position, upload_batch_id, indicator_id)
+          VALUES (${batch.versionId}, 1, ${batch.id}, ${indicatorId})`;
+      await tx`
+          UPDATE indicator_version SET upload_batch_id = ${batch.id} WHERE id = ${batch.versionId}`;
+    });
+    const [statistics] = await database.sql`
+      SELECT count(*)::int AS n FROM pg_stats WHERE tablename = 'observation_superseded'`;
+    expect(statistics).toEqual({ n: 0 });
+
+    for (const plan of await plans()) {
+      expect(plan).toMatch(
+        /Index (Only )?Scan using observation_superseded_\w*pk on observation_superseded/,
+      );
+      expect(plan).not.toMatch(/Anti Join/);
+    }
+  });
+
   it('gives up quickly while a rebuild holds the read-model tables', async () => {
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => {

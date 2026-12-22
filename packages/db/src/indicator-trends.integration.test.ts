@@ -227,7 +227,7 @@ it.each(['missing', 'current', 'obsolete'] as const)(
     expect(canonical?.tableSeries?.[0]?.trends?.E92000001).toBe('up');
 
     if (cache !== 'missing') {
-      await replaceObservationSeries(database.db, fixture.id, fixture.batchId, null);
+      await replaceObservationSeries(database.db, fixture.id, [fixture.batchId], null);
       if (cache === 'obsolete')
         await database.db
           .update(observationSeriesBatch)
@@ -327,7 +327,7 @@ it.each(publishedTrends.samples)(
       });
     }
     await database.db.transaction((tx) =>
-      replaceObservationSeries(tx, fixture.id, fixture.batchId, null),
+      replaceObservationSeries(tx, fixture.id, [fixture.batchId], null),
     );
     await assertDirections();
     for (const mode of ['recent', 'latest', 'sparkline'] as const) {
@@ -377,7 +377,7 @@ it.each([
       [WEST_SUSSEX]: expected,
     });
     await database.db.transaction((tx) =>
-      replaceObservationSeries(tx, fixture.id, fixture.batchId, null),
+      replaceObservationSeries(tx, fixture.id, [fixture.batchId], null),
     );
     await assertDirections();
     const cached = (
@@ -493,7 +493,7 @@ it("reads another area's trend from its headline series in the read model, and t
   await addSeries(breakdown, westSussexId, [1, 2, 3, 4, 5], dimensions);
   const fixtures = [fixture, suppressed, breakdown];
   for (const { id, batchId } of fixtures)
-    await replaceObservationSeries(database.db, id, batchId, null);
+    await replaceObservationSeries(database.db, id, [batchId], null);
   const ids = fixtures.map(({ id }) => id);
   const directions = () => indicatorTrendDirections(publicDb, publishedViews, ids, WEST_SUSSEX);
 
@@ -636,7 +636,7 @@ it('keeps cumulative trends unavailable in topic counts and search with missing,
   for (const cache of ['missing', 'current', 'version-8']) {
     if (cache === 'current') {
       for (const fixture of fixtures)
-        await replaceObservationSeries(database.db, fixture.id, fixture.batchId, null);
+        await replaceObservationSeries(database.db, fixture.id, [fixture.batchId], null);
       const [batch] = await database.db
         .select()
         .from(observationSeriesBatch)

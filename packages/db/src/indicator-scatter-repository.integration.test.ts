@@ -230,7 +230,7 @@ it.each([2022, 2024])('matches canonical annual histories ending in %i and 2018'
       ),
     );
     await database.db.transaction((tx) =>
-      replaceObservationSeries(tx, model.id, model.batch, null),
+      replaceObservationSeries(tx, model.id, [model.batch], null),
     );
   }
   const history = await getIndicatorObservationData(db, publishedViews, ids, codes);
@@ -310,7 +310,7 @@ it('uses canonical label ordering for tied sex headlines', async () => {
     );
   for (const model of models)
     await database.db.transaction((tx) =>
-      replaceObservationSeries(tx, model.id, model.batch, null),
+      replaceObservationSeries(tx, model.id, [model.batch], null),
     );
   const canonical = await getIndicatorObservationData(db, publishedViews, ids, codes, 'table');
   const ordered = (id: string) =>
@@ -371,7 +371,7 @@ it('pairs the latest financial and three-year values independently for each area
       }),
     );
     await database.db.transaction((tx) =>
-      replaceObservationSeries(tx, model.id, model.batch, null),
+      replaceObservationSeries(tx, model.id, [model.batch], null),
     );
   }
   const expected = [
@@ -505,7 +505,7 @@ it.each([false, true])(
           return reverse ? [annual, cumulative] : [cumulative, annual];
         }),
       );
-      await database.db.transaction((tx) => replaceObservationSeries(tx, id, batch.id, null));
+      await database.db.transaction((tx) => replaceObservationSeries(tx, id, [batch.id], null));
     }
     const selected = await database.db
       .selectDistinct({ areaId: observationSeries.areaId, periodType: observation.periodType })
