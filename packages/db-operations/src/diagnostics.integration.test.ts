@@ -123,8 +123,8 @@ describe('explainIndicatorReadModels', () => {
           RETURNING id, indicator_version_id AS "versionId"`;
       if (!batch) throw new Error('inserted no batch');
       await tx`
-          INSERT INTO observation_superseded (observation_id, superseded_by)
-          SELECT id, ${batch.id} FROM observation`;
+          INSERT INTO observation_superseded (observation_id, superseded_by, change_type)
+          SELECT id, ${batch.id}, 'revised' FROM observation`;
       await tx`
           INSERT INTO indicator_version_batch
             (indicator_version_id, position, upload_batch_id, indicator_id)
