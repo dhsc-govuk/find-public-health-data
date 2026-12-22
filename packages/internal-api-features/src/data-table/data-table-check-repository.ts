@@ -1,5 +1,6 @@
 import { type Database, schema } from '@fphd/db';
 import { type Actor, changesBetween, recordAudit } from '@fphd/db/audit-log';
+import { observationsOfBatches } from '@fphd/internal-read-models';
 import type { DataUpdateKind } from '@fphd/utils/data-update';
 import { type PublicYearType, shownYearType } from '@fphd/utils/period-type';
 import { and, asc, desc, eq, inArray, lt, type SQL, sql } from 'drizzle-orm';
@@ -10,9 +11,10 @@ import {
   publishedVersion,
   publishedVersionJoin,
 } from '../indicator-repository-fragments.ts';
-import { clearFlag } from '../review-flag-repository.ts';
+import { versionBatchIdsOf } from '../indicator-version-batches-repository.ts';
+import { clearFlag, isTaskFlagged } from '../review-flag-repository.ts';
 import type { DataTableChanges, DataTablePage, DataTableRow } from './data-table-check-contract.ts';
-import { columnsOf, type DataTableColumn } from './data-table-columns.ts';
+import { columnsOf, DATA_TABLE_COLUMNS, type DataTableColumn } from './data-table-columns.ts';
 import { applyDataTableFilters } from './data-table-filter-repository.ts';
 import { AGE, nameKey, SEX } from './data-table-names.ts';
 import { changesPart } from './data-upload-changes-repository.ts';
@@ -33,14 +35,25 @@ const {
   uploadBatch,
 } = schema;
 
-/** The draft's current upload, with the details the check page needs. */
+/** The draft's data table, with the details the check page needs. */
 export interface DraftDataTableRow {
+  /** The draft's latest batch, which confirming the data table names. */
   batchId: string;
+  /**
+   * The batches whose rows are shown: the draft's own upload, or the live indicator's whole list
+   * when `isFlagged` is true.
+   */
+  batchIds: string[];
   columns: DataTableColumn[];
   rowCount: number;
   yearType: PublicYearType | null;
   /** True when the draft updates a live indicator and still has the published version's data. */
   isPublishedData: boolean;
+  /**
+   * True when `isPublishedData` is, and a reviewer asked for revisions to the data table that the
+   * publisher has not answered. They can answer by confirming the data as it is.
+   */
+  isFlagged: boolean;
   /**
    * True when the draft updates a live indicator and has an upload of its own that changes the
    * published data. False for a new indicator, for an update still on the published version's data
@@ -113,7 +126,34 @@ async function changesOf(
   };
 }
 
-/** The current upload of the indicator's draft, or null if no file has been uploaded yet. */
+/**
+ * The columns and the number of rows of the data the batches make up together. An imported batch
+ * doesn't record its columns, so its data may have any of them.
+ */
+async function combinedTable(
+  db: Database,
+  batchIds: readonly string[],
+): Promise<Pick<DraftDataTableRow, 'columns' | 'rowCount'>> {
+  const [batches, rowCount] = await Promise.all([
+    db
+      .select({ columnNames: uploadBatch.columnNames })
+      .from(uploadBatch)
+      .where(inArray(uploadBatch.id, [...batchIds])),
+    db.$count(observation, observationsOfBatches(batchIds)),
+  ]);
+  const columns = new Set(
+    batches.flatMap(({ columnNames }) =>
+      columnNames === null ? DATA_TABLE_COLUMNS : columnsOf(columnNames),
+    ),
+  );
+  return { columns: DATA_TABLE_COLUMNS.filter((column) => columns.has(column)), rowCount };
+}
+
+/**
+ * The data table of the indicator's draft, or null if no file has been uploaded yet. An update with
+ * no upload of its own has the live indicator's, which several uploads may make up. All its rows are
+ * included only when a reviewer has asked for revisions to it, as the page is not shown otherwise.
+ */
 export async function findDraftDataTable(
   db: Database,
   indicatorId: string,
@@ -161,52 +201,62 @@ export async function findDraftDataTable(
   const isUpdate = row.publishedId !== null;
   const isPublishedData = isUpdate && row.publishedBatchId === row.batchId;
 
+  // The check page shows the live indicator's data only when it is flagged. Counting the rows of the
+  // largest indicators takes seconds, so it isn't done for any other update.
+  const isFlagged = isPublishedData && (await isTaskFlagged(db, row.draftId, 'data-table'));
+  const batchIds = isFlagged ? await versionBatchIdsOf(db, row.draftId) : [row.batchId];
+  const table = isFlagged
+    ? await combinedTable(db, batchIds)
+    : { columns: columnsOf(row.columnNames ?? []), rowCount: row.rowCount ?? 0 };
+
   return {
     found: true,
     dataTable: {
       batchId: row.batchId,
-      columns: columnsOf(row.columnNames ?? []),
-      rowCount: row.rowCount ?? 0,
+      batchIds,
+      ...table,
       yearType: shownYearType(row),
       isPublishedData,
+      isFlagged,
       replacesPublished: isUpdate && !isPublishedData && row.changesData === true,
       changes: isUpdate && !isPublishedData ? await changesOf(db, indicatorId, row) : null,
     },
   };
 }
 
-/** A page of a batch's rows that match its filters. A page after the last has no rows. */
+/** A page of a data table's rows that match its filters. A page after the last has no rows. */
 export async function readDataTablePage(
   db: Database,
   dataTable: DraftDataTableRow,
   { page, rowsPerPage, filterIds }: DataTablePageRequest,
 ): Promise<DataTablePage> {
-  const { batchId } = dataTable;
+  const inTable = observationsOfBatches(dataTable.batchIds);
   const { filters, conditions } = await applyDataTableFilters(db, dataTable, filterIds);
   const matchingRowCount =
     conditions.length === 0
       ? dataTable.rowCount
-      : await db.$count(observation, and(eq(observation.uploadBatchId, batchId), ...conditions));
+      : await db.$count(observation, and(inTable, ...conditions));
   const rows =
     (page - 1) * rowsPerPage >= matchingRowCount
       ? []
-      : await listDataTableRows(db, { batchId, matchingRowCount, conditions }, page, rowsPerPage);
+      : await listDataTableRows(db, { inTable, matchingRowCount, conditions }, page, rowsPerPage);
   return { filters, matchingRowCount, rows };
 }
 
 /**
- * One page of the rows of a batch that match the conditions, sorted by area, dates and dimension
- * key. The query counts through the index from whichever end of the matching rows is nearer, so it
- * never skips more than half of them. Until the batch has been vacuumed, each skipped row is also
- * read from the table, so the middle pages of a new upload are several times slower.
+ * One page of a data table's rows that match the conditions, sorted by area, dates and dimension
+ * key. For a table of one batch, the query counts through the index from whichever end of the
+ * matching rows is nearer, so it never skips more than half of them. Until the batch has been
+ * vacuumed, each skipped row is also read from the table, so the middle pages of a new upload are
+ * several times slower. The rows of a table of several batches are sorted for each page.
  */
 async function listDataTableRows(
   db: Database,
   {
-    batchId,
+    inTable,
     matchingRowCount: rowCount,
     conditions,
-  }: { batchId: string; matchingRowCount: number; conditions: SQL[] },
+  }: { inTable: SQL | undefined; matchingRowCount: number; conditions: SQL[] },
   page: number,
   rowsPerPage: number,
 ): Promise<DataTableRow[]> {
@@ -221,7 +271,7 @@ async function listDataTableRows(
       dimensionKey: observation.dimensionKey,
     })
     .from(observation)
-    .where(and(eq(observation.uploadBatchId, batchId), ...conditions))
+    .where(and(inTable, ...conditions))
     .orderBy(
       order(observation.areaId),
       order(observation.fromDate),
@@ -252,7 +302,7 @@ async function listDataTableRows(
     .innerJoin(
       observation,
       and(
-        eq(observation.uploadBatchId, batchId),
+        inTable,
         eq(observation.areaId, key.areaId),
         eq(observation.fromDate, key.fromDate),
         eq(observation.toDate, key.toDate),

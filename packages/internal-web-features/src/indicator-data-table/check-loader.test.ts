@@ -94,6 +94,12 @@ describe('loadDataTableCheck', () => {
     expect(locationOf(outcome)).toBe(`/publish/indicators/${ID}/data-table/update`);
   });
 
+  it('shows the live data when a reviewer asked for revisions to it', async () => {
+    const dataTable = { ...DATA_TABLE, isPublishedData: true, isFlagged: true };
+
+    expect(await load(answering({ dataTable }))).toMatchObject({ dataTable });
+  });
+
   it('sends a page past the last to the last page, keeping the rows per page', async () => {
     const api = answering(
       { dataTable: { ...DATA_TABLE, page: 40, rowsPerPage: 25, matchingRowCount: 60, rows: [] } },

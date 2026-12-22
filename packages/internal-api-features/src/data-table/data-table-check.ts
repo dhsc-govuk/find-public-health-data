@@ -48,17 +48,15 @@ export function dataTableCheckRouter(
 
       const { page, rowsPerPage, filterIds } = query.data;
       const { dataTable } = found;
-      const body: DataTableCheck = {
-        dataTable:
-          dataTable === null
-            ? null
-            : {
-                ...dataTable,
-                page,
-                rowsPerPage,
-                ...(await dataUploads.readPage(dataTable, { page, rowsPerPage, filterIds })),
-              },
-      };
+
+      if (dataTable === null) {
+        response.status(200).json({ dataTable } satisfies DataTableCheck);
+        return;
+      }
+
+      const { batchIds: _batchIds, ...details } = dataTable;
+      const rows = await dataUploads.readPage(dataTable, { page, rowsPerPage, filterIds });
+      const body: DataTableCheck = { dataTable: { ...details, page, rowsPerPage, ...rows } };
 
       response.status(200).json(body);
     },

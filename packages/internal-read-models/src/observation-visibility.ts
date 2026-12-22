@@ -21,6 +21,11 @@ function notReplacedWithin(batchIds: readonly string[]): SQL | undefined {
   )`;
 }
 
+/** The observations the batches make up together, leaving out those a later one of them replaced. */
+export function observationsOfBatches(batchIds: readonly string[]) {
+  return and(inArray(observation.uploadBatchId, [...batchIds]), notReplacedWithin(batchIds));
+}
+
 /**
  * The observations that make up a version's data, from the version's start date on. `batchIds` is
  * the version's whole list of batches. Read the list first and pass it here: joining to
@@ -34,8 +39,7 @@ export function visibleObservations(
 ) {
   return and(
     eq(observation.indicatorId, indicatorId),
-    inArray(observation.uploadBatchId, [...batchIds]),
+    observationsOfBatches(batchIds),
     publishedFrom ? gte(observation.fromDate, publishedFrom) : undefined,
-    notReplacedWithin(batchIds),
   );
 }

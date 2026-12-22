@@ -79,7 +79,8 @@ export const dataTableChangesSchema = z.object({
  * table is left out. Confirming the table sends back `batchId`. `yearType` is the draft's as the
  * public reads it, rolling where its time periods roll, and is used to label the periods.
  * `isPublishedData` is true on an update with no upload of its own yet, whose data table is still the
- * live indicator's. `replacesPublished` is true on an update whose own upload changes the live
+ * live indicator's. `isFlagged` is true when a reviewer has also asked for revisions to that data table
+ * and the publisher hasn't confirmed it since. `replacesPublished` is true on an update whose own upload changes the live
  * indicator's data values. `changes` says what that upload does.
  */
 export const dataTableCheckSchema = z.object({
@@ -92,6 +93,7 @@ export const dataTableCheckSchema = z.object({
       matchingRowCount: z.number().int().min(0),
       yearType: z.object({ value: z.enum(PUBLIC_YEAR_TYPES), label: z.string().min(1) }).nullable(),
       isPublishedData: z.boolean(),
+      isFlagged: z.boolean(),
       replacesPublished: z.boolean(),
       changes: dataTableChangesSchema.nullable(),
       page: z.number().int().min(1),

@@ -62,11 +62,21 @@ function rows(n: number): string {
   return `${count.format(n)} ${n === 1 ? 'row' : 'rows'}`;
 }
 
+/** True when the data table is an update's, whose publisher first says what kind of update it is. */
+export function isUpdateTable({
+  isPublishedData,
+  replacesPublished,
+  changes,
+}: CheckedTable): boolean {
+  return isPublishedData || replacesPublished || changes !== null;
+}
+
 /**
  * The sentence above the table saying how many rows it has. An upload that changes part of the live
  * data keeps only the rows that are new or changed.
  */
-export function uploadSummary({ rowCount, changes }: CheckedTable): string {
+export function uploadSummary({ rowCount, isPublishedData, changes }: CheckedTable): string {
+  if (isPublishedData) return `The live indicator contains ${rows(rowCount)}`;
   return changes === null || changes.kinds.includes('replace')
     ? `Your upload contains ${rows(rowCount)}`
     : `Your upload contains ${count.format(rowCount)} new or changed ${rowCount === 1 ? 'row' : 'rows'}`;

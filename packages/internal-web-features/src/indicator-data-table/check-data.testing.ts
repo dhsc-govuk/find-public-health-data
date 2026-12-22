@@ -45,6 +45,7 @@ export const DATA_TABLE: NonNullable<DataTableCheck['dataTable']> = {
   matchingRowCount: 52_365,
   yearType: null,
   isPublishedData: false,
+  isFlagged: false,
   replacesPublished: false,
   changes: null,
   page: 1,
