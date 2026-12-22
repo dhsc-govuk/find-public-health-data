@@ -267,7 +267,8 @@ export async function draftListsOf(
 /**
  * The version columns a publisher edits: not the identity, the status or the audit trail,
  * and not the slug, which is derived from the name until the indicator is first published
- * and then stays as the public address.
+ * and then stays as the public address. The upload batch is left out because it changes only
+ * together with the version's list of batches, in `replaceVersionBatches`.
  */
 type EditableVersionColumns = Omit<
   typeof indicatorVersion.$inferInsert,
@@ -281,6 +282,7 @@ type EditableVersionColumns = Omit<
   | 'status'
   | 'updatedAt'
   | 'updatedBy'
+  | 'uploadBatchId'
 >;
 
 /** An update rewrites the columns it names, so every one of them is optional. */

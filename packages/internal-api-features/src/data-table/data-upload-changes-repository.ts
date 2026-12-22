@@ -47,6 +47,11 @@ export function changesPart(kinds: UpdateKinds): kinds is readonly DataUpdateKin
   return kinds !== null && !kinds.includes('replace');
 }
 
+/** True when the counts of an upload compared with the published data say it is the same. */
+export function changesNothing(counts: UpdateCounts): boolean {
+  return Object.values(counts).every((count) => count === 0);
+}
+
 /** The change types a row may have for the kinds of update chosen. */
 function changeTypesOf(kinds: UpdateKinds): ObservationChangeType[] {
   return [
@@ -73,6 +78,25 @@ export async function publishedDataOf(
     batchIds: await versionBatchIdsOf(db, version.id),
     publishedFrom: version.publishedFrom,
   };
+}
+
+/**
+ * The areas by code that the published data has rows for but that are no longer current, such as
+ * abolished wards and closed GP practices. An update can change those rows, or include them in a
+ * replacement. Its other rows must be for current areas, like those of a new indicator.
+ */
+export async function formerAreaIdsOf(
+  tx: TransactionSql,
+  { batchIds }: PublishedData,
+): Promise<ReadonlyMap<string, string>> {
+  if (batchIds.length === 0) return new Map();
+  const areas = await tx<{ code: string; id: string }[]>`
+    SELECT a.code, a.id FROM area a
+    WHERE NOT a.is_current AND EXISTS (
+      SELECT 1 FROM observation o
+      WHERE o.area_id = a.id AND o.upload_batch_id = ANY(${[...batchIds]}::uuid[])
+    )`;
+  return new Map(areas.map(({ code, id }) => [code, id]));
 }
 
 /**

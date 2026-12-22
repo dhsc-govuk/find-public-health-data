@@ -9,7 +9,7 @@ import type { DataTableFinding } from './data-table-problems.ts';
 
 /** The reference data a row's codes and names are matched to, names by `nameKey`. */
 export interface DataTableReferences {
-  /** The current area for each code. */
+  /** The area for each code: every current area, and any older one the published data has. */
   areaIds: ReadonlyMap<string, string>;
   sexIds: NameIndex;
   ageIds: NameIndex;

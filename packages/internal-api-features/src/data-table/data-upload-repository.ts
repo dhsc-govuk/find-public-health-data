@@ -98,7 +98,10 @@ export async function getLatestDataUpload(
     : { ...upload, status: 'processed', problems: [] };
 }
 
-/** Every code and name a data table can match, names keyed as the file's names are. */
+/**
+ * Every code and name any data table can match, names keyed as the file's names are. An update can
+ * also match the older areas its published data has, which `formerAreaIdsOf` finds.
+ */
 export async function loadDataTableReferences(db: Database): Promise<DataTableReferences> {
   const [areas, values, notes] = await Promise.all([
     db.select({ code: area.code, id: area.id }).from(area).where(eq(area.isCurrent, true)),

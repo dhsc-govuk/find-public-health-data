@@ -12,6 +12,7 @@ import { getIndicatorById } from './indicator-list-repository.ts';
 import { createDraftFromPublished } from './indicator-publish-repository.ts';
 import { ACTOR, AS_ACTOR, newDraft } from './indicator-repository.testing.ts';
 import { schedulePublication } from './indicator-scheduling-repository.ts';
+import { replaceVersionBatches } from './indicator-version-batches-repository.ts';
 import {
   AS_ADMIN,
   answerUpdate,
@@ -375,61 +376,72 @@ describe('publishing a scheduled update', () => {
     });
   });
 
-  it('rebuilds the read models but keeps the data date for an upload of the same data', async () => {
-    const { indicatorId, versionId, publishedId } = await dueUpdate(
-      db,
-      'Update with the same data',
-      'publish_with_history',
-    );
-    const [published] = await db
-      .select({ batchId: indicatorVersion.uploadBatchId })
-      .from(indicatorVersion)
-      .where(eq(indicatorVersion.id, publishedId));
-    if (!published?.batchId) throw new Error('expected the published version to have data');
-    await addObservation(indicatorId, published.batchId, 1);
-    await db.transaction((tx) => refreshIndicatorReadModels(tx, indicatorId));
-    const dataDate = new Date('2026-01-01T00:00:00Z');
-    await db
-      .update(schema.indicator)
-      .set({ dataUpdatedAt: dataDate })
-      .where(eq(schema.indicator.id, indicatorId));
-    const [batch] = await db
-      .insert(uploadBatch)
-      .values({
-        indicatorId,
-        indicatorVersionId: versionId,
-        originalFilename: 'same.csv',
-        uploadedBy: ACTOR,
-        status: 'processed',
-        updateKinds: ['replace'],
-        addedCount: 0,
-        revisedCount: 0,
-        correctedCount: 0,
-        replacedCount: 0,
-        removedCount: 0,
-      })
-      .returning({ id: uploadBatch.id });
-    if (batch === undefined) throw new Error('inserted no batch');
-    await addObservation(indicatorId, batch.id, 1);
-    await giveVersionBatch(db, versionId, batch.id);
+  it.each([
+    // A replacement holds every row again.
+    { kind: 'replace' as const, isEmpty: false },
+    // An update to part of the data leaves out rows that are the same, so its batch is empty.
+    { kind: 'revise' as const, isEmpty: true },
+  ])(
+    'rebuilds the read models but keeps the data date for a $kind upload of the same data',
+    async ({ kind, isEmpty }) => {
+      const { indicatorId, versionId, publishedId } = await dueUpdate(
+        db,
+        `Update with the same data to ${kind}`,
+        'publish_with_history',
+      );
+      const [published] = await db
+        .select({ batchId: indicatorVersion.uploadBatchId })
+        .from(indicatorVersion)
+        .where(eq(indicatorVersion.id, publishedId));
+      if (!published?.batchId) throw new Error('expected the published version to have data');
+      await addObservation(indicatorId, published.batchId, 1);
+      await db.transaction((tx) => refreshIndicatorReadModels(tx, indicatorId));
+      const dataDate = new Date('2026-01-01T00:00:00Z');
+      await db
+        .update(schema.indicator)
+        .set({ dataUpdatedAt: dataDate })
+        .where(eq(schema.indicator.id, indicatorId));
+      const [batch] = await db
+        .insert(uploadBatch)
+        .values({
+          indicatorId,
+          indicatorVersionId: versionId,
+          originalFilename: 'same.csv',
+          uploadedBy: ACTOR,
+          status: 'processed',
+          updateKinds: [kind],
+          addedCount: 0,
+          revisedCount: 0,
+          correctedCount: 0,
+          replacedCount: 0,
+          removedCount: 0,
+        })
+        .returning({ id: uploadBatch.id });
+      if (batch === undefined) throw new Error('inserted no batch');
+      if (!isEmpty) await addObservation(indicatorId, batch.id, 1);
+      const batchIds = isEmpty ? [published.batchId, batch.id] : [batch.id];
+      await db.transaction((tx) =>
+        replaceVersionBatches(tx, { id: versionId, indicatorId }, batchIds),
+      );
 
-    await publishNext();
+      await publishNext();
 
-    expect(await publicValuesOf(indicatorId)).toEqual([1]);
-    expect(await dataUpdatedAtOf(db, indicatorId)).toEqual(dataDate);
-    expect((await publishedEntriesFor(indicatorId))[0]?.changes).not.toHaveProperty(
-      'dataUpdatedAt',
-    );
-    // The public views show only the series built for the published batch.
-    const builtFor = await db.execute(sql`
+      expect(await publicValuesOf(indicatorId)).toEqual([1]);
+      expect(await dataUpdatedAtOf(db, indicatorId)).toEqual(dataDate);
+      expect((await publishedEntriesFor(indicatorId))[0]?.changes).not.toHaveProperty(
+        'dataUpdatedAt',
+      );
+      // The public views show only the series built for the published batch.
+      const builtFor = await db.execute(sql`
       SELECT DISTINCT upload_batch_id AS id FROM observation_series_batch
       WHERE indicator_id = ${indicatorId}
     `);
-    expect(builtFor).toEqual([{ id: batch.id }]);
-    expect(await readModelRowsOf(db, indicatorId)).toEqual(
-      await rowsAfterWholeRebuild(db, indicatorId),
-    );
-  });
+      expect(builtFor).toEqual([{ id: batch.id }]);
+      expect(await readModelRowsOf(db, indicatorId)).toEqual(
+        await rowsAfterWholeRebuild(db, indicatorId),
+      );
+    },
+  );
 });
 
 describe('publishing a renamed update', () => {

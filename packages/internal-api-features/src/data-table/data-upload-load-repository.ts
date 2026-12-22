@@ -27,8 +27,10 @@ import { createProblemTally } from './data-table-problems.ts';
 import { type DataTableReferences, type DataTableRow, NUMBER_COLUMNS } from './data-table-rows.ts';
 import { cancellable } from './data-upload-cancellation.ts';
 import {
+  changesNothing,
   changesPart,
   countChanges,
+  formerAreaIdsOf,
   matchPublishedRows,
   mismatchedRows,
   publishedDataOf,
@@ -257,12 +259,17 @@ async function loadInTransaction(
         ${upload.actor.userId}, ${upload.blobName}, ${upload.byteSize}, ${upload.sha256},
         ${upload.updateKinds === null ? null : [...upload.updateKinds]}::text[])`;
 
+    const published = await publishedDataOf(tx, upload.indicatorId);
+    const formerAreaIds = await formerAreaIdsOf(tx, published);
+    const updateReferences = {
+      ...references,
+      areaIds: new Map([...references.areaIds, ...formerAreaIds]),
+    };
     const staged = await time('stageMs', async () =>
-      stageRows(tx, readDataTable(await openFile(), references), signal),
+      stageRows(tx, readDataTable(await openFile(), updateReferences), signal),
     );
     const duplicates = await time('duplicatesMs', () => duplicateRows(tx, signal));
     const columns = columnsOf(staged.columnNames);
-    const published = await publishedDataOf(tx, upload.indicatorId);
     const unusable = [...staged.problems, ...duplicates];
     // Rows are matched only once every row can be read and none repeats another.
     const problems =
@@ -317,7 +324,12 @@ async function loadInTransaction(
         ? counts.addedCount + counts.revisedCount + counts.correctedCount
         : staged.rowCount;
 
-    const inserts = await time('insertMs', () => loadStagedRows(tx, upload, columns, signal));
+    // Fingertips data has details a file can't hold. A replacement by the same data changes nothing
+    // the public can see, so it keeps them, as an update to part of the data does.
+    const keepsPublished = isPart || (counts !== null && changesNothing(counts));
+    const inserts = await time('insertMs', () =>
+      loadStagedRows(tx, upload, columns, keepsPublished, signal),
+    );
     timings = { ...timings, ...inserts };
     if (isPart) {
       await time('replacedMs', () => recordReplacedRows(tx, upload.batchId, updateKinds, signal));
@@ -331,12 +343,11 @@ async function loadInTransaction(
         removed_count = ${counts?.removedCount ?? null}
       WHERE id = ${upload.batchId}
       RETURNING to_jsonb(new) AS row`;
-    // The imported formatting describes the imported data. An update to part of the data keeps most of
-    // it, so it keeps the published version's formatting too.
+    // The imported formatting describes the imported data, so different data clears it.
     const updated = await tx`
       UPDATE indicator_version
       SET fingertips_formatting = ${
-        isPart
+        keepsPublished
           ? tx`(SELECT p.fingertips_formatting FROM indicator_version p WHERE p.id = ${published.versionId})`
           : tx`NULL`
       },
@@ -491,17 +502,17 @@ async function duplicateRows(tx: TransactionSql, signal: AbortSignal): Promise<D
 }
 
 /**
- * Inserts the staged rows into the batch. In an update to part of the data, a row that replaces a
- * published one keeps what the file doesn't say: the period type, whether it is in the current
- * series and the second denominator, which no file has, and the columns this file leaves out.
+ * Inserts the staged rows into the batch. With `keepsPublished`, a row that matches a published one
+ * keeps what the file doesn't say: the period type, whether it is in the current series and the
+ * second denominator, which no file has, and the columns this file leaves out.
  */
 async function loadStagedRows(
   tx: TransactionSql,
   upload: DataUpload,
   columns: readonly DataTableColumn[],
+  keepsPublished: boolean,
   signal: AbortSignal,
 ): Promise<Pick<UploadTimings, 'observationMs' | 'dimensionMs' | 'noteMs'>> {
-  const keepsPublished = changesPart(upload.updateKinds);
   const isKept = (column: DataTableColumn) => keepsPublished && !columns.includes(column);
   const numbers = tx.unsafe(
     NUMBER_COLUMNS.map((column) => `${isKept(column) ? 'o' : 'r'}.${column}`).join(', '),
