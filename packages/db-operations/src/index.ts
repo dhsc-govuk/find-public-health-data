@@ -65,7 +65,13 @@ export {
 } from './migration-status.ts';
 export { migrateToLatest } from './migrations.ts';
 export { createOwnerGroup } from './owner-group.ts';
-export { analyzeReadModels, rebuildReadModels, rebuildReadModelTables } from './read-models.ts';
+export {
+  analyzeReadModels,
+  countUnusableSeries,
+  rebuildReadModels,
+  rebuildReadModelTables,
+  type UnusableSeries,
+} from './read-models.ts';
 export {
   parseReferenceData,
   readReferenceData,

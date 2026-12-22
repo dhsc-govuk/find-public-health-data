@@ -10,12 +10,14 @@ import {
   bootstrapEntraPrincipals,
   bootstrapRoles,
   compareMigrations,
+  countUnusableSeries,
   createOwnerGroup,
   type DatabaseRole,
   type EntraPrincipal,
   explainIndicatorReadModels,
   findIndicatorId,
   importCoreData as importCoreDataFromFiles,
+  migrateToLatest,
   READ_MODEL_TABLES,
   type ReadModelRebuildEvent,
   type ResetOptions,
@@ -132,6 +134,29 @@ export async function bootstrap({ sql, config }: CommandContext): Promise<void> 
     await bootstrapRoles(sql, rolesToBootstrap(config.roles));
   }
   await sql.begin((tx) => createOwnerGroup(tx));
+}
+
+/**
+ * Applies every pending migration, then warns if published indicators need their read models
+ * rebuilt. A release that raises the series version leaves every stored series out of date until
+ * someone runs the rebuild. The public API still gives correct figures meanwhile, only slowly, so
+ * this doesn't fail the command. It doesn't start the rebuild either, which takes minutes on the
+ * full data and has to follow the deploy of the apps.
+ */
+export async function migrate({ sql, logger }: CommandContext): Promise<void> {
+  await migrateToLatest(sql, {
+    onPreviewViewsLost: (error) =>
+      logger.error(
+        { err: error },
+        'Could not recreate the preview views after the migration failed',
+      ),
+  });
+  const series = await countUnusableSeries(sql);
+  if (series.otherVersion + series.missing === 0) return;
+  logger.warn(
+    series,
+    'Published indicators have stored series that are missing or at another version, so their pages will be slow. Run `db rebuild-read-models` once the apps are deployed',
+  );
 }
 
 /**
