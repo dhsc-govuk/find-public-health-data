@@ -40,8 +40,10 @@ series algorithm version. Readers use canonical histories for older versions unt
 `pnpm db:rebuild-read-models` refreshes them. That fallback is correct but too slow for the full
 data: a large topic page's tables time out. So when a change raises the version, rebuild the read
 models straight after deploying it to each environment. On dev, the PR label `rebuild-read-models`
-does this. The cache period column remains PostgreSQL `text`; widening its TypeScript type needs no
-migration.
+does this. `db migrate` logs a warning when published indicators' stored series are missing or at
+another version, with a count of each. In a deploy it runs before the apps are updated, so a release
+that raises the version always warns. The cache period column remains PostgreSQL `text`; widening
+its TypeScript type needs no migration.
 
 Cumulative financial quarters carry `cumulative-quarter-YYYY-MM-DD`, where the date is the baseline.
 Every endpoint shares that identity, including endpoints covering whole years. The newest published
