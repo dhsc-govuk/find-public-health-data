@@ -163,11 +163,12 @@ export function dataUploadsRouter(
           } satisfies DataUploadError);
         }
 
-        // After the response, so a saved upload is never reported as having taken too long.
-        if (result.ok) await refreshStatistics(request, dataUploads, logFields);
-
         // Only now are the deletions committed: a failure leaves an orphan blob, never a lost one.
         for (const name of result.deletedBlobNames) await deleteBlob(request, storage, name);
+
+        // After the response, so a saved upload is never reported as having taken too long, and
+        // last, so nothing waits for it.
+        if (result.ok) await refreshStatistics(request, dataUploads, logFields);
       } catch (error) {
         await deleteBlob(request, storage, blobName);
         const timings = timingsWith(error instanceof TimedUploadError ? error.timings : {});
