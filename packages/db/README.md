@@ -86,6 +86,12 @@ src/
   by an index. Whatever inserts an observation writes it, from the dimension values it is about to
   bridge to: `dimensionKey` in TypeScript, or the `string_agg` it documents in SQL, as the seed load
   does.
+- **A version's batches**: `indicator_version_batch` lists the upload batches that make up a
+  version's data, oldest first, and `indicator_version.upload_batch_id` is always the last of them.
+  Whatever writes one writes the other: `replaceVersionBatches` and `copyVersionBatches` in
+  `@fphd/internal-api-features`, `applyVersionBatchPointers` in `@fphd/db-operations`, and
+  `giveVersionBatch` in tests. Reads still use `upload_batch_id` alone. A batch in any version's
+  list is kept when a draft is discarded or its upload replaced.
 - **Repository functions**: pure, `db` first argument, one file per aggregate.
 - **Audit log**: every write the internal API makes records an `audit_log` entry with `recordAudit`
   from `@fphd/db/audit-log`, in the transaction of the change, so both commit or neither. It records

@@ -1,6 +1,7 @@
 import { FAKE_USER_IDS } from '@fphd/auth';
 import { type Database, schema } from '@fphd/db';
 import type { Actor } from '@fphd/db/audit-log';
+import { giveVersionBatch } from '@fphd/db/testing';
 import type { FlaggableTaskKey } from '@fphd/utils/indicator-task-key';
 import { ukDateTime } from '@fphd/utils/uk-time';
 import type { UpdateDecision } from '@fphd/utils/update-decision';
@@ -99,6 +100,7 @@ export async function completeDraft(
     AS_ACTOR,
   );
   if (!saved.ok) throw new Error(`completeDraft could not save the draft: ${saved.reason}`);
+  await giveVersionBatch(db, versionId, batch.id);
 
   return draftUpdatedAt(db, versionId);
 }

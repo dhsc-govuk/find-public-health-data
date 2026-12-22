@@ -7,12 +7,14 @@ import { alias } from 'drizzle-orm/pg-core';
 import { draftStatusSchema } from './contract.ts';
 import { tryUploadLock } from './data-table/data-upload-load-repository.ts';
 import { submissionsWithdrawn } from './indicator-repository-fragments.ts';
+import { replaceVersionBatches } from './indicator-version-batches-repository.ts';
 import { replaceLists } from './indicator-version-lists-repository.ts';
 import { isDraftDiscardable } from './indicator-workflow.ts';
 
 const {
   indicator,
   indicatorVersion,
+  indicatorVersionBatch,
   indicatorVersionSubmission,
   isUnpublished,
   observation,
@@ -66,12 +68,13 @@ async function allSubmissionsWithdrawn(tx: Transaction, versionId: string): Prom
 }
 
 /**
- * Deletes the batches uploaded to the draft, with their observations, and returns them. The
- * published batch an update started from was uploaded to the published version, so it is kept. No
- * other version should point at a batch uploaded to the draft. If one did, that batch would be kept
- * and its foreign key would stop the draft being deleted.
+ * Deletes the batches uploaded to the draft, with their observations, and returns them with the
+ * list of batches the draft had. The published batches an update started from were uploaded to
+ * published versions, so they are kept. No other version should use a batch uploaded to the draft.
+ * If one did, that batch would be kept and its foreign key would stop the draft being deleted.
  */
-async function deleteDraftBatches(tx: Transaction, draftId: string) {
+async function deleteDraftBatches(tx: Transaction, draft: { id: string; indicatorId: string }) {
+  const draftId = draft.id;
   const owned = await tx
     .select({ id: uploadBatch.id })
     .from(uploadBatch)
@@ -88,18 +91,29 @@ async function deleteDraftBatches(tx: Transaction, draftId: string) {
               ),
           ),
         ),
+        not(
+          exists(
+            tx
+              .select({ one: sql`1` })
+              .from(indicatorVersionBatch)
+              .where(
+                and(
+                  eq(indicatorVersionBatch.uploadBatchId, uploadBatch.id),
+                  ne(indicatorVersionBatch.indicatorVersionId, draftId),
+                ),
+              ),
+          ),
+        ),
       ),
     );
-  // The version and the batch refer to each other, so the version lets go of it first.
-  await tx
-    .update(indicatorVersion)
-    .set({ uploadBatchId: null, dataTableConfirmedAt: null })
-    .where(eq(indicatorVersion.id, draftId));
-  if (owned.length === 0) return [];
+  // The version and its batches refer to each other, so the version lets go of them first.
+  const uploadBatchIds = await replaceVersionBatches(tx, draft, []);
+  if (owned.length === 0) return { batches: [], uploadBatchIds };
 
   const ids = owned.map(({ id }) => id);
   await tx.delete(observation).where(inArray(observation.uploadBatchId, ids));
-  return tx.delete(uploadBatch).where(inArray(uploadBatch.id, ids)).returning();
+  const batches = await tx.delete(uploadBatch).where(inArray(uploadBatch.id, ids)).returning();
+  return { batches, uploadBatchIds };
 }
 
 /** Empties the draft's lists and returns the change for the audit entry. */
@@ -200,7 +214,7 @@ export async function discardDraft(
 
     // The lock keeps the submissions as they are until the delete takes them.
     const submissions = await submissionChanges(tx, draft.id);
-    const batches = await deleteDraftBatches(tx, draft.id);
+    const { batches, uploadBatchIds } = await deleteDraftBatches(tx, draft);
     const lists = await deleteLists(tx, draft.id);
     await tx.delete(indicatorVersion).where(eq(indicatorVersion.id, draft.id));
     const deletedIndicator = await deleteIndicatorWithoutVersion(tx, indicatorId);
@@ -212,6 +226,7 @@ export async function discardDraft(
         changes: {
           ...changesBetween(draft, null),
           ...lists,
+          ...listChanges({ uploadBatchIds }, { uploadBatchIds: [] }),
           ...submissions,
           ...changesBetween(deletedIndicator ?? null, null),
         },
