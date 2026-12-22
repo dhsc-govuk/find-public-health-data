@@ -36,27 +36,32 @@ export function TechnicalTerms() {
 
 /** Each word or phrase to avoid, and its simpler alternatives. */
 const PLAIN_LANGUAGE: readonly (readonly [string, string])[] = [
+  ['Advance', 'Improve'],
   ['Assistance', 'Help'],
   ['Approximately', 'About'],
   ['Collaborate', 'Work with'],
   ['Combat', 'Solve, fix'],
+  ['Counter', 'Prevent'],
+  ['Deploy', 'Use, build'],
   ['Disincentivise', 'Discourage, put people off'],
   ['Driving', 'Leading'],
   ['Empower', 'Help, support, give confidence to'],
   ['Facilitate', 'Run, allow'],
   ['Foster', 'Build'],
   ['He or she', 'They'],
+  ['Impact', 'Affect, effect'],
   ['Incentivise', 'Encourage'],
   ['In order to', 'To'],
   ['Initiate', 'Start'],
   ['Innovative', 'New, unique'],
+  ['Key', 'Important, significant'],
   ['Leverage', 'Use'],
   ['Liaise', 'Work with, speak to'],
   ['Optimised', 'Improved'],
   ['Robust', 'Well thought out, comprehensive'],
-  ['Utilise', 'Use'],
   ['Streamline', 'Simplify, improve'],
   ['Tackling', 'Dealing with, solving, removing'],
+  ['Utilise', 'Use'],
 ];
 
 export function PlainLanguage() {

@@ -1,20 +1,14 @@
 import { A } from '@fphd/ui';
+import type { ReactNode } from 'react';
 
-import { Example, type FieldGuidance, FieldGuidanceTable } from './guidance-table.tsx';
+import {
+  Example,
+  type FieldGuidance,
+  FieldGuidanceTable,
+  GuidanceTable,
+} from './guidance-table.tsx';
 
 const MANDATORY_FIELDS: readonly FieldGuidance[] = [
-  {
-    anchor: 'sex-gender-and-ethnicity',
-    header: 'Sex, gender and ethnicity',
-    guidance: (
-      <>
-        <p className="govuk-body">
-          If gender was collected for the indicator rather than sex, ensure you select the correct
-          option.
-        </p>
-      </>
-    ),
-  },
   {
     anchor: 'name',
     header: 'Name',
@@ -170,6 +164,11 @@ const MANDATORY_FIELDS: readonly FieldGuidance[] = [
             If the denominator is an expected value, you should include how the expected values were
             calculated - for example, for a standardised mortality ratio
           </li>
+          <li>
+            If there is methodology that is relevant to both numerator and denominator, you only
+            need to enter this once. You can say, for example, “See numerator definition for more
+            information.”
+          </li>
         </ul>
       </>
     ),
@@ -192,12 +191,14 @@ const DEPENDENT_FIELDS: readonly FieldGuidance[] = [
     guidance: (
       <>
         <p className="govuk-body">
-          This is only if a calculation method was used that is different to the standard method
-          description for the indicator’s value type and indicator format.
+          A clear description of the non-standard indicator calculation method. Explain how the
+          indicator has been calculated. Include any variations in the method used for different
+          segmentations.
         </p>
+        <p className="govuk-body">OR</p>
         <p className="govuk-body">
-          Explain how the indicator has been calculated. Include any variations in the method used
-          for different segmentations.
+          If the standard calculation method description is correct, but there are additional
+          modifications or details you need to provide.
         </p>
         <p className="govuk-body">If the indicator:</p>
         <ul className="govuk-list govuk-list--bullet">
@@ -413,4 +414,71 @@ export function MandatoryFields() {
 
 export function DependentFields() {
   return <FieldGuidanceTable fields={DEPENDENT_FIELDS} labelledBy="dependent-fields" />;
+}
+
+const TAGGING_FIELDS: readonly (readonly [string, ReactNode])[] = [
+  [
+    'Topic',
+    'There are 27 topics. Not all topics have sub-topics. For topics that do have sub-topics, you can select ‘No sub-topic’ if none of the listed sub-topics are relevant to the indicator.',
+  ],
+  ['Measure type', 'What kind of measure the indicator is, one per indicator'],
+  [
+    'Frameworks and programmes',
+    'National frameworks, strategies and programmes the indicator is used in',
+  ],
+  [
+    'Life stage',
+    'The stage of life the indicator relates to, where the age metadata cannot show it',
+  ],
+  ['Risk factor', 'What risk factors the indicator relates to'],
+  [
+    'Official statistics designation',
+    <>
+      Whether the indicator has any of the{' '}
+      <A href="https://uksa.statisticsauthority.gov.uk/about-the-authority/uk-statistical-system/types-of-official-statistics/">
+        official statistic designations
+      </A>
+    </>,
+  ],
+];
+
+export function Tagging() {
+  return (
+    <>
+      <p className="govuk-body">
+        Tags and topics should only be applied where the indicator is explicitly about the subject.
+      </p>
+      <GuidanceTable
+        headings={['Field', 'Guidance']}
+        labelledBy="tagging"
+        rows={TAGGING_FIELDS.map(([header, guidance]) => ({
+          header,
+          cells: [<p className="govuk-body-s">{guidance}</p>],
+        }))}
+      />
+    </>
+  );
+}
+
+export function ResearchAndStatisticsLink() {
+  return (
+    <>
+      <p className="govuk-body">
+        If there is a pre-release link to a <A href="https://www.gov.uk/">GOV.UK</A> research and
+        statistics page, you can add this.
+      </p>
+      <p className="govuk-body">
+        For updates to an indicator, you can add additional links and amend or remove any previously
+        added links. The links are shown to the consumer in the ‘History’ section of the ‘About this
+        indicator’ tab of the indicator page.
+      </p>
+      <p className="govuk-body">The link text should:</p>
+      <ul className="govuk-list govuk-list--bullet">
+        <li>make it clear what the user will be getting from the link</li>
+        <li>be more than one word</li>
+        <li>not be the web address</li>
+        <li>not include directions such as ‘click here’ or ‘find out more’</li>
+      </ul>
+    </>
+  );
 }

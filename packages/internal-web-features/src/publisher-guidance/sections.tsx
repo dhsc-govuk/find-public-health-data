@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react';
-
+import {
+  AgesGuidance,
+  DataAttributesIntroduction,
+  PolarityGuidance,
+  SexGenderAndEthnicityGuidance,
+  TimePeriodsGuidance,
+  ValueTypesGuidance,
+} from './data-attributes.tsx';
 import {
   DataTableColumns,
   DataTableContact,
@@ -11,11 +18,18 @@ import {
   DataTableReferenceData,
   DataTableValues,
 } from './data-table-format.tsx';
-import { DependentFields, MandatoryFields } from './metadata-fields.tsx';
+import { Equations } from './equations.tsx';
+import {
+  DependentFields,
+  MandatoryFields,
+  ResearchAndStatisticsLink,
+  Tagging,
+} from './metadata-fields.tsx';
 import type { GuidanceAnchor } from './paths.ts';
 import {
   NewIndicatorsReview,
   PublishingDate,
+  TeamQaCheck,
   UpdateFrequency,
   UpdatesReview,
 } from './publishing.tsx';
@@ -103,6 +117,39 @@ const SECTIONS_AFTER_DATA_TABLE: readonly GuidanceSection[] = [
     ],
   },
   { anchor: 'markdown', title: 'Formatting text with markdown', content: <MarkdownGuidance /> },
+  { anchor: 'equations', title: 'Equations and mathematical notation', content: <Equations /> },
+  {
+    anchor: 'data-attributes',
+    title: 'Data attributes',
+    content: <DataAttributesIntroduction />,
+    parts: [
+      {
+        anchor: 'data-attributes-value-types',
+        title: 'Value types, counts and units',
+        content: <ValueTypesGuidance labelledBy="data-attributes-value-types" />,
+      },
+      {
+        anchor: 'sex-gender-and-ethnicity',
+        title: 'Sex, gender and ethnicity',
+        content: <SexGenderAndEthnicityGuidance />,
+      },
+      {
+        anchor: 'data-attributes-ages',
+        title: 'Ages',
+        content: <AgesGuidance labelledBy="data-attributes-ages" />,
+      },
+      {
+        anchor: 'data-attributes-time-periods',
+        title: 'Time periods',
+        content: <TimePeriodsGuidance labelledBy="data-attributes-time-periods" />,
+      },
+      {
+        anchor: 'data-attributes-polarity',
+        title: 'Polarity',
+        content: <PolarityGuidance labelledBy="data-attributes-polarity" />,
+      },
+    ],
+  },
   {
     anchor: 'metadata',
     title: 'Metadata',
@@ -110,6 +157,12 @@ const SECTIONS_AFTER_DATA_TABLE: readonly GuidanceSection[] = [
       { anchor: 'mandatory-fields', title: 'Mandatory', content: <MandatoryFields /> },
       { anchor: 'standardised-fields', title: 'Standardised fields', content: <StandardMethods /> },
       { anchor: 'dependent-fields', title: 'Dependent on indicator', content: <DependentFields /> },
+      { anchor: 'tagging', title: 'Tagging', content: <Tagging /> },
+      {
+        anchor: 'research-and-statistics-link',
+        title: 'GOV.UK research and statistics link',
+        content: <ResearchAndStatisticsLink />,
+      },
     ],
   },
   {
@@ -125,6 +178,7 @@ const SECTIONS_AFTER_DATA_TABLE: readonly GuidanceSection[] = [
     title: 'Notes for IMRG review (not visible to consumers)',
     content: <ReviewerNotesFields />,
   },
+  { anchor: 'team-qa-check', title: 'Team QA check', content: <TeamQaCheck /> },
   {
     anchor: 'review-process',
     title: 'Review process for new indicators',
