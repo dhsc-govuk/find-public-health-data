@@ -79,6 +79,7 @@ describe('a scheduled version, read as the draft', () => {
     await expect(findUploadDraftVersion(db, indicatorId)).resolves.toEqual({
       id: versionId,
       isLocked: true,
+      isUpdate: false,
     });
   });
 
@@ -146,6 +147,7 @@ describe('a scheduled version, edited', () => {
           originalFilename: 'data.csv',
           byteSize: 0,
           sha256: '',
+          updateKinds: null,
           actor: AS_ACTOR,
         },
         () => Promise.reject(new Error('a locked version reads no file')),

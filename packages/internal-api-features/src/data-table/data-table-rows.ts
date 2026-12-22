@@ -1,4 +1,6 @@
 import { z } from '@fphd/config/zod';
+import { OBSERVATION_CHANGE_TYPES, type ObservationChangeType } from '@fphd/utils/data-update';
+import { isOneOf } from '@fphd/utils/is-one-of';
 import { tidyName } from '@fphd/utils/tidy-name';
 
 import type { DataTableColumn, Header } from './data-table-columns.ts';
@@ -16,7 +18,8 @@ export interface DataTableReferences {
   noteTypeIds: NameIndex;
 }
 
-const NUMBER_COLUMNS = [
+/** The columns that hold a row's figures. */
+export const NUMBER_COLUMNS = [
   'value',
   'count',
   'numerator',
@@ -40,6 +43,8 @@ export type DataTableRow = Record<NumberColumn, string | null> & {
   ageId: string | null;
   categoryId: string | null;
   noteTypeId: string | null;
+  /** How the file says the row changes the published one, or null if it doesn't say. */
+  changeType: ObservationChangeType | null;
 };
 
 export type RowReading =
@@ -182,6 +187,11 @@ export function readRow(
   const note = lookUp(nameKey(noteName), references.noteTypeIds);
   findings.push(...unmatched(note, 'unmatched_value_notes', noteName));
 
+  const changeTypeName = cell('change_type');
+  const changeType = changeTypeName === '' ? null : changeTypeName.toLowerCase();
+  const isChangeType = changeType === null || isOneOf(OBSERVATION_CHANGE_TYPES, changeType);
+  if (!isChangeType) findings.push({ code: 'unrecognised_change_types', item: changeTypeName });
+
   if (
     findings.length > 0 ||
     areaId === undefined ||
@@ -190,7 +200,8 @@ export function readRow(
     !age.found ||
     category === undefined ||
     !category.found ||
-    !note.found
+    !note.found ||
+    !isChangeType
   ) {
     return { ok: false, findings };
   }
@@ -207,6 +218,7 @@ export function readRow(
       ageId: age.id,
       categoryId: category.id,
       noteTypeId: note.id,
+      changeType,
     },
   };
 }

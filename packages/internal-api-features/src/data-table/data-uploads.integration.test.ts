@@ -25,9 +25,9 @@ import {
   testAuthorization,
 } from '../testing.ts';
 import type { DataTableEvent } from './data-table.ts';
+import { cancellable } from './data-upload-cancellation.ts';
 import {
   analyzeObservations,
-  cancellable,
   type DataUpload,
   processDataUpload,
   stageRows,
@@ -106,6 +106,7 @@ it('accepts an upload after core-data setup with no seed or live-data package', 
         originalFilename: 'core-data.csv',
         byteSize: Buffer.byteLength(VALID_CSV),
         sha256: '0'.repeat(64),
+        updateKinds: null,
         actor: AS_ACTOR,
       },
       async () => Readable.from([VALID_CSV]),
@@ -348,6 +349,7 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
         'lockWaitMs',
         'stageMs',
         'duplicatesMs',
+        'matchMs',
         'insertMs',
         'observationMs',
         'dimensionMs',
@@ -727,6 +729,7 @@ describe('processDataUpload', () => {
       originalFilename: 'data.csv',
       byteSize: Buffer.byteLength(VALID_CSV),
       sha256: '0'.repeat(64),
+      updateKinds: null,
       actor: AS_ACTOR,
     };
     return { indicatorId, batchId, blobName, upload };
@@ -883,6 +886,7 @@ describe('stageRows', () => {
     ageId: null,
     categoryId: null,
     noteTypeId: null,
+    changeType: null,
   };
 
   async function* rows(...values: string[]): AsyncGenerator<DataTableEvent> {

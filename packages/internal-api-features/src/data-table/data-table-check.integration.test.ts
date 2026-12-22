@@ -64,6 +64,7 @@ async function load(indicatorId: string, content = CSV): Promise<string> {
       originalFilename: 'data.csv',
       byteSize: Buffer.byteLength(content),
       sha256: '0'.repeat(64),
+      updateKinds: null,
       actor: AS_ACTOR,
     },
     async () => Readable.from([content]),

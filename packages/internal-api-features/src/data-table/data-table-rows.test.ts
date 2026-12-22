@@ -29,6 +29,7 @@ const HEADER = [
   'category_type',
   'category',
   'value_note',
+  'change_type',
 ];
 
 const header = readHeader(HEADER);
@@ -134,6 +135,7 @@ describe('readRow', () => {
         ageId: UNDER_75,
         categoryId: WHITE,
         noteTypeId: SMALL_COUNT,
+        changeType: null,
       },
     });
   });
@@ -158,6 +160,7 @@ describe('readRow', () => {
         ageId: null,
         categoryId: null,
         noteTypeId: null,
+        changeType: null,
       },
     });
   });
@@ -339,6 +342,21 @@ describe('readRow', () => {
     expect(readRow(['E92000001', '2019-04-01', '1'], partial, references, 2)).toEqual({
       ok: false,
       findings: [],
+    });
+  });
+
+  it.each([
+    ['revised', 'revised'],
+    ['Corrected ', 'corrected'],
+    ['', null],
+  ])('reads a change type of "%s" as %s', (text, changeType) => {
+    expect(read({ ...VALID, change_type: text })).toMatchObject({ ok: true, row: { changeType } });
+  });
+
+  it('reports a change type it does not know, as the file has it', () => {
+    expect(read({ ...VALID, change_type: 'Amended' })).toEqual({
+      ok: false,
+      findings: [{ code: 'unrecognised_change_types', item: 'Amended' }],
     });
   });
 });

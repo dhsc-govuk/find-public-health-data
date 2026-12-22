@@ -131,6 +131,11 @@ const COLUMN_GUIDANCE: Record<
     holds: 'A note from the reference data list of value notes',
     example: 'Value suppressed for disclosure control due to small count',
   },
+  change_type: {
+    required: 'Only when one update both revises and corrects data',
+    holds: 'How the row changes a published value, ‘revised’ or ‘corrected’',
+    example: 'corrected',
+  },
 };
 
 export function DataTableColumns() {
@@ -393,6 +398,39 @@ const PROBLEM_GUIDANCE: Record<DataTableProblemCode, { means: string; fix: strin
   duplicate_rows: {
     means: 'Two rows have the same area, period, sex, age and category',
     fix: 'Remove the repeat or correct the breakdown',
+  },
+  unrecognised_change_types: {
+    means: 'A change_type is not ‘revised’ or ‘corrected’',
+    fix: 'Correct it or leave the cell empty',
+  },
+  existing_rows: {
+    means: 'You chose only to add data, but the indicator already has some of the rows',
+    fix: 'Remove those rows or change the type of update',
+  },
+  hidden_existing_rows: {
+    means:
+      'You chose only to add data, but the indicator already has some of the rows, from before the date it shows data from',
+    fix: 'Remove those rows or change the type of update',
+  },
+  new_rows: {
+    means: 'You did not choose to add data, but the indicator does not have some of the rows',
+    fix: 'Remove those rows or change the type of update',
+  },
+  added_cumulative_quarters: {
+    means: 'The indicator’s values are for cumulative quarters, so rows cannot be added to it',
+    fix: 'Remove the new rows or contact the service team',
+  },
+  missing_change_types: {
+    means: 'You chose to revise and correct data, but a changed row does not say which it is',
+    fix: 'Fill in change_type on every changed row',
+  },
+  change_types_not_chosen: {
+    means: 'A row is marked as revised or corrected, but you did not choose that type of update',
+    fix: 'Correct change_type or change the type of update',
+  },
+  unmatched_change_types: {
+    means: 'A row is marked as revised or corrected, but the indicator does not have it',
+    fix: 'Check its area, period and breakdown, or leave change_type empty if it is new',
   },
 };
 

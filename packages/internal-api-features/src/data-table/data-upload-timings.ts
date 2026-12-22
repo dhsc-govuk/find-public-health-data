@@ -4,10 +4,14 @@ export interface UploadTimings {
   lockWaitMs?: number;
   stageMs?: number;
   duplicatesMs?: number;
+  matchMs?: number;
+  countMs?: number;
+  unchangedMs?: number;
   insertMs?: number;
   observationMs?: number;
   dimensionMs?: number;
   noteMs?: number;
+  replacedMs?: number;
   deleteEarlierMs?: number;
   commitMs?: number;
   totalMs?: number;

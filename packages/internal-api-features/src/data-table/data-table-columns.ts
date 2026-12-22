@@ -19,6 +19,7 @@ export const DATA_TABLE_COLUMNS = [
   'category_type',
   'category',
   'value_note',
+  'change_type',
 ] as const;
 
 export type DataTableColumn = (typeof DATA_TABLE_COLUMNS)[number];

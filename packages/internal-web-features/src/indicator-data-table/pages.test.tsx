@@ -304,6 +304,40 @@ describe('DataTableProblemsPage', () => {
     );
   });
 
+  it('describes the facts that an update cannot add, and how to change the update', () => {
+    renderProblems([
+      { code: 'existing_rows', items: ['E92000001, 2025, Persons, All ages'], count: 312 },
+    ]);
+
+    expect(rows()).toEqual([
+      [
+        'Data table contains data values that are already in the indicator',
+        'You chose only ‘Add new data’, but 312 facts in your data table already exist in the indicator, including:E92000001, 2025, Persons, All ages',
+        'You should either:check you uploaded the correct data tableremove the facts that are already in the indicator from your data table and re-upload the data tablechange the type of data table update you want to make',
+      ],
+    ]);
+  });
+
+  it('says that the public cannot see a fact from before the start date', () => {
+    renderProblems([
+      { code: 'hidden_existing_rows', items: ['E92000001, 1999, Persons, All ages'], count: 1 },
+    ]);
+
+    expect(rows()[0]?.[1]).toBe(
+      'You chose only ‘Add new data’, but 1 fact in your data table already exists in the indicator:E92000001, 1999, Persons, All agesThe public cannot see these data values, because they are from before the date the indicator shows data from.',
+    );
+  });
+
+  it('describes the facts that an update cannot revise', () => {
+    renderProblems([
+      { code: 'new_rows', items: ['E92000001, 2026, Persons, All ages'], count: 94 },
+    ]);
+
+    expect(rows()[0]?.[1]).toBe(
+      'You did not choose ‘Add new data’, but 94 facts in your data table do not exist in the indicator, including:E92000001, 2026, Persons, All ages',
+    );
+  });
+
   it('offers the upload page again', () => {
     renderProblems([{ code: 'no_rows', items: [], count: 1 }]);
 
@@ -329,6 +363,14 @@ describe('DataTableProblemsPage', () => {
     'ambiguous_names',
     'invalid_numbers',
     'duplicate_rows',
+    'unrecognised_change_types',
+    'existing_rows',
+    'hidden_existing_rows',
+    'new_rows',
+    'added_cumulative_quarters',
+    'missing_change_types',
+    'change_types_not_chosen',
+    'unmatched_change_types',
   ] as const)('describes %s with a problem, a detail and actions', (code) => {
     renderProblems([{ code, items: ['5'], count: 1 }]);
 
