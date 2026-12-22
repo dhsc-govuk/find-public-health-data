@@ -136,8 +136,10 @@ export async function processDataUpload(
 // such as one preventing transaction ID wraparound, can run for hours.
 const ANALYZE_LOCK_TIMEOUT = '5s';
 
-// How long the analyze may take in all, so that a slow one cannot hold its connection for good.
-const ANALYZE_STATEMENT_TIMEOUT = '30s';
+// How long the analyze may take in all, so that a slow one cannot hold its connection for good. It
+// reads a sample of about 30,000 pages: a second or two when they are cached, but much longer from a
+// slow disk. Nobody waits for it, so the limit leaves plenty of room.
+const ANALYZE_STATEMENT_TIMEOUT = '2min';
 
 /**
  * Refreshes the planner's statistics for observation after an upload has loaded a batch, and
