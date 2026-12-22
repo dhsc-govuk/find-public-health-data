@@ -271,6 +271,8 @@ function run(
     'P' || ${value} || CASE ${unit} WHEN 'year' THEN 'Y' WHEN 'month' THEN 'M' WHEN 'week' THEN 'W'
       ELSE 'D' END`;
 
+  // OFFSET 0 on the benchmark's value keeps Postgres looking it up by index for each row. Without
+  // it, Postgres expects few rows and compares every row with every one of the benchmark's.
   const statement = sql`
     WITH RECURSIVE
     ind AS (
@@ -374,13 +376,17 @@ function run(
       WHERE n.observation_id = r.id
     ) nt ON true
     ${benchmark}
-    LEFT JOIN published.observation b
-      ON b.indicator_id = r.indicator_id
-     AND b.area_id = bm.id
-     AND b.from_date = r.from_date
-     AND b.to_date = r.to_date
-     AND b.period_type IS NOT DISTINCT FROM r.period_type
-     AND b.dimension_key = r.dimension_key
+    LEFT JOIN LATERAL (
+      SELECT o.value
+      FROM published.observation o
+      WHERE o.indicator_id = r.indicator_id
+        AND o.area_id = bm.id
+        AND o.from_date = r.from_date
+        AND o.to_date = r.to_date
+        AND o.period_type IS NOT DISTINCT FROM r.period_type
+        AND o.dimension_key = r.dimension_key
+      OFFSET 0
+    ) b ON true
     WHERE ${conditions.reduce((all, condition) => sql`${all} AND ${condition}`)}
     ORDER BY ind.short_id, r.area_code, r.from_date, r.to_date, r.period_type NULLS FIRST,
       d.sex NULLS FIRST, d.age NULLS FIRST, d.deprivation_scheme NULLS FIRST, d.deprivation NULLS FIRST,
