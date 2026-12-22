@@ -123,6 +123,23 @@ describe('loadDataTableUpload', () => {
     expect(locationOf(outcome)).toBe(`/publish/indicators/${ID}/data-table/update`);
   });
 
+  it.each(['add', 'remove'])(
+    'takes a kind of update (%s) out of the address for a new indicator, which has no data to update',
+    async (kind) => {
+      const api = createFakeApiClient({ [DETAIL]: indicatorDetail({ id: ID }) });
+
+      const outcome = await load(
+        loadDataTableUpload,
+        api,
+        ID,
+        [TEAM_IDS.teamA],
+        `?updateKinds=${kind}`,
+      ).catch((thrown) => thrown);
+
+      expect(locationOf(outcome)).toBe(`/publish/indicators/${ID}/data-table`);
+    },
+  );
+
   it("is not found for another team's draft, which the publisher may not edit", async () => {
     const api = createFakeApiClient({ [DETAIL]: indicatorDetail({ id: ID }) });
 
@@ -281,14 +298,19 @@ describe('loadDataTableProblems', () => {
   });
 
   it.each([
-    ['there is no upload', null],
-    ['the latest upload loaded', latestUpload('processed', [])],
-  ])('sends the publisher to the upload page when %s', async (_case, latest) => {
+    ['there is no upload', null, ''],
+    ['the latest upload loaded', latestUpload('processed', []), ''],
+    [
+      "an update's latest upload loaded, with the kinds it was sent as",
+      latestUpload('processed', [], ['add', 'revise']),
+      '?updateKinds=add.revise',
+    ],
+  ])('sends the publisher to the upload page when %s', async (_case, latest, query) => {
     const api = createFakeApiClient({ [`GET ${LATEST}`]: { latestUpload: latest } });
 
     const outcome = await load(loadDataTableProblems, api).catch((thrown) => thrown);
 
-    expect(locationOf(outcome)).toBe(`/publish/indicators/${ID}/data-table`);
+    expect(locationOf(outcome)).toBe(`/publish/indicators/${ID}/data-table${query}`);
   });
 });
 

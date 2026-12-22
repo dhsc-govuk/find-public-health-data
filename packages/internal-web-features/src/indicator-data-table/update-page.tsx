@@ -8,16 +8,11 @@ import {
 import {
   type DataTableUpdateField,
   type DataTableUpdateValues,
+  KIND_LABELS,
   PART_KINDS,
 } from './update-form.ts';
 
 const QUESTION = 'What data table update do you need to make?';
-
-const KIND_LABELS: Record<(typeof PART_KINDS)[number], string> = {
-  add: 'Add new data',
-  revise: 'Revise existing data',
-  correct: 'Correct existing data',
-};
 
 /** Asks an update how its data table changes the live indicator's data, before the upload. */
 export function DataTableUpdatePage(
@@ -56,7 +51,7 @@ export function DataTableUpdatePage(
         name="dataTableUpdate"
         options={[
           { value: 'part', label: 'Add, revise or correct data', conditional: kinds },
-          { value: 'replace', label: 'Replace all existing data' },
+          { value: 'replace', label: KIND_LABELS.replace },
         ]}
       />
     </QuestionForm>

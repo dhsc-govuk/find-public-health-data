@@ -21,7 +21,7 @@ import {
   indicatorDataTableUpdatePath,
 } from '../paths.ts';
 import { requireUploadDraft } from './editable-draft.ts';
-import { updateKindsIn } from './update-form.ts';
+import { hasUpdateKinds, updateKindsIn } from './update-form.ts';
 
 export type { DataTableProblem } from '@fphd/internal-api-features/contract';
 
@@ -41,12 +41,17 @@ export function exceedsFormLimit(contentLength: string | null): boolean {
   );
 }
 
-/** An update's upload page needs the kinds of update chosen, so without any it asks for them. */
+/**
+ * An update's upload page needs the kinds of update chosen, so without any it asks for them. A new
+ * indicator's has none, and the API rejects a file sent with any, so they are taken out of its
+ * address before a file can be chosen.
+ */
 export async function loadDataTableUpload({ context, params, request }: LoaderFunctionArgs) {
   const { id, isUpdate } = await requireUploadDraft({ context, params });
   const updateKinds = isUpdate ? updateKindsIn(request) : [];
 
   if (isUpdate && updateKinds.length === 0) throw redirect(indicatorDataTableUpdatePath(id));
+  if (!isUpdate && hasUpdateKinds(request)) throw redirect(indicatorDataTablePath(id));
 
   return { id, updateKinds };
 }

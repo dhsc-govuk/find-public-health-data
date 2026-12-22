@@ -8,6 +8,14 @@ import { UPDATE_KINDS_PARAM } from '../paths.ts';
 /** The kinds of update that change part of the live data, in the order the page lists them. */
 export const PART_KINDS = ['add', 'revise', 'correct'] as const satisfies DataUpdateKind[];
 
+/** What each kind of update is called, where it is chosen and where the choice is shown. */
+export const KIND_LABELS: Record<DataUpdateKind, string> = {
+  add: 'Add new data',
+  revise: 'Revise existing data',
+  correct: 'Correct existing data',
+  replace: 'Replace all existing data',
+};
+
 export type DataTableUpdateField = 'dataTableUpdate' | 'updateKind';
 
 /** The page as it is answered: which of its two radios is chosen, and the kinds that are ticked. */
@@ -56,6 +64,11 @@ export function readUpdateChoice(
   return values.updateKind.length === 0
     ? refuse('updateKind')
     : { ok: true, kinds: values.updateKind };
+}
+
+/** Whether a page's address names any kinds of update, even ones that can't be chosen. */
+export function hasUpdateKinds(request: Request): boolean {
+  return new URL(request.url).searchParams.has(UPDATE_KINDS_PARAM);
 }
 
 /** The kinds of update in a page's address, none when it has none or they can't go together. */

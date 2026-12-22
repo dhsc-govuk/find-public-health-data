@@ -655,6 +655,34 @@ test('the Data table task of an update asks what update to make, and which kinds
   await expect(page).toHaveURL(dataTablePath('/update'));
 });
 
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the kinds of update are chosen, shown on the upload page, and kept when a file is refused', async ({
+    page,
+  }) => {
+    await page.goto(dataTablePath('/update'));
+    await chooseDataTableUpdate(page, ['Add new data', 'Revise existing data']);
+    const chosen = page.getByRole('main').getByRole('listitem');
+    await expect(chosen).toHaveText(['add new data', 'revise existing data']);
+
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(
+      page.getByRole('alert').getByRole('link', { name: 'Select a data table' }),
+    ).toBeVisible();
+    await expect(chosen.filter({ hasNotText: 'Select a data table' })).toHaveText([
+      'add new data',
+      'revise existing data',
+    ]);
+
+    await page.getByRole('link', { name: 'Change the type of data table update' }).click();
+    await expect(page.getByLabel('Add new data')).toBeChecked();
+    await expect(page.getByLabel('Revise existing data')).toBeChecked();
+    await expect(page.getByLabel('Correct existing data')).not.toBeChecked();
+  });
+});
+
 test('replacing the data of an update with the same data says nothing is different, and leaves the Data table task "Unchanged"', async ({
   page,
 }, testInfo) => {
@@ -689,6 +717,10 @@ test('the check page of a replacement counts the data values it replaces, adds a
     /^Number of new data values added\s*1$/,
     /^Number of data values removed\s*1$/,
   ]);
+
+  await page.getByRole('button', { name: 'Choose a different data table' }).click();
+  await expect(page).toHaveURL(dataTablePath('/update?updateKinds=replace'));
+  await expect(page.getByLabel('Replace all existing data')).toBeChecked();
 });
 
 test('a file that changes a row is refused when only adding, and loads once revising is chosen too, making the Data table task "Changed"', async ({
@@ -956,6 +988,8 @@ test.describe('the core team', () => {
     await page
       .locator('textarea[name="flags.update-summary"]')
       .fill('Say why the polarity changed.');
+    await page.getByLabel('Data table', { exact: true }).check();
+    await page.locator('textarea[name="flags.data-table"]').fill('Check the value for England.');
     await page.getByRole('button', { name: 'Continue' }).click();
 
     await expect(page).toHaveURL(overviewPath(sentBack.id));
@@ -975,6 +1009,9 @@ test.describe('the core team', () => {
     ).toBeVisible();
     await expect(entry.getByText(`By ${ADMIN.name}`)).toBeVisible();
     await expect(entry.getByRole('row').nth(1)).toHaveText(
+      /^Data table\s*Check the value for England\.$/,
+    );
+    await expect(entry.getByRole('row').nth(2)).toHaveText(
       /^Update summary\s*Say why the polarity changed\.$/,
     );
   });
@@ -1018,6 +1055,23 @@ test.describe('the publisher responding to the core team', () => {
     await expect(page.getByRole('button', { name: 'Submit for review' })).toHaveCount(0);
   });
 
+  test('the flagged "Data table" opens the live data to check, and confirming it clears the flag without another upload', async ({
+    page,
+  }, testInfo) => {
+    await page.goto(taskListPath(sentBack.id));
+    await page.getByRole('link', { name: 'Data table', exact: true }).click();
+
+    await expect(page).toHaveURL(`/publish/indicators/${sentBack.id}/data-table/check`);
+    await expect(page.getByText('The live indicator contains 1 row')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Choose a different data table' })).toBeVisible();
+    await expectNoAccessibilityViolations(page, testInfo);
+
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(page).toHaveURL(taskListPath(sentBack.id));
+    await expect(taskStatus(page, 'Data table')).toHaveText('Unchanged');
+  });
+
   test('a resubmitted update goes back to "Update pending decision", and the History tab shows "Update resubmitted for review." with "Revisions made"', async ({
     page,
   }) => {
@@ -1047,8 +1101,9 @@ test.describe('the publisher responding to the core team', () => {
     const entry = historyEntries(page).first();
     await expect(entry.getByText('Update resubmitted for review.', { exact: true })).toBeVisible();
     await expect(entry.getByText(`By ${PUBLISHER.name}`)).toBeVisible();
-    await expect(entry.getByRole('row').nth(1)).toHaveText(/^Update summary\s*Revisions made$/);
-    await expect(entry.getByRole('row').nth(2)).toHaveText(
+    await expect(entry.getByRole('row').nth(1)).toHaveText(/^Data table\s*No revisions made$/);
+    await expect(entry.getByRole('row').nth(2)).toHaveText(/^Update summary\s*Revisions made$/);
+    await expect(entry.getByRole('row').nth(3)).toHaveText(
       /^Response to revisions or clarifications\s*Said why the polarity changed\.$/,
     );
   });

@@ -27,10 +27,10 @@ beforeEach(() => {
 
 const ID = '00000000-0000-7000-8000-000000000001';
 
-function renderUpload(props: Parameters<typeof UploadDataTablePage>[0] = {}) {
+function renderUpload(props: Partial<Parameters<typeof UploadDataTablePage>[0]> = {}) {
   return render(
     <MemoryRouter initialEntries={[`/publish/indicators/${ID}/data-table`]}>
-      <UploadDataTablePage {...props} />
+      <UploadDataTablePage id={ID} updateKinds={[]} {...props} />
     </MemoryRouter>,
   );
 }
@@ -74,6 +74,27 @@ describe('UploadDataTablePage', () => {
     expect(
       link.compareDocumentPosition(fileField()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('says which kinds of update were chosen, with a link to change them', () => {
+    renderUpload({ updateKinds: ['add', 'revise'] });
+
+    expect(screen.getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual([
+      'add new data',
+      'revise existing data',
+    ]);
+    expect(
+      screen
+        .getByRole('link', { name: 'Change the type of data table update' })
+        .getAttribute('href'),
+    ).toBe(`/publish/indicators/${ID}/data-table/update?updateKinds=add.revise`);
+  });
+
+  it('says nothing about an update for a new indicator', () => {
+    renderUpload();
+
+    expect(screen.queryByText('You chose to:')).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Change the type/ })).toBeNull();
   });
 
   it('posts the file as a multipart form to its own page, with Continue', () => {
@@ -466,7 +487,7 @@ describe('CheckDataTablePage', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
   });
 
-  it('says how many changed rows the public will not see, and keeps the kinds for another file', () => {
+  it('says how many changed rows the public will not see, and goes back to the kinds chosen for another file', () => {
     renderCheck({
       dataTable: { ...DATA_TABLE, replacesPublished: true, changes: { ...CHANGES, hidden: 2 } },
     });
@@ -474,7 +495,18 @@ describe('CheckDataTablePage', () => {
     expect(screen.getByText(/^2 new or changed data values are from before the date/)).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Choose a different data table' }).getAttribute('href'),
-    ).toBe(`/publish/indicators/${ID}/data-table?updateKinds=add.revise`);
+    ).toBe(`/publish/indicators/${ID}/data-table/update?updateKinds=add.revise`);
+  });
+
+  it("shows the live indicator's data when a reviewer asked for revisions to it, with a way to update it", () => {
+    renderCheck({ dataTable: { ...DATA_TABLE, isPublishedData: true, isFlagged: true } });
+
+    expect(screen.getByText('The live indicator contains 52,365 rows')).toBeTruthy();
+    expect(document.querySelector('.govuk-summary-list')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Choose a different data table' }).getAttribute('href'),
+    ).toBe(`/publish/indicators/${ID}/data-table/update`);
   });
 
   it('has no summary of changes for a new indicator', () => {

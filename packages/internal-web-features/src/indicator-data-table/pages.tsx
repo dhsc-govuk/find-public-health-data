@@ -35,6 +35,7 @@ import {
   checkColumns,
   dataChanges,
   hiddenChanges,
+  isUpdateTable,
   rowsShowing,
   uploadSummary,
 } from './check-data.ts';
@@ -44,6 +45,7 @@ import type { ColumnFilterState } from './column-filters-loader.ts';
 import type { DataTableProblem, DataTableUploadFailure } from './loader.ts';
 import { CHANGE_UPDATE, problemRows } from './problem-content.tsx';
 import { unavailableProps, useTableLoading } from './table-loading.ts';
+import { KIND_LABELS } from './update-form.ts';
 
 const FIELD = 'dataTable';
 const ERROR_ID = `${FIELD}-error`;
@@ -70,14 +72,39 @@ function useBrowserRefusal(): [
   ];
 }
 
+/** Says which kinds of update were chosen, as they decide which files are accepted. */
+function ChosenUpdate({ id, kinds }: { id: string; kinds: readonly DataUpdateKind[] }) {
+  return (
+    <>
+      <p className="govuk-body">You chose to:</p>
+      <ul className="govuk-list govuk-list--bullet">
+        {kinds.map((kind) => (
+          <li key={kind}>{KIND_LABELS[kind].toLowerCase()}</li>
+        ))}
+      </ul>
+      <p className="govuk-body">
+        <A href={indicatorDataTableUpdatePath(id, kinds)}>Change the type of data table update</A>
+      </p>
+    </>
+  );
+}
+
 interface UploadDataTablePageProps {
+  id: string;
+  /** The kinds of update chosen, none for a new indicator. */
+  updateKinds: readonly DataUpdateKind[];
   fieldErrors?: DataTableUploadFailure['fieldErrors'] | undefined;
   formError?: string | undefined;
 }
 
 // The heading is the field's label, as GOV.UK asks of a page with a single question, which
 // FileUpload cannot do; upstream: daniel-ac-martin/NotGovUK#2057.
-export function UploadDataTablePage({ fieldErrors = {}, formError }: UploadDataTablePageProps) {
+export function UploadDataTablePage({
+  id,
+  updateKinds,
+  fieldErrors = {},
+  formError,
+}: UploadDataTablePageProps) {
   // Says the upload is under way once Continue is pressed, as a large file takes a while to send
   // and check. Without JavaScript the browser's own progress shows instead.
   const [uploading, setUploading] = useState(false);
@@ -157,6 +184,7 @@ export function UploadDataTablePage({ fieldErrors = {}, formError }: UploadDataT
               {/* Under the heading, as on the section pages. The heading is the field's label, so
                   the link sits inside the form group, before the field. */}
               <RelatedGuidanceLink anchor="data-table-format" />
+              {updateKinds.length === 0 ? null : <ChosenUpdate id={id} kinds={updateKinds} />}
               {error === undefined ? null : <ErrorMessage id={ERROR_ID}>{error}</ErrorMessage>}
               <Input
                 accept=".csv"
@@ -269,7 +297,11 @@ function ConfirmDataTable({ id, dataTable }: Pick<DataTableCheckData, 'id' | 'da
           <Button type="submit">Continue</Button>
           <Button
             classModifiers="secondary"
-            href={indicatorDataTablePath(id, dataTable.changes?.kinds)}
+            href={
+              isUpdateTable(dataTable)
+                ? indicatorDataTableUpdatePath(id, dataTable.changes?.kinds)
+                : indicatorDataTablePath(id)
+            }
           >
             Choose a different data table
           </Button>

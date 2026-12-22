@@ -1,5 +1,5 @@
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
-import { useActionData } from 'react-router';
+import { useActionData, useLoaderData } from 'react-router';
 
 import { indicatorDataTableUpdatePath, indicatorTaskListPath } from '../paths.ts';
 import { type DataTableUploadFailure, loadDataTableUpload, uploadDataTable } from './loader.ts';
@@ -18,9 +18,17 @@ export const handle = backLinkHandle<Awaited<ReturnType<typeof loader>>>(({ id, 
 );
 
 export function UploadDataTableRoute() {
+  const { id, updateKinds } = useLoaderData<typeof loader>();
   const refused = useActionData<DataTableUploadFailure | undefined>();
 
-  return <UploadDataTablePage fieldErrors={refused?.fieldErrors} formError={refused?.formError} />;
+  return (
+    <UploadDataTablePage
+      fieldErrors={refused?.fieldErrors}
+      formError={refused?.formError}
+      id={id}
+      updateKinds={updateKinds}
+    />
+  );
 }
 
 export default UploadDataTableRoute;
