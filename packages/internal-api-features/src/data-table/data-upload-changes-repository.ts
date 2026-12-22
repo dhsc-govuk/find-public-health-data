@@ -47,6 +47,11 @@ export function changesPart(kinds: UpdateKinds): kinds is readonly DataUpdateKin
   return kinds !== null && !kinds.includes('replace');
 }
 
+/** True when the counts of an upload compared with the published data say it is the same. */
+export function changesNothing(counts: UpdateCounts): boolean {
+  return Object.values(counts).every((count) => count === 0);
+}
+
 /** The change types a row may have for the kinds of update chosen. */
 function changeTypesOf(kinds: UpdateKinds): ObservationChangeType[] {
   return [

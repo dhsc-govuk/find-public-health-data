@@ -151,4 +151,5 @@ export const unansweredDraft: IndicatorSectionDraft = {
   numeratorSources: [],
   denominatorSources: [],
   dataValues: [],
+  uploadChangesData: true,
 };
