@@ -47,6 +47,12 @@
       "types": "./src/counts-and-values.ts",
       "default": "./dist/counts-and-values.js"
     },
+    "./data-update": {
+      "browser": "./src/data-update.ts",
+      "development": "./src/data-update.ts",
+      "types": "./src/data-update.ts",
+      "default": "./dist/data-update.js"
+    },
     "./disclosure-control": {
       "browser": "./src/disclosure-control.ts",
       "development": "./src/disclosure-control.ts",

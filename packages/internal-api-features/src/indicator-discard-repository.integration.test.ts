@@ -109,6 +109,7 @@ function dataUpload(indicatorId: string) {
     originalFilename: 'data.csv',
     byteSize: 1,
     sha256: '0'.repeat(64),
+    updateKinds: null,
     actor: AS_ACTOR,
   };
 }

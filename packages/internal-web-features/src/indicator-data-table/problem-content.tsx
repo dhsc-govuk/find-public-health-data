@@ -13,6 +13,12 @@ export interface ProblemRow {
 const CHECK_FILE = 'check you uploaded the correct data table';
 const FIX_FILE = 'fix the data table and re-upload it';
 const FIX_ACTIONS = [CHECK_FILE, FIX_FILE];
+const CHANGE_UPDATE = 'change the type of data table update you want to make';
+const REMOVE_EXISTING_ACTIONS = [
+  CHECK_FILE,
+  'remove the facts that are already in the indicator from your data table and re-upload the data table',
+  CHANGE_UPDATE,
+];
 
 function unmatchedActions(what: string) {
   return [CHECK_FILE, `check the reference data ${what} you intended`, FIX_FILE];
@@ -53,6 +59,13 @@ function Examples({
       <BulletList items={problem.items.map(format)} />
     </>
   );
+}
+
+/** "1 fact in your data table already exists", or "3 facts in your data table already exist". */
+function facts(count: number, singular: string, plural: string): string {
+  return count === 1
+    ? `1 fact in your data table ${singular}`
+    : `${count.toLocaleString('en-GB')} facts in your data table ${plural}`;
 }
 
 const row = (item: string) => `row ${item}`;
@@ -205,6 +218,92 @@ const CONTENT: Record<Exclude<DataTableProblemCode, 'missing_column'>, Content> 
   duplicate_rows: rowsContent(
     'Rows repeated',
     'with the same area code, period, sex, age and category as an earlier row',
+  ),
+  unrecognised_change_types: {
+    problem: 'Change types not recognised',
+    detail: (found) => (
+      <Examples
+        lead={`${thereAre(found.count, 'row', 'rows')} in your data table with a change_type that is not ‘revised’ or ‘corrected’`}
+        problem={found}
+      />
+    ),
+    actions: FIX_ACTIONS,
+  },
+  existing_rows: {
+    problem: 'Data table contains data values that are already in the indicator',
+    detail: (found) => (
+      <Examples
+        lead={`You chose only ‘Add new data’, but ${facts(found.count, 'already exists', 'already exist')} in the indicator`}
+        problem={found}
+      />
+    ),
+    actions: REMOVE_EXISTING_ACTIONS,
+  },
+  hidden_existing_rows: {
+    problem: 'Data table contains data values that are in the indicator but not shown',
+    detail: (found) => (
+      <>
+        <Examples
+          lead={`You chose only ‘Add new data’, but ${facts(found.count, 'already exists', 'already exist')} in the indicator`}
+          problem={found}
+        />
+        <p className="govuk-body">
+          The public cannot see these data values, because they are from before the date the
+          indicator shows data from.
+        </p>
+      </>
+    ),
+    actions: REMOVE_EXISTING_ACTIONS,
+  },
+  new_rows: {
+    problem: 'Data table contains data values that are not in the indicator',
+    detail: (found) => (
+      <Examples
+        lead={`You did not choose ‘Add new data’, but ${facts(found.count, 'does not exist', 'do not exist')} in the indicator`}
+        problem={found}
+      />
+    ),
+    actions: [
+      CHECK_FILE,
+      'remove the facts that are not in the indicator from your data table and re-upload the data table',
+      CHANGE_UPDATE,
+    ],
+  },
+  added_cumulative_quarters: {
+    problem: 'New data values cannot be added to this indicator',
+    detail: (found) => (
+      <>
+        <p className="govuk-body">
+          This indicator’s data values are for cumulative quarters, which a data table cannot
+          describe.
+        </p>
+        <Examples
+          lead={`${thereAre(found.count, 'row', 'rows')} in your data table that would add a new data value`}
+          problem={found}
+          format={row}
+        />
+      </>
+    ),
+    actions: [
+      CHECK_FILE,
+      'remove the new data values from your data table and re-upload the data table',
+      'contact the service team if you need to add new data values',
+    ],
+  },
+  missing_change_types: rowsContent(
+    'Change types missing',
+    'that change a data value but do not say in change_type if it is ‘revised’ or ‘corrected’',
+  ),
+  change_types_not_chosen: {
+    ...rowsContent(
+      'Change types do not match the type of update',
+      'with a change_type that is not a type of update you chose',
+    ),
+    actions: [...FIX_ACTIONS, CHANGE_UPDATE],
+  },
+  unmatched_change_types: rowsContent(
+    'Revised or corrected data values are not in the indicator',
+    'with a change_type, but the indicator has no data value for their area code, period, sex, age and category',
   ),
 };
 

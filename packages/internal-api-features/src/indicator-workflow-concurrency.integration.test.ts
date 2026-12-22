@@ -123,6 +123,7 @@ function upload(db: Database, indicatorId: string, openFile: () => Promise<Reada
       originalFilename: 'data.csv',
       byteSize: 1,
       sha256: '0'.repeat(64),
+      updateKinds: null,
       actor: AS_OTHER_ACTOR,
     },
     openFile,

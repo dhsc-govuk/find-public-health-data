@@ -190,7 +190,11 @@ describe('internal API', () => {
       },
       dataProviders: { list: async () => [] },
       dataUploads: {
-        findDraft: async () => ({ id: '00000000-0000-7000-8000-000000000002', isLocked: false }),
+        findDraft: async () => ({
+          id: '00000000-0000-7000-8000-000000000002',
+          isLocked: false,
+          isUpdate: false,
+        }),
         findLatest: async () => undefined,
         findDraftDataTable: async () => ({ found: true, dataTable: null }),
         listReferenceData: async () => [],

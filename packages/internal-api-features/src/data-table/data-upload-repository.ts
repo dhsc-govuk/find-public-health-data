@@ -1,7 +1,7 @@
 import { z } from '@fphd/config/zod';
 import { type Database, schema } from '@fphd/db';
 import { and, desc, eq, inArray } from 'drizzle-orm';
-import { draftJoin, draftVersion } from '../indicator-repository-fragments.ts';
+import { draftJoin, draftVersion, publishedJoin } from '../indicator-repository-fragments.ts';
 import { categoryKey, nameIndex, nameKey } from './data-table-names.ts';
 import type {
   DataTableReferenceList,
@@ -10,7 +10,16 @@ import type {
 import type { DataTableReferences } from './data-table-rows.ts';
 import { type DataTableProblem, dataTableProblemSchema } from './data-upload-contract.ts';
 
-const { area, areaType, dimensionType, dimensionValue, indicator, noteType, uploadBatch } = schema;
+const {
+  area,
+  areaType,
+  currentPublishedVersion,
+  dimensionType,
+  dimensionValue,
+  indicator,
+  noteType,
+  uploadBatch,
+} = schema;
 
 // Only a failed upload stores problems, as JSON in validation_result.
 const storedProblemsSchema = z.array(dataTableProblemSchema);
@@ -30,6 +39,8 @@ export interface LatestDataUploadRow {
 export interface UploadDraftRow {
   id: string;
   isLocked: boolean;
+  /** True when the draft updates an indicator that has a published version. */
+  isUpdate: boolean;
 }
 
 /** The indicator's draft version, null without a draft, undefined with no indicator. */
@@ -38,13 +49,19 @@ export async function findUploadDraftVersion(
   indicatorId: string,
 ): Promise<UploadDraftRow | null | undefined> {
   const [row] = await db
-    .select({ id: draftVersion.id, isLocked: draftVersion.isLocked })
+    .select({
+      id: draftVersion.id,
+      isLocked: draftVersion.isLocked,
+      publishedId: currentPublishedVersion.id,
+    })
     .from(indicator)
     .leftJoin(draftVersion, draftJoin)
+    .leftJoin(currentPublishedVersion, publishedJoin)
     .where(eq(indicator.id, indicatorId));
 
   if (row === undefined) return undefined;
-  return row.id === null || row.isLocked === null ? null : { id: row.id, isLocked: row.isLocked };
+  if (row.id === null || row.isLocked === null) return null;
+  return { id: row.id, isLocked: row.isLocked, isUpdate: row.publishedId !== null };
 }
 
 /** The most recent upload to a draft that finished, whether it loaded or was refused. */
@@ -78,7 +95,10 @@ export async function getLatestDataUpload(
     : { ...upload, status: 'processed', problems: [] };
 }
 
-/** Every code and name a data table can match, names keyed as the file's names are. */
+/**
+ * Every code and name any data table can match, names keyed as the file's names are. An update can
+ * also match the older areas its published data has, which `formerAreaIdsOf` finds.
+ */
 export async function loadDataTableReferences(db: Database): Promise<DataTableReferences> {
   const [areas, values, notes] = await Promise.all([
     db.select({ code: area.code, id: area.id }).from(area).where(eq(area.isCurrent, true)),

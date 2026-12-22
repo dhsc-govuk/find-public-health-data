@@ -18,12 +18,26 @@ import {
   rowOf,
 } from '@fphd/db/audit-log';
 import { sql } from 'drizzle-orm';
-import type { PendingQuery, TransactionSql } from 'postgres';
+import type { TransactionSql } from 'postgres';
 
 import { replaceVersionBatches } from '../indicator-version-batches-repository.ts';
 import { type DataTableEvent, readDataTable } from './data-table.ts';
+import { columnsOf, type DataTableColumn } from './data-table-columns.ts';
 import { createProblemTally } from './data-table-problems.ts';
-import type { DataTableReferences, DataTableRow } from './data-table-rows.ts';
+import { type DataTableReferences, type DataTableRow, NUMBER_COLUMNS } from './data-table-rows.ts';
+import { cancellable } from './data-upload-cancellation.ts';
+import {
+  changesPart,
+  countChanges,
+  formerAreaIdsOf,
+  matchPublishedRows,
+  mismatchedRows,
+  publishedDataOf,
+  recordReplacedRows,
+  removeUnchangedRows,
+  type UpdateCounts,
+  type UpdateKinds,
+} from './data-upload-changes-repository.ts';
 import { DATA_TABLE_PROBLEM_ITEMS, type DataTableProblem } from './data-upload-contract.ts';
 import { loadDataTableReferences } from './data-upload-repository.ts';
 import { elapsedMs, TimedUploadError, timed, type UploadTimings } from './data-upload-timings.ts';
@@ -53,10 +67,19 @@ export interface DataUpload {
   byteSize: number;
   sha256: string;
   actor: Actor;
+  updateKinds: UpdateKinds;
 }
 
 export type ProcessDataUploadResult = (
-  | { ok: true; rowCount: number; deletedBlobNames: string[] }
+  | {
+      ok: true;
+      /** The rows stored in the batch. A row that changes nothing in an update to part of the data
+       * is not stored. */
+      rowCount: number;
+      /** What the rows change, or null for an indicator with nothing published. */
+      counts: UpdateCounts | null;
+      deletedBlobNames: string[];
+    }
   | { ok: false; reason: 'invalid'; problems: DataTableProblem[]; deletedBlobNames: string[] }
   | { ok: false; reason: 'locked' | 'no_draft' }
 ) & { timings: UploadTimings };
@@ -78,6 +101,7 @@ const STAGED_COLUMNS = [
   'age_id',
   'category_id',
   'note_type_id',
+  'change_type',
   'dimension_key',
 ] as const;
 
@@ -101,6 +125,7 @@ function stagedLine(row: DataTableRow): string {
     row.ageId,
     row.categoryId,
     row.noteTypeId,
+    row.changeType,
     dimensionKey(dimensionIds),
   ];
   return `${values.map((value) => value ?? '\\N').join('\t')}\n`;
@@ -151,8 +176,8 @@ const ANALYZE_LOCK_TIMEOUT = '5s';
 const ANALYZE_STATEMENT_TIMEOUT = '2min';
 
 /**
- * Refreshes the planner's statistics for observation after an upload has loaded a batch, and
- * answers the whole milliseconds it took.
+ * Refreshes the planner's statistics for observation and observation_superseded after an upload has
+ * loaded a batch, and answers the whole milliseconds it took.
  *
  * Autovacuum analyzes observation only once about a tenth of its rows have changed, and a single
  * upload is far smaller than that. Without fresh statistics the planner may expect a new batch to
@@ -166,7 +191,7 @@ export async function analyzeObservations(db: Database): Promise<number> {
       await tx`
         SELECT set_config('lock_timeout', ${ANALYZE_LOCK_TIMEOUT}, true),
           set_config('statement_timeout', ${ANALYZE_STATEMENT_TIMEOUT}, true)`;
-      await tx`ANALYZE observation`;
+      await tx`ANALYZE observation, observation_superseded`;
     }),
   );
   return ms;
@@ -227,15 +252,38 @@ async function loadInTransaction(
 
     await tx`
       INSERT INTO upload_batch
-        (id, indicator_id, indicator_version_id, original_filename, uploaded_by, blob_name, byte_size, sha256)
+        (id, indicator_id, indicator_version_id, original_filename, uploaded_by, blob_name, byte_size, sha256,
+          update_kinds)
       VALUES (${upload.batchId}, ${upload.indicatorId}, ${draft.id}, ${upload.originalFilename},
-        ${upload.actor.userId}, ${upload.blobName}, ${upload.byteSize}, ${upload.sha256})`;
+        ${upload.actor.userId}, ${upload.blobName}, ${upload.byteSize}, ${upload.sha256},
+        ${upload.updateKinds === null ? null : [...upload.updateKinds]}::text[])`;
 
+    const published = await publishedDataOf(tx, upload.indicatorId);
+    const formerAreaIds = await formerAreaIdsOf(tx, published);
+    const updateReferences = {
+      ...references,
+      areaIds: new Map([...references.areaIds, ...formerAreaIds]),
+    };
     const staged = await time('stageMs', async () =>
-      stageRows(tx, readDataTable(await openFile(), references), signal),
+      stageRows(tx, readDataTable(await openFile(), updateReferences), signal),
     );
     const duplicates = await time('duplicatesMs', () => duplicateRows(tx, signal));
-    const problems = [...staged.problems, ...duplicates];
+    const columns = columnsOf(staged.columnNames);
+    const unusable = [...staged.problems, ...duplicates];
+    // Rows are matched only once every row can be read and none repeats another.
+    const problems =
+      unusable.length > 0
+        ? unusable
+        : await time('matchMs', async () => {
+            await matchPublishedRows(tx, published, upload.updateKinds, columns, signal);
+            return mismatchedRows(
+              tx,
+              { id: draft.id, indicatorId: upload.indicatorId },
+              published,
+              upload.updateKinds,
+              signal,
+            );
+          });
 
     if (problems.length > 0) {
       // Drizzle's client passes json parameters through unserialised, so they are sent as text.
@@ -263,20 +311,45 @@ async function loadInTransaction(
       };
     }
 
-    const inserts = await time('insertMs', () => loadStagedRows(tx, upload, signal));
+    const { updateKinds } = upload;
+    const isPart = changesPart(updateKinds);
+    const counts =
+      updateKinds === null
+        ? null
+        : await time('countMs', () => countChanges(tx, published, updateKinds, signal));
+    if (isPart) await time('unchangedMs', () => removeUnchangedRows(tx, signal));
+    const rowCount =
+      isPart && counts !== null
+        ? counts.addedCount + counts.revisedCount + counts.correctedCount
+        : staged.rowCount;
+
+    const inserts = await time('insertMs', () => loadStagedRows(tx, upload, columns, signal));
     timings = { ...timings, ...inserts };
+    if (isPart) {
+      await time('replacedMs', () => recordReplacedRows(tx, upload.batchId, updateKinds, signal));
+    }
     const [loaded] = await tx<BatchRow[]>`
       UPDATE upload_batch
-      SET status = 'processed', row_count = ${staged.rowCount}, column_names = ${staged.columnNames}
+      SET status = 'processed', row_count = ${rowCount}, column_names = ${staged.columnNames},
+        added_count = ${counts?.addedCount ?? null}, revised_count = ${counts?.revisedCount ?? null},
+        corrected_count = ${counts?.correctedCount ?? null},
+        replaced_count = ${counts?.replacedCount ?? null},
+        removed_count = ${counts?.removedCount ?? null}
       WHERE id = ${upload.batchId}
       RETURNING to_jsonb(new) AS row`;
+    // The imported formatting describes the imported data. An update to part of the data keeps most of
+    // it, so it keeps the published version's formatting too.
     const updated = await tx`
       UPDATE indicator_version
-      SET fingertips_formatting = NULL,
+      SET fingertips_formatting = ${
+        isPart
+          ? tx`(SELECT p.fingertips_formatting FROM indicator_version p WHERE p.id = ${published.versionId})`
+          : tx`NULL`
+      },
         updated_at = now(), updated_by = ${upload.actor.userId}
       WHERE id = ${draft.id} AND status IN (${tx.unsafe(UNPUBLISHED_STATUS_LITERALS)}) AND NOT is_locked`;
     if (updated.count === 0) throw await draftGone(tx, draft.id);
-    const uploadBatchIds = [upload.batchId];
+    const uploadBatchIds = isPart ? [...published.batchIds, upload.batchId] : [upload.batchId];
     const replacedBatchIds = await replaceVersionBatches(
       createDbFromTransaction(tx),
       { id: draft.id, indicatorId: upload.indicatorId },
@@ -299,7 +372,7 @@ async function loadInTransaction(
     // Abandoned after its last statement, the upload still rolls back rather than commit.
     signal.throwIfAborted();
 
-    return { ok: true, rowCount: staged.rowCount, deletedBlobNames: blobNames(deleted), timings };
+    return { ok: true, rowCount, counts, deletedBlobNames: blobNames(deleted), timings };
   } catch (error) {
     throw new TimedUploadError(timings, error);
   }
@@ -330,6 +403,7 @@ export async function stageRows(
       age_id uuid,
       category_id uuid,
       note_type_id uuid,
+      change_type text,
       dimension_key text NOT NULL
     ) ON COMMIT DROP`;
 
@@ -395,26 +469,6 @@ function endedUnawaited(copy: Writable): Writable {
   return writer;
 }
 
-/**
- * Runs a statement that an abandoned upload cancels on the server, so a long insert or delete
- * stops and the transaction rolls back rather than running to its end first.
- */
-export async function cancellable<T extends readonly (object | undefined)[]>(
-  signal: AbortSignal,
-  query: PendingQuery<T>,
-): Promise<T> {
-  signal.throwIfAborted();
-  const cancel = () => {
-    query.cancel();
-  };
-  signal.addEventListener('abort', cancel, { once: true });
-  try {
-    return await query;
-  } finally {
-    signal.removeEventListener('abort', cancel);
-  }
-}
-
 /** Rows repeating an earlier row's area, period and dimension values: the natural key. */
 async function duplicateRows(tx: TransactionSql, signal: AbortSignal): Promise<DataTableProblem[]> {
   const query = tx<{ line: number; total: string }[]>`
@@ -442,29 +496,55 @@ async function duplicateRows(tx: TransactionSql, signal: AbortSignal): Promise<D
   ];
 }
 
+/**
+ * Inserts the staged rows into the batch. In an update to part of the data, a row that replaces a
+ * published one keeps what the file doesn't say: the period type, whether it is in the current
+ * series and the second denominator, which no file has, and the columns this file leaves out.
+ */
 async function loadStagedRows(
   tx: TransactionSql,
   upload: DataUpload,
+  columns: readonly DataTableColumn[],
   signal: AbortSignal,
 ): Promise<Pick<UploadTimings, 'observationMs' | 'dimensionMs' | 'noteMs'>> {
+  const keepsPublished = changesPart(upload.updateKinds);
+  const isKept = (column: DataTableColumn) => keepsPublished && !columns.includes(column);
+  const numbers = tx.unsafe(
+    NUMBER_COLUMNS.map((column) => `${isKept(column) ? 'o' : 'r'}.${column}`).join(', '),
+  );
+
   const observations = tx`
     INSERT INTO observation (
-      id, indicator_id, area_id, from_date, to_date, value, count, numerator, denominator,
-      lower_ci_95, upper_ci_95, lower_ci_998, upper_ci_998, upload_batch_id, dimension_key
+      id, indicator_id, area_id, from_date, to_date, upload_batch_id, dimension_key,
+      ${tx(NUMBER_COLUMNS)}${keepsPublished ? tx`, period_type, is_current_series, denominator_2` : tx``}
     )
     SELECT
-      id, ${upload.indicatorId}, area_id, from_date, to_date, value, count, numerator, denominator,
-      lower_ci_95, upper_ci_95, lower_ci_998, upper_ci_998, ${upload.batchId}, dimension_key
-    FROM upload_row`;
+      r.id, ${upload.indicatorId}, r.area_id, r.from_date, r.to_date, ${upload.batchId},
+      r.dimension_key, ${numbers}
+      ${keepsPublished ? tx`, o.period_type, coalesce(o.is_current_series, true), o.denominator_2` : tx``}
+    FROM upload_row r
+    ${
+      keepsPublished
+        ? tx`LEFT JOIN upload_match m ON m.row_id = r.id
+             LEFT JOIN observation o ON o.id = m.observation_id`
+        : tx``
+    }`;
   const dimensions = tx`
     INSERT INTO observation_dimension (observation_id, dimension_value_id, dimension_type_id)
     SELECT r.id, dv.id, dv.dimension_type_id
     FROM upload_row r
     CROSS JOIN LATERAL (VALUES (r.sex_id), (r.age_id), (r.category_id)) AS v (id)
     JOIN dimension_value dv ON dv.id = v.id`;
-  const notes = tx`
-    INSERT INTO observation_note (observation_id, note_type_id)
-    SELECT id, note_type_id FROM upload_row WHERE note_type_id IS NOT NULL`;
+  const notes = isKept('value_note')
+    ? tx`
+        INSERT INTO observation_note (observation_id, note_type_id)
+        SELECT r.id, n.note_type_id
+        FROM upload_row r
+        JOIN upload_match m ON m.row_id = r.id
+        JOIN observation_note n ON n.observation_id = m.observation_id`
+    : tx`
+        INSERT INTO observation_note (observation_id, note_type_id)
+        SELECT id, note_type_id FROM upload_row WHERE note_type_id IS NOT NULL`;
 
   // Each is sent only when awaited, so they run in turn.
   const [, observationMs] = await timed(() => cancellable(signal, observations));
