@@ -48,6 +48,26 @@ async function refuse(request: Request, response: Response, status: number, body
 }
 
 /**
+ * Refreshes the planner's statistics for the batch an upload loaded. A failure is logged and never
+ * thrown: the upload has been saved, and the route deletes the file of an upload that throws.
+ */
+async function refreshStatistics(
+  request: Request,
+  dataUploads: InternalDataUploadRepository,
+  logFields: { indicatorId: string; uploadBatchId: string },
+): Promise<void> {
+  try {
+    const analyzeMs = await dataUploads.analyzeObservations();
+    request.log.info({ ...logFields, analyzeMs }, 'Observation statistics refreshed after upload');
+  } catch (error) {
+    request.log.warn(
+      { ...logFields, err: error },
+      'Observation statistics not refreshed after upload',
+    );
+  }
+}
+
+/**
  * The data table upload: the file is streamed to storage as it arrives, then read back, checked
  * and loaded while the publisher waits. Uploading again replaces the draft's data.
  */
@@ -145,6 +165,10 @@ export function dataUploadsRouter(
 
         // Only now are the deletions committed: a failure leaves an orphan blob, never a lost one.
         for (const name of result.deletedBlobNames) await deleteBlob(request, storage, name);
+
+        // After the response, so a saved upload is never reported as having taken too long, and
+        // last, so nothing waits for it.
+        if (result.ok) await refreshStatistics(request, dataUploads, logFields);
       } catch (error) {
         await deleteBlob(request, storage, blobName);
         const timings = timingsWith(error instanceof TimedUploadError ? error.timings : {});

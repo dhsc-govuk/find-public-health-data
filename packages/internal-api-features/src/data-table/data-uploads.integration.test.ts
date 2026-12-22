@@ -26,6 +26,7 @@ import {
 } from '../testing.ts';
 import type { DataTableEvent } from './data-table.ts';
 import {
+  analyzeObservations,
   cancellable,
   type DataUpload,
   processDataUpload,
@@ -689,6 +690,27 @@ describe('GET /api/internal/indicators/:id/data-uploads/latest', () => {
     expect(response.body).toMatchObject({
       latestUpload: { id: loaded.body.id, status: 'processed', problems: [] },
     });
+  });
+});
+
+describe('analyzeObservations', () => {
+  /** How many times observation has been analyzed by an ANALYZE statement, not by autovacuum. */
+  async function observationAnalyzeCount(): Promise<number> {
+    const [row] = await ownerDb.execute<{ analyzed: string }>(sql`
+      SELECT analyze_count AS analyzed
+      FROM pg_stat_user_tables WHERE relid = 'public.observation'::regclass`);
+    return Number(row?.analyzed);
+  }
+
+  // The count only rises if the analyze really ran: without MAINTAIN, Postgres skips the table
+  // with a warning and the statement still succeeds.
+  it('analyzes observation as internal_api', async () => {
+    const before = await observationAnalyzeCount();
+
+    const ms = await analyzeObservations(internalDb);
+
+    expect(Number.isInteger(ms)).toBe(true);
+    expect(await observationAnalyzeCount()).toBeGreaterThan(before);
   });
 });
 

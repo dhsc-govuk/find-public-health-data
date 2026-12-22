@@ -38,6 +38,7 @@ import type {
   DataTableReferenceRows,
 } from './data-table/data-table-reference-contract.ts';
 import {
+  analyzeObservations,
   type DataUpload,
   type ProcessDataUploadResult,
   processDataUpload,
@@ -435,6 +436,8 @@ export interface InternalDataUploadRepository {
     openFile: () => Promise<Readable>,
     signal: AbortSignal,
   ): Promise<ProcessDataUploadResult>;
+  /** Refreshes the planner's statistics after a load, answering the milliseconds it took. */
+  analyzeObservations(): Promise<number>;
   findDraftDataTable(indicatorId: string): Promise<FindDraftDataTableResult>;
   readPage(dataTable: DraftDataTableRow, request: DataTablePageRequest): Promise<DataTablePage>;
   /** The values the data table can be filtered by, of one column or matching a search. */
@@ -488,6 +491,7 @@ export function createInternalRepositories(db: Database): InternalRepositories {
       findDraft: (indicatorId) => findUploadDraftVersion(db, indicatorId),
       findLatest: (draftId) => getLatestDataUpload(db, draftId),
       process: (upload, openFile, signal) => processDataUpload(db, upload, openFile, signal),
+      analyzeObservations: () => analyzeObservations(db),
       findDraftDataTable: (indicatorId) => findDraftDataTable(db, indicatorId),
       readPage: (dataTable, request) => readDataTablePage(db, dataTable, request),
       listValues: (dataTable, query) => listDataTableValues(db, dataTable, query),

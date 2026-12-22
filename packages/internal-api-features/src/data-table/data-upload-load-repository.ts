@@ -131,6 +131,38 @@ export async function processDataUpload(
   }
 }
 
+// How long the analyze waits for another analyze or vacuum of observation to finish. Another
+// upload's analyze takes a second or two, and autovacuum gives way. A vacuum that does not give way,
+// such as one preventing transaction ID wraparound, can run for hours.
+const ANALYZE_LOCK_TIMEOUT = '5s';
+
+// How long the analyze may take in all, so that a slow one cannot hold its connection for good. It
+// reads a sample of about 30,000 pages: a second or two when they are cached, but much longer from a
+// slow disk. Nobody waits for it, so the limit leaves plenty of room.
+const ANALYZE_STATEMENT_TIMEOUT = '2min';
+
+/**
+ * Refreshes the planner's statistics for observation after an upload has loaded a batch, and
+ * answers the whole milliseconds it took.
+ *
+ * Autovacuum analyzes observation only once about a tenth of its rows have changed, and a single
+ * upload is far smaller than that. Without fresh statistics the planner may expect a new batch to
+ * have almost no rows, and the read-model rebuild at publication can then pick a plan that takes
+ * minutes instead of seconds. Run this after the upload has committed: inside its transaction the
+ * analyze would hold its lock until the commit, and other uploads' analyzes would queue behind it.
+ */
+export async function analyzeObservations(db: Database): Promise<number> {
+  const [, ms] = await timed(() =>
+    db.$client.begin(async (tx) => {
+      await tx`
+        SELECT set_config('lock_timeout', ${ANALYZE_LOCK_TIMEOUT}, true),
+          set_config('statement_timeout', ${ANALYZE_STATEMENT_TIMEOUT}, true)`;
+      await tx`ANALYZE observation`;
+    }),
+  );
+  return ms;
+}
+
 /** The draft stopped being an editable draft while its upload loaded, so nothing is kept. */
 class DraftGoneError extends Error {
   readonly reason: 'locked' | 'no_draft';

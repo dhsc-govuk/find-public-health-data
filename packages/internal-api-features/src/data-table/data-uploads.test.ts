@@ -39,7 +39,11 @@ function createTestApp(
   logger?: Logger,
 ) {
   const { dataUploads } = createFakeInternalRepositories({
-    dataUploads: { findDraft: async () => EDITABLE, ...overrides },
+    dataUploads: {
+      findDraft: async () => EDITABLE,
+      analyzeObservations: async () => 7,
+      ...overrides,
+    },
   });
 
   return createRouterTestApp(
@@ -175,6 +179,12 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
         uploadBatchId: response.body.id,
         rowCount: 1,
       }),
+      expect.objectContaining({
+        msg: 'Observation statistics refreshed after upload',
+        indicatorId: INDICATOR,
+        uploadBatchId: response.body.id,
+        analyzeMs: 7,
+      }),
     ]);
   });
 
@@ -199,6 +209,49 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
     expect(lines).toContainEqual(
       expect.objectContaining({ level: 40, blobName: `${INDICATOR}/old.csv` }),
     );
+  });
+
+  it('answers before the statistics are refreshed', async () => {
+    let finish: (ms: number) => void = () => {};
+    const analyzeObservations = vi.fn(
+      () =>
+        new Promise<number>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const process = vi.fn().mockResolvedValue({ ok: true, rowCount: 1, deletedBlobNames: [] });
+
+    const response = await upload(createTestApp({ process, analyzeObservations }));
+
+    // Still running: an upload that waited for it would never have answered.
+    expect(response.status).toBe(201);
+    expect(analyzeObservations).toHaveBeenCalledOnce();
+    finish(7);
+  });
+
+  it('keeps a loaded upload whose statistics were not refreshed, logging a warning', async () => {
+    const storage = createFakeBlobStorage();
+    const { logger, lines } = createCapturingLogger('internal-api');
+    const process = vi.fn().mockResolvedValue({ ok: true, rowCount: 1, deletedBlobNames: [] });
+    const analyzeObservations = vi
+      .fn()
+      .mockRejectedValue(new Error('canceling statement due to lock timeout'));
+
+    const response = await upload(createTestApp({ process, analyzeObservations }, storage, logger));
+
+    expect(response.status).toBe(201);
+    await expect
+      .poll(() => handlerLogLines(lines))
+      .toEqual([
+        expect.objectContaining({ msg: 'Data table uploaded' }),
+        expect.objectContaining({
+          level: 40,
+          msg: 'Observation statistics not refreshed after upload',
+          indicatorId: INDICATOR,
+          uploadBatchId: response.body.id,
+        }),
+      ]);
+    expect(await text(await storage.get(`${INDICATOR}/${response.body.id}.csv`))).toBe(CSV);
   });
 
   it('answers 422 with the problems, keeping the file the failed batch records', async () => {
