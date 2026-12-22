@@ -209,9 +209,12 @@ describe('the upload tables', () => {
     `;
     await listBatch(listed?.id ?? '');
 
-    await expect(
-      sql`DELETE FROM upload_batch WHERE id = ${listed?.id ?? ''}`,
-    ).rejects.toMatchObject({ code: FOREIGN_KEY_VIOLATION });
+    const deleteBatch = () => sql`DELETE FROM upload_batch WHERE id = ${listed?.id ?? ''}`;
+
+    await expect(deleteBatch()).rejects.toMatchObject({ code: FOREIGN_KEY_VIOLATION });
+
+    await sql`DELETE FROM indicator_version_batch WHERE upload_batch_id = ${listed?.id ?? ''}`;
+    await deleteBatch();
   });
 
   it('deletes the records of the rows a batch replaced with the batch, or with the row', async () => {
