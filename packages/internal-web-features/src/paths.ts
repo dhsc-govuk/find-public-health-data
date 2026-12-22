@@ -206,8 +206,8 @@ function withUpdateKinds(path: string, kinds: readonly DataUpdateKind[]): string
 }
 
 /**
- * The page where the data table's file is uploaded. An update's needs the kinds of update chosen,
- * and sends the publisher to choose them without any.
+ * The page where the data table's file is uploaded. For an update, it needs the kinds of update
+ * chosen. Without them, it sends the publisher to the page that asks for them.
  */
 export function indicatorDataTablePath(id: string, kinds: readonly DataUpdateKind[] = []): string {
   return withUpdateKinds(indicatorPublishPath(id, 'data-table'), kinds);
