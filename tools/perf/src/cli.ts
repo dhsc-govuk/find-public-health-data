@@ -11,7 +11,7 @@ import {
   serialiseBaseline,
   type Work,
 } from './budget.ts';
-import { deleteDataTableDraft } from './fixtures.ts';
+import { deleteDataTableDraft, restorePublishedData } from './fixtures.ts';
 import { connect, measureWork, prepare, request, type Sessions, signIn } from './measure.ts';
 import { ROUTES, type Route, routeKey } from './routes.ts';
 import { describeStatements, type Statement } from './statements.ts';
@@ -50,6 +50,7 @@ async function main(): Promise<void> {
     }
   } finally {
     await deleteDataTableDraft(sql);
+    await restorePublishedData(sql);
     await sql.end();
   }
 
