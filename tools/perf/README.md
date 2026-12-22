@@ -49,6 +49,11 @@ it. It is dated in the past, so the dashboard lists it last, and is deleted once
 measured. The draft uses current areas referenced by seed observations, keeping its size stable as
 the core reference catalog grows.
 
+It also splits the published data of two seeded indicators, 108 and 241, over three upload batches,
+as updates that add and revise rows leave it. The public data stays the same. The measurements then
+include finding each row's batch in its version's list and leaving out replaced rows. The split is
+undone once the routes are measured.
+
 ## What is measured
 
 For one request to each route, after warm-up and timed requests have warmed the API connection

@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import postgres from 'postgres';
 
 import type { Work } from './budget.ts';
-import { createDataTableDraft } from './fixtures.ts';
+import { createDataTableDraft, splitPublishedData } from './fixtures.ts';
 import { ORIGINS, type Route } from './routes.ts';
 import { type Statement, totalWork } from './statements.ts';
 
@@ -145,10 +145,10 @@ export function connect(): postgres.Sql {
 }
 
 /**
- * Vacuums and analyses the seed, so query plans don't change if autovacuum runs mid-measurement
- * (CI turns it off). Then adds the data the seed lacks, analysed but not vacuumed, as a batch is
- * just after upload. Finally enables the statistics extension, which needs
- * `shared_preload_libraries` (compose.perf.yaml).
+ * Splits two indicators' published data over several batches, then vacuums and analyses the seed, so
+ * query plans don't change if autovacuum runs mid-measurement (CI turns it off). Then adds a draft's
+ * data table, analysed but not vacuumed, as a batch is just after upload. Finally enables the
+ * statistics extension, which needs `shared_preload_libraries` (compose.perf.yaml).
  *
  * Both analyses run at the highest statistics target, so they read every row rather than a random
  * sample. At the default target, ANALYZE samples 30,000 rows a table, and observation_series has
@@ -160,6 +160,7 @@ export function connect(): postgres.Sql {
 export async function prepare(sql: postgres.Sql): Promise<void> {
   // The connection is the only one in its pool, so the setting applies to both analyses below.
   await sql`set default_statistics_target = 10000`;
+  await splitPublishedData(sql);
   await sql`vacuum analyze`.simple();
   await createDataTableDraft(sql);
   await sql`analyze indicator, indicator_version, upload_batch, observation, observation_dimension`;
