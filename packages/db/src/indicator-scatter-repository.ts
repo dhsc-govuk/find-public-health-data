@@ -488,7 +488,8 @@ export async function getPublishedIndicatorScatterData(
   if (!first || !second || first === second) return undefined;
   const indicatorIds: [string, string] = [first, second];
   const ranking = await getIndicatorSeriesData(db, views, indicatorIds, codes, 'ranking');
-  if (ranking) {
+  // Both indicators must come from the read model, as the pairing below compares their series.
+  if (ranking?.size === indicatorIds.length) {
     const sexesByIndicator = indicatorIds.map((id) => ranking.get(id)?.sexes ?? []);
     const sexes = (sexesByIndicator.find((values) => values.length) ?? [])
       .filter((sex) => sexesByIndicator.every((values) => !values.length || values.includes(sex)))

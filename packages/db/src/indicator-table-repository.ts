@@ -31,19 +31,23 @@ export async function getIndicatorTableData(
     .from(publishedIndicator)
     .where(inArray(publishedIndicator.shortId, shortIds));
   const ids = identities.map(({ id }) => id);
+  const seriesOrObservations = async () => {
+    const cached = await getIndicatorSeriesData(db, views, ids, areaCodes, points);
+    // Only the indicators the read model can't answer for are worked out from their observations,
+    // so one awaiting its rebuild doesn't slow down the rest of the table.
+    const missing = ids.filter((id) => !cached?.has(id));
+    const workedOut = await getIndicatorObservationData(
+      db,
+      views,
+      missing,
+      areaCodes,
+      points === 'latest' ? 'summary' : points === 'sparkline' ? 'sparkline' : 'table',
+    );
+    return new Map([...(cached ?? []), ...workedOut]);
+  };
   const [details, data] = await Promise.all([
     getIndicatorDetailsByIds(db, views, ids),
-    getIndicatorSeriesData(db, views, ids, areaCodes, points).then(
-      (cached) =>
-        cached ??
-        getIndicatorObservationData(
-          db,
-          views,
-          ids,
-          areaCodes,
-          points === 'latest' ? 'summary' : points === 'sparkline' ? 'sparkline' : 'table',
-        ),
-    ),
+    seriesOrObservations(),
   ]);
   const byShortId = new Map(identities.map(({ id, shortId }) => [shortId, id]));
   return shortIds.flatMap((shortId) => {

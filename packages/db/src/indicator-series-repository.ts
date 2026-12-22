@@ -36,20 +36,30 @@ async function readPoints(
     observationNote,
   } = views;
   if (!ids.length && !benchmarkIds.length) return [];
+  // England's points are read once for all the sources, through the index on indicator and area.
+  // When each source is joined to them directly, Postgres chooses the index on indicator and dates
+  // instead, and reads every area's points for the period once for each compared area.
   return db.execute<{
     id: string;
     indicatorId: string;
     areaId: string;
     point: IndicatorObservation;
   }>(sql`
-    with benchmarks as (
-      select benchmark.id from ${observation} source
-      join ${observation} benchmark on benchmark.indicator_id = source.indicator_id
-        and benchmark.area_id = ${englandId ?? null}::uuid
-        and benchmark.dimension_key = source.dimension_key
-        and benchmark.from_date = source.from_date and benchmark.to_date = source.to_date
-        and benchmark.period_type is not distinct from source.period_type
-      where source.id = any(${`{${benchmarkIds.join(',')}}`}::uuid[])
+    with sources as materialized (
+      select o.indicator_id, o.dimension_key, o.from_date, o.to_date, o.period_type
+      from ${observation} o where o.id = any(${`{${benchmarkIds.join(',')}}`}::uuid[])
+    ), england as materialized (
+      select o.id, o.indicator_id, o.dimension_key, o.from_date, o.to_date, o.period_type
+      from ${observation} o
+      where o.area_id = ${englandId ?? null}::uuid
+        and o.indicator_id = any(array(select indicator_id from sources))
+        and o.from_date = any(array(select from_date from sources))
+    ), benchmarks as (
+      select england.id from sources source
+      join england on england.indicator_id = source.indicator_id
+        and england.dimension_key = source.dimension_key
+        and england.from_date = source.from_date and england.to_date = source.to_date
+        and england.period_type is not distinct from source.period_type
     ), wanted as (select unnest(${`{${ids.join(',')}}`}::uuid[]) as id union select id from benchmarks)
     , points as materialized (
       select o.* from ${observation} o where o.id = any(array(select id from wanted))
@@ -85,6 +95,12 @@ async function readPoints(
   `);
 }
 
+/**
+ * The elected series of each indicator the read model can answer for. An indicator is left out of
+ * the result when its read model is missing or awaiting its rebuild, or when a publication hid its
+ * points during the read, and the caller works it out from its observations. The result is
+ * undefined when the read model can answer for none of the indicators.
+ */
 export async function getIndicatorSeriesData(
   db: DatabaseReader,
   views: ViewSet,
@@ -149,18 +165,28 @@ export async function getIndicatorSeriesData(
     )
     .where(inArray(batches.indicatorId, indicatorIds));
   // The batch marker distinguishes missing data from a read model awaiting its rebuild.
-  if (new Set(loaded.map(({ indicatorId }) => indicatorId)).size !== indicatorIds.length)
-    return undefined;
-  if (loaded.some(({ version }) => version !== OBSERVATION_SERIES_VERSION)) return undefined;
-  const rows = loaded.flatMap((row) => (row.series ? [row.series] : []));
-  if (mode === 'sparkline' && rows.some((row) => row.sparklineObservationIds === null))
-    return undefined;
+  const built = new Set(
+    loaded
+      .filter(({ version }) => version === OBSERVATION_SERIES_VERSION)
+      .map(({ indicatorId }) => indicatorId),
+  );
+  const withoutSparkline = new Set(
+    loaded.flatMap(({ indicatorId, series }) =>
+      mode === 'sparkline' && series?.sparklineObservationIds === null ? [indicatorId] : [],
+    ),
+  );
+  const current = indicatorIds.filter((id) => built.has(id) && !withoutSparkline.has(id));
+  if (!current.length) return undefined;
+  const isCurrent = new Set(current);
+  const rows = loaded.flatMap(({ indicatorId, series }) =>
+    series && isCurrent.has(indicatorId) ? [series] : [],
+  );
   const ordered = codes.flatMap((code) => {
     const match = areas.find((entry) => entry.code === code);
     return match ? [match] : [];
   });
   const rankingRows = new Map(
-    indicatorIds.map((indicatorId) => {
+    current.map((indicatorId) => {
       const selected = rows.filter((row) => row.indicatorId === indicatorId);
       const forArea = (id: string) => selected.filter((row) => row.areaId === id);
       const first = ordered.find((a) => forArea(a.id).length);
@@ -183,18 +209,24 @@ export async function getIndicatorSeriesData(
       ] as const;
     }),
   );
-  const wanted = new Set<string>();
-  if (mode === 'ranking') {
-    for (const selected of rankingRows.values())
-      for (const row of selected)
-        if (row.rankingObservationId) wanted.add(row.rankingObservationId);
-  } else
-    for (const row of rows) {
-      wanted.add(row.latestObservationId);
-      if (mode !== 'latest') for (const id of row.recentObservationIds) wanted.add(id);
-    }
-  if (mode === 'sparkline')
-    for (const row of rows) for (const id of row.sparklineObservationIds ?? []) wanted.add(id);
+  const pointsWanted = new Map(
+    current.map((indicatorId) => {
+      const pointIds =
+        mode === 'ranking'
+          ? (rankingRows.get(indicatorId) ?? []).flatMap(({ rankingObservationId }) =>
+              rankingObservationId ? [rankingObservationId] : [],
+            )
+          : rows
+              .filter((row) => row.indicatorId === indicatorId)
+              .flatMap((row) => [
+                row.latestObservationId,
+                ...(mode === 'latest' ? [] : row.recentObservationIds),
+                ...(mode === 'sparkline' ? (row.sparklineObservationIds ?? []) : []),
+              ]);
+      return [indicatorId, pointIds] as const;
+    }),
+  );
+  const wanted = new Set([...pointsWanted.values()].flat());
   const england = areas.find((a) => a.code === ENGLAND_AREA_CODE);
   const benchmarkIds = england
     ? [
@@ -218,9 +250,10 @@ export async function getIndicatorSeriesData(
   );
   const byId = new Map(extra.map((row) => [row.id, row.point]));
   // A publication can change after the marker read and hide the selected points.
-  if ([...wanted].some((id) => !byId.has(id))) return undefined;
+  const answered = current.filter((id) => pointsWanted.get(id)?.every((point) => byId.has(point)));
+  if (!answered.length) return undefined;
   const result: Result = new Map();
-  for (const indicatorId of indicatorIds) {
+  for (const indicatorId of answered) {
     const selected = rows.filter((row) => row.indicatorId === indicatorId);
     const forArea = (id: string) => selected.filter((row) => row.areaId === id);
     if (mode === 'ranking') {
