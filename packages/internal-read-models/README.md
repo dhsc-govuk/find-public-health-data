@@ -42,8 +42,8 @@ data: a large topic page's tables time out. So when a change raises the version,
 models straight after deploying it to each environment. On dev, the PR label `rebuild-read-models`
 does this. `db migrate` logs a warning when published indicators' stored series are missing or at
 another version, with a count of each. In a deploy it runs before the apps are updated, so a release
-that raises the version always warns. The cache period column remains PostgreSQL `text`; widening
-its TypeScript type needs no migration.
+that raises the version warns wherever indicators with data are published. The cache period column
+remains PostgreSQL `text`; widening its TypeScript type needs no migration.
 
 Cumulative financial quarters carry `cumulative-quarter-YYYY-MM-DD`, where the date is the baseline.
 Every endpoint shares that identity, including endpoints covering whole years. The newest published
