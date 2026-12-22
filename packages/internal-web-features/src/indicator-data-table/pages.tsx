@@ -3,6 +3,7 @@ import {
   dataTableFileRefusal,
 } from '@fphd/internal-api-features/contract';
 import {
+  A,
   Button,
   DocumentTitle,
   ErrorMessage,
@@ -11,6 +12,7 @@ import {
   GridColumn,
   GridRow,
   Input,
+  InsetText,
   initNewErrorSummaries,
   Label,
   Pagination,
@@ -19,16 +21,28 @@ import {
   Table,
   TableScrollRegion,
 } from '@fphd/ui';
+import type { DataUpdateKind } from '@fphd/utils/data-update';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
-import { indicatorDataTableCheckPath, indicatorDataTablePath } from '../paths.ts';
+import {
+  indicatorDataTableCheckPath,
+  indicatorDataTablePath,
+  indicatorDataTableUpdatePath,
+} from '../paths.ts';
 import { RelatedGuidanceLink } from '../related-guidance-link.tsx';
-import { checkColumns, dataChanges, rowsShowing, uploadSummary } from './check-data.ts';
+import {
+  changesNothing,
+  checkColumns,
+  dataChanges,
+  hiddenChanges,
+  rowsShowing,
+  uploadSummary,
+} from './check-data.ts';
 import type { DataTableCheckData } from './check-loader.ts';
 import { ColumnFilters, FilterInputs } from './column-filters.tsx';
 import type { ColumnFilterState } from './column-filters-loader.ts';
 import type { DataTableProblem, DataTableUploadFailure } from './loader.ts';
-import { problemRows } from './problem-content.tsx';
+import { CHANGE_UPDATE, problemRows } from './problem-content.tsx';
 import { unavailableProps, useTableLoading } from './table-loading.ts';
 
 const FIELD = 'dataTable';
@@ -176,9 +190,12 @@ export const PROBLEMS_HEADING = 'There is a problem with the indicator data tabl
 export function DataTableProblemsPage({
   id,
   problems,
+  updateKinds,
 }: {
   id: string;
   problems: readonly DataTableProblem[];
+  /** The kinds of update chosen for the refused file, none for a new indicator. */
+  updateKinds: readonly DataUpdateKind[];
 }) {
   return (
     <GridRow>
@@ -197,20 +214,30 @@ export function DataTableProblemsPage({
                 <p className="govuk-body">You should either:</p>
                 <ul className="govuk-list govuk-list--bullet">
                   {actions.map((action) => (
-                    <li key={action}>{action}</li>
+                    <li key={action}>
+                      {action === CHANGE_UPDATE ? (
+                        <A href={indicatorDataTableUpdatePath(id, updateKinds)}>{action}</A>
+                      ) : (
+                        action
+                      )}
+                    </li>
                   ))}
                 </ul>
               </>
             ),
           }))}
         />
-        <Button href={indicatorDataTablePath(id)}>Upload different or corrected data table</Button>
+        <Button href={indicatorDataTablePath(id, updateKinds)}>
+          Upload different or corrected data table
+        </Button>
       </GridColumn>
     </GridRow>
   );
 }
 
 const CHECK_HEADING = 'Check the indicator data table';
+const NOTHING_CHANGED =
+  'Nothing in your data table is different from the data already in the indicator.';
 
 /**
  * Links for the pages Pagination displays: the first, the last, and those next to the current
@@ -229,6 +256,29 @@ export function pageLinks<Link>(
   return links;
 }
 
+/** Continue, which confirms the data table shown, and the way back to upload another. */
+function ConfirmDataTable({ id, dataTable }: Pick<DataTableCheckData, 'id' | 'dataTable'>) {
+  return (
+    <>
+      <p className="govuk-body govuk-!-font-weight-bold">
+        By continuing, you confirm the data table is correct.
+      </p>
+      <form action={indicatorDataTableCheckPath(id)} method="post">
+        <input name="batchId" type="hidden" value={dataTable.batchId} />
+        <div className="govuk-button-group">
+          <Button type="submit">Continue</Button>
+          <Button
+            classModifiers="secondary"
+            href={indicatorDataTablePath(id, dataTable.changes?.kinds)}
+          >
+            Choose a different data table
+          </Button>
+        </div>
+      </form>
+    </>
+  );
+}
+
 interface CheckDataTablePageProps extends DataTableCheckData {
   formError?: string | undefined;
   filterState?: ColumnFilterState | undefined;
@@ -245,6 +295,7 @@ export function CheckDataTablePage({
   const { page, rowsPerPage, yearType } = dataTable;
   const columns = checkColumns(dataTable.columns);
   const changes = dataChanges(dataTable);
+  const hidden = hiddenChanges(dataTable);
   const filterIds = dataTable.filters.map((filter) => filter.id);
   const unavailable = unavailableProps(useTableLoading());
 
@@ -273,90 +324,90 @@ export function CheckDataTablePage({
               </GridColumn>
             </GridRow>
           )}
+          {hidden === null ? null : <InsetText>{hidden}</InsetText>}
+          {changesNothing(dataTable) ? <InsetText>{NOTHING_CHANGED}</InsetText> : null}
         </GridColumn>
       </GridRow>
-      <GridRow>
-        <GridColumn width="one-quarter">
-          {/* Another upload has other values, so nothing listed or ticked carries over to it. */}
-          <ColumnFilters
-            dataTable={dataTable}
-            filtersLimited={filtersLimited}
-            id={id}
-            key={dataTable.batchId}
-            state={filterState}
-          />
-        </GridColumn>
-        <GridColumn width="three-quarters">
-          <div className="fphd-table-controls">
-            <p className="govuk-body">{uploadSummary(dataTable)}</p>
-            {/* Asks for the first page in the new size, without JavaScript too. */}
-            <form className="fphd-table-controls__form" method="get">
-              <FilterInputs filterIds={filterIds} />
-              <Select
-                defaultValue={String(rowsPerPage)}
-                label="Rows per page"
-                name="rowsPerPage"
-                options={DATA_TABLE_ROWS_PER_PAGE.map((value) => ({ value, label: value }))}
-              />
-              <Button classModifiers="secondary" type="submit" {...unavailable}>
-                Apply
-              </Button>
-            </form>
-          </div>
-          {/* No row headers: no one column identifies a row, and suppressed values are empty. */}
-          <TableScrollRegion label="Data table">
-            <table className="govuk-table">
-              <thead className="govuk-table__head">
-                <tr className="govuk-table__row">
-                  {columns.map(({ key, heading }) => (
-                    <th key={key} scope="col" className="govuk-table__header">
-                      {heading}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="govuk-table__body">
-                {dataTable.rows.map((row) => (
-                  <tr
-                    key={`${row.areaCode}|${row.fromDate}|${row.toDate}|${row.dimensionKey}`}
-                    className="govuk-table__row"
-                  >
-                    {columns.map(({ key, cell }) => (
-                      <td key={key} className="govuk-table__cell">
-                        {cell(row, yearType)}
-                      </td>
+      {/* An update that changes nothing can keep no rows, so there is no table to look through. */}
+      {dataTable.rowCount === 0 ? (
+        <GridRow>
+          <GridColumn width="two-thirds">
+            <ConfirmDataTable dataTable={dataTable} id={id} />
+          </GridColumn>
+        </GridRow>
+      ) : (
+        <GridRow>
+          <GridColumn width="one-quarter">
+            {/* Another upload has other values, so nothing listed or ticked carries over to it. */}
+            <ColumnFilters
+              dataTable={dataTable}
+              filtersLimited={filtersLimited}
+              id={id}
+              key={dataTable.batchId}
+              state={filterState}
+            />
+          </GridColumn>
+          <GridColumn width="three-quarters">
+            <div className="fphd-table-controls">
+              <p className="govuk-body">{uploadSummary(dataTable)}</p>
+              {/* Asks for the first page in the new size, without JavaScript too. */}
+              <form className="fphd-table-controls__form" method="get">
+                <FilterInputs filterIds={filterIds} />
+                <Select
+                  defaultValue={String(rowsPerPage)}
+                  label="Rows per page"
+                  name="rowsPerPage"
+                  options={DATA_TABLE_ROWS_PER_PAGE.map((value) => ({ value, label: value }))}
+                />
+                <Button classModifiers="secondary" type="submit" {...unavailable}>
+                  Apply
+                </Button>
+              </form>
+            </div>
+            {/* No row headers: no one column identifies a row, and suppressed values are empty. */}
+            <TableScrollRegion label="Data table">
+              <table className="govuk-table">
+                <thead className="govuk-table__head">
+                  <tr className="govuk-table__row">
+                    {columns.map(({ key, heading }) => (
+                      <th key={key} scope="col" className="govuk-table__header">
+                        {heading}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScrollRegion>
-          <div className="fphd-table-controls">
-            <p className="govuk-body" role="status">
-              {rowsShowing(dataTable)}
-            </p>
-            {totalPages > 1 ? (
-              <Pagination
-                currentPage={page}
-                landmarkLabel="Data table pages"
-                links={pageLinks(totalPages, page, pageLink)}
-              />
-            ) : null}
-          </div>
-          <p className="govuk-body govuk-!-font-weight-bold">
-            By continuing, you confirm the data table is correct.
-          </p>
-          <form action={indicatorDataTableCheckPath(id)} method="post">
-            <input name="batchId" type="hidden" value={dataTable.batchId} />
-            <div className="govuk-button-group">
-              <Button type="submit">Continue</Button>
-              <Button classModifiers="secondary" href={indicatorDataTablePath(id)}>
-                Choose a different data table
-              </Button>
+                </thead>
+                <tbody className="govuk-table__body">
+                  {dataTable.rows.map((row) => (
+                    <tr
+                      key={`${row.areaCode}|${row.fromDate}|${row.toDate}|${row.dimensionKey}`}
+                      className="govuk-table__row"
+                    >
+                      {columns.map(({ key, cell }) => (
+                        <td key={key} className="govuk-table__cell">
+                          {cell(row, yearType)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScrollRegion>
+            <div className="fphd-table-controls">
+              <p className="govuk-body" role="status">
+                {rowsShowing(dataTable)}
+              </p>
+              {totalPages > 1 ? (
+                <Pagination
+                  currentPage={page}
+                  landmarkLabel="Data table pages"
+                  links={pageLinks(totalPages, page, pageLink)}
+                />
+              ) : null}
             </div>
-          </form>
-        </GridColumn>
-      </GridRow>
+            <ConfirmDataTable dataTable={dataTable} id={id} />
+          </GridColumn>
+        </GridRow>
+      )}
     </>
   );
 }

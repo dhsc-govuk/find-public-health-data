@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DATA_TABLE, FILTERS, ROW } from './check-data.testing.ts';
+import { CHANGES, DATA_TABLE, FILTERS, ROW } from './check-data.testing.ts';
 import {
+  changesNothing,
   checkColumns,
   dataChanges,
   filterLabel,
+  hiddenChanges,
   rowsShowing,
   uploadSummary,
 } from './check-data.ts';
@@ -148,13 +150,81 @@ describe('filterLabel', () => {
 });
 
 describe('dataChanges', () => {
-  it("counts an update's new data values as replacing the live ones, with separators", () => {
+  it('counts what each kind of update chosen did, with separators', () => {
+    expect(dataChanges({ ...DATA_TABLE, replacesPublished: true, changes: CHANGES })).toEqual([
+      { label: 'Number of new data values added', count: '1,234' },
+      { label: 'Number of revised data values', count: '5' },
+    ]);
+    expect(
+      dataChanges({
+        ...DATA_TABLE,
+        replacesPublished: true,
+        changes: { ...CHANGES, kinds: ['correct'], added: 0, revised: 0, corrected: 7 },
+      }),
+    ).toEqual([{ label: 'Number of corrected data values', count: '7' }]);
+  });
+
+  it('counts the data values a replacement changes, adds and leaves out', () => {
+    expect(
+      dataChanges({
+        ...DATA_TABLE,
+        replacesPublished: true,
+        changes: { ...CHANGES, kinds: ['replace'], revised: 0, replaced: 40, removed: 3 },
+      }),
+    ).toEqual([
+      { label: 'Number of data values replaced', count: '40' },
+      { label: 'Number of new data values added', count: '1,234' },
+      { label: 'Number of data values removed', count: '3' },
+    ]);
+  });
+
+  it('counts all the data values of an upload loaded without counts as replaced', () => {
     expect(dataChanges({ ...DATA_TABLE, replacesPublished: true })).toEqual([
       { label: 'Number of data values replaced', count: '52,365' },
     ]);
   });
 
-  it('counts nothing for a new indicator or an update still on the live data table', () => {
+  it('counts nothing for a new indicator or an upload of the same data', () => {
     expect(dataChanges(DATA_TABLE)).toEqual([]);
+    expect(dataChanges({ ...DATA_TABLE, changes: { ...CHANGES, added: 0, revised: 0 } })).toEqual(
+      [],
+    );
+  });
+});
+
+describe('changesNothing', () => {
+  it('is true only for an update whose upload changes no data value', () => {
+    expect(changesNothing({ ...DATA_TABLE, changes: CHANGES })).toBe(true);
+    expect(changesNothing({ ...DATA_TABLE, changes: CHANGES, replacesPublished: true })).toBe(
+      false,
+    );
+    expect(changesNothing(DATA_TABLE)).toBe(false);
+  });
+});
+
+describe('hiddenChanges', () => {
+  it.each([
+    [
+      1,
+      '1 new or changed data value is from before the date the indicator shows data from, so the public will not see it.',
+    ],
+    [
+      2500,
+      '2,500 new or changed data values are from before the date the indicator shows data from, so the public will not see them.',
+    ],
+    [0, null],
+  ])('says how many of %i hidden rows the public will not see', (hidden, message) => {
+    expect(hiddenChanges({ ...DATA_TABLE, changes: { ...CHANGES, hidden } })).toBe(message);
+  });
+});
+
+describe('uploadSummary', () => {
+  it('says an upload that changes part of the data keeps only its new and changed rows', () => {
+    expect(uploadSummary({ ...DATA_TABLE, rowCount: 1239, changes: CHANGES })).toBe(
+      'Your upload contains 1,239 new or changed rows',
+    );
+    expect(uploadSummary({ ...DATA_TABLE, changes: { ...CHANGES, kinds: ['replace'] } })).toBe(
+      'Your upload contains 52,365 rows',
+    );
   });
 });

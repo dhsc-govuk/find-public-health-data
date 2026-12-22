@@ -3,11 +3,13 @@ import {
   ALL_SEXES_NAME,
   type CheckColumnKey,
   checkColumnKeys,
+  type DataTableChanges,
   type DataTableCheck,
   type DataTableColumn,
   type DataTableFilter,
   type DataTableRow,
 } from '@fphd/internal-api-features/contract';
+import type { DataUpdateKind } from '@fphd/utils/data-update';
 import { periodLabel } from '@fphd/utils/period-label';
 
 type CheckedTable = NonNullable<DataTableCheck['dataTable']>;
@@ -60,9 +62,14 @@ function rows(n: number): string {
   return `${count.format(n)} ${n === 1 ? 'row' : 'rows'}`;
 }
 
-/** The sentence above the table saying how many rows the upload has. */
-export function uploadSummary({ rowCount }: CheckedTable): string {
-  return `Your upload contains ${rows(rowCount)}`;
+/**
+ * The sentence above the table saying how many rows it has. An upload that changes part of the live
+ * data keeps only the rows that are new or changed.
+ */
+export function uploadSummary({ rowCount, changes }: CheckedTable): string {
+  return changes === null || changes.kinds.includes('replace')
+    ? `Your upload contains ${rows(rowCount)}`
+    : `Your upload contains ${count.format(rowCount)} new or changed ${rowCount === 1 ? 'row' : 'rows'}`;
 }
 
 /** Which rows this page shows, out of those that match the filters. */
@@ -84,12 +91,49 @@ export interface DataChange {
   count: string;
 }
 
+/** The kinds of update that change part of the data, each with its count and the count's label. */
+const PART_COUNTS = [
+  { kind: 'add', count: 'added', label: 'Number of new data values added' },
+  { kind: 'revise', count: 'revised', label: 'Number of revised data values' },
+  { kind: 'correct', count: 'corrected', label: 'Number of corrected data values' },
+] as const satisfies { kind: DataUpdateKind; count: keyof DataTableChanges; label: string }[];
+
+/** The counts of an upload that replaces all the data. */
+const REPLACE_COUNTS = [
+  { count: 'replaced', label: 'Number of data values replaced' },
+  { count: 'added', label: 'Number of new data values added' },
+  { count: 'removed', label: 'Number of data values removed' },
+] as const satisfies { count: keyof DataTableChanges; label: string }[];
+
 /**
- * The counts above the table on an update: how many data values the new table holds, as all of
- * them replace the live indicator's. A new indicator has no live data, so it has none.
+ * The counts above the table on an update: what its upload does to the live indicator's data values,
+ * for each kind of update chosen. An upload loaded before these were counted replaces them all with
+ * the values it holds. There are none for a new indicator, or for an upload that changes nothing.
  */
-export function dataChanges({ rowCount, replacesPublished }: CheckedTable): DataChange[] {
-  return replacesPublished
-    ? [{ label: 'Number of data values replaced', count: count.format(rowCount) }]
-    : [];
+export function dataChanges({ rowCount, replacesPublished, changes }: CheckedTable): DataChange[] {
+  if (!replacesPublished) return [];
+  if (changes === null) {
+    return [{ label: 'Number of data values replaced', count: count.format(rowCount) }];
+  }
+
+  const shown = changes.kinds.includes('replace')
+    ? REPLACE_COUNTS
+    : PART_COUNTS.filter(({ kind }) => changes.kinds.includes(kind));
+  return shown.map((each) => ({ label: each.label, count: count.format(changes[each.count]) }));
+}
+
+/** True when an update's upload holds nothing that the live indicator's data does not. */
+export function changesNothing({ replacesPublished, changes }: CheckedTable): boolean {
+  return changes !== null && !replacesPublished;
+}
+
+/** Says how many of an update's new and changed rows the public won't see, or null for none. */
+export function hiddenChanges({ changes }: CheckedTable): string | null {
+  const hidden = changes?.hidden ?? 0;
+  if (hidden === 0) return null;
+  const counted =
+    hidden === 1
+      ? '1 new or changed data value is'
+      : `${count.format(hidden)} new or changed data values are`;
+  return `${counted} from before the date the indicator shows data from, so the public will not see ${hidden === 1 ? 'it' : 'them'}.`;
 }

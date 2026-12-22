@@ -173,6 +173,10 @@ export default withRouteIds([
           '../../../packages/internal-web-features/src/indicator-data-table/upload-route.tsx',
         ),
         route(
+          'publish/indicators/:id/data-table/update',
+          '../../../packages/internal-web-features/src/indicator-data-table/update-route.tsx',
+        ),
+        route(
           'publish/indicators/:id/data-table/problems',
           '../../../packages/internal-web-features/src/indicator-data-table/problems-route.tsx',
         ),

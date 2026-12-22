@@ -465,9 +465,9 @@ export function DataTableLimits() {
   return (
     <BulletList>
       <li>
-        <strong>Whole replacement on update:</strong> uploads currently replace the indicator’s
-        whole data table - to add new data or revise some values, you need to upload the complete
-        correct file
+        <strong>No removal of single rows:</strong> an update that adds, revises or corrects data
+        keeps every row your file leaves out - to remove rows, choose ‘Replace all existing data’
+        and upload the complete correct file
       </li>
       <li>
         <strong>No cross-checks:</strong> the service does not currently check the data against the

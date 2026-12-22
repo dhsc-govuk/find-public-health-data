@@ -285,10 +285,15 @@ describe('GET /api/internal/indicators/:id/data-table', () => {
     const batchId = await load(published.indicatorId);
     const replaced = await check(published.indicatorId);
 
-    expect(inherited.body.dataTable).toMatchObject({ replacesPublished: false });
+    expect(inherited.body.dataTable).toMatchObject({
+      isPublishedData: true,
+      replacesPublished: false,
+      changes: null,
+    });
     expect(replaced.body.dataTable).toMatchObject({
       batchId,
       rowCount: 4,
+      isPublishedData: false,
       replacesPublished: true,
     });
   });

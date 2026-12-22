@@ -1,7 +1,8 @@
 import { type Database, schema } from '@fphd/db';
 import { type Actor, changesBetween, recordAudit } from '@fphd/db/audit-log';
+import type { DataUpdateKind } from '@fphd/utils/data-update';
 import { type PublicYearType, shownYearType } from '@fphd/utils/period-type';
-import { and, asc, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, type SQL, sql } from 'drizzle-orm';
 import {
   draftJoin,
   draftVersion,
@@ -10,10 +11,11 @@ import {
   publishedVersionJoin,
 } from '../indicator-repository-fragments.ts';
 import { clearFlag } from '../review-flag-repository.ts';
-import type { DataTablePage, DataTableRow } from './data-table-check-contract.ts';
+import type { DataTableChanges, DataTablePage, DataTableRow } from './data-table-check-contract.ts';
 import { columnsOf, type DataTableColumn } from './data-table-columns.ts';
 import { applyDataTableFilters } from './data-table-filter-repository.ts';
 import { AGE, nameKey, SEX } from './data-table-names.ts';
+import { changesPart } from './data-upload-changes-repository.ts';
 
 const {
   area,
@@ -37,12 +39,37 @@ export interface DraftDataTableRow {
   columns: DataTableColumn[];
   rowCount: number;
   yearType: PublicYearType | null;
+  /** True when the draft updates a live indicator and still has the published version's data. */
+  isPublishedData: boolean;
   /**
    * True when the draft updates a live indicator and has an upload of its own that changes the
    * published data. False for a new indicator, for an update still on the published version's data
    * table, and for one whose upload holds the same data.
    */
   replacesPublished: boolean;
+  /** What the update's own upload does to the published data, null when that wasn't counted. */
+  changes: DataTableChanges | null;
+}
+
+/**
+ * How many of a batch's rows are from before the date the version shows data from. The date can
+ * change after the upload, so they are counted each time.
+ */
+async function countHiddenRows(
+  db: Database,
+  indicatorId: string,
+  batchId: string,
+  publishedFrom: string | null,
+): Promise<number> {
+  if (publishedFrom === null) return 0;
+  return db.$count(
+    observation,
+    and(
+      eq(observation.indicatorId, indicatorId),
+      eq(observation.uploadBatchId, batchId),
+      lt(observation.fromDate, publishedFrom),
+    ),
+  );
 }
 
 /** The page of a data table to read, and the filters its rows must match. */
@@ -55,6 +82,36 @@ export interface DataTablePageRequest {
 export type FindDraftDataTableResult =
   | { found: true; dataTable: DraftDataTableRow | null }
   | { found: false; reason: 'not_found' | 'no_draft' | 'locked' };
+
+/** What an update's own upload does to the published data, or null for one loaded without counts. */
+async function changesOf(
+  db: Database,
+  indicatorId: string,
+  {
+    batchId,
+    kinds,
+    counts,
+    publishedFrom,
+  }: {
+    batchId: string | null;
+    kinds: DataUpdateKind[] | null;
+    counts: Record<Exclude<keyof DataTableChanges, 'kinds' | 'hidden'>, number | null> | null;
+    publishedFrom: string | null;
+  },
+): Promise<DataTableChanges | null> {
+  if (batchId === null || kinds === null || counts === null || counts.added === null) return null;
+
+  return {
+    kinds,
+    added: counts.added,
+    revised: counts.revised ?? 0,
+    corrected: counts.corrected ?? 0,
+    replaced: counts.replaced ?? 0,
+    removed: counts.removed ?? 0,
+    // Replacing all the data stores every row again, so its hidden rows are not news.
+    hidden: changesPart(kinds) ? await countHiddenRows(db, indicatorId, batchId, publishedFrom) : 0,
+  };
+}
 
 /** The current upload of the indicator's draft, or null if no file has been uploaded yet. */
 export async function findDraftDataTable(
@@ -76,6 +133,15 @@ export async function findDraftDataTable(
       multipleYearsEndMonth: draftVersion.multipleYearsEndMonth,
       periodsRolling: draftVersion.periodsRolling,
       rollingFrequency: draftVersion.rollingFrequency,
+      publishedFrom: draftVersion.publishedFrom,
+      kinds: uploadBatch.updateKinds,
+      counts: {
+        added: uploadBatch.addedCount,
+        revised: uploadBatch.revisedCount,
+        corrected: uploadBatch.correctedCount,
+        replaced: uploadBatch.replacedCount,
+        removed: uploadBatch.removedCount,
+      },
       publishedId: publishedVersion.id,
       publishedBatchId: publishedVersion.uploadBatchId,
       changesData: sql<boolean | null>`${sql.raw(UPLOAD_CHANGES_DATA)}`,
@@ -92,6 +158,9 @@ export async function findDraftDataTable(
   if (row.draftLocked) return { found: false, reason: 'locked' };
   if (row.batchId === null) return { found: true, dataTable: null };
 
+  const isUpdate = row.publishedId !== null;
+  const isPublishedData = isUpdate && row.publishedBatchId === row.batchId;
+
   return {
     found: true,
     dataTable: {
@@ -99,10 +168,9 @@ export async function findDraftDataTable(
       columns: columnsOf(row.columnNames ?? []),
       rowCount: row.rowCount ?? 0,
       yearType: shownYearType(row),
-      replacesPublished:
-        row.publishedId !== null &&
-        row.publishedBatchId !== row.batchId &&
-        row.changesData === true,
+      isPublishedData,
+      replacesPublished: isUpdate && !isPublishedData && row.changesData === true,
+      changes: isUpdate && !isPublishedData ? await changesOf(db, indicatorId, row) : null,
     },
   };
 }

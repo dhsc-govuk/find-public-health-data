@@ -185,7 +185,6 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
     ['one kind', '?updateKind=add', ['add']],
     ['a mix of kinds', '?updateKind=revise&updateKind=correct', ['revise', 'correct']],
     ['a replacement', '?updateKind=replace', ['replace']],
-    ['no kind, as a replacement', '', ['replace']],
   ])('loads an update that asks for %s', async (_case, query, updateKinds) => {
     const { response, process } = await uploadWith(query, UPDATE);
 
@@ -200,6 +199,7 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
   });
 
   it.each([
+    ['an update that names no kind', '', UPDATE],
     ['a kind it does not know', '?updateKind=remove', UPDATE],
     ['a replacement with another kind', '?updateKind=replace&updateKind=add', UPDATE],
     ['a change to an indicator with nothing published', '?updateKind=add', EDITABLE],
@@ -507,6 +507,7 @@ describe('GET /api/internal/indicators/:id/data-uploads/latest', () => {
       status: 'failed',
       originalFilename: 'data.csv',
       uploadedAt: new Date('2026-10-09T10:00:00.000Z'),
+      updateKinds: ['add'],
       problems: PROBLEMS,
     });
 
@@ -521,6 +522,7 @@ describe('GET /api/internal/indicators/:id/data-uploads/latest', () => {
         status: 'failed',
         originalFilename: 'data.csv',
         uploadedAt: '2026-10-09T10:00:00.000Z',
+        updateKinds: ['add'],
         problems: PROBLEMS,
       },
     });

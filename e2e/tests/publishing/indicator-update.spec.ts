@@ -584,37 +584,139 @@ test('an update is not offered for review while no task is changed', async ({ pa
   await expect(page.getByRole('button', { name: 'Submit for review' })).toHaveCount(0);
 });
 
-// Two financial years for England, a different table from the one-row sample it was published with.
-const REPLACEMENT_CSV = [
-  'area_code,period_start,period_end,value',
-  'E92000001,2019-04-01,2020-03-31,83.8',
-  'E92000001,2020-04-01,2021-03-31,84.1',
-].join('\n');
+const DATA_TABLE_HEADER = 'area_code,period_start,period_end,value';
+// The one row the indicator was published with.
+const PUBLISHED_ROW = 'E92000001,2019-04-01,2020-03-31,83.8';
+const REVISED_ROW = 'E92000001,2019-04-01,2020-03-31,83.9';
+const NEW_ROW = 'E92000001,2020-04-01,2021-03-31,84.1';
 
-test('on an update, the check page of a new data table shows "Number of data values replaced", and the Data table task reads "Changed" once it is confirmed', async ({
-  page,
-}, testInfo) => {
-  const checkPath = `/publish/indicators/${indicator.id}/data-table/check`;
+const DATA_TABLE_UPDATE_HEADING = 'What data table update do you need to make?';
 
-  // Until a file is uploaded, the draft shows the live indicator's table, which replaces nothing.
-  await page.goto(checkPath);
-  await expect(page.getByText('Your upload contains 1 row')).toBeVisible();
-  await expect(page.getByText('Number of data values replaced')).toHaveCount(0);
+function dataTablePath(page = '') {
+  return `/publish/indicators/${indicator.id}/data-table${page}`;
+}
 
-  await page.goto(`/publish/indicators/${indicator.id}/data-table`);
+/** Answers the page asking what to update, from wherever it is open, and goes to the upload. */
+async function chooseDataTableUpdate(page: Page, kinds: readonly string[] | 'replace') {
+  if (kinds === 'replace') {
+    await page.getByLabel('Replace all existing data').check();
+  } else {
+    await page.getByLabel('Add, revise or correct data').check();
+    for (const kind of kinds) await page.getByLabel(kind).check();
+  }
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Upload indicator data table' }),
+  ).toBeVisible();
+}
+
+async function uploadRows(page: Page, ...rows: string[]) {
   await page.getByLabel('Upload indicator data table').setInputFiles({
     name: 'data.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from(REPLACEMENT_CSV),
+    buffer: Buffer.from([DATA_TABLE_HEADER, ...rows].join('\n')),
   });
   await page.getByRole('button', { name: 'Continue' }).click();
+}
 
-  await expect(page).toHaveURL(checkPath);
-  const summary = page.locator('.govuk-summary-list__row');
-  await expect(summary).toHaveCount(1);
-  await expect(summary.locator('dt')).toHaveText('Number of data values replaced');
-  await expect(summary.locator('dd')).toHaveText('2');
-  await expect(page.getByText('Your upload contains 2 rows')).toBeVisible();
+/** The check page's counts, each as its label and number. */
+function dataChanges(page: Page) {
+  return page.locator('.govuk-summary-list__row');
+}
+
+test('the Data table task of an update asks what update to make, and which kinds, before the upload', async ({
+  page,
+}, testInfo) => {
+  // The draft still has the live indicator's data, so there is no upload of its own to check.
+  await page.goto(dataTablePath('/check'));
+  await expect(page).toHaveURL(dataTablePath('/update'));
+  await expect(
+    page.getByRole('heading', { level: 1, name: DATA_TABLE_UPDATE_HEADING }),
+  ).toBeVisible();
+  await expectNoAccessibilityViolations(page, testInfo);
+
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(
+    page
+      .getByRole('alert')
+      .getByRole('link', { name: 'Select what data table update you need to make' }),
+  ).toBeVisible();
+
+  await page.getByLabel('Add, revise or correct data').check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(
+    page
+      .getByRole('alert')
+      .getByRole('link', { name: 'Select at least one type of data table update' }),
+  ).toBeVisible();
+  await expectNoAccessibilityViolations(page, testInfo);
+
+  await page.goto(dataTablePath());
+  await expect(page).toHaveURL(dataTablePath('/update'));
+});
+
+test('replacing the data of an update with the same data says nothing is different, and leaves the Data table task "Unchanged"', async ({
+  page,
+}, testInfo) => {
+  await page.goto(dataTablePath('/update'));
+  await chooseDataTableUpdate(page, 'replace');
+  await uploadRows(page, PUBLISHED_ROW);
+
+  await expect(page).toHaveURL(dataTablePath('/check'));
+  await expect(
+    page.getByText(
+      'Nothing in your data table is different from the data already in the indicator.',
+    ),
+  ).toBeVisible();
+  await expect(dataChanges(page)).toHaveCount(0);
+  await expectNoAccessibilityViolations(page, testInfo);
+
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(taskListPath());
+  await expect(taskStatus(page, 'Data table')).toHaveText('Unchanged');
+});
+
+test('the check page of a replacement counts the data values it replaces, adds and removes', async ({
+  page,
+}) => {
+  await page.goto(dataTablePath('/update'));
+  await chooseDataTableUpdate(page, 'replace');
+  await uploadRows(page, NEW_ROW);
+
+  await expect(page).toHaveURL(dataTablePath('/check'));
+  await expect(dataChanges(page)).toHaveText([
+    /^Number of data values replaced\s*0$/,
+    /^Number of new data values added\s*1$/,
+    /^Number of data values removed\s*1$/,
+  ]);
+});
+
+test('a file that changes a row is refused when only adding, and loads once revising is chosen too, making the Data table task "Changed"', async ({
+  page,
+}, testInfo) => {
+  await page.goto(dataTablePath('/update'));
+  await chooseDataTableUpdate(page, ['Add new data']);
+  await uploadRows(page, REVISED_ROW, NEW_ROW);
+
+  await expect(page).toHaveURL(dataTablePath('/problems'));
+  await expectNoAccessibilityViolations(page, testInfo);
+  await page
+    .getByRole('link', { name: 'change the type of data table update you want to make' })
+    .click();
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: DATA_TABLE_UPDATE_HEADING }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Add new data')).toBeChecked();
+  await chooseDataTableUpdate(page, ['Revise existing data']);
+  await uploadRows(page, REVISED_ROW, NEW_ROW);
+
+  await expect(page).toHaveURL(dataTablePath('/check'));
+  await expect(dataChanges(page)).toHaveText([
+    /^Number of new data values added\s*1$/,
+    /^Number of revised data values\s*1$/,
+  ]);
+  await expect(page.getByText('Your upload contains 2 new or changed rows')).toBeVisible();
   await expectNoAccessibilityViolations(page, testInfo);
 
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -665,7 +767,9 @@ test('the History tab shows "Update submitted for review" with a table of "Secti
   await expect(entry.getByText('Update submitted for review', { exact: true })).toBeVisible();
   const table = entry.getByRole('table', { name: 'Update submitted for review' });
   await expect(table.getByRole('columnheader')).toHaveText(['Section', 'Changes']);
-  await expect(table.getByRole('row').nth(1)).toHaveText(/^Data table\s*2 data values replaced$/);
+  await expect(table.getByRole('row').nth(1)).toHaveText(
+    /^Data table\s*1 data value added\s*1 data value revised$/,
+  );
   await expect(table.getByRole('row').nth(2)).toHaveText(/^Polarity\s*Higher is better$/);
   const rationale = table.getByRole('row').nth(3);
   await expect(rationale.getByRole('cell').first()).toHaveText('Definition and rationale');

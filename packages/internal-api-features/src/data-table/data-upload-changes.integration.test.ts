@@ -13,6 +13,7 @@ import { AS_ACTOR, newDraft } from '../indicator-repository.testing.ts';
 import { versionBatchIdsOf } from '../indicator-version-batches-repository.ts';
 import { findDraftDataTable } from './data-table-check-repository.ts';
 import { analyzeObservations, processDataUpload } from './data-upload-load-repository.ts';
+import { getLatestDataUpload } from './data-upload-repository.ts';
 
 const {
   indicatorVersion,
@@ -321,6 +322,41 @@ describe('an upload that changes part of the published data', () => {
     expect(result).toMatchObject({ ok: true, counts: { revisedCount: 1 } });
   });
 
+  it('counts the new and changed rows its start date hides, as the draft has the date now', async () => {
+    const { indicatorId, draftId } = await published('Counts hidden rows', {
+      publishedFrom: '2021-01-01',
+    });
+    await upload(
+      indicatorId,
+      file(
+        row(2019, { value: '19' }),
+        row(2020, { value: '20.5', denominator: '200' }),
+        row(2022, { value: '22.5', denominator: '220', sex: 'Female' }),
+      ),
+      ['add', 'revise'],
+    );
+    const changes = async () => {
+      const found = await findDraftDataTable(internalDb, indicatorId);
+      return found.found ? found.dataTable?.changes : found;
+    };
+
+    expect(await changes()).toEqual({
+      kinds: ['add', 'revise'],
+      added: 1,
+      revised: 2,
+      corrected: 0,
+      replaced: 0,
+      removed: 0,
+      hidden: 2,
+    });
+
+    await db
+      .update(indicatorVersion)
+      .set({ publishedFrom: null })
+      .where(eq(indicatorVersion.id, draftId));
+    expect(await changes()).toMatchObject({ hidden: 0 });
+  });
+
   it("keeps the published version's formatting, even after a replacement cleared it", async () => {
     const { indicatorId, versionId } = await newDraft(db, 'Keeps formatting');
     await upload(indicatorId, PUBLISHED, null);
@@ -399,6 +435,18 @@ describe('an upload that does not fit the kinds of update chosen', () => {
     });
     expect(await rowsOf(refused.batchId)).toEqual([]);
     expect(await versionBatchIdsOf(db, draftId)).toEqual([first]);
+  });
+
+  it('keeps the kinds chosen for a refused file', async () => {
+    const { indicatorId, draftId } = await published('Refused kinds');
+
+    await upload(indicatorId, file(row(2020, { value: '20.5' })), ['add']);
+
+    expect(await getLatestDataUpload(internalDb, draftId)).toMatchObject({
+      status: 'failed',
+      updateKinds: ['add'],
+      problems: [{ code: 'existing_rows' }],
+    });
   });
 
   it('refuses rows the indicator does not have when not adding, naming the first ten', async () => {
