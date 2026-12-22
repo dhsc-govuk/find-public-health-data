@@ -46,13 +46,13 @@ export async function findUploadDraft(
 /**
  * The kinds of update a query string asks for, or undefined when the draft can't take them. A draft
  * of an indicator that has never been published has nothing to change, so its kinds are null. An
- * update that names none replaces all the published data.
+ * update must name at least one.
  */
 function requestedKinds(query: unknown, isUpdate: boolean): UpdateKinds | undefined {
   const parsed = dataUploadQuerySchema.safeParse(query);
   if (!parsed.success) return undefined;
   const { updateKind } = parsed.data;
-  if (isUpdate) return updateKind.length === 0 ? ['replace'] : updateKind;
+  if (isUpdate) return updateKind.length === 0 ? undefined : updateKind;
   return updateKind.every((kind) => kind === 'replace') ? null : undefined;
 }
 

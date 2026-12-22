@@ -100,7 +100,7 @@ export async function fillInSampleAnswers({
       id,
       'data table',
       await api.postStream(
-        apiPath`/api/internal/indicators/${id}/data-uploads`,
+        `${apiPath`/api/internal/indicators/${id}/data-uploads`}${isUpdate ? '?updateKind=replace' : ''}`,
         sampleDataTableForm(),
         dataUploadCreatedSchema,
         dataUploadErrorSchema,

@@ -73,6 +73,27 @@ describe('updateChangeRows', () => {
     });
   });
 
+  it('gives each count of the data values an upload changed a line of its own', () => {
+    const [row] = updateChangeRows([
+      {
+        task: 'data-table',
+        parts: [
+          { kind: 'data_values_added', count: 1234 },
+          { kind: 'data_values_revised', count: 2 },
+          { kind: 'data_values_corrected', count: 1 },
+          { kind: 'data_values_removed', count: 3 },
+        ],
+      },
+    ]);
+
+    expect(row?.lines.map(({ change }) => change)).toEqual([
+      { kind: 'text', text: '1,234 data values added' },
+      { kind: 'text', text: '2 data values revised' },
+      { kind: 'text', text: '1 data value corrected' },
+      { kind: 'text', text: '3 data values removed' },
+    ]);
+  });
+
   it('gives the update summary and the information for reviewers a row each', () => {
     const rows = updateChangeRows([
       {

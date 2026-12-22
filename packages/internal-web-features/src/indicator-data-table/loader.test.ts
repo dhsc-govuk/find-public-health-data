@@ -29,15 +29,26 @@ const PROBLEMS = [{ code: 'no_rows', items: [], count: 1 }];
 const DETAIL = `GET /api/internal/indicators/${ID}` as const;
 const UPLOAD = `POST /api/internal/indicators/${ID}/data-uploads` as const;
 const LATEST = `/api/internal/indicators/${ID}/data-uploads/latest` as const;
+/** A live indicator with an update open. */
+const UPDATE = indicatorDetail({
+  id: ID,
+  indicatorStatus: 'live',
+  publishedSlug: 'life-expectancy-at-birth',
+});
 const CREATED = { [UPLOAD]: { id: ID, rowCount: 3 } };
 
 /** The draft's latest upload, as the API answers for one with `status` and `problems`. */
-function latestUpload(status: 'processed' | 'failed', problems: FakeApiAnswer[]) {
+function latestUpload(
+  status: 'processed' | 'failed',
+  problems: FakeApiAnswer[],
+  updateKinds: string[] | null = null,
+) {
   return {
     id: ID,
     status,
     originalFilename: 'data-table.csv',
     uploadedAt: '2026-10-12T09:30:00.000Z',
+    updateKinds,
     problems,
   };
 }
@@ -53,18 +64,19 @@ async function load<T>(
   api: FakeApiClient,
   id = ID,
   teams: readonly string[] = [TEAM_IDS.teamA],
+  query = '',
 ) {
   const context = await signedInContext(apiRolesOf(['data-publisher']), teams);
   context.set(apiContext, api);
   return loader({
     context,
     params: { id },
-    request: new Request(`https://internal.test/publish/indicators/${id}/data-table`),
+    request: new Request(`https://internal.test/publish/indicators/${id}/data-table${query}`),
   } as never);
 }
 
-function upload(api: FakeApiClient, headers: Record<string, string> = {}) {
-  const request = new Request(`https://internal.test/publish/indicators/${ID}/data-table`, {
+function upload(api: FakeApiClient, headers: Record<string, string> = {}, query = '') {
+  const request = new Request(`https://internal.test/publish/indicators/${ID}/data-table${query}`, {
     method: 'POST',
     headers: { 'content-type': 'multipart/form-data; boundary=b', ...headers },
     body: '--b--\r\n',
@@ -86,8 +98,47 @@ describe('loadDataTableUpload', () => {
   it('opens for a draft', async () => {
     const api = createFakeApiClient({ [DETAIL]: indicatorDetail({ id: ID }) });
 
-    expect(await load(loadDataTableUpload, api)).toEqual({ id: ID });
+    expect(await load(loadDataTableUpload, api)).toEqual({ id: ID, updateKinds: [] });
   });
+
+  it('opens for an update with the kinds of update in its address', async () => {
+    const api = createFakeApiClient({ [DETAIL]: UPDATE });
+
+    expect(
+      await load(loadDataTableUpload, api, ID, [TEAM_IDS.teamA], '?updateKinds=add.revise'),
+    ).toEqual({ id: ID, updateKinds: ['add', 'revise'] });
+  });
+
+  it.each([
+    ['no kind', ''],
+    ['a kind it does not know', '?updateKinds=remove'],
+    ['kinds that cannot go together', '?updateKinds=replace.add'],
+  ])('sends an update with %s to choose one', async (_case, query) => {
+    const api = createFakeApiClient({ [DETAIL]: UPDATE });
+
+    const outcome = await load(loadDataTableUpload, api, ID, [TEAM_IDS.teamA], query).catch(
+      (thrown) => thrown,
+    );
+
+    expect(locationOf(outcome)).toBe(`/publish/indicators/${ID}/data-table/update`);
+  });
+
+  it.each(['add', 'remove'])(
+    'takes a kind of update (%s) out of the address for a new indicator, which has no data to update',
+    async (kind) => {
+      const api = createFakeApiClient({ [DETAIL]: indicatorDetail({ id: ID }) });
+
+      const outcome = await load(
+        loadDataTableUpload,
+        api,
+        ID,
+        [TEAM_IDS.teamA],
+        `?updateKinds=${kind}`,
+      ).catch((thrown) => thrown);
+
+      expect(locationOf(outcome)).toBe(`/publish/indicators/${ID}/data-table`);
+    },
+  );
 
   it("is not found for another team's draft, which the publisher may not edit", async () => {
     const api = createFakeApiClient({ [DETAIL]: indicatorDetail({ id: ID }) });
@@ -144,6 +195,24 @@ describe('uploadDataTable', () => {
       contentType: 'multipart/form-data; boundary=b',
     });
     expect(request.bodyUsed).toBe(false);
+  });
+
+  it('sends on the kinds of update in the address', async () => {
+    const api = createFakeApiClient({
+      [`${UPLOAD}?updateKind=revise&updateKind=correct`]: { id: ID, rowCount: 3 },
+    });
+
+    const { outcome } = await upload(api, {}, '?updateKinds=revise.correct');
+
+    expect(locationOf(outcome)).toBe(`/publish/indicators/${ID}/data-table/check`);
+  });
+
+  it('sends the publisher to choose the kind of update when the API needs one', async () => {
+    const api = createFakeApiClient({ [UPLOAD]: refused(400, { error: 'invalid_update_kind' }) });
+
+    const { outcome } = await upload(api);
+
+    expect(locationOf(outcome)).toBe(`/publish/indicators/${ID}/data-table/update`);
   });
 
   it('refuses a form too big for any acceptable file without calling the API', async () => {
@@ -218,21 +287,30 @@ describe('uploadDataTable', () => {
 describe('loadDataTableProblems', () => {
   it("shows the problems of the draft's latest upload while it is a refused one", async () => {
     const api = createFakeApiClient({
-      [`GET ${LATEST}`]: { latestUpload: latestUpload('failed', PROBLEMS) },
+      [`GET ${LATEST}`]: { latestUpload: latestUpload('failed', PROBLEMS, ['add']) },
     });
 
-    expect(await load(loadDataTableProblems, api)).toEqual({ id: ID, problems: PROBLEMS });
+    expect(await load(loadDataTableProblems, api)).toEqual({
+      id: ID,
+      problems: PROBLEMS,
+      updateKinds: ['add'],
+    });
   });
 
   it.each([
-    ['there is no upload', null],
-    ['the latest upload loaded', latestUpload('processed', [])],
-  ])('sends the publisher to the upload page when %s', async (_case, latest) => {
+    ['there is no upload', null, ''],
+    ['the latest upload loaded', latestUpload('processed', []), ''],
+    [
+      "an update's latest upload loaded, with the kinds it was sent as",
+      latestUpload('processed', [], ['add', 'revise']),
+      '?updateKinds=add.revise',
+    ],
+  ])('sends the publisher to the upload page when %s', async (_case, latest, query) => {
     const api = createFakeApiClient({ [`GET ${LATEST}`]: { latestUpload: latest } });
 
     const outcome = await load(loadDataTableProblems, api).catch((thrown) => thrown);
 
-    expect(locationOf(outcome)).toBe(`/publish/indicators/${ID}/data-table`);
+    expect(locationOf(outcome)).toBe(`/publish/indicators/${ID}/data-table${query}`);
   });
 });
 

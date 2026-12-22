@@ -13,7 +13,8 @@ export interface ProblemRow {
 const CHECK_FILE = 'check you uploaded the correct data table';
 const FIX_FILE = 'fix the data table and re-upload it';
 const FIX_ACTIONS = [CHECK_FILE, FIX_FILE];
-const CHANGE_UPDATE = 'change the type of data table update you want to make';
+/** The action the problems page links to the page for choosing the kind of update. */
+export const CHANGE_UPDATE = 'change the type of data table update you want to make';
 const REMOVE_EXISTING_ACTIONS = [
   CHECK_FILE,
   'remove the facts that are already in the indicator from your data table and re-upload the data table',

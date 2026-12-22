@@ -36,6 +36,8 @@ import {
   benchmarkingSection,
   calculationSection,
   confidenceIntervalsSection,
+  DATA_VALUE_CHANGE_KINDS,
+  type DataValueChangeKind,
   type DataValueFormValues,
   definitionAndRationaleSection,
   formatAndSourcesSection,
@@ -447,19 +449,50 @@ function summaryParts(submitted: IndicatorTaskAnswers): UpdateChangePart[] {
     .map(({ field, value }) => ({ kind: 'value', field, value }));
 }
 
+/** What the submitted version's upload holds and did, as its batch keeps them. */
+export interface UploadCounts {
+  rowCount: number | null;
+  addedCount: number | null;
+  revisedCount: number | null;
+  correctedCount: number | null;
+  replacedCount: number | null;
+  removedCount: number | null;
+}
+
+/**
+ * How many data values the update's upload changed, in each way that it changed any. An upload
+ * loaded before the counts were kept replaced all the data, so it gives how many values it holds.
+ */
+function dataValueParts(upload: UploadCounts | undefined): UpdateChangePart[] {
+  if (upload === undefined || upload.addedCount === null) {
+    return [{ kind: 'data_values_replaced', count: upload?.rowCount ?? 0 }];
+  }
+
+  const counts: Record<DataValueChangeKind, number | null> = {
+    data_values_replaced: upload.replacedCount,
+    data_values_added: upload.addedCount,
+    data_values_revised: upload.revisedCount,
+    data_values_corrected: upload.correctedCount,
+    data_values_removed: upload.removedCount,
+  };
+  return DATA_VALUE_CHANGE_KINDS.map((kind) => ({ kind, count: counts[kind] ?? 0 })).filter(
+    ({ count }) => count > 0,
+  );
+}
+
 /** What the submitted update changes in one task. */
 function taskParts(
   task: IndicatorTaskKey,
   published: IndicatorTaskAnswers,
   submitted: IndicatorTaskAnswers,
   names: ReferenceNames,
-  replacedValues: number,
+  upload: UploadCounts | undefined,
 ): UpdateChangePart[] {
   switch (task) {
     case 'name':
       return [{ kind: 'text', field: 'name', before: published.name, after: submitted.name }];
     case 'data-table':
-      return [{ kind: 'data_values_replaced', count: replacedValues }];
+      return dataValueParts(upload);
     case 'research-and-statistics-links':
       return researchLinkParts(published, submitted);
     case 'publishing-date':
@@ -477,8 +510,8 @@ export interface UpdateChangesSource {
   submitted: IndicatorTaskAnswers;
   /** The names of the core data either version refers to, by id. */
   names: ReferenceNames;
-  /** How many data values the submitted version's own data table holds. */
-  replacedValues: number;
+  /** The submitted version's upload, absent while it has none. */
+  upload: UploadCounts | undefined;
 }
 
 /**
@@ -489,11 +522,11 @@ export function updateChanges({
   published,
   submitted,
   names,
-  replacedValues,
+  upload,
 }: UpdateChangesSource): UpdateChange[] {
   const changes = changedTasks(submitted, published).map((task) => ({
     task,
-    parts: taskParts(task, published, submitted, names, replacedValues),
+    parts: taskParts(task, published, submitted, names, upload),
   }));
   const summary = { task: 'update-summary' as const, parts: summaryParts(submitted) };
 
@@ -536,9 +569,7 @@ function changeableFields(task: IndicatorTaskKey): readonly string[] {
 }
 
 function isChangeable(task: IndicatorTaskKey, part: UpdateChangePart): boolean {
-  return part.kind === 'data_values_replaced'
-    ? task === 'data-table'
-    : changeableFields(task).includes(part.field);
+  return 'count' in part ? task === 'data-table' : changeableFields(task).includes(part.field);
 }
 
 /**

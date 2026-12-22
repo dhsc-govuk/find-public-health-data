@@ -4,6 +4,7 @@ import {
   type BenchmarkingField,
   type CalculationField,
   type ConfidenceIntervalsField,
+  type DataValueChangeKind,
   type DefinitionAndRationaleField,
   type FormatAndSourcesField,
   INDICATOR_TASK_TITLES,
@@ -210,19 +211,33 @@ const SUMMARY_SECTIONS: Readonly<Record<string, string>> = {
 
 const dataValues = new Intl.NumberFormat('en-GB');
 
+/** What an update's upload did to its data values, after "3 data values". */
+const DATA_VALUE_CHANGES: Record<DataValueChangeKind, string> = {
+  data_values_replaced: 'replaced',
+  data_values_added: 'added',
+  data_values_revised: 'revised',
+  data_values_corrected: 'corrected',
+  data_values_removed: 'removed',
+};
+
+function dataValueText(kind: DataValueChangeKind, count: number): string {
+  const values = count === 1 ? 'data value' : 'data values';
+  return `${dataValues.format(count)} ${values} ${DATA_VALUE_CHANGES[kind]}`;
+}
+
 function changeOf(part: UpdateChangePart): ChangeLine['change'] {
   switch (part.kind) {
     case 'text':
       return { kind: 'diff', runs: wordDiff(part.before, part.after) };
     case 'value':
       return { kind: 'text', text: part.value ?? 'None' };
-    case 'data_values_replaced':
-      return { kind: 'text', text: `${dataValues.format(part.count)} data values replaced` };
+    default:
+      return { kind: 'text', text: dataValueText(part.kind, part.count) };
   }
 }
 
 function lineOf(task: IndicatorTaskKey, part: UpdateChangePart): ChangeLine {
-  const label = part.kind === 'data_values_replaced' ? null : partLabel(task, part.field);
+  const label = 'count' in part ? null : partLabel(task, part.field);
   return { label, change: changeOf(part) };
 }
 

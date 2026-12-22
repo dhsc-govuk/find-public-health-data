@@ -1,5 +1,6 @@
 import { z } from '@fphd/config/zod';
 import { type Database, schema } from '@fphd/db';
+import type { DataUpdateKind } from '@fphd/utils/data-update';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { draftJoin, draftVersion, publishedJoin } from '../indicator-repository-fragments.ts';
 import { categoryKey, nameIndex, nameKey } from './data-table-names.ts';
@@ -33,6 +34,7 @@ export interface LatestDataUploadRow {
   status: 'processed' | 'failed';
   originalFilename: string;
   uploadedAt: Date;
+  updateKinds: DataUpdateKind[] | null;
   problems: DataTableProblem[];
 }
 
@@ -75,6 +77,7 @@ export async function getLatestDataUpload(
       status: uploadBatch.status,
       originalFilename: uploadBatch.originalFilename,
       uploadedAt: uploadBatch.uploadedAt,
+      updateKinds: uploadBatch.updateKinds,
       validationResult: uploadBatch.validationResult,
     })
     .from(uploadBatch)

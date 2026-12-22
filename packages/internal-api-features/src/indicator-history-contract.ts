@@ -7,17 +7,28 @@ const doneBy = { at: z.iso.datetime(), by: z.string() };
 
 const flagSchema = z.object({ task: flaggableTaskKeySchema, notes: z.string() });
 
+/** What an update's upload can do to data values, in the order its History entry lists them. */
+export const DATA_VALUE_CHANGE_KINDS = [
+  'data_values_replaced',
+  'data_values_added',
+  'data_values_revised',
+  'data_values_corrected',
+  'data_values_removed',
+] as const;
+
+export type DataValueChangeKind = (typeof DATA_VALUE_CHANGE_KINDS)[number];
+
 /**
- * One answer an update changed in a task, named by its field on the task's page, or the data
- * table it replaced.
+ * One answer an update changed in a task, named by its field on the task's page, or how many of the
+ * live indicator's data values its upload changed.
  */
 export const updateChangePartSchema = z.discriminatedUnion('kind', [
   // Free text, before and after, which the History tab shows as the words added and removed.
   z.object({ kind: z.literal('text'), field: z.string(), before: z.string(), after: z.string() }),
   // Any other answer, as its new value in words, or null where the update leaves none.
   z.object({ kind: z.literal('value'), field: z.string(), value: z.string().nullable() }),
-  // A data table of the update's own, whose data values replace every one the live indicator has.
-  z.object({ kind: z.literal('data_values_replaced'), count: z.number().int().min(0) }),
+  // How many data values the update's upload added, revised and so on, each a part of its own.
+  z.object({ kind: z.enum(DATA_VALUE_CHANGE_KINDS), count: z.number().int().min(0) }),
 ]);
 
 /** What an update changed in one task, as it was when the update was submitted. */

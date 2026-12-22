@@ -8,17 +8,34 @@ import { v7 as randomUuidV7 } from 'uuid';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { getIndicatorDraftState } from '../indicator-draft-repository.ts';
+import { historyEntries } from '../indicator-history-entries.ts';
+import { findIndicatorHistory } from '../indicator-history-repository.ts';
 import { createDraftFromPublished } from '../indicator-publish-repository.ts';
 import { AS_ACTOR, newDraft } from '../indicator-repository.testing.ts';
 import { versionBatchIdsOf } from '../indicator-version-batches-repository.ts';
-import { findDraftDataTable } from './data-table-check-repository.ts';
+import {
+  AS_ADMIN,
+  answerUpdate,
+  completeDraft,
+  draftUpdatedAt,
+} from '../indicator-workflow.testing.ts';
+import { submitIndicator } from '../indicator-workflow-repository.ts';
+import { decideUpdate } from '../update-decision-repository.ts';
+import {
+  confirmDataTable,
+  findDraftDataTable,
+  readDataTablePage,
+} from './data-table-check-repository.ts';
+import { listDataTableValues } from './data-table-filter-repository.ts';
 import { analyzeObservations, processDataUpload } from './data-upload-load-repository.ts';
+import { getLatestDataUpload } from './data-upload-repository.ts';
 
 const {
   area,
   dimensionType,
   dimensionValue,
   indicatorVersion,
+  indicatorVersionSubmission,
   noteType,
   observation,
   observationNote,
@@ -100,6 +117,21 @@ async function published(name: string, values?: { publishedFrom?: string }) {
   if (!result.ok) throw new Error('the published data was refused');
   await publish(versionId, values);
   return { indicatorId, batchId, draftId: await openUpdate(indicatorId) };
+}
+
+/** As `published`, with every task answered, so the update can be submitted. */
+async function completePublished(name: string) {
+  const created = await newDraft(db, name);
+  await completeDraft(db, created);
+  await upload(created.indicatorId, PUBLISHED, null);
+  await publish(created.versionId);
+  return { indicatorId: created.indicatorId, draftId: await openUpdate(created.indicatorId) };
+}
+
+async function confirmUpload(indicatorId: string, batchId: string) {
+  expect(await confirmDataTable(internalDb, indicatorId, batchId, AS_ACTOR)).toMatchObject({
+    ok: true,
+  });
 }
 
 /** The figures of a batch's rows by year, with the text of their notes. */
@@ -426,6 +458,41 @@ describe('an upload that changes part of the published data', () => {
     expect(await publicValues(indicatorId)).toEqual([21, 22]);
   });
 
+  it('counts the new and changed rows its start date hides, as the draft has the date now', async () => {
+    const { indicatorId, draftId } = await published('Counts hidden rows', {
+      publishedFrom: '2021-01-01',
+    });
+    await upload(
+      indicatorId,
+      file(
+        row(2019, { value: '19' }),
+        row(2020, { value: '20.5', denominator: '200' }),
+        row(2022, { value: '22.5', denominator: '220', sex: 'Female' }),
+      ),
+      ['add', 'revise'],
+    );
+    const changes = async () => {
+      const found = await findDraftDataTable(internalDb, indicatorId);
+      return found.found ? found.dataTable?.changes : found;
+    };
+
+    expect(await changes()).toEqual({
+      kinds: ['add', 'revise'],
+      added: 1,
+      revised: 2,
+      corrected: 0,
+      replaced: 0,
+      removed: 0,
+      hidden: 2,
+    });
+
+    await db
+      .update(indicatorVersion)
+      .set({ publishedFrom: null })
+      .where(eq(indicatorVersion.id, draftId));
+    expect(await changes()).toMatchObject({ hidden: 0 });
+  });
+
   it("keeps the published version's formatting unless a replacement changes the data", async () => {
     const { indicatorId, versionId } = await newDraft(db, 'Keeps formatting');
     await upload(indicatorId, PUBLISHED, null);
@@ -589,6 +656,18 @@ describe('an upload that does not fit the kinds of update chosen', () => {
     });
     expect(await rowsOf(refused.batchId)).toEqual([]);
     expect(await versionBatchIdsOf(db, draftId)).toEqual([first]);
+  });
+
+  it('keeps the kinds chosen for a refused file', async () => {
+    const { indicatorId, draftId } = await published('Refused kinds');
+
+    await upload(indicatorId, file(row(2020, { value: '20.5' })), ['add']);
+
+    expect(await getLatestDataUpload(internalDb, draftId)).toMatchObject({
+      status: 'failed',
+      updateKinds: ['add'],
+      problems: [{ code: 'existing_rows' }],
+    });
   });
 
   it('refuses rows the indicator does not have when not adding, naming the first ten', async () => {
@@ -868,4 +947,140 @@ it('analyzes the records of replaced rows as internal_api', async () => {
   await analyzeObservations(internalDb);
 
   expect(await analyzed()).toBeGreaterThan(before);
+});
+
+describe("an update's data table that a reviewer asked for revisions to", () => {
+  /** An update of data two uploads make up, sent back with its data table flagged. */
+  async function flaggedUpdate(name: string) {
+    const { indicatorId, draftId } = await completePublished(name);
+    const revision = await upload(
+      indicatorId,
+      file(row(2020, { value: '20.5', denominator: '200' }), row(2023, { value: '23' })),
+      ['add', 'revise'],
+    );
+    await confirmUpload(indicatorId, revision.batchId);
+    await publish(draftId);
+    const versionId = await openUpdate(indicatorId);
+    const shown = await answerUpdate(db, { indicatorId, versionId }, { polarity: 'no-polarity' });
+    expect(await submitIndicator(db, indicatorId, shown, AS_ACTOR)).toEqual({ ok: true });
+    expect(
+      await decideUpdate(
+        db,
+        indicatorId,
+        {
+          submissionNumber: 1,
+          decision: 'request_revisions',
+          clarificationRequest: null,
+          flags: [{ task: 'data-table', notes: 'Check the 2020 value' }],
+        },
+        AS_ADMIN,
+      ),
+    ).toEqual({ ok: true });
+    return { indicatorId, versionId, batchId: revision.batchId };
+  }
+
+  async function dataTableOf(indicatorId: string) {
+    const found = await findDraftDataTable(internalDb, indicatorId);
+    if (!found.found || found.dataTable === null) throw new Error('expected a data table');
+    return found.dataTable;
+  }
+
+  const valuesOf = async (
+    table: Awaited<ReturnType<typeof dataTableOf>>,
+    { page = 1, rowsPerPage = 10, filterIds = [] as string[] } = {},
+  ) => {
+    const read = await readDataTablePage(internalDb, table, { page, rowsPerPage, filterIds });
+    return { count: read.matchingRowCount, values: read.rows.map(({ value }) => value) };
+  };
+
+  it('shows every published row once, with those a later upload replaced left out', async () => {
+    const { indicatorId, batchId } = await flaggedUpdate('Flagged rows');
+
+    const table = await dataTableOf(indicatorId);
+
+    expect(table).toMatchObject({
+      batchId,
+      rowCount: 4,
+      isPublishedData: true,
+      isFlagged: true,
+      changes: null,
+    });
+    expect(await valuesOf(table)).toEqual({ count: 4, values: [20.5, 21, 22, 23] });
+    expect(await valuesOf(table, { rowsPerPage: 3, page: 2 })).toEqual({ count: 4, values: [23] });
+  });
+
+  it('lists and filters by the values of every published row, but not a replaced one', async () => {
+    const { indicatorId } = await flaggedUpdate('Flagged filters');
+    const table = await dataTableOf(indicatorId);
+
+    const [listed] = await listDataTableValues(internalDb, table, { column: 'value', search: '' });
+
+    expect(listed?.values.map(({ label }) => label)).toEqual(['23', '22', '21', '20.5']);
+    const filterIds = (listed?.values ?? [])
+      .filter(({ label }) => label === '21' || label === '20.5')
+      .map(({ id }) => id);
+    expect(await valuesOf(table, { filterIds })).toEqual({ count: 2, values: [20.5, 21] });
+  });
+
+  it('can be confirmed without another upload, and the update submitted again', async () => {
+    const { indicatorId, versionId, batchId } = await flaggedUpdate('Flagged then confirmed');
+    await db
+      .update(indicatorVersionSubmission)
+      .set({ revisionResponse: 'The value is right.' })
+      .where(eq(indicatorVersionSubmission.indicatorVersionId, versionId));
+    const resubmit = async () =>
+      submitIndicator(internalDb, indicatorId, await draftUpdatedAt(db, versionId), AS_ACTOR);
+    expect(await resubmit()).toMatchObject({ ok: false });
+
+    await confirmUpload(indicatorId, batchId);
+
+    expect(await dataTableOf(indicatorId)).toMatchObject({
+      isPublishedData: true,
+      isFlagged: false,
+    });
+    expect(await resubmit()).toEqual({ ok: true });
+  });
+});
+
+describe('the History entry of a submitted update', () => {
+  it.each([
+    {
+      name: 'every kind of change to part of the data',
+      kinds: ['add', 'revise', 'correct'],
+      rows: [
+        row(2020, { value: '20.5', denominator: '200', change: 'revised' }),
+        row(2021, { value: '21.5', denominator: '210', note: NOTE, change: 'corrected' }),
+        row(2023, { value: '23' }),
+        row(2024, { value: '24' }),
+      ],
+      parts: [
+        { kind: 'data_values_added', count: 2 },
+        { kind: 'data_values_revised', count: 1 },
+        { kind: 'data_values_corrected', count: 1 },
+      ],
+    },
+    {
+      name: 'a replacement',
+      kinds: ['replace'],
+      rows: [row(2020, { value: '20.5', denominator: '200' }), row(2023, { value: '23' })],
+      parts: [
+        { kind: 'data_values_replaced', count: 1 },
+        { kind: 'data_values_added', count: 1 },
+        { kind: 'data_values_removed', count: 2 },
+      ],
+    },
+  ] as const)('counts the data values changed by $name', async ({ name, kinds, rows, parts }) => {
+    const { indicatorId, draftId } = await completePublished(`History of ${name}`);
+    const { batchId } = await upload(indicatorId, file(...rows), [...kinds]);
+    await confirmUpload(indicatorId, batchId);
+    const shown = await answerUpdate(db, { indicatorId, versionId: draftId }, {});
+
+    expect(await submitIndicator(internalDb, indicatorId, shown, AS_ACTOR)).toEqual({ ok: true });
+
+    const history = await findIndicatorHistory(internalDb, indicatorId);
+    if (history === undefined) throw new Error('expected a history');
+    expect(historyEntries(history)[0]).toMatchObject({
+      changes: expect.arrayContaining([{ task: 'data-table', parts }]),
+    });
+  });
 });

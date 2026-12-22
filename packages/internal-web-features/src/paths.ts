@@ -5,6 +5,10 @@ import {
   type IndicatorTaskKey,
   indicatorSortValue,
 } from '@fphd/internal-api-features/contract';
+import type { DataUpdateKind } from '@fphd/utils/data-update';
+
+/** The query parameter with the kinds of update chosen for a data table: `add.revise`. */
+export const UPDATE_KINDS_PARAM = 'updateKinds';
 
 export const DASHBOARD_PATH = '/dashboard';
 
@@ -193,9 +197,28 @@ export function indicatorSectionPath(id: string, section: IndicatorTaskKey): str
   return indicatorPublishPath(id, section);
 }
 
-/** The data table task's own page, where the file is uploaded. */
-export function indicatorDataTablePath(id: string): string {
-  return indicatorPublishPath(id, 'data-table');
+/**
+ * A data table page's path, with the kinds of update chosen for the file, if any. They share one
+ * query parameter because the router's link component throws on one that is repeated.
+ */
+function withUpdateKinds(path: string, kinds: readonly DataUpdateKind[]): string {
+  return kinds.length === 0 ? path : `${path}?${UPDATE_KINDS_PARAM}=${kinds.join('.')}`;
+}
+
+/**
+ * The page where the data table's file is uploaded. For an update, it needs the kinds of update
+ * chosen. Without them, it sends the publisher to the page that asks for them.
+ */
+export function indicatorDataTablePath(id: string, kinds: readonly DataUpdateKind[] = []): string {
+  return withUpdateKinds(indicatorPublishPath(id, 'data-table'), kinds);
+}
+
+/** The page that asks an update how its data table changes the live data, with `kinds` chosen. */
+export function indicatorDataTableUpdatePath(
+  id: string,
+  kinds: readonly DataUpdateKind[] = [],
+): string {
+  return withUpdateKinds(indicatorPublishPath(id, 'data-table/update'), kinds);
 }
 
 /** Where a refused data table's problems are listed until a later upload loads. */

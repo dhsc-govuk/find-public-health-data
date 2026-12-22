@@ -2,12 +2,13 @@
 
 import { DATA_TABLE_MAX_BYTES, DATA_TABLE_MESSAGES } from '@fphd/internal-api-features/contract';
 import { serviceName } from '@fphd/ui';
+import type { DataUpdateKind } from '@fphd/utils/data-update';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createRoutesStub, Link, MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RELATED_GUIDANCE_LINK } from '../testing.ts';
-import { BATCH, DATA_TABLE, FILTERS, ROW } from './check-data.testing.ts';
+import { BATCH, CHANGES, DATA_TABLE, FILTERS, ROW } from './check-data.testing.ts';
 import { DATA_TABLE_CHANGED } from './check-loader.ts';
 import type { DataTableProblem } from './loader.ts';
 import {
@@ -26,10 +27,10 @@ beforeEach(() => {
 
 const ID = '00000000-0000-7000-8000-000000000001';
 
-function renderUpload(props: Parameters<typeof UploadDataTablePage>[0] = {}) {
+function renderUpload(props: Partial<Parameters<typeof UploadDataTablePage>[0]> = {}) {
   return render(
     <MemoryRouter initialEntries={[`/publish/indicators/${ID}/data-table`]}>
-      <UploadDataTablePage {...props} />
+      <UploadDataTablePage id={ID} updateKinds={[]} {...props} />
     </MemoryRouter>,
   );
 }
@@ -73,6 +74,27 @@ describe('UploadDataTablePage', () => {
     expect(
       link.compareDocumentPosition(fileField()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('says which kinds of update were chosen, with a link to change them', () => {
+    renderUpload({ updateKinds: ['add', 'revise'] });
+
+    expect(screen.getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual([
+      'add new data',
+      'revise existing data',
+    ]);
+    expect(
+      screen
+        .getByRole('link', { name: 'Change the type of data table update' })
+        .getAttribute('href'),
+    ).toBe(`/publish/indicators/${ID}/data-table/update?updateKinds=add.revise`);
+  });
+
+  it('says nothing about an update for a new indicator', () => {
+    renderUpload();
+
+    expect(screen.queryByText('You chose to:')).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Change the type/ })).toBeNull();
   });
 
   it('posts the file as a multipart form to its own page, with Continue', () => {
@@ -217,10 +239,10 @@ describe('UploadDataTablePage', () => {
   });
 });
 
-function renderProblems(problems: DataTableProblem[]) {
+function renderProblems(problems: DataTableProblem[], updateKinds: DataUpdateKind[] = []) {
   return render(
     <MemoryRouter initialEntries={[`/publish/indicators/${ID}/data-table/problems`]}>
-      <DataTableProblemsPage id={ID} problems={problems} />
+      <DataTableProblemsPage id={ID} problems={problems} updateKinds={updateKinds} />
     </MemoryRouter>,
   );
 }
@@ -248,6 +270,24 @@ describe('DataTableProblemsPage', () => {
       'Detail',
       'Actions',
     ]);
+  });
+
+  it('links back to the kinds of update chosen, and to the upload with them', () => {
+    renderProblems(
+      [{ code: 'existing_rows', items: ['E92000001, 2025'], count: 1 }],
+      ['add', 'revise'],
+    );
+
+    expect(
+      screen
+        .getByRole('link', { name: 'change the type of data table update you want to make' })
+        .getAttribute('href'),
+    ).toBe(`/publish/indicators/${ID}/data-table/update?updateKinds=add.revise`);
+    expect(
+      screen
+        .getByRole('button', { name: 'Upload different or corrected data table' })
+        .getAttribute('href'),
+    ).toBe(`/publish/indicators/${ID}/data-table?updateKinds=add.revise`);
   });
 
   it('gives each missing column a row of its own', () => {
@@ -421,6 +461,52 @@ describe('CheckDataTablePage', () => {
     const summary = document.querySelector('dl.govuk-summary-list');
     expect(summary?.querySelector('dt')?.textContent).toBe('Number of data values replaced');
     expect(summary?.querySelector('dd')?.textContent).toBe('52,365');
+  });
+
+  it('says when nothing in the upload is different, with no summary', () => {
+    renderCheck({
+      dataTable: {
+        ...DATA_TABLE,
+        rowCount: 0,
+        matchingRowCount: 0,
+        rows: [],
+        changes: { ...CHANGES, added: 0, revised: 0 },
+      },
+      totalPages: 1,
+    });
+
+    expect(
+      screen.getByText(
+        'Nothing in your data table is different from the data already in the indicator.',
+      ),
+    ).toBeTruthy();
+    expect(document.querySelector('.govuk-summary-list')).toBeNull();
+    // An empty upload has no rows to page through or filter, but can still be continued past.
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByText(/^Showing/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+  });
+
+  it('says how many changed rows the public will not see, and goes back to the kinds chosen for another file', () => {
+    renderCheck({
+      dataTable: { ...DATA_TABLE, replacesPublished: true, changes: { ...CHANGES, hidden: 2 } },
+    });
+
+    expect(screen.getByText(/^2 new or changed data values are from before the date/)).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Choose a different data table' }).getAttribute('href'),
+    ).toBe(`/publish/indicators/${ID}/data-table/update?updateKinds=add.revise`);
+  });
+
+  it("shows the live indicator's data when a reviewer asked for revisions to it, with a way to update it", () => {
+    renderCheck({ dataTable: { ...DATA_TABLE, isPublishedData: true, isFlagged: true } });
+
+    expect(screen.getByText('The live indicator contains 52,365 rows')).toBeTruthy();
+    expect(document.querySelector('.govuk-summary-list')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Choose a different data table' }).getAttribute('href'),
+    ).toBe(`/publish/indicators/${ID}/data-table/update`);
   });
 
   it('has no summary of changes for a new indicator', () => {

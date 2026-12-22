@@ -122,11 +122,16 @@ it('accepts an upload after core-data setup with no seed or live-data package', 
   }
 });
 
-async function upload(indicatorId: string, content: string, filename = 'data.csv') {
+async function upload(indicatorId: string, content: string, filename = 'data.csv', query = '') {
   return request(app)
-    .post(`/api/internal/indicators/${indicatorId}/data-uploads`)
+    .post(`/api/internal/indicators/${indicatorId}/data-uploads${query}`)
     .set('Authorization', await testAuthorization(['data-publisher']))
     .attach('dataTable', Buffer.from(content), filename);
+}
+
+/** Uploads a file that replaces all of a live indicator's data. */
+async function uploadReplacement(indicatorId: string, content: string) {
+  return upload(indicatorId, content, 'data.csv', '?updateKind=replace');
 }
 
 async function draftOf(db: Database, indicatorId: string) {
@@ -512,9 +517,9 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
     if (publishedBatchId === null) throw new Error('the update draft copied no batch');
     const publishedRows = (await rowsOf(publishedBatchId)).length;
 
-    await upload(indicatorId, REFUSED_CSV);
-    await upload(indicatorId, REFUSED_CSV);
-    const loaded = await upload(indicatorId, VALID_CSV);
+    await uploadReplacement(indicatorId, REFUSED_CSV);
+    await uploadReplacement(indicatorId, REFUSED_CSV);
+    const loaded = await uploadReplacement(indicatorId, VALID_CSV);
 
     expect(loaded.status).toBe(201);
     expect(await batchOf(publishedBatchId)).toMatchObject({ status: 'processed' });
@@ -548,7 +553,7 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
     const publishedBatchId = (await draftOf(ownerDb, indicatorId)).uploadBatchId;
     if (publishedBatchId === null) throw new Error('the update draft copied no batch');
 
-    const response = await upload(indicatorId, VALID_CSV);
+    const response = await uploadReplacement(indicatorId, VALID_CSV);
 
     expect(response.status).toBe(201);
     expect(await ownerDb.execute(publishedRows)).toEqual(before);
@@ -667,6 +672,7 @@ describe('GET /api/internal/indicators/:id/data-uploads/latest', () => {
         status: 'failed',
         originalFilename: 'short.csv',
         uploadedAt: expect.any(String),
+        updateKinds: null,
         problems: refused.body.problems,
       },
     });

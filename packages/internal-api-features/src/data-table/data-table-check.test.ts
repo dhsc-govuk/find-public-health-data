@@ -20,13 +20,18 @@ const BATCH = '00000000-0000-7000-8000-000000000003';
 const DATA_TABLE = `/api/internal/indicators/${INDICATOR}/data-table`;
 const CONFIRMATION = `${DATA_TABLE}/confirmation`;
 
-const DRAFT_TABLE: DraftDataTableRow = {
+const DETAILS: Omit<DraftDataTableRow, 'batchIds'> = {
   batchId: BATCH,
   columns: ['area_code', 'period_start', 'period_end', 'value'],
   rowCount: 52,
   yearType: { value: 'financial', label: 'Financial' },
+  isPublishedData: false,
+  isFlagged: false,
   replacesPublished: false,
+  changes: null,
 };
+
+const DRAFT_TABLE: DraftDataTableRow = { ...DETAILS, batchIds: [BATCH] };
 
 const ROW: DataTableRow = {
   areaCode: 'E92000001',
@@ -92,7 +97,7 @@ describe('GET /api/internal/indicators/:id/data-table', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
-      dataTable: { ...DRAFT_TABLE, page: 1, rowsPerPage: 10, ...PAGE },
+      dataTable: { ...DETAILS, page: 1, rowsPerPage: 10, ...PAGE },
     });
     expect(readPage).toHaveBeenCalledWith(DRAFT_TABLE, { page: 1, rowsPerPage: 10, filterIds: [] });
   });
