@@ -1,7 +1,7 @@
 CREATE TABLE "observation_superseded" (
 	"observation_id" uuid NOT NULL,
 	"superseded_by" uuid NOT NULL,
-	"change_type" text,
+	"change_type" text NOT NULL,
 	CONSTRAINT "observation_superseded_observation_id_superseded_by_pk" PRIMARY KEY("observation_id","superseded_by"),
 	CONSTRAINT "observation_superseded_change_type_check" CHECK ("observation_superseded"."change_type" IN ('revised', 'corrected'))
 );

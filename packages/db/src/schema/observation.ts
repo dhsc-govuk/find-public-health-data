@@ -136,8 +136,7 @@ export const observationSuperseded = pgTable(
   {
     observationId: uuid().notNull(),
     supersededBy: uuid().notNull(),
-    // Null when the upload does not say why it replaced the row.
-    changeType: text({ enum: OBSERVATION_CHANGE_TYPES }),
+    changeType: text({ enum: OBSERVATION_CHANGE_TYPES }).notNull(),
   },
   (t) => [
     // The observation comes first, because reads look up each observation's records by this key.
