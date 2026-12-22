@@ -159,11 +159,12 @@ export function UpdatesReview() {
         <li>numerator</li>
         <li>denominator</li>
         <li>CI values</li>
+        <li>value note</li>
       </ul>
       <p className="govuk-body">
         But all other dimensional values must be the same, such as time period, sex or geographic
         area. If any of these other dimensional values are different the system will treat this as a
-        new fact in the indicator.
+        new fact, and will only accept it if you also choose to add new data.
       </p>
       <p className="govuk-body">
         For any update, an update summary will be automatically generated based on what you’re

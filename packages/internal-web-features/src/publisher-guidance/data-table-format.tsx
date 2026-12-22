@@ -364,7 +364,7 @@ const PROBLEM_GUIDANCE: Record<DataTableProblemCode, { means: string; fix: strin
     fix: 'Fill them in on every row',
   },
   unmatched_area_codes: {
-    means: 'A code is not a current area code',
+    means: 'A code is not a current area code, or one the live indicator’s data already has',
     fix: 'Check it against areas.csv',
   },
   invalid_periods: {
