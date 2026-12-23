@@ -35,7 +35,9 @@ describe('createGraphDirectory', () => {
     ]);
     // memberOf needs Directory.Read.All as an application, so it's never called.
     expect(fetch).toHaveBeenCalledOnce();
-    expect(fetch.mock.calls[0]?.[1]).toEqual({ headers: { Authorization: 'Bearer graph-token' } });
+    expect(fetch.mock.calls[0]?.[1]).toMatchObject({
+      headers: { Authorization: 'Bearer graph-token' },
+    });
   });
 
   it("follows Graph's pages of a group's members", async () => {
@@ -55,6 +57,23 @@ describe('createGraphDirectory', () => {
     const directory = createGraphDirectory({ credential, parentGroupIds: [], fetch: graph({}) });
 
     await expect(directory.memberIds('reviewers')).rejects.toThrow(/answered 404/);
+  });
+
+  it('gives up on Graph after the timeout', async () => {
+    const fetch = vi.fn(
+      (_url: string | URL | Request, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+        }),
+    );
+    const directory = createGraphDirectory({
+      credential,
+      parentGroupIds: [],
+      fetch,
+      timeoutMs: 10,
+    });
+
+    await expect(directory.memberIds('reviewers')).rejects.toMatchObject({ name: 'TimeoutError' });
   });
 });
 
