@@ -164,10 +164,32 @@ describe('submitIndicator', () => {
   const REVIEWER_OIDS = ['019fa38f-073f-764e-9ac6-1c4d03b200f1'];
   const SUBMIT = `POST /api/internal/indicators/${id}/submit` as const;
 
-  function submit(api: FakeApiClient, body: Record<string, string>) {
+  /** An API whose task list has the submission status given, and that answers a submission. */
+  function submitting(
+    answer: FakeApiAnswer,
+    draftSubmissionStatus: IndicatorTaskList['indicator']['draftSubmissionStatus'] = null,
+  ) {
+    return createFakeApiClient({
+      [`GET ${TASK_LIST}`]: {
+        ...taskList,
+        indicator: { ...taskList.indicator, draftSubmissionStatus },
+      },
+      [SUBMIT]: answer,
+    });
+  }
+
+  function submissionOf(api: FakeApiClient) {
+    return api.calls.find(({ method }) => method === 'POST');
+  }
+
+  function submit(
+    api: FakeApiClient,
+    body: Record<string, string>,
+    readReviewerOids = async () => REVIEWER_OIDS,
+  ) {
     const context = withFlashStorage(new RouterContextProvider());
     context.set(apiContext, api);
-    context.set(reviewerOidsContext, async () => REVIEWER_OIDS);
+    context.set(reviewerOidsContext, readReviewerOids);
     const request = new Request(path, { method: 'POST', body: new URLSearchParams(body) });
 
     return {
@@ -178,25 +200,59 @@ describe('submitIndicator', () => {
   }
 
   it('submits the draft as the page showed it, then says so on the overview', async () => {
-    const api = createFakeApiClient({ [SUBMIT]: noContent });
+    const api = submitting(noContent);
     const { context, request, run } = submit(api, {
       draftUpdatedAt: '2026-10-22T09:30:00.123Z',
     });
 
     const response = await flashedResponse(context, request, run);
 
-    expect(api.calls).toEqual([
-      {
-        method: 'POST',
-        path: `/api/internal/indicators/${id}/submit`,
-        body: { draftUpdatedAt: '2026-10-22T09:30:00.123Z', reviewerOids: REVIEWER_OIDS },
-      },
-    ]);
+    expect(submissionOf(api)).toEqual({
+      method: 'POST',
+      path: `/api/internal/indicators/${id}/submit`,
+      body: { draftUpdatedAt: '2026-10-22T09:30:00.123Z' },
+    });
     expect(await redirectWithFlash(response)).toEqual({
       status: 302,
       location: `/dashboard/indicators/${id}`,
       flash: 'indicator-submitted',
     });
+  });
+
+  it('sends who may review now with a draft sent back for changes', async () => {
+    const api = submitting(noContent, 'changes_requested');
+    const { context, request, run } = submit(api, { draftUpdatedAt: '2026-10-22T09:30:00.123Z' });
+
+    await flashedResponse(context, request, run);
+
+    expect(submissionOf(api)?.body).toEqual({
+      draftUpdatedAt: '2026-10-22T09:30:00.123Z',
+      reviewerOids: REVIEWER_OIDS,
+    });
+  });
+
+  it.each([null, 'withdrawn'] as const)(
+    'submits while the directory is down when the submission status is %s',
+    async (status) => {
+      const api = submitting(noContent, status);
+      const { context, request, run } = submit(api, { draftUpdatedAt: 'x' }, async () => {
+        throw new Error('Microsoft Graph answered 503');
+      });
+
+      const response = await flashedResponse(context, request, run);
+
+      expect((await redirectWithFlash(response)).flash).toBe('indicator-submitted');
+    },
+  );
+
+  it('never resubmits without its reviewers when the directory is down', async () => {
+    const api = submitting(noContent, 'changes_requested');
+    const { run } = submit(api, { draftUpdatedAt: 'x' }, async () => {
+      throw new Error('Microsoft Graph answered 503');
+    });
+
+    await expect(run()).rejects.toThrow(/answered 503/);
+    expect(submissionOf(api)).toBeUndefined();
   });
 
   it.each([
@@ -208,7 +264,7 @@ describe('submitIndicator', () => {
     ['not_allowed', 'This indicator cannot be submitted for approval.'],
     ['invalid_draft_updated_at', 'The indicator could not be submitted. Try again.'],
   ])('stays on the task list saying why when the API refuses it as %s', async (error, message) => {
-    const api = createFakeApiClient({ [SUBMIT]: refused(409, { error }) });
+    const api = submitting(refused(409, { error }));
 
     const outcome = await submit(api, { draftUpdatedAt: 'x' }).run();
 
@@ -216,12 +272,10 @@ describe('submitIndicator', () => {
   });
 
   it('sends an empty last edit when the form carries none, for the API to refuse', async () => {
-    const api = createFakeApiClient({
-      [SUBMIT]: refused(400, { error: 'invalid_draft_updated_at' }),
-    });
+    const api = submitting(refused(400, { error: 'invalid_draft_updated_at' }));
 
     await submit(api, {}).run();
 
-    expect(api.calls[0]?.body).toEqual({ draftUpdatedAt: '', reviewerOids: REVIEWER_OIDS });
+    expect(submissionOf(api)?.body).toEqual({ draftUpdatedAt: '' });
   });
 });

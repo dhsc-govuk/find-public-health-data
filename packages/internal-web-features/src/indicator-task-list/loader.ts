@@ -120,8 +120,10 @@ export interface SubmitRefusal {
 
 /**
  * Submits the draft as the task list showed it and goes to the overview, which says so. A
- * refusal stays on the task list, which reloads with the draft as it now stands. It sends who may
- * review now, for a resubmission to keep its reviewers who still can.
+ * refusal stays on the task list, which reloads with the draft as it now stands.
+ *
+ * Only a draft sent back for changes has reviewers to keep, so only its resubmission sends who may
+ * review now. Any other submission doesn't ask the directory, so it works while that is down.
  */
 export async function submitIndicator({
   context,
@@ -130,11 +132,18 @@ export async function submitIndicator({
 }: ActionFunctionArgs): Promise<SubmitRefusal | Response> {
   const id = requireIndicatorId(params);
   const draftUpdatedAt = (await request.formData()).get('draftUpdatedAt');
-  const result = await context.get(apiContext).postToMember(
+  const api = context.get(apiContext);
+  const { indicator } = await api.get(
+    apiPath`/api/internal/indicators/${id}/task-list`,
+    indicatorTaskListSchema,
+  );
+  const result = await api.postToMember(
     apiPath`/api/internal/indicators/${id}/submit`,
     {
       draftUpdatedAt: typeof draftUpdatedAt === 'string' ? draftUpdatedAt : '',
-      reviewerOids: await context.get(reviewerOidsContext)(),
+      ...(indicator.draftSubmissionStatus === 'changes_requested'
+        ? { reviewerOids: await context.get(reviewerOidsContext)() }
+        : {}),
     },
     indicatorSubmitErrorSchema,
   );
