@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 
 import { devToolsContext } from '../dev-tools.ts';
 import { flashedResponse, redirectWithFlash, withFlashStorage } from '../flash.testing.ts';
+import { reviewerOidsContext } from '../reviewer-oids.ts';
 import { indicatorTaskList, taskStatuses } from '../testing.ts';
 import { loadIndicatorTaskList, submitIndicator } from './loader.ts';
 
@@ -160,11 +161,13 @@ describe('submitIndicator', () => {
   const id = taskList.indicator.id;
   const path = `https://internal.test/publish/indicators/${id}/task-list`;
 
+  const REVIEWER_OIDS = ['019fa38f-073f-764e-9ac6-1c4d03b200f1'];
   const SUBMIT = `POST /api/internal/indicators/${id}/submit` as const;
 
   function submit(api: FakeApiClient, body: Record<string, string>) {
     const context = withFlashStorage(new RouterContextProvider());
     context.set(apiContext, api);
+    context.set(reviewerOidsContext, async () => REVIEWER_OIDS);
     const request = new Request(path, { method: 'POST', body: new URLSearchParams(body) });
 
     return {
@@ -186,7 +189,7 @@ describe('submitIndicator', () => {
       {
         method: 'POST',
         path: `/api/internal/indicators/${id}/submit`,
-        body: { draftUpdatedAt: '2026-10-22T09:30:00.123Z' },
+        body: { draftUpdatedAt: '2026-10-22T09:30:00.123Z', reviewerOids: REVIEWER_OIDS },
       },
     ]);
     expect(await redirectWithFlash(response)).toEqual({
@@ -219,6 +222,6 @@ describe('submitIndicator', () => {
 
     await submit(api, {}).run();
 
-    expect(api.calls[0]?.body).toEqual({ draftUpdatedAt: '' });
+    expect(api.calls[0]?.body).toEqual({ draftUpdatedAt: '', reviewerOids: REVIEWER_OIDS });
   });
 });

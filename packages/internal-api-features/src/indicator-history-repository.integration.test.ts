@@ -21,19 +21,17 @@ import { KNOWN_UPDATE_CHANGES, STALE_UPDATE_CHANGES } from './indicator-update-c
 import {
   AS_ADMIN,
   AS_REVIEWER,
+  assignReviewers,
   completeDraft,
   draftUpdatedAt,
   scheduledDraft,
   scheduledPublishAtOf,
   sentBackDraft,
+  submitIndicator,
   submittedUpdate,
   ukToday,
 } from './indicator-workflow.testing.ts';
-import {
-  assignReviewers,
-  submitIndicator,
-  withdrawSubmission,
-} from './indicator-workflow-repository.ts';
+import { withdrawSubmission } from './indicator-workflow-repository.ts';
 import { respondToReview } from './review-response-repository.ts';
 import { addReviewerNote } from './reviewer-note-repository.ts';
 

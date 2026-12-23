@@ -306,6 +306,12 @@ const signInFields = {
     .transform((value) => value.split(/\s+/).filter((scope) => scope !== '')),
   // Where Entra's groups and their members come from: Microsoft Graph, or the fake users.
   DIRECTORY: z.enum(['graph', 'fake']).default('graph'),
+  // The ids of the groups whose members may be chosen as reviewers here, space-separated.
+  REVIEWER_GROUP_IDS: z
+    .string()
+    .default('')
+    .transform((value) => value.split(/\s+/).filter((id) => id !== ''))
+    .pipe(z.array(z.uuid())),
   // Redis keeps the sessions, so that any replica can serve any request. Without it, sessions
   // live in the process's memory, which only a local app may do.
   REDIS_HOST: z.string().min(1).optional(),
@@ -366,6 +372,20 @@ export function checkTeamParentGroups(
     ctx.addIssue({
       code: 'custom',
       path: ['TEAM_PARENT_GROUPS'],
+      message: 'is required when deployed',
+    });
+  }
+}
+
+/** With no reviewer groups, nobody can be assigned a review, which is never right when deployed. */
+function checkReviewerGroups(
+  env: { APP_ENV: AppEnv; REVIEWER_GROUP_IDS: readonly string[] },
+  ctx: z.RefinementCtx,
+): void {
+  if (isDeployedEnv(env.APP_ENV) && env.REVIEWER_GROUP_IDS.length === 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['REVIEWER_GROUP_IDS'],
       message: 'is required when deployed',
     });
   }
@@ -590,7 +610,8 @@ export function loadSignInWebServerConfig(
       .refine(basicAuthSetTogether, basicAuthPairError)
       .superRefine(checkSessionStore)
       .superRefine(checkCredential)
-      .superRefine(checkTeamParentGroups),
+      .superRefine(checkTeamParentGroups)
+      .superRefine(checkReviewerGroups),
     env,
   );
   const secure = isDeployedEnv(parsed.APP_ENV);
@@ -607,6 +628,7 @@ export function loadSignInWebServerConfig(
       teamParentGroups: parsed.TEAM_PARENT_GROUPS,
     },
     directory: parsed.DIRECTORY,
+    reviewerGroupIds: parsed.REVIEWER_GROUP_IDS,
     redis:
       parsed.REDIS_HOST === undefined
         ? undefined

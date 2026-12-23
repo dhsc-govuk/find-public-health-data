@@ -19,6 +19,7 @@ import { requireIndicatorId } from '../indicator-id.ts';
 import { setOverviewFlash } from '../indicator-overview/notifications.ts';
 import { lockedDraftRedirect } from '../locked-draft.ts';
 import { indicatorOverviewPath } from '../paths.ts';
+import { reviewerOidsContext } from '../reviewer-oids.ts';
 
 export type { IndicatorTaskList } from '@fphd/internal-api-features/contract';
 
@@ -109,6 +110,7 @@ const SUBMIT_REFUSALS: Record<IndicatorSubmitError['error'], string> = {
   not_allowed: 'This indicator cannot be submitted for approval.',
   invalid_id: NOT_SUBMITTED,
   invalid_draft_updated_at: NOT_SUBMITTED,
+  invalid_request: NOT_SUBMITTED,
 };
 
 /** A refused submission, which the task list shows in its error summary. */
@@ -118,7 +120,8 @@ export interface SubmitRefusal {
 
 /**
  * Submits the draft as the task list showed it and goes to the overview, which says so. A
- * refusal stays on the task list, which reloads with the draft as it now stands.
+ * refusal stays on the task list, which reloads with the draft as it now stands. It sends who may
+ * review now, for a resubmission to keep its reviewers who still can.
  */
 export async function submitIndicator({
   context,
@@ -127,13 +130,14 @@ export async function submitIndicator({
 }: ActionFunctionArgs): Promise<SubmitRefusal | Response> {
   const id = requireIndicatorId(params);
   const draftUpdatedAt = (await request.formData()).get('draftUpdatedAt');
-  const result = await context
-    .get(apiContext)
-    .postToMember(
-      apiPath`/api/internal/indicators/${id}/submit`,
-      { draftUpdatedAt: typeof draftUpdatedAt === 'string' ? draftUpdatedAt : '' },
-      indicatorSubmitErrorSchema,
-    );
+  const result = await context.get(apiContext).postToMember(
+    apiPath`/api/internal/indicators/${id}/submit`,
+    {
+      draftUpdatedAt: typeof draftUpdatedAt === 'string' ? draftUpdatedAt : '',
+      reviewerOids: await context.get(reviewerOidsContext)(),
+    },
+    indicatorSubmitErrorSchema,
+  );
 
   if (!result.ok) return { formError: SUBMIT_REFUSALS[result.error.error] };
 

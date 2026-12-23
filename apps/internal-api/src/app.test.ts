@@ -43,8 +43,11 @@ const stepRow = {
   draftReviewers: [],
 };
 
-function authorization(groups: readonly string[]): Promise<string> {
-  return testAuthorization(groups, [TEAM_IDS.teamA]);
+function authorization(
+  groups: readonly string[],
+  options?: { directory: boolean },
+): Promise<string> {
+  return testAuthorization(groups, [TEAM_IDS.teamA], options);
 }
 
 describe('internal API', () => {
@@ -220,6 +223,7 @@ describe('internal API', () => {
         submit: async () => ({ ok: true }),
         withdraw: async () => ({ ok: true }),
       },
+      users: { findIds: async () => [] },
     });
     const app = createTestApp(createFakeRepositories(), internalRepositories);
     const path = `/api/internal/indicators/00000000-0000-7000-8000-000000000001/${step}`;
@@ -288,6 +292,7 @@ describe('internal API', () => {
         findAccess: vi.fn().mockResolvedValue(stepRow),
         assignReviewers: async () => ({ ok: true }),
       },
+      users: { findIds: async () => [] },
     });
     const app = createTestApp(createFakeRepositories(), internalRepositories);
     const path = '/api/internal/indicators/00000000-0000-7000-8000-000000000001/assign-reviewers';
@@ -295,15 +300,16 @@ describe('internal API', () => {
       submissionNumber: 1,
       previousReviewerIds: [],
       reviewerIds: ['00000000-0000-7000-8000-0000000000a1'],
+      reviewerOids: [],
     };
 
     const asManager = await request(app)
       .post(path)
-      .set('Authorization', await authorization(['imrg-manager']))
+      .set('Authorization', await authorization(['imrg-manager'], { directory: true }))
       .send(body);
     const asPublisher = await request(app)
       .post(path)
-      .set('Authorization', await authorization(['data-publisher']))
+      .set('Authorization', await authorization(['data-publisher'], { directory: true }))
       .send(body);
 
     expect(asManager.status).toBe(204);
@@ -446,16 +452,19 @@ describe('internal API', () => {
         }),
       },
       reviewers: { listOptions: async () => [] },
+      users: { findIds: async () => [] },
     });
     const app = createTestApp(createFakeRepositories(), internalRepositories);
     const path = '/api/internal/indicators/00000000-0000-7000-8000-000000000001/reviewer-options';
 
     const asManager = await request(app)
-      .get(path)
-      .set('Authorization', await authorization(['imrg-manager']));
+      .post(path)
+      .set('Authorization', await authorization(['imrg-manager'], { directory: true }))
+      .send({ reviewerOids: [] });
     const asPublisher = await request(app)
-      .get(path)
-      .set('Authorization', await authorization(['data-publisher']));
+      .post(path)
+      .set('Authorization', await authorization(['data-publisher'], { directory: true }))
+      .send({ reviewerOids: [] });
 
     expect(asManager.status).toBe(200);
     expect(asPublisher.status).toBe(403);

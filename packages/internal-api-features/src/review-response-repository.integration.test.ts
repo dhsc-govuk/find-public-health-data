@@ -6,8 +6,13 @@ import { asc, eq } from 'drizzle-orm';
 import { describe, expect } from 'vitest';
 
 import { AS_ACTOR, newDraft, repositoryTest } from './indicator-repository.testing.ts';
-import { completeDraft, ukToday, updateInReview } from './indicator-workflow.testing.ts';
-import { assignReviewers, submitIndicator } from './indicator-workflow-repository.ts';
+import {
+  assignReviewers,
+  completeDraft,
+  submitIndicator,
+  ukToday,
+  updateInReview,
+} from './indicator-workflow.testing.ts';
 import { type ReviewResponse, respondToReview } from './review-response-repository.ts';
 
 const {
