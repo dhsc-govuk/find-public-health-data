@@ -19,9 +19,10 @@ import { schedulePublication } from './indicator-scheduling-repository.ts';
 import {
   draftUpdatedAt,
   scheduledPublishAtOf,
+  submitIndicator,
   submittedUpdate,
 } from './indicator-workflow.testing.ts';
-import { submitIndicator, withdrawSubmission } from './indicator-workflow-repository.ts';
+import { withdrawSubmission } from './indicator-workflow-repository.ts';
 import { getRevisionRound } from './revision-response-repository.ts';
 import { decideUpdate } from './update-decision-repository.ts';
 

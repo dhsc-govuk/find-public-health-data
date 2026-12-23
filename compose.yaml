@@ -123,6 +123,7 @@ services:
       API_SCOPES: ${API_SCOPES:?set API_SCOPES in .env (see .env.example)}
       TEAM_PARENT_GROUPS: ${TEAM_PARENT_GROUPS:-}
       DIRECTORY: ${DIRECTORY:-fake}
+      REVIEWER_GROUP_IDS: ${REVIEWER_GROUP_IDS:-}
       REDIS_HOST: redis
       WEB_SESSION_SECRET: ${WEB_SESSION_SECRET:?set WEB_SESSION_SECRET in .env (see .env.example)}
       SEARCH_PAGE_SIZE: ${SEARCH_PAGE_SIZE:-}

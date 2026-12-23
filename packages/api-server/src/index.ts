@@ -23,6 +23,7 @@ export {
   requireApiActor,
   requireApiSession,
   requireIdentity,
+  requireScope,
   requireUser,
   requireVerifiedIdentity,
 } from './bearer.ts';

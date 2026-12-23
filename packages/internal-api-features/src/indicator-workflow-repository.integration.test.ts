@@ -25,18 +25,16 @@ import {
 import { indicatorTaskList } from './indicator-task-list.ts';
 import {
   answerUpdate,
+  assignReviewers,
   completeDraft,
   draftUpdatedAt,
   openedUpdate,
   sentBackDraft,
+  submitIndicator,
   submittedUpdate,
   ukToday,
 } from './indicator-workflow.testing.ts';
-import {
-  assignReviewers,
-  submitIndicator,
-  withdrawSubmission,
-} from './indicator-workflow-repository.ts';
+import { withdrawSubmission } from './indicator-workflow-repository.ts';
 import { type ReviewResponse, respondToReview } from './review-response-repository.ts';
 import { decideUpdate } from './update-decision-repository.ts';
 

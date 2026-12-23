@@ -27,11 +27,13 @@ type Submission = typeof indicatorVersionSubmission.$inferSelect;
 
 /**
  * Chooses the reviewers that a resubmit step carries onto the new submission. They are the latest
- * submission's reviewers who still hold the reviewer role and who are neither the indicator's
- * creator nor the person submitting it now.
+ * submission's reviewers who are still in `roleHolderIds`, the users with the reviewer role now,
+ * and who are neither the indicator's creator nor the person submitting it now.
  */
-export const stillEligibleReviewers: ReviewersToCarry = (tx, { indicatorId, latest, actor }) =>
-  carriedReviewersOf(tx, indicatorId, latest.id, actor.userId);
+export function stillEligibleReviewers(roleHolderIds: readonly string[]): ReviewersToCarry {
+  return (tx, { indicatorId, latest, actor }) =>
+    carriedReviewersOf(tx, indicatorId, latest.id, actor.userId, roleHolderIds);
+}
 
 async function ciMethodKindOf(tx: Transaction, id: string | null): Promise<CiMethodKind | null> {
   if (id === null) return null;
@@ -55,7 +57,8 @@ async function resubmissionProblem(
  * Submits a complete draft for approval, or resubmits one sent back for changes once every
  * flagged task is saved and the reply is written. A draft of a live indicator is an update, which
  * must also change at least one task, and its submission keeps what it changed. A resubmission
- * goes straight to the latest submission's reviewers who may still review it.
+ * goes straight to the latest submission's reviewers who may still review it, out of
+ * `roleHolderIds`, the users with the reviewer role now.
  *
  * `draftUpdatedAt` is the draft's `updatedAt` as the publisher was shown it: an edit since then
  * refuses the submission as `changed`, so nobody confirms a draft they have not seen.
@@ -68,6 +71,7 @@ export function submitIndicator(
   db: Database,
   indicatorId: string,
   draftUpdatedAt: Date,
+  roleHolderIds: readonly string[],
   actor: Actor,
 ): Promise<IndicatorStepResult<'changed' | 'incomplete' | 'flagged' | 'no_response'>> {
   return takeIndicatorStep(
@@ -88,7 +92,7 @@ export function submitIndicator(
         }
         return latest?.status === 'changes_requested' ? resubmissionProblem(tx, latest) : undefined;
       },
-      reviewersToCarry: stillEligibleReviewers,
+      reviewersToCarry: stillEligibleReviewers(roleHolderIds),
       write: recordUpdateChanges,
       alreadyTaken: ({ draft, latest }) =>
         latest !== undefined &&
@@ -175,12 +179,14 @@ function sameMembers(a: readonly string[], b: readonly string[]): boolean {
 /**
  * Assigns the reviewers of the draft's latest submission, or changes them, and puts it in review.
  * A change to the submission or its reviewers since the manager was shown them refuses the
- * assignment as `changed`, so nobody overwrites reviewers they have not seen.
+ * assignment as `changed`, so nobody overwrites reviewers they have not seen. Each reviewer must
+ * be one of `roleHolderIds`, the users with the reviewer role now.
  */
 export function assignReviewers(
   db: Database,
   indicatorId: string,
   { submissionNumber, previousReviewerIds, reviewerIds }: ReviewerAssignment,
+  roleHolderIds: readonly string[],
   actor: Actor,
 ): Promise<IndicatorStepResult<'changed' | 'not_a_reviewer'>> {
   return takeIndicatorStep(db, indicatorId, 'assign_reviewers', actor, {
@@ -189,7 +195,12 @@ export function assignReviewers(
       if (!sameMembers(await assignedReviewerIds(tx, latest.id), previousReviewerIds)) {
         return 'changed';
       }
-      const eligible = await findEligibleReviewerIds(tx, indicatorId, latest.submittedBy);
+      const eligible = await findEligibleReviewerIds(
+        tx,
+        indicatorId,
+        latest.submittedBy,
+        roleHolderIds,
+      );
       return reviewerIds.every((id) => eligible.includes(id)) ? undefined : 'not_a_reviewer';
     },
     write: replaceReviewers(reviewerIds, actor),

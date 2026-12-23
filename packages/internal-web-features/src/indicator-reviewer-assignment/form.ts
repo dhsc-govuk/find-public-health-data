@@ -19,6 +19,9 @@ export interface ReviewerAssignmentValues {
   addReviewer: string;
 }
 
+/** An assignment as the page sends it. The server adds who may review, never the browser. */
+const pageAssignmentSchema = indicatorAssignReviewersSchema.omit({ reviewerOids: true });
+
 export type ReviewerAssignmentField = 'addReviewer';
 
 /** The page as the action re-renders it: after a refusal, or with a reviewer added or removed. */
@@ -39,7 +42,7 @@ export function readReviewerAssignmentForm(formData: FormData): {
   const ids = (name: string) => formData.getAll(name).filter((id) => typeof id === 'string');
   const chosen = formData.get('addReviewer');
   const addReviewer = typeof chosen === 'string' ? chosen : '';
-  const sent = indicatorAssignReviewersSchema.safeParse({
+  const sent = pageAssignmentSchema.safeParse({
     submissionNumber: Number(formData.get('submissionNumber')),
     previousReviewerIds: ids('previousReviewerIds'),
     reviewerIds: ids('reviewerIds'),

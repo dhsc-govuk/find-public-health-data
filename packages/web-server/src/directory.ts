@@ -17,6 +17,8 @@ export interface Directory {
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 
+const DEFAULT_TIMEOUT_MS = 10_000;
+
 interface GraphGroup {
   id: string;
   displayName?: string | null;
@@ -31,20 +33,27 @@ export function createGraphDirectory({
   credential,
   parentGroupIds,
   fetch: fetchGraph = fetch,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
 }: {
   credential: TokenCredential;
   /** The role groups whose nested groups are teams in this environment. */
   parentGroupIds: readonly string[];
   fetch?: typeof fetch;
+  /** How long a list may take, over all its pages, before it fails rather than hold a page open. */
+  timeoutMs?: number;
 }): Directory {
   async function get<T>(path: string): Promise<T[]> {
-    const token = await credential.getToken('https://graph.microsoft.com/.default');
+    const signal = AbortSignal.timeout(timeoutMs);
+    const token = await credential.getToken('https://graph.microsoft.com/.default', {
+      abortSignal: signal,
+    });
     const items: T[] = [];
     let url: string | undefined = `${GRAPH}${path}`;
 
     while (url !== undefined) {
       const response = await fetchGraph(url, {
         headers: { Authorization: `Bearer ${token?.token}` },
+        signal,
       });
 
       if (!response.ok) throw new Error(`Microsoft Graph answered ${response.status} for ${path}`);

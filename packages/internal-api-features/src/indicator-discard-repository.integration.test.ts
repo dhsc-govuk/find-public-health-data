@@ -24,6 +24,7 @@ import {
   openedUpdate,
   scheduledDraft,
   sentBackDraft,
+  submitIndicator,
   submittedUpdate,
   updateInReview,
 } from './indicator-workflow.testing.ts';
@@ -31,11 +32,7 @@ import {
   stepWhileWriteHolds,
   writeWhileStepHolds,
 } from './indicator-workflow-concurrency.testing.ts';
-import {
-  replaceReviewers,
-  submitIndicator,
-  withdrawSubmission,
-} from './indicator-workflow-repository.ts';
+import { replaceReviewers, withdrawSubmission } from './indicator-workflow-repository.ts';
 import { holdOpen, lockWaitedOn } from './scheduled-publication.testing.ts';
 import { decideUpdate } from './update-decision-repository.ts';
 

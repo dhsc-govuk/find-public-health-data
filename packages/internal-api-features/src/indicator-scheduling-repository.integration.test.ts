@@ -13,9 +13,9 @@ import {
   scheduledDraft,
   scheduledPublishAtOf,
   sentBackDraft,
+  submitIndicator,
 } from './indicator-workflow.testing.ts';
 import { stepWhileWriteHolds } from './indicator-workflow-concurrency.testing.ts';
-import { submitIndicator } from './indicator-workflow-repository.ts';
 
 const { indicatorVersion, indicatorVersionSubmission } = schema;
 

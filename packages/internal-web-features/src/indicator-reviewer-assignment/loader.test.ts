@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import { flashedResponse, redirectWithFlash, withFlashStorage } from '../flash.testing.ts';
 import { ADD_INTENT, removeIntent } from '../form/list-form.ts';
+import { reviewerOidsContext } from '../reviewer-oids.ts';
 import { signedInContext } from '../session.testing.ts';
 import { indicatorDetail } from '../testing.ts';
 import { assignReviewers, loadReviewerAssignment } from './loader.ts';
@@ -24,6 +25,8 @@ const jamie = { id: '019fa38f-073f-764e-9ac6-1c4d03b20002', name: 'Jamie Evans' 
 
 /** Every internal role but the IMRG manager's. */
 const OTHER_ROLES = apiRolesOf(['data-publisher', 'imrg-reviewer', 'core-admin']);
+
+const REVIEWER_OIDS = ['019fa38f-073f-764e-9ac6-1c4d03b200f1'];
 
 const options = [
   { ...jamie, assignedIndicatorCount: 0 },
@@ -46,7 +49,7 @@ const inReview = indicatorDetail({
 function apiGet(indicator: FakeApiAnswer) {
   return createFakeApiClient({
     [`GET /api/internal/indicators/${ID}`]: indicator,
-    [`GET /api/internal/indicators/${ID}/reviewer-options`]: { reviewers: options },
+    [`POST /api/internal/indicators/${ID}/reviewer-options`]: { reviewers: options },
   });
 }
 
@@ -58,6 +61,7 @@ async function respond(
 ) {
   const context = withFlashStorage(await signedInContext(roles));
   context.set(apiContext, api);
+  context.set(reviewerOidsContext, async () => REVIEWER_OIDS);
   let outcome: unknown;
   const response = await flashedResponse(context, request, async () => {
     outcome = await handler({ context, params: { id: ID }, request } as never);
@@ -72,9 +76,13 @@ describe('loadReviewerAssignment', () => {
 
     const { outcome } = await respond(loadReviewerAssignment, api, new Request(PATH));
 
-    expect(api.calls.map(({ path }) => path).sort()).toEqual([
-      `/api/internal/indicators/${ID}`,
-      `/api/internal/indicators/${ID}/reviewer-options`,
+    expect(api.calls).toEqual([
+      { method: 'GET', path: `/api/internal/indicators/${ID}` },
+      {
+        method: 'POST',
+        path: `/api/internal/indicators/${ID}/reviewer-options`,
+        body: { reviewerOids: REVIEWER_OIDS },
+      },
     ]);
     expect(outcome).toEqual({
       id: ID,
@@ -214,6 +222,7 @@ describe('assignReviewers', () => {
           submissionNumber: 2,
           previousReviewerIds: [morgan.id],
           reviewerIds: [morgan.id, jamie.id],
+          reviewerOids: REVIEWER_OIDS,
         },
       },
     ]);

@@ -16,9 +16,9 @@ import {
   AS_REVIEWER,
   draftUpdatedAt,
   sentBackDraft,
+  submitIndicator,
   ukToday,
 } from './indicator-workflow.testing.ts';
-import { submitIndicator } from './indicator-workflow-repository.ts';
 import { respondToReview } from './review-response-repository.ts';
 import {
   getRevisionRound,
