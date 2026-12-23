@@ -74,6 +74,30 @@ test.describe('as a publisher', () => {
     ).toBeInViewport();
   });
 
+  test('shows the guidance on equations and on data attributes, with a way to reach each part', async ({
+    page,
+  }) => {
+    await page.goto('/publish/guidance');
+    await expectHydrated(page);
+
+    const contents = page.getByRole('navigation', { name: 'Contents' });
+    await contents.getByRole('link', { name: 'Equations and mathematical notation' }).click();
+    await expect(page).toHaveURL('/publish/guidance#equations');
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Equations and mathematical notation' }),
+    ).toBeInViewport();
+    await expect(
+      page.getByRole('heading', { level: 3, name: 'Example of an equation' }),
+    ).toBeVisible();
+
+    await contents.getByRole('link', { name: 'Time periods' }).click();
+    await expect(page).toHaveURL('/publish/guidance#data-attributes-time-periods');
+    await expect(page.getByRole('heading', { level: 3, name: 'Time periods' })).toBeInViewport();
+    await expect(
+      page.getByRole('heading', { level: 4, name: 'Rolling time periods' }),
+    ).toBeVisible();
+  });
+
   test('links a section page to its part of the guidance, which opens in a new tab', async ({
     page,
   }) => {

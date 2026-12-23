@@ -36,27 +36,32 @@ export function TechnicalTerms() {
 
 /** Each word or phrase to avoid, and its simpler alternatives. */
 const PLAIN_LANGUAGE: readonly (readonly [string, string])[] = [
+  ['Advance', 'Improve'],
   ['Assistance', 'Help'],
   ['Approximately', 'About'],
   ['Collaborate', 'Work with'],
   ['Combat', 'Solve, fix'],
+  ['Counter', 'Prevent'],
+  ['Deploy', 'Use, build'],
   ['Disincentivise', 'Discourage, put people off'],
   ['Driving', 'Leading'],
   ['Empower', 'Help, support, give confidence to'],
   ['Facilitate', 'Run, allow'],
   ['Foster', 'Build'],
   ['He or she', 'They'],
+  ['Impact', 'Affect, effect'],
   ['Incentivise', 'Encourage'],
   ['In order to', 'To'],
   ['Initiate', 'Start'],
   ['Innovative', 'New, unique'],
+  ['Key', 'Important, significant'],
   ['Leverage', 'Use'],
   ['Liaise', 'Work with, speak to'],
   ['Optimised', 'Improved'],
   ['Robust', 'Well thought out, comprehensive'],
-  ['Utilise', 'Use'],
   ['Streamline', 'Simplify, improve'],
   ['Tackling', 'Dealing with, solving, removing'],
+  ['Utilise', 'Use'],
 ];
 
 export function PlainLanguage() {
@@ -198,10 +203,11 @@ export function MarkdownGuidance() {
   return (
     <>
       <p className="govuk-body">
-        All free text fields in the service accept markdown styling, but not html. This allows you
-        to use things like inline links and bullet lists, and provides a consistent approach and
-        look for consumers. This helps limit the chance of styling and legibility issues for
-        consumers.
+        All free text fields in the service accept markdown styling, but not html. The only
+        exception is equations, which you add as MathML (see Equations and mathematical notation).
+        Markdown allows you to use things like inline links and bullet lists, and provides a
+        consistent approach and look for consumers. This helps limit the chance of styling and
+        legibility issues for consumers.
       </p>
       <GuidanceTable
         headings={['Feature', 'Markdown', 'How it looks', 'Advice']}

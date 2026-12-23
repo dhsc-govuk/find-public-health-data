@@ -2884,6 +2884,29 @@ body:not(.govuk-frontend-supported) .fphd-share-link {
   background-color: govuk-colour("black", $variant: "tint-95");
 }
 
+// A block of example code in the guidance: monospaced, scrolling sideways rather than wrapping.
+.fphd-code-block {
+  margin: 0 0 govuk-spacing(6);
+  padding: govuk-spacing(3);
+  overflow-x: auto;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: pre;
+  background-color: govuk-colour("black", $variant: "tint-95");
+
+  // NotGovUK makes code in a pre a padded scroll box of its own, which the keyboard cannot reach.
+  // The focusable pre pads and scrolls instead.
+  code {
+    padding: 0;
+    overflow: visible;
+  }
+
+  &:focus-visible {
+    @include govuk-focused-box;
+  }
+}
+
 .fphd-scatter-canvas {
   margin-top: govuk-spacing(4);
   margin-bottom: govuk-spacing(2);
