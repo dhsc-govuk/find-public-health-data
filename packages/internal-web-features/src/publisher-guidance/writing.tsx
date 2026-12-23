@@ -203,10 +203,11 @@ export function MarkdownGuidance() {
   return (
     <>
       <p className="govuk-body">
-        All free text fields in the service accept markdown styling, but not html. This allows you
-        to use things like inline links and bullet lists, and provides a consistent approach and
-        look for consumers. This helps limit the chance of styling and legibility issues for
-        consumers.
+        All free text fields in the service accept markdown styling, but not html. The only
+        exception is equations, which you add as MathML (see Equations and mathematical notation).
+        Markdown allows you to use things like inline links and bullet lists, and provides a
+        consistent approach and look for consumers. This helps limit the chance of styling and
+        legibility issues for consumers.
       </p>
       <GuidanceTable
         headings={['Feature', 'Markdown', 'How it looks', 'Advice']}

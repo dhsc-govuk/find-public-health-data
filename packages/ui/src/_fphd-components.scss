@@ -2894,6 +2894,17 @@ body:not(.govuk-frontend-supported) .fphd-share-link {
   line-height: 1.5;
   white-space: pre;
   background-color: govuk-colour("black", $variant: "tint-95");
+
+  // NotGovUK makes code in a pre a padded scroll box of its own, which the keyboard cannot reach.
+  // The focusable pre pads and scrolls instead.
+  code {
+    padding: 0;
+    overflow: visible;
+  }
+
+  &:focus-visible {
+    @include govuk-focused-box;
+  }
 }
 
 .fphd-scatter-canvas {
