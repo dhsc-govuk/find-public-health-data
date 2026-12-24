@@ -1,5 +1,6 @@
 import { FAKE_USER_IDS } from '@fphd/auth';
 import { type Database, schema } from '@fphd/db';
+import { giveVersionBatch } from '@fphd/db/testing';
 import { and, eq } from 'drizzle-orm';
 import { describe, expect } from 'vitest';
 
@@ -61,8 +62,9 @@ async function reload(db: Database, indicatorId: string, versionId: string): Pro
   if (batch === undefined) throw new Error('inserted no batch');
   await db
     .update(indicatorVersion)
-    .set({ uploadBatchId: batch.id, dataTableConfirmedAt: null })
+    .set({ dataTableConfirmedAt: null })
     .where(eq(indicatorVersion.id, versionId));
+  await giveVersionBatch(db, versionId, batch.id);
   return batch.id;
 }
 

@@ -1,5 +1,5 @@
 import { schema } from '@fphd/db';
-import { apiLogin, createTestDb, type TestDb } from '@fphd/db/testing';
+import { apiLogin, createTestDb, giveVersionBatch, type TestDb } from '@fphd/db/testing';
 import type postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -92,7 +92,7 @@ describe('the preview views on the seeded database', () => {
       VALUES (${second}, 'new.csv', ${ACTOR}, ${newBatch.id})
       RETURNING id
     `;
-    await sql`UPDATE indicator_version SET upload_batch_id = ${batch?.id ?? null} WHERE id = ${newBatch.id}`;
+    await giveVersionBatch(sql, newBatch.id, batch?.id ?? '');
 
     const [indicator] = await sql<{ id: string }[]>`
       INSERT INTO indicator (short_id, team_id)

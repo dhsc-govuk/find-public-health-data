@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { createDbFromClient, schema } from '@fphd/db';
-import { createTestDb, type TestDb } from '@fphd/db/testing';
+import { createTestDb, giveVersionBatch, type TestDb } from '@fphd/db/testing';
 import { READ_MODEL_TABLES, refreshIndicatorReadModels } from '@fphd/internal-read-models';
 import type postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -106,9 +106,7 @@ async function insertDraftOnlyIndicator(): Promise<void> {
     VALUES (${draftIndicatorId}, ${versionId}, 'grants-test.csv', ${ACTOR})
     RETURNING id
   `;
-  await owner`
-    UPDATE indicator_version SET upload_batch_id = ${batch?.id ?? ''} WHERE id = ${versionId}
-  `;
+  await giveVersionBatch(owner, versionId, batch?.id ?? '');
   draftObservationId = await insertObservation(draftIndicatorId, batch?.id ?? '', '2024-01-01');
   await owner`INSERT INTO observation_series_batch (upload_batch_id, indicator_id)
     VALUES (${batch?.id ?? ''}, ${draftIndicatorId})`;
@@ -281,6 +279,8 @@ describe('the public role', () => {
     'observation_series_batch',
     'area_category',
     'topic_content',
+    'indicator_version_batch',
+    'observation_superseded',
   ])('is refused a direct read of %s', async (relation) => {
     await expect(member.unsafe(`SELECT 1 FROM public.${relation} LIMIT 1`)).rejects.toMatchObject({
       code: '42501',
@@ -374,9 +374,16 @@ describe('the internal role', () => {
     expect(row?.granted).toBe(true);
   });
 
-  // The upload writes batches and their rows.
+  // The upload writes batches, the versions' lists of them, their rows and the rows they replace.
   it.each(
-    ['observation', 'observation_dimension', 'observation_note', 'upload_batch'].flatMap((table) =>
+    [
+      'observation',
+      'observation_dimension',
+      'observation_note',
+      'observation_superseded',
+      'upload_batch',
+      'indicator_version_batch',
+    ].flatMap((table) =>
       ['SELECT', 'INSERT', 'UPDATE', 'DELETE'].map((privilege) => [privilege, table]),
     ),
   )('may %s %s', async (privilege, table) => {
@@ -387,11 +394,11 @@ describe('the internal role', () => {
     expect(row?.granted).toBe(true);
   });
 
-  // The upload analyzes observation after loading a batch. Without MAINTAIN, Postgres skips the
-  // table with only a warning.
-  it('may MAINTAIN observation', async () => {
+  // The upload analyzes these after loading a batch. Without MAINTAIN, Postgres skips the table
+  // with only a warning.
+  it.each(['observation', 'observation_superseded'])('may MAINTAIN %s', async (table) => {
     const [row] = await owner<{ granted: boolean }[]>`
-      SELECT has_table_privilege(${API_ROLES.internalApi}, 'public.observation', 'MAINTAIN') AS granted
+      SELECT has_table_privilege(${API_ROLES.internalApi}, ${`public.${table}`}, 'MAINTAIN') AS granted
     `;
 
     expect(row?.granted).toBe(true);
@@ -527,9 +534,7 @@ describe('a published indicator whose draft has a batch of its own', () => {
       VALUES (${indicatorId}, ${draft?.id ?? ''}, 'grants-test-update.csv', ${ACTOR})
       RETURNING id
     `;
-    await owner`
-      UPDATE indicator_version SET upload_batch_id = ${batch?.id ?? ''} WHERE id = ${draft?.id ?? ''}
-    `;
+    await giveVersionBatch(owner, draft?.id ?? '', batch?.id ?? '');
     pendingObservationId = await insertObservation(indicatorId, batch?.id ?? '', '2099-01-01');
   });
 
@@ -578,9 +583,7 @@ describe('an indicator published again with new data', () => {
       VALUES (${indicatorId}, ${version?.id ?? ''}, 'grants-test.csv', ${ACTOR})
       RETURNING id
     `;
-    await owner`
-      UPDATE indicator_version SET upload_batch_id = ${batch?.id ?? ''} WHERE id = ${version?.id ?? ''}
-    `;
+    await giveVersionBatch(owner, version?.id ?? '', batch?.id ?? '');
     return insertObservation(indicatorId, batch?.id ?? '', fromDate);
   }
 

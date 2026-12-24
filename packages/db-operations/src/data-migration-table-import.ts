@@ -278,7 +278,11 @@ export async function applyIndicatorVersionRows(
   return { hasBatchPointers: columns.includes('upload_batch_id'), applied: staged - withheld };
 }
 
-/** Connects staged versions after their batches exist, resolving their mutual foreign keys. */
+/**
+ * Connects staged versions after their batches exist, resolving their mutual foreign keys. A
+ * package holds the whole of a version's data in one batch, so that batch becomes the version's
+ * whole list, whatever it held before.
+ */
 export async function applyVersionBatchPointers(tx: postgres.TransactionSql): Promise<void> {
   await tx`
     UPDATE indicator_version v
@@ -286,6 +290,19 @@ export async function applyVersionBatchPointers(tx: postgres.TransactionSql): Pr
         data_table_confirmed_at = staged.data_table_confirmed_at
     FROM migration_source_indicator_version staged
     WHERE v.id = staged.id
+  `;
+  await tx`
+    DELETE FROM indicator_version_batch b
+    USING migration_source_indicator_version staged
+    WHERE b.indicator_version_id = staged.id
+  `;
+  await tx`
+    INSERT INTO indicator_version_batch
+      (indicator_version_id, position, upload_batch_id, indicator_id)
+    SELECT v.id, 0, v.upload_batch_id, v.indicator_id
+    FROM indicator_version v
+    JOIN migration_source_indicator_version staged ON staged.id = v.id
+    WHERE v.upload_batch_id IS NOT NULL
   `;
 }
 
