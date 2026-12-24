@@ -297,6 +297,12 @@
   margin-bottom: 0;
 }
 
+// A table whose first column names each row, but not in bold: the name stays a row header for
+// assistive technology. Doubled to outrank GOV.UK Frontend's own header weight.
+.fphd-table--plain-row-headers.fphd-table--plain-row-headers tbody .govuk-table__header {
+  font-weight: $govuk-font-weight-regular;
+}
+
 // The overview's History tab, laid out as the prototype lays it out.
 .fphd-history-list {
   margin: 0;
