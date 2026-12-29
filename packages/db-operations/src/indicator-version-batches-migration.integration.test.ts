@@ -7,7 +7,7 @@ import { migrateBefore, migrateThrough } from './testing.ts';
 
 const { IMPORTED_INDICATOR_TEAM_ID, SYSTEM_USER_IDS } = schema;
 
-const MIGRATION = '0132_indicator-version-batches';
+const MIGRATION = '0133_indicator-version-batches';
 const ACTOR = SYSTEM_USER_IDS.pholioMigration;
 
 describe(`migration ${MIGRATION}`, () => {

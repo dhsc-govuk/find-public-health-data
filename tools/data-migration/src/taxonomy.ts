@@ -60,6 +60,8 @@ const SUBTOPIC_NAMES: Readonly<Record<string, string | null>> = {
   'Stopping the spread of infection > Infection prevention and control':
     'Other infections and antibiotic use',
   'Stopping the spread of infection > Other infections': 'Other infections and antibiotic use',
+  'Heart and kidney disease > All cardiovascular disease': 'Other cardiovascular disease',
+  'Breathing and respiratory disease > COPD': 'Chronic obstructive pulmonary disease (COPD)',
   'What shapes our health > Food security': 'Access to affordable, safe and nutritious food',
   'Fairness in health and vulnerable groups > Disability, long-term conditions and mental health':
     'Disability and long-term conditions',

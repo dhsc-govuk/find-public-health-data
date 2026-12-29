@@ -16,7 +16,7 @@ import { indicatorsUnderReviewRouter } from './indicators-under-review.ts';
 import { notesForReviewersRouter } from './notes-for-reviewers.ts';
 import type { InternalRepositories } from './repositories.ts';
 import { reviewerNotesRouter } from './reviewer-notes.ts';
-import { reviewersRouter } from './reviewers.ts';
+import { reviewersRouter, type UserIdFinder } from './reviewers.ts';
 import { revisionResponseRouter } from './revision-response.ts';
 import { indicatorSectionsRouter } from './sections/indicator-sections.ts';
 import { type SignInsOptions, signInsRouter } from './sign-ins.ts';
@@ -58,6 +58,7 @@ export function internalApiRoutes({
   signIns,
 }: InternalApiDependencies): Router {
   const router = Router();
+  const findUserIds: UserIdFinder = (oids) => repositories.users.findIds(signIns.issuer, oids);
 
   router.use(signInsRouter(repositories.users, session, signIns));
   router.use(indicatorsRouter(repositories.indicators, session));
@@ -66,11 +67,13 @@ export function internalApiRoutes({
   );
   router.use(indicatorsUnderReviewRouter(repositories.indicators, session));
   router.use(indicatorSectionsRouter(repositories, session));
-  router.use(indicatorSubmissionsRouter(repositories.indicators, session));
+  router.use(indicatorSubmissionsRouter(repositories.indicators, session, findUserIds));
   router.use(indicatorDiscardRouter(repositories.indicators, storage, session));
   router.use(indicatorSchedulingRouter(repositories.indicators, session));
   router.use(updateDecisionRouter(repositories.indicators, session));
-  router.use(reviewersRouter(repositories.reviewers, repositories.indicators, session));
+  router.use(
+    reviewersRouter(repositories.reviewers, repositories.indicators, session, findUserIds),
+  );
   router.use(notesForReviewersRouter(repositories.indicators, session));
   router.use(indicatorHistoryRouter(repositories.indicators, session));
   router.use(reviewerNotesRouter(repositories.reviewerNotes, repositories.indicators, session));

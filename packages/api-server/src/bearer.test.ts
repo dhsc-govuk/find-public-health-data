@@ -12,6 +12,7 @@ import {
   requireApiActor,
   requireApiSession,
   requireIdentity,
+  requireScope,
   requireUser,
   requireVerifiedIdentity,
 } from './bearer.ts';
@@ -52,6 +53,14 @@ function createGuardedApp(): Express {
   app.get('/directory', requireIdentity(authenticator, DIRECTORY_REPORT), (_request, response) => {
     response.status(200).json(requireVerifiedIdentity(response));
   });
+  app.get(
+    '/guarded-directory',
+    requireUser(authenticator, () => true),
+    requireScope(DIRECTORY_REPORT),
+    (_request, response) => {
+      response.status(204).end();
+    },
+  );
   app.get('/unguarded', (_request, response) => {
     response.status(200).json(requireApiSession(response));
   });
@@ -173,6 +182,22 @@ describe('requireIdentity', () => {
       .set('Authorization', await bearer({ oid: 'oid-1', roles: access }));
 
     expect(response.status).toBe(403);
+  });
+});
+
+describe('requireScope', () => {
+  it("admits a caller whose token carries the scope as well as the guard's", async () => {
+    const claims = { oid: 'oid-1', roles: access };
+    const get = async (scp: string) =>
+      request(createGuardedApp())
+        .get('/guarded-directory')
+        .set('Authorization', await bearer({ ...claims, scp }));
+
+    expect((await get(`access_as_user ${DIRECTORY_REPORT}`)).status).toBe(204);
+
+    const refused = await get('access_as_user');
+    expect(refused.status).toBe(403);
+    expect(refused.body).toEqual({ error: 'forbidden' });
   });
 });
 

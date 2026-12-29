@@ -23,6 +23,7 @@ function createTestApp(users: Partial<InternalUserRepository> = {}, logger?: Log
   const repository: InternalUserRepository = {
     recordSignIn: vi.fn(async () => TEST_USER_ID),
     findContext: vi.fn(async () => ({ userId: TEST_USER_ID, teamIds: [TEAM_ID] })),
+    findIds: vi.fn(async () => []),
     findTeamNames: vi.fn(async () => ({ [TEAM_ID]: 'Team A' })),
     ...users,
   };

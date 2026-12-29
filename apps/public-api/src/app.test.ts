@@ -123,7 +123,7 @@ describe('public API', () => {
     ['get', `/api/internal/indicators/${anyId}/data-table/values`],
     ['get', '/api/internal/topics'],
     ['put', `/api/internal/topics/${anyId}/content/reports`],
-    ['get', `/api/internal/indicators/${anyId}/reviewer-options`],
+    ['post', `/api/internal/indicators/${anyId}/reviewer-options`],
     ['get', `/api/internal/indicators/${anyId}/notes-for-reviewers`],
     ['get', `/api/internal/indicators/${anyId}/history`],
     ['post', `/api/internal/indicators/${anyId}/assign-reviewers`],
