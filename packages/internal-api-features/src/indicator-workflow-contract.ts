@@ -90,8 +90,20 @@ export const indicatorStartUpdateErrorSchema = z.object({
   error: z.enum(['invalid_id', 'draft_exists', 'not_published']),
 });
 
-/** A submission confirms the draft as the task list showed it, by its last edit. */
-export const indicatorSubmitSchema = z.object({ draftUpdatedAt: z.iso.datetime() });
+/**
+ * The Entra object ids of everyone in the groups that review indicators. The API can't ask Entra
+ * itself, so it takes the list from a client with the `Directory.Report` scope, on each request.
+ */
+const reviewerOidsSchema = z.array(z.uuid());
+
+/**
+ * A submission confirms the draft as the task list showed it, by its last edit. A resubmission
+ * keeps those of its reviewers who are in `reviewerOids`, so without the list it keeps none.
+ */
+export const indicatorSubmitSchema = z.object({
+  draftUpdatedAt: z.iso.datetime(),
+  reviewerOids: reviewerOidsSchema.optional(),
+});
 
 /** A discard confirms the draft as its page showed it, by its last edit. */
 export const indicatorDiscardSchema = z.object({ draftUpdatedAt: z.iso.datetime() });
@@ -118,6 +130,7 @@ export const indicatorSubmitErrorSchema = z.object({
   error: z.enum([
     'invalid_id',
     'invalid_draft_updated_at',
+    'invalid_request',
     'not_allowed',
     'changed',
     'incomplete',
@@ -138,12 +151,14 @@ export const indicatorWithdrawErrorSchema = z.object({
 
 /**
  * An assignment names the submission and the reviewers the manager was shown, so it never
- * overwrites a change they have not seen. It replaces the reviewers with `reviewerIds`.
+ * overwrites a change they have not seen. It replaces the reviewers with `reviewerIds`, FPHD's
+ * user ids, each of whom must be one of `reviewerOids`.
  */
 export const indicatorAssignReviewersSchema = z.object({
   submissionNumber: z.number().int().positive(),
   previousReviewerIds: z.array(z.uuid()),
   reviewerIds: z.array(z.uuid()),
+  reviewerOids: reviewerOidsSchema,
 });
 
 /** The 400 and 409 answers. A missing indicator or draft is a 404, which the client throws. */
@@ -168,10 +183,19 @@ export const reviewerOptionSchema = z.object({
   assignedIndicatorCount: z.number().int().min(0),
 });
 
+/** Asks which of the people in the reviewer groups may review an indicator. */
+export const reviewerOptionsRequestSchema = z.object({ reviewerOids: reviewerOidsSchema });
+
+/** The 400 answers. A missing indicator is a 404. */
+export const reviewerOptionsErrorSchema = z.object({
+  error: z.enum(['invalid_id', 'invalid_request']),
+});
+
 /** The reviewers who may review an indicator: neither its creator nor its submitter. */
 export const reviewerOptionsSchema = z.object({ reviewers: z.array(reviewerOptionSchema) });
 
 export type ReviewerOption = z.infer<typeof reviewerOptionSchema>;
+export type ReviewerOptionsError = z.infer<typeof reviewerOptionsErrorSchema>;
 export type ReviewerOptions = z.infer<typeof reviewerOptionsSchema>;
 
 export type IndicatorTaskStatus = z.infer<typeof indicatorTaskStatusSchema>;

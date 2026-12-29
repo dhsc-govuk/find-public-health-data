@@ -631,6 +631,7 @@ describe('loadSignInWebServerConfig', () => {
     OIDC_CLIENT_CERTIFICATE: 'a PEM',
     ENTRA_TENANT_ID: 'tenant',
     TEAM_PARENT_GROUPS: '{"01a22cb0-0000-7000-8000-000000000001":"publishing"}',
+    REVIEWER_GROUP_IDS: '01a22cb0-0000-7000-8000-000000000002',
   };
   const defaults = { port: 3001, apiUrl: 'http://localhost:4001' };
 
@@ -645,6 +646,7 @@ describe('loadSignInWebServerConfig', () => {
         teamParentGroups: {},
       },
       directory: 'graph',
+      reviewerGroupIds: [],
       redis: undefined,
       session: { cookieName: 'session', secure: false, idleSeconds: 3600, maxSeconds: 43_200 },
       webSession: { secret: webSessionSecret, secure: false },
@@ -739,6 +741,23 @@ describe('loadSignInWebServerConfig', () => {
     expect(() =>
       loadSignInWebServerConfig({ APP_ENV: 'local', ...secrets }, defaults),
     ).not.toThrow();
+  });
+
+  it('reads the reviewer groups, which are space-separated ids', () => {
+    const load = (REVIEWER_GROUP_IDS: string) =>
+      loadSignInWebServerConfig({ APP_ENV: 'local', ...secrets, REVIEWER_GROUP_IDS }, defaults);
+    const ids = ['01a22cb0-0000-7000-8000-000000000002', '01a22cb0-0000-7000-8000-000000000003'];
+
+    expect(load(ids.join(' ')).reviewerGroupIds).toEqual(ids);
+    expect(() => load('IMRG reviewers')).toThrow(/REVIEWER_GROUP_IDS/);
+  });
+
+  it('requires the reviewer groups when deployed', () => {
+    const { REVIEWER_GROUP_IDS: _, ...withoutReviewers } = deployed;
+
+    expect(() =>
+      loadSignInWebServerConfig({ APP_ENV: 'dev', ...secrets, ...withoutReviewers }, defaults),
+    ).toThrow(/REVIEWER_GROUP_IDS/);
   });
 
   it.each(['OIDC_ISSUER', 'OIDC_CLIENT_ID', 'API_SCOPES', 'WEB_SESSION_SECRET'] as const)(

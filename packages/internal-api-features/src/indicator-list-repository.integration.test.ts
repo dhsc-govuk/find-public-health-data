@@ -25,16 +25,14 @@ import {
   seededRepositoryTest,
 } from './indicator-repository.testing.ts';
 import {
+  assignReviewers,
   completeDraft,
   sentBackDraft,
+  submitIndicator,
   submittedUpdate,
   ukToday,
 } from './indicator-workflow.testing.ts';
-import {
-  assignReviewers,
-  submitIndicator,
-  withdrawSubmission,
-} from './indicator-workflow-repository.ts';
+import { withdrawSubmission } from './indicator-workflow-repository.ts';
 import { respondToReview } from './review-response-repository.ts';
 import { decideUpdate } from './update-decision-repository.ts';
 

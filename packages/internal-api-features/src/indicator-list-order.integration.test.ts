@@ -29,8 +29,12 @@ import {
   OTHER_ACTOR,
   seededRepositoryTest,
 } from './indicator-repository.testing.ts';
-import { completeDraft, scheduledDraft } from './indicator-workflow.testing.ts';
-import { assignReviewers, submitIndicator } from './indicator-workflow-repository.ts';
+import {
+  assignReviewers,
+  completeDraft,
+  scheduledDraft,
+  submitIndicator,
+} from './indicator-workflow.testing.ts';
 
 const EVERY_INDICATOR = { all: true } as const;
 

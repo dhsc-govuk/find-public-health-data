@@ -6,6 +6,7 @@ import { expect } from 'vitest';
 
 import type { IndicatorStep } from './contract.ts';
 import { AS_ACTOR, LOCK_WAIT, lockWaited, lockWaiters } from './indicator-repository.testing.ts';
+import { REVIEWER_ROLE_HOLDERS } from './indicator-workflow.testing.ts';
 import { stillEligibleReviewers } from './indicator-workflow-repository.ts';
 
 /**
@@ -33,7 +34,7 @@ export async function writeWhileStepHolds<Result>(
       await released;
       return undefined;
     },
-    reviewersToCarry: stillEligibleReviewers,
+    reviewersToCarry: stillEligibleReviewers(REVIEWER_ROLE_HOLDERS),
     ...(stepWrite === undefined ? {} : { write: stepWrite }),
   });
   await holding;
