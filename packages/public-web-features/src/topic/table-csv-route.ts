@@ -1,6 +1,6 @@
 import { formatDate } from '@fphd/ui';
 import type { LoaderFunctionArgs } from 'react-router';
-import type { BrowseScope } from '../browse-scope.ts';
+import type { BrowseScope, ListingScope } from '../browse-scope.ts';
 import { UNCALCULATED_TREND } from '../indicator/data.ts';
 import { tableCsv } from '../indicator/download.ts';
 import {
@@ -89,7 +89,7 @@ export async function loadTopicTableCsv(args: LoaderFunctionArgs, scope: BrowseS
 }
 
 // Built from the same model as the on-screen table, so the download has the same columns.
-function dataCsv(table: TopicDataTableModel, params: URLSearchParams, scope: BrowseScope) {
+export function dataCsv(table: TopicDataTableModel, params: URLSearchParams, scope: ListingScope) {
   const columns = topicColumns(params);
   const measures = columns.filter((column) => ['trend', 'count', 'value'].includes(column));
   const englandMeasures = topicEnglandMeasures(columns, table.compared);

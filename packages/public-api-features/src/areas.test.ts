@@ -3,7 +3,12 @@ import { request } from '@fphd/express/testing';
 import express, { type Express } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 import { areasRouter } from './areas.ts';
-import { areaLookupListSchema, postcodeAreasSchema } from './contract.ts';
+import {
+  areaLookupListSchema,
+  indicatorsOfInterestSchema,
+  postcodeAreasSchema,
+  topicTrendSummarySchema,
+} from './contract.ts';
 
 function createTestApp(overrides: FakeRepositoryOverrides['areas'] = {}): Express {
   const app = express();
@@ -275,5 +280,51 @@ describe('GET /api/areas/postcode', () => {
     );
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'postcode_not_found' });
+  });
+});
+
+describe('GET /api/areas/trends', () => {
+  it("counts the trends of an area's indicators", async () => {
+    const summary = {
+      total: 3,
+      better: 1,
+      worse: 0,
+      unchanged: 1,
+      increasing: 0,
+      decreasing: 0,
+      unavailable: 1,
+    };
+    const trendSummary = vi.fn().mockResolvedValue(summary);
+    const response = await request(createTestApp({ trendSummary })).get(
+      '/api/areas/trends?areaCode=E06000052',
+    );
+    expect(topicTrendSummarySchema.parse(response.body)).toEqual(summary);
+    expect(trendSummary).toHaveBeenCalledWith('E06000052');
+  });
+
+  it('needs an area', async () => {
+    expect((await request(createTestApp()).get('/api/areas/trends')).status).toBe(400);
+  });
+});
+
+describe('GET /api/areas/indicators-of-interest', () => {
+  it('passes the council tier on', async () => {
+    const answer = { rankedAreas: 153, indicators: [] };
+    const listIndicatorsOfInterest = vi.fn().mockResolvedValue(answer);
+    const app = createTestApp({ listIndicatorsOfInterest });
+    const response = await request(app).get(
+      '/api/areas/indicators-of-interest?areaCode=E06000052&tier=lower',
+    );
+    expect(indicatorsOfInterestSchema.parse(response.body)).toEqual(answer);
+    expect(listIndicatorsOfInterest).toHaveBeenCalledWith('E06000052', 'lower');
+    await request(app).get('/api/areas/indicators-of-interest?areaCode=E54000064');
+    expect(listIndicatorsOfInterest).toHaveBeenLastCalledWith('E54000064', undefined);
+  });
+
+  it.each(['', '?areaCode=E06000052&tier=middle'])('rejects "%s"', async (query) => {
+    const response = await request(createTestApp()).get(
+      `/api/areas/indicators-of-interest${query}`,
+    );
+    expect(response.status).toBe(400);
   });
 });

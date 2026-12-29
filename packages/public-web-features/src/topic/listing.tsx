@@ -1,10 +1,12 @@
-import { FilterChip, FilterChips, InsetText, Select, UntilHydrated } from '@fphd/ui';
+import { FilterChip, FilterChips, InsetText, Pagination, Select, UntilHydrated } from '@fphd/ui';
 import { useId, useMemo } from 'react';
 import { Form, Link, useLocation, useNavigation } from 'react-router';
 import { type BrowseScope, scopeAllowsSort, scopePath } from '../browse-scope.ts';
 import { DownloadShareData } from '../download-share.tsx';
+import type { GeographyPageData } from '../geography/detail-loader.ts';
 import { geographyGroupLabel } from '../geography/groups.ts';
 import { Showing, toShowing } from '../indicator/showing.tsx';
+import { searchPageCount } from '../search/pagination.ts';
 import { expandTopicTable } from './compact-table.ts';
 import {
   AREA_SUMMARY_SORTS,
@@ -15,6 +17,7 @@ import {
   topicColumns,
 } from './data.ts';
 import {
+  fixedGeographyParams,
   narrowsTopicIndicators,
   topicDataKey,
   topicGeographyParams,
@@ -32,29 +35,42 @@ type TopicData = { topic: TopicPageData['topic'] } & NonNullable<
 export function TopicListing({
   data,
   areas = false,
-  scope = 'topic',
+  scope: requestedScope = 'topic',
 }: {
-  data: TopicData;
+  data: TopicData | (Awaited<GeographyPageData['content']> & { area: GeographyPageData['area'] });
   areas?: boolean;
   scope?: BrowseScope;
 }) {
-  const { topic, search, listing } = data;
+  const { search } = data;
+  const geography = 'area' in data;
+  const scope = geography ? 'geography' : requestedScope;
+  const title = geography ? data.area.name : data.topic.title;
+  const sort = geography ? data.sort : data.listing.sort;
+  const result = geography ? data : data.search.searchResult;
+  const pages = geography ? searchPageCount(data.total, data.limit) : 1;
   const tableId = useId();
   const location = useLocation();
   const navigation = useNavigation();
-  const path = `${scopePath(scope)}/${topic.slug}`;
+  const path = geography ? location.pathname : `${scopePath(requestedScope)}/${data.topic.slug}`;
   const tab = areas ? 'areas' : 'data';
   const params = new URLSearchParams(
     navigation.location?.pathname === location.pathname
       ? navigation.location.search
       : location.search,
   );
-  params.set('tab-topic', tab);
+  if (geography) fixedGeographyParams(params);
+  else params.set('tab-topic', tab);
+  const allDataSearch = geography
+    ? topicAllDataSearch(data.area.code, params.get('tier'))
+    : topicAllDataSearch();
   const columnKey = new URLSearchParams(
     [...params].filter(([key]) => key === 'columns-topic'),
   ).toString();
   const columns = useMemo(() => topicColumns(new URLSearchParams(columnKey)), [columnKey]);
-  const sourceTable = useMemo(() => expandTopicTable(data.table), [data.table]);
+  const sourceTable = useMemo(
+    () => (geography ? data.table : expandTopicTable(data.table)),
+    [data.table, geography],
+  );
   const areaKey = new URLSearchParams([...params].filter(([key]) => key === 'ga')).toString();
   const sameGroup = search.geoLevels.includes(
     params.get('geo') ?? search.geoLevels[0] ?? DEFAULT_TOPIC_AREA_GROUP,
@@ -79,8 +95,9 @@ export function TopicListing({
     };
   }, [sourceTable, areaKey, sameGroup]);
   // Rows without a trend for the table's first area column go last, as the table model orders them.
-  const trendArea = table.kind === 'data' && table.compared ? table.areas[0]?.name : undefined;
-  const total = search.searchResult.total;
+  const trendArea =
+    !geography && table.kind === 'data' && table.compared ? table.areas[0]?.name : undefined;
+  const total = result.total;
   const hasRows = table.rows.length > 0;
   const sortParam = areas ? 'areaRowSort' : 'sort';
   const showingId = `topic-${tab}-showing`;
@@ -107,55 +124,57 @@ export function TopicListing({
           Skip to indicators table
         </a>
       ) : null}
-      <Showing id={showingId}>
-        <FilterChips collapse>
-          <FilterChip value="E92000001">England</FilterChip>
-          {search.geoLevels.map((level) =>
-            areas ? (
-              <FilterChip key={level} value={level}>
-                All {geographyGroupLabel(level)}
-              </FilterChip>
-            ) : (
-              <FilterChip
-                key={level}
-                value={level}
-                removeLabel={level}
-                onRemove={geographyUrl(
-                  search.gaCodes,
-                  search.geoLevels.filter((entry) => entry !== level),
-                )}
-              >
-                {level}
-              </FilterChip>
-            ),
-          )}
-          {search.gaCodes.map((code) => {
-            const name = search.gaAreaNames[code] ?? code;
-            return (
-              <FilterChip
-                key={code}
-                value={code}
-                removeLabel={name}
-                onRemove={geographyUrl(
-                  search.gaCodes.filter((entry) => entry !== code),
-                  search.geoLevels,
-                )}
-              >
-                {name}
-              </FilterChip>
-            );
-          })}
-        </FilterChips>
-        {search.gaCodes.length || (!areas && search.geoLevels.length) ? (
-          <Link
-            className="govuk-link govuk-body-s"
-            preventScrollReset
-            to={geographyUrl([], areas ? search.geoLevels : [])}
-          >
-            Clear all
-          </Link>
-        ) : null}
-      </Showing>
+      {!geography && (
+        <Showing id={showingId}>
+          <FilterChips collapse>
+            <FilterChip value="E92000001">England</FilterChip>
+            {search.geoLevels.map((level) =>
+              areas ? (
+                <FilterChip key={level} value={level}>
+                  All {geographyGroupLabel(level)}
+                </FilterChip>
+              ) : (
+                <FilterChip
+                  key={level}
+                  value={level}
+                  removeLabel={level}
+                  onRemove={geographyUrl(
+                    search.gaCodes,
+                    search.geoLevels.filter((entry) => entry !== level),
+                  )}
+                >
+                  {level}
+                </FilterChip>
+              ),
+            )}
+            {search.gaCodes.map((code) => {
+              const name = data.search.gaAreaNames[code] ?? code;
+              return (
+                <FilterChip
+                  key={code}
+                  value={code}
+                  removeLabel={name}
+                  onRemove={geographyUrl(
+                    search.gaCodes.filter((entry) => entry !== code),
+                    search.geoLevels,
+                  )}
+                >
+                  {name}
+                </FilterChip>
+              );
+            })}
+          </FilterChips>
+          {search.gaCodes.length || (!areas && search.geoLevels.length) ? (
+            <Link
+              className="govuk-link govuk-body-s"
+              preventScrollReset
+              to={geographyUrl([], areas ? search.geoLevels : [])}
+            >
+              Clear all
+            </Link>
+          ) : null}
+        </Showing>
+      )}
       <div className="fphd-results-sort govuk-!-margin-bottom-3">
         <h2
           aria-atomic="true"
@@ -175,13 +194,13 @@ export function TopicListing({
           <DownloadShareData
             inline
             href={`${path}/table.csv?${params}`}
-            allDataHref={`${path}/table.csv?${topicAllDataSearch()}`}
+            allDataHref={`${path}/table.csv?${allDataSearch}`}
             downloadLabel="Download filtered data (CSV)"
             allDataLabel="Download all data (CSV)"
           />
         ) : null}
         <Form
-          action={`${path}#${areas ? 'topic-area-summaries' : 'topic-data'}`}
+          action={`${path}#${areas ? 'topic-area-summaries' : geography ? 'geography-data' : 'topic-data'}`}
           className="fphd-sort-inline"
           method="get"
           preventScrollReset
@@ -201,7 +220,7 @@ export function TopicListing({
             value={
               areas
                 ? topicAreaRowSort(params, scope)
-                : (topicSort(params.get('sort'), scope) ?? listing.sort)
+                : (topicSort(params.get('sort'), scope) ?? sort)
             }
             onChange={(event) => event.currentTarget.form?.requestSubmit()}
           />
@@ -212,16 +231,16 @@ export function TopicListing({
           </UntilHydrated>
         </Form>
       </div>
-      {search.searchResult.page === undefined &&
-      search.searchResult.total > search.searchResult.limit ? (
+      {result.page === undefined && result.total > result.limit ? (
         <InsetText>
-          Showing the first {search.searchResult.limit} indicators. Add filters to narrow the list.
+          Showing the first {result.limit} indicators. Add filters to narrow the list.
         </InsetText>
       ) : null}
-      {!areas && listing.sort.startsWith('trend-') ? (
+      {!areas && sort.startsWith('trend-') ? (
         <p className="govuk-body-s">
-          Trend sorting uses England's headline series. Indicators without a calculated trend
-          {trendArea ? ` for ${trendArea}` : ''} appear last.
+          {geography
+            ? `Trend sorting uses the trend for ${title}. Indicators without one appear last.`
+            : `Trend sorting uses England's headline series. Indicators without a calculated trend${trendArea ? ` for ${trendArea}` : ''} appear last.`}
         </p>
       ) : null}
       {!hasRows ? (
@@ -231,27 +250,46 @@ export function TopicListing({
             : 'No indicators match your selected filters or search terms.'}
         </InsetText>
       ) : table.kind === 'areas' ? (
-        <>
-          {data.data.areasLimited && !data.defaultAreas ? (
-            <InsetText>
-              Showing the first {data.data.selectedAreas.length} areas. Select fewer areas to change
-              which ones are shown.
-            </InsetText>
-          ) : null}
-          <div aria-busy={loading}>
-            <AreaSummariesTable
-              model={table}
-              params={params}
-              path={path}
-              topicTitle={topic.title}
-              geographyGroup={search.geoLevels[0]}
-            />
-          </div>
-        </>
+        !geography && (
+          <>
+            {data.data.areasLimited && !data.defaultAreas ? (
+              <InsetText>
+                Showing the first {data.data.selectedAreas.length} areas. Select fewer areas to
+                change which ones are shown.
+              </InsetText>
+            ) : null}
+            <div aria-busy={loading}>
+              <AreaSummariesTable
+                model={table}
+                params={params}
+                path={path}
+                topicTitle={title}
+                geographyGroup={search.geoLevels[0]}
+              />
+            </div>
+          </>
+        )
       ) : (
         <div aria-busy={loading}>
-          <TopicDataTable id={tableId} model={table} title={topic.title} columns={columns} />
+          <TopicDataTable
+            id={tableId}
+            model={table}
+            title={title}
+            {...(geography ? { areaCode: data.area.code } : {})}
+            columns={columns}
+          />
         </div>
+      )}
+      {pages > 1 && (
+        <Pagination
+          currentPage={result.page ?? 1}
+          landmarkLabel="Indicator pages"
+          links={Array.from({ length: pages }, (_, i) => {
+            const next = new URLSearchParams(params);
+            next.set('page', String(i + 1));
+            return { href: `${path}?${next}#geography-data` };
+          })}
+        />
       )}
     </>
   );

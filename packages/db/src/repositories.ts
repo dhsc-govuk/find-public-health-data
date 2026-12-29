@@ -68,9 +68,10 @@ import {
 } from './indicator-repository.ts';
 import { getPublishedIndicatorScatterData } from './indicator-scatter-repository.ts';
 import { getIndicatorRankingData, getIndicatorTableData } from './indicator-table-repository.ts';
+import { type IndicatorsOfInterest, listIndicatorsOfInterest } from './indicators-of-interest.ts';
 import { type GroupRows, getDataVersion, listGroups } from './reference-repository.ts';
 import { publishedViews, type ViewSet } from './schema/index.ts';
-import { getScopeTrendSummary } from './scope-trends.ts';
+import { getAreaTrendSummary, getScopeTrendSummary } from './scope-trends.ts';
 import {
   getTopicBySlug,
   getTopicContent,
@@ -147,6 +148,9 @@ export interface AreaRepository {
   search(query: string, limit: number): Promise<AreaLookup[]>;
   listParents(childCodes: string[], parentTypeName: string): Promise<AreaParent[]>;
   listNeighbours(codes: string[]): Promise<AreaNeighbours[]>;
+  /** Trend counts across every published indicator with a value for the area. */
+  trendSummary(code: string): Promise<TopicTrendSummary>;
+  listIndicatorsOfInterest(code: string, tier?: 'upper' | 'lower'): Promise<IndicatorsOfInterest>;
   /** The area levels published data covers, for the public API. */
   listLevels(): Promise<AreaLevelRow[]>;
   find(filters: AreaFilters): Promise<AreaRow[]>;
@@ -231,6 +235,9 @@ export function createRepositoriesOn(
       listParents: (childCodes, parentTypeName) =>
         run((db) => listAreaParents(db, views, childCodes, parentTypeName)),
       listNeighbours: (codes) => run((db) => listAreaNeighbours(db, views, codes)),
+      trendSummary: (code) => run((db) => getAreaTrendSummary(db, views, code)),
+      listIndicatorsOfInterest: (code, tier) =>
+        run((db) => listIndicatorsOfInterest(db, views, code, tier)),
       listLevels: () => run((db) => listAreaLevels(db)),
       find: (filters) => run((db) => findAreas(db, filters)),
       findLatestBoundaries: (level, shortIds) =>

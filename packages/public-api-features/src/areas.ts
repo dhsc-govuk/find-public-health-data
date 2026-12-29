@@ -93,6 +93,25 @@ export function areasRouter(areas: Repositories['areas']): Router {
     response.status(200).json(await areas.listNeighbours(codes));
   });
 
+  router.get('/api/areas/trends', async (request, response) => {
+    const [code] = pickAreaCodes(request.query.areaCode, 1);
+    if (!code) {
+      response.status(400).json({ error: 'area_code_required' });
+      return;
+    }
+    response.status(200).json(await areas.trendSummary(code));
+  });
+
+  router.get('/api/areas/indicators-of-interest', async (request, response) => {
+    const [code] = pickAreaCodes(request.query.areaCode, 1);
+    const { tier } = request.query;
+    if (!code || (tier !== undefined && tier !== 'upper' && tier !== 'lower')) {
+      response.status(400).json({ error: 'area_code_required' });
+      return;
+    }
+    response.status(200).json(await areas.listIndicatorsOfInterest(code, tier));
+  });
+
   router.get('/api/areas', async (request, response) => {
     // De-duplicate and cap names before querying or expanding groups.
     const pick = (value: unknown) =>

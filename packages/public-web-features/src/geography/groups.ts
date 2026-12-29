@@ -92,3 +92,16 @@ export function areaTypeLabel(code: string, group?: string): string | null {
   if (!group) return null;
   return SINGLE_AREA_TYPES[group] ?? group;
 }
+
+const AREA_TYPE_PLURALS: Record<string, string> = {
+  'Statistical region': 'statistical regions',
+  'NHS region': 'NHS regions',
+  'Integrated care board': 'integrated care boards',
+  'Middle-layer super output area': 'middle layer super output areas',
+};
+
+/** The areas an area is compared with, in the middle of a sentence. */
+export function areaTypePlural(code: string, council?: 'upper' | 'lower'): string {
+  if (council) return `${council}-tier local authorities`;
+  return AREA_TYPE_PLURALS[areaTypeLabel(code) ?? ''] ?? 'areas';
+}

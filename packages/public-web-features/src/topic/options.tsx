@@ -1,6 +1,7 @@
 import { Button, Checkboxes, CollapsibleFilterCard, SearchField, UntilHydrated } from '@fphd/ui';
 import { Form, Link, useLocation, useNavigate, useNavigation } from 'react-router';
 import { TOPIC_AREA_COLUMNS, TOPIC_COLUMNS, topicColumns } from './data.ts';
+import { fixedGeographyParams } from './filters.ts';
 
 export function TopicKeywordSearch({
   title,
@@ -16,12 +17,9 @@ export function TopicKeywordSearch({
       ? navigation.location.search
       : location.search,
   );
+  if (geography) fixedGeographyParams(params);
   const cleared = new URLSearchParams(params);
-  if (geography) {
-    params.set('tab-geography', 'data');
-    cleared.set('tab-geography', 'data');
-    cleared.delete('page');
-  }
+  if (geography) cleared.delete('page');
   cleared.delete('q');
   return (
     <Form
@@ -56,7 +54,7 @@ export function TopicKeywordSearch({
   );
 }
 
-export function TopicTableColumns() {
+export function TopicTableColumns({ areaCode }: { areaCode?: string }) {
   const location = useLocation();
   const navigate = useNavigate();
   const navigation = useNavigation();
@@ -65,10 +63,12 @@ export function TopicTableColumns() {
       ? navigation.location.search
       : location.search,
   );
+  if (areaCode) fixedGeographyParams(params);
   const columns = topicColumns(params);
-  const hasAreas =
-    params.getAll('ga').some((code) => code && code !== 'E92000001') ||
-    params.getAll('geo').some(Boolean);
+  const hasAreas = areaCode
+    ? areaCode !== 'E92000001'
+    : params.getAll('ga').some((code) => code && code !== 'E92000001') ||
+      params.getAll('geo').some(Boolean);
   const offered = TOPIC_COLUMNS.filter(
     ({ value }) => hasAreas || !TOPIC_AREA_COLUMNS.includes(value),
   );
@@ -76,7 +76,11 @@ export function TopicTableColumns() {
     <>
       <h2 className="govuk-heading-m">Display options</h2>
       <CollapsibleFilterCard active={false} headingLevel={3} title="Table columns">
-        <Form method="get" action={`${location.pathname}#topic-data`} preventScrollReset>
+        <Form
+          method="get"
+          action={`${location.pathname}#${areaCode ? 'geography-data' : 'topic-data'}`}
+          preventScrollReset
+        >
           {[...params]
             .filter(([key]) => key !== 'columns-topic')
             .map(([name, value], index) => (
@@ -91,7 +95,7 @@ export function TopicTableColumns() {
                 ))
             : null}
           <Checkboxes
-            id="topic-columns"
+            id={areaCode ? 'geography-columns' : 'topic-columns'}
             name="columns-topic"
             classModifiers="small"
             label={<span className="govuk-visually-hidden">Table columns</span>}

@@ -45,14 +45,36 @@ export async function getScopeTrendSummary(
     .select({ id: indicator.id, polarity: indicator.polarity })
     .from(indicator)
     .where(inArray(indicator.id, membership));
+  return summariseTrends(db, views, entries, areaCode, areaCode === ENGLAND_AREA_CODE);
+}
+
+/** Trend counts for one area across every published indicator with a value for it. */
+export async function getAreaTrendSummary(
+  db: DatabaseReader,
+  views: ViewSet,
+  areaCode: string,
+): Promise<TopicTrendSummary> {
+  const { indicator } = views;
+  const entries = await db
+    .select({ id: indicator.id, polarity: indicator.polarity })
+    .from(indicator);
+  return summariseTrends(db, views, entries, areaCode, false);
+}
+
+async function summariseTrends(
+  db: DatabaseReader,
+  views: ViewSet,
+  entries: { id: string; polarity: string | null }[],
+  areaCode: string,
+  countWithoutData: boolean,
+): Promise<TopicTrendSummary> {
   const directions = await indicatorTrendDirections(
     db,
     views,
     entries.map(({ id }) => id),
     areaCode,
   );
-  const counted =
-    areaCode === ENGLAND_AREA_CODE ? entries : entries.filter(({ id }) => directions.has(id));
+  const counted = countWithoutData ? entries : entries.filter(({ id }) => directions.has(id));
   const summary: TopicTrendSummary = {
     total: counted.length,
     better: 0,

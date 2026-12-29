@@ -12,13 +12,33 @@ const cornwall = {
   areaType: 'UA unchanged',
   displayGroup: 'Local authorities',
 };
+const trends = {
+  total: 0,
+  better: 0,
+  worse: 0,
+  unchanged: 0,
+  increasing: 0,
+  decreasing: 0,
+  unavailable: 0,
+};
+
 function setup(path: string, stubs: FakeApiStubs = {}) {
   const api = createFakeApiClient({
     'GET /api/areas/lookup': [cornwall],
     'GET /api/areas/parents': [
       { code: cornwall.code, parentCode: 'E12000009', parentName: 'South West' },
     ],
+    'GET /api/areas/trends': trends,
+    'GET /api/areas/indicators-of-interest': { rankedAreas: 153, indicators: [] },
+    'GET /api/areas/neighbours': [],
     'GET /api/indicators/92708/data': fails(new Response(null, { status: 404 })),
+    'GET /api/indicators/facets': {
+      topics: [{ slug: 'diabetes', title: 'Diabetes' }],
+      classifications: [],
+      sources: ['NHS'],
+      valueTypes: [],
+      yearTypes: [],
+    },
     'GET /api/indicators/search': { total: 0, limit: 10, indicators: [] },
     ...stubs,
   });
@@ -57,7 +77,7 @@ it('defers navigation data and handles an unpublished population indicator', asy
   const { args, api } = setup('E06000052.data?tier=lower');
   const result = await loadGeographyPage(args);
   expect(result.area.caption).toBe('Lower-tier local authority');
-  await expect(result.overview).resolves.toBeNull();
+  await expect(result.overview).resolves.toMatchObject({ population: null, neighbours: [] });
   await expect(result.content).resolves.toMatchObject({ total: 0 });
   expect(api.calls.map((c) => c.path)).toContain(
     '/api/indicators/92708/data?areaCode=E06000052&areaCode=E92000001&areaCode=E12000009',
@@ -199,4 +219,32 @@ it('loads GP registrations for an NHS region and England without looking up a pa
   const paths = api.calls.map(({ path }) => path);
   expect(paths.some((path) => path.startsWith('/api/areas/parents'))).toBe(false);
   expect(paths).toContain('/api/indicators/337/data?areaCode=E40000007&areaCode=E92000001');
+});
+
+it.each(['period-desc', 'trend-asc', 'trend-desc', 'trend-better', 'trend-worse'])(
+  'passes %s and offered filters to a single page for the route area',
+  async (sort) => {
+    const { args, api } = setup(
+      `E06000052?tier=lower&ga=E92000001&geo=Local+authorities&areaCode=E12000009&subtopic=x&t=diabetes&t=unknown&source=NHS&fromYear=2020&sort=${sort}&page=3`,
+    );
+    const result = await loadGeographyPage(args);
+    expect(result.area.council).toBe('lower');
+    expect(await result.content).toMatchObject({
+      sort,
+      search: { topics: ['diabetes'], sources: ['NHS'], gaCodes: [], geoLevels: [] },
+    });
+    const queries = api.calls.filter(({ path }) => path.startsWith('/api/indicators/search'));
+    expect(queries).toHaveLength(2);
+    expect(queries.at(-1)?.path).toBe(
+      `/api/indicators/search?t=diabetes&src=NHS&areaCode=E06000052&fromYear=2020&sort=${sort}${sort.startsWith('trend-') ? '&trendArea=E06000052' : ''}&page=3&limit=10`,
+    );
+  },
+);
+
+it('redirects a no-script addition before streaming and keeps the lower tier', async () => {
+  const { args } = setup('E06000052.data?tier=lower&t-add=Diabetes&page=4&_routes=x');
+  const response = await loadGeographyPage(args).catch((error: Response) => error);
+  expect(response instanceof Response && response.headers.get('Location')).toBe(
+    '/geography/E06000052?tier=lower&tab-geography=data&t=diabetes',
+  );
 });

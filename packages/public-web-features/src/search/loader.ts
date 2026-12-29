@@ -30,7 +30,7 @@ import {
 } from '../geography/groups.ts';
 import { loadGeographyOptions } from '../geography/loader.ts';
 import { MAX_SELECTED_AREAS } from '../selection-limits.ts';
-import { topicSort } from '../topic/filters.ts';
+import { fixedGeographyParams, topicSort } from '../topic/filters.ts';
 import { searchPageNumber } from './pagination.ts';
 import { DIMENSIONS, type DimensionConfig, PERIOD_PARAMS } from './url.ts';
 
@@ -175,6 +175,7 @@ export async function loadSearch(
   { context, request }: LoaderFunctionArgs,
   {
     pinnedScope,
+    fixedAreaCode,
     path = '/search',
     geographyGroup,
     geographyPreviews,
@@ -183,6 +184,7 @@ export async function loadSearch(
     page,
   }: {
     pinnedScope?: PinnedScope;
+    fixedAreaCode?: string;
     path?: string;
     geographyGroup?: string;
     geographyPreviews?: Promise<
@@ -196,6 +198,7 @@ export async function loadSearch(
 ) {
   const url = new URL(request.url);
   const params = new URLSearchParams(url.searchParams);
+  if (fixedAreaCode) fixedGeographyParams(params);
   const period = indicatorPeriodFiltersSchema.parse(Object.fromEntries(params));
   for (const key of PERIOD_PARAMS) {
     params.delete(key);
@@ -222,7 +225,7 @@ export async function loadSearch(
     : '/api/indicators/facets';
 
   const [catalogueGroups, chosenAreas] = await Promise.all([
-    api.get('/api/areas/display-groups', displayGroupListSchema),
+    fixedAreaCode ? [] : api.get('/api/areas/display-groups', displayGroupListSchema),
     lookUpChosenAreas(api, params),
   ]);
   const publicOnly = publicGeographies || Boolean(pinnedScope && !geographyGroup);
@@ -285,13 +288,15 @@ export async function loadSearch(
     throw redirect(`${path}${search ? `?${search}` : ''}`, { status: 302 });
   }
 
-  const sort = pinnedScope
-    ? (topicSort(params.get('sort'), pinnedScope.type) ?? defaultSort(pinnedScope.type))
+  const scope = fixedAreaCode ? 'geography' : pinnedScope?.type;
+  const sort = scope
+    ? (topicSort(params.get('sort'), scope) ?? defaultSort(scope))
     : searchSort(params.get('sort'));
   const searchQueryFor = (filters: URLSearchParams) =>
     [
-      buildSearchQuery(query, filters, displayGroups, gaCodes),
+      buildSearchQuery(query, filters, displayGroups, fixedAreaCode ? [fixedAreaCode] : gaCodes),
       sort === 'relevance' ? '' : `sort=${sort}`,
+      fixedAreaCode && sort.startsWith('trend-') ? `trendArea=${fixedAreaCode}` : '',
       page === undefined ? '' : `page=${page.number}&limit=${page.size}`,
     ]
       .filter(Boolean)

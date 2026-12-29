@@ -67,6 +67,8 @@ export interface IndicatorSearchFilters {
   limit: number;
   page?: number | undefined;
   sort?: IndicatorSort | undefined;
+  /** The area whose trends a trend sort goes by, instead of England. */
+  trendAreaCode?: string | undefined;
   dataFromYear?: number | undefined;
   dataToYear?: number | undefined;
   updatedWithinMonths?: number | undefined;
@@ -1207,6 +1209,7 @@ export async function searchIndicators(
       db,
       views,
       matches.map(({ id }) => id),
+      filters.trendAreaCode,
     );
     const rank = (row: (typeof matches)[number]) => {
       const direction = directions.get(row.id);

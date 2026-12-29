@@ -492,6 +492,35 @@
   }
 }
 
+.fphd-filter-card__note {
+  @include govuk-font($size: 16);
+
+  display: block;
+  margin-top: govuk-spacing(1);
+  color: $govuk-secondary-text-colour;
+}
+
+.fphd-interest-group {
+  max-width: 760px;
+  margin-bottom: govuk-spacing(8);
+
+  .fphd-filter-card {
+    margin-bottom: 0;
+  }
+
+  .fphd-filter-card__toggle.fphd-filter-card__toggle {
+    align-items: flex-start;
+  }
+}
+
+.fphd-interest-table {
+  min-width: 600px;
+
+  th[scope="row"] {
+    width: 45%;
+  }
+}
+
 // Show all collapsible bodies when JavaScript has not run, so every filter is reachable.
 body:not(.govuk-frontend-supported) .fphd-collapsible-body[hidden] {
   display: block;

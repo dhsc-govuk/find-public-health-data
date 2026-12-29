@@ -1,13 +1,37 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, it } from 'vitest';
+import { EMPTY_SEARCH_STATE } from '../search/url.ts';
 import { GeographyPage } from './detail-page.tsx';
 import { Overview } from './overview.tsx';
+import type { GeographyOverview } from './overview-loader.ts';
 import { PopulationTable } from './population-table.tsx';
 
 afterEach(cleanup);
+
+const overview: GeographyOverview = {
+  trends: {
+    total: 0,
+    better: 0,
+    worse: 0,
+    unchanged: 0,
+    increasing: 0,
+    decreasing: 0,
+    unavailable: 0,
+  },
+  interest: null,
+  population: null,
+  neighbours: [],
+};
+const cornwall = {
+  code: 'E06000052',
+  name: 'Cornwall',
+  caption: 'Lower-tier local authority',
+  council: 'lower' as const,
+  type: 'lower-tier local authority',
+};
 
 it('shows the geography, breadcrumb and both unavailable states', () => {
   const area = {
@@ -23,13 +47,23 @@ it('shows the geography, breadcrumb and both unavailable states', () => {
       element: (
         <GeographyPage
           area={area}
-          overview={null}
+          overview={overview}
           content={{
             total: 0,
             limit: 10,
             page: 1,
             sort: 'name-asc',
-            query: '',
+            dataKey: '',
+            search: {
+              ...EMPTY_SEARCH_STATE,
+              facets: {
+                topics: [],
+                classifications: [],
+                sources: [],
+                valueTypes: [],
+                yearTypes: [],
+              },
+            },
             table: { kind: 'data', compared: false, areas: [], rows: [] },
           }}
         />
@@ -89,9 +123,41 @@ it('labels the GP pyramid, table and attribution with the population and period'
     hasEngland: false,
     rows: [],
   };
-  const html = renderToStaticMarkup(<Overview name="Devon" population={population} />);
+  const html = renderToStaticMarkup(
+    <Overview area={{ ...cornwall, name: 'Devon' }} overview={{ ...overview, population }} />,
+  );
   expect(html).toContain('GP registered population by age and sex');
   expect(html).toContain('GP registered population pyramid for Devon, 2025');
   expect(html).toContain('GP registered population of Devon by age band and sex, 2025');
   expect(html).toContain('Source: NHS England, Patients Registered at a GP Practice 2025');
+});
+
+it('counts the indicators and their trends, and links to them in the same tier', () => {
+  const trends = { ...overview.trends, total: 14, better: 2, unavailable: 12 };
+  render(
+    <MemoryRouter>
+      <Overview area={cornwall} overview={{ ...overview, trends }} />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('heading', { name: 'Cornwall has 14 indicators in total' })).toBeTruthy();
+  const dataTab = '/geography/E06000052?tier=lower&tab-geography=data';
+  const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+  expect(href('View all indicators for Cornwall')).toBe(dataTab);
+  expect(href('2 are getting better')).toBe(`${dataTab}&sort=trend-better`);
+  expect(screen.queryByRole('link', { name: '0 are getting worse' })).toBeNull();
+});
+
+it('lists the statistical neighbours in order, each linking to its page', () => {
+  const neighbours = [
+    { code: 'E10000008', name: 'Devon' },
+    { code: 'E06000066', name: 'Somerset' },
+  ];
+  render(
+    <MemoryRouter>
+      <Overview area={{ ...cornwall, council: 'upper' }} overview={{ ...overview, neighbours }} />
+    </MemoryRouter>,
+  );
+  expect(
+    screen.getAllByRole('listitem').map((item) => item.querySelector('a')?.getAttribute('href')),
+  ).toEqual(['/geography/E10000008', '/geography/E06000066']);
 });

@@ -469,6 +469,44 @@ export const areaNeighbourListSchema = z.array(
   z.object({ code: z.string().min(1), neighbours: z.array(z.string().min(1)) }),
 );
 
+const interestPeriodShape = {
+  fromDate: z.string().min(1),
+  toDate: z.string().min(1),
+  periodType: z.custom<ObservationPeriodType>(isObservationPeriodType).nullable(),
+};
+
+const indicatorOfInterestSchema = z.object({
+  ...indicatorDetailSchema.pick({
+    shortId: true,
+    slug: true,
+    name: true,
+    unit: true,
+    yearType: true,
+    polarity: true,
+    comparatorMethod: true,
+  }).shape,
+  ...interestPeriodShape,
+  value: z.number(),
+  lowerCi95: z.number().nullable(),
+  upperCi95: z.number().nullable(),
+  englandValue: z.number().nullable(),
+  rank: z
+    .object({
+      best: z.number().int().positive(),
+      worst: z.number().int().positive(),
+      areas: z.number().int().positive(),
+    })
+    .nullable(),
+  persistentSince: z.object(interestPeriodShape).nullable(),
+});
+
+export const indicatorsOfInterestSchema = z.object({
+  rankedAreas: z.number().int().nonnegative(),
+  indicators: z.array(indicatorOfInterestSchema),
+});
+export type IndicatorOfInterest = z.infer<typeof indicatorOfInterestSchema>;
+export type IndicatorsOfInterest = z.infer<typeof indicatorsOfInterestSchema>;
+
 export const areaParentListSchema = z.array(
   z.object({
     code: z.string().min(1),

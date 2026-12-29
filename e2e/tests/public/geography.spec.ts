@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectNoAccessibilityViolations } from '../support/accessibility.ts';
+import { downloadFrom } from '../support/downloads.ts';
 
 const cornwall = '/geography/E06000052';
 
@@ -28,6 +29,35 @@ test('shows local and national population figures and supports keyboard explorat
   await expectNoAccessibilityViolations(page, testInfo);
 });
 
+test('sums up the indicators, what stands out and the statistical neighbours', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/geography/E08000003');
+  const overview = page.locator('#geography-overview');
+  await expect(
+    overview.getByRole('heading', { name: /^Manchester has \d+ indicators in total$/ }),
+  ).toBeVisible();
+  const worst = overview.getByRole('button', {
+    name: /^In the worst 10% of upper-tier local authorities in England \d+ indicators?$/,
+  });
+  await worst.click();
+  await expect(
+    overview.getByRole('table', {
+      name: 'In the worst 10% of upper-tier local authorities in England',
+    }),
+  ).toContainText(/\d+(st|nd|rd|th) of 1\d\d/);
+  await expectNoAccessibilityViolations(page, testInfo);
+  const neighbours = overview.locator('.fphd-neighbour-list').getByRole('link');
+  await expect(neighbours).toHaveCount(15);
+  await overview.getByRole('link', { name: /getting better$/ }).click();
+  await expect(page).toHaveURL(/tab-geography=data&sort=trend-better/);
+  await expect(page.locator('#geography-data tbody tr').first()).toContainText('getting better');
+  await page.goBack();
+  await neighbours.first().click();
+  await expect(page).toHaveURL(/\/geography\/E\d{8}$/);
+  await expect(page.getByRole('heading', { level: 1 })).not.toContainText('Manchester');
+});
+
 test('keeps the lower tier and selected geography on Data', async ({ page }, testInfo) => {
   await page.goto(`${cornwall}?tier=lower`);
   await expect(page.getByText('Lower-tier local authority', { exact: true })).toBeVisible();
@@ -40,6 +70,36 @@ test('keeps the lower tier and selected geography on Data', async ({ page }, tes
   await panel.getByLabel('Sort by').selectOption('name-desc');
   await expect(page).toHaveURL(/sort=name-desc/);
   await expect(page).toHaveURL(/tier=lower/);
+});
+
+test('filters and sorts local indicators and downloads the displayed columns', async ({ page }) => {
+  await page.goto(`${cornwall}?tier=lower&tab-geography=data`);
+  const panel = page.locator('#geography-data');
+  const count = panel.getByRole('heading', { name: /^[\d,]+ indicators?$/ });
+  const total = async () => Number((await count.innerText()).split(' ')[0]?.replaceAll(',', ''));
+  const before = await total();
+  await panel.getByRole('button', { name: 'Topics and types', exact: true }).click();
+  const diabetes = panel.getByRole('checkbox', { name: 'Diabetes', exact: true });
+  await diabetes.check();
+  await expect(page).toHaveURL(/t=diabetes/);
+  await expect.poll(total).toBeLessThan(before);
+  const filtered = await total();
+  expect(filtered).toBeGreaterThan(0);
+  await panel.getByLabel('Sort by').selectOption('name-desc');
+  await expect(page).toHaveURL(/sort=name-desc/);
+  await expect(page).toHaveURL(/tier=lower/);
+  await expect(diabetes).toBeChecked();
+  expect(await total()).toBe(filtered);
+  const updated = panel.getByRole('columnheader', { name: 'Data last updated' });
+  await expect(updated).toBeVisible();
+  await panel.getByRole('button', { name: 'Table columns', exact: true }).click();
+  await panel.getByRole('checkbox', { name: 'Data last updated' }).uncheck();
+  await expect(updated).toHaveCount(0);
+  await panel.getByText('Download or share data', { exact: true }).click();
+  const { text } = await downloadFrom(page, 'Download filtered data (CSV)', 'link');
+  expect(text.split(/\r?\n/)[0]).toBe(
+    'Indicator,Unit,Most recent period,Cornwall trend (last 5 periods),Cornwall calculated value,Cornwall period,Cornwall comparison summary,England calculated value',
+  );
 });
 
 test('England has no self-comparison and an ICB without bands has no chart', async ({ page }) => {

@@ -201,8 +201,10 @@ export function indicatorsRouter(
       filters.limit = queryLimit(request.query.limit, MAX_INDICATOR_FILTER_RESULTS) ?? 10;
     }
     const requestedSort = indicatorSort(sort);
+    const [trendArea] = pickAreaCodes(request.query.trendArea, 1);
     if (
       requestedSort?.startsWith('trend-') &&
+      !trendArea &&
       filters.topics.length !== 1 &&
       filters.frameworks.length !== 1
     ) {
@@ -210,6 +212,7 @@ export function indicatorsRouter(
       return;
     }
     if (requestedSort) filters.sort = requestedSort;
+    if (trendArea) filters.trendAreaCode = trendArea;
     if (fromYear) filters.dataFromYear = Number(fromYear);
     if (toYear) filters.dataToYear = Number(toYear);
     if (updatedWithin) filters.updatedWithinMonths = Number(updatedWithin);

@@ -46,7 +46,7 @@ export function GeographyPage({ area, overview, content }: GeographyPageData) {
             label: 'Overview',
             content: (
               <DataSection label="overview" resolve={overview}>
-                {(population) => <Overview name={area.name} population={population} />}
+                {(loaded) => <Overview area={area} overview={loaded} />}
               </DataSection>
             ),
           },

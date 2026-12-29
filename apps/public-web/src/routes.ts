@@ -66,6 +66,10 @@ export default withRouteIds([
       ),
       route('geography', '../../../packages/public-web-features/src/geography/find-route.tsx'),
       route(
+        'geography/:code/table.csv',
+        '../../../packages/public-web-features/src/geography/table-csv-route.ts',
+      ),
+      route(
         'geography/:code',
         '../../../packages/public-web-features/src/geography/detail-route.tsx',
       ),
