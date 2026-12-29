@@ -1,6 +1,13 @@
 import { CardList, GridColumn, GridRow, InsetText, SearchField } from '@fphd/ui';
 
+import { FIND_GEOGRAPHY_PATH } from '../geography/links.ts';
+
 const findDataCards = [
+  {
+    description: 'Browse data grouped by geographies',
+    href: FIND_GEOGRAPHY_PATH,
+    title: 'Find data for a geography',
+  },
   {
     description: 'Browse data grouped by public health topics',
     href: '/topics',

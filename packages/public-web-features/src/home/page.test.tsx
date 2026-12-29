@@ -42,6 +42,7 @@ describe('PublicHomePage', () => {
       'Search for data',
       'For example, diabetes or mental health',
       'Ways to find data',
+      'Find data for a geography',
       'Browse by topic',
       'Browse all data',
       'Public health data',
@@ -49,14 +50,22 @@ describe('PublicHomePage', () => {
     ]);
   });
 
-  it('offers only the topic and all-data cards, with no geography, framework or programme, or recently updated card', () => {
+  it('puts geography before the topic and all-data cards', () => {
     renderPage();
 
     const cards = screen
       .getAllByRole('listitem')
       .flatMap((item) => within(item).queryAllByRole('link'));
 
-    expect(cards.map((card) => card.textContent)).toEqual(['Browse by topic', 'Browse all data']);
-    expect(cards.map((card) => card.getAttribute('href'))).toEqual(['/topics', '/search']);
+    expect(cards.map((card) => card.textContent)).toEqual([
+      'Find data for a geography',
+      'Browse by topic',
+      'Browse all data',
+    ]);
+    expect(cards.map((card) => card.getAttribute('href'))).toEqual([
+      '/geography',
+      '/topics',
+      '/search',
+    ]);
   });
 });

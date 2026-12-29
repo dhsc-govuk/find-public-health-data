@@ -12,6 +12,7 @@ import {
 } from './indicator-checks.ts';
 import { exportCoreReferenceData } from './pholio/export-core-reference-data.ts';
 import { exportPholio } from './pholio/export-pholio.ts';
+import { exportPostcodes } from './postcodes.ts';
 import { prepareBaseline } from './prepare-baseline.ts';
 import { taxonomyRelationships } from './taxonomy.ts';
 
@@ -107,6 +108,16 @@ async function main(argv: readonly string[]): Promise<void> {
       await writeFile(required(values, 'output'), `${JSON.stringify(file, null, 2)}\n`);
       return;
     }
+    case 'export-postcodes': {
+      const { entry, withoutAreas } = await exportPostcodes(
+        values.get('data-dir') ?? DEFAULT_DATA_DIRECTORY,
+        required(values, 'csv'),
+        required(values, 'release'),
+      );
+      console.log(JSON.stringify(entry));
+      console.error(`${withoutAreas} live English postcodes have no areas and were left out`);
+      return;
+    }
     case 'export-area-neighbours':
     case 'export-area-categories': {
       const dataDirectory = values.get('data-dir') ?? DEFAULT_DATA_DIRECTORY;
@@ -126,7 +137,7 @@ async function main(argv: readonly string[]): Promise<void> {
     }
     default:
       throw new Error(
-        'Usage: data-migration <export-pholio|export-core-reference-data|prepare-baseline|create-incremental|archive|create-seed|generate-taxonomy-relationships|export-area-neighbours|export-area-categories> --option value',
+        'Usage: data-migration <export-pholio|export-core-reference-data|prepare-baseline|create-incremental|archive|create-seed|generate-taxonomy-relationships|export-area-neighbours|export-area-categories|export-postcodes> --option value',
       );
   }
 }

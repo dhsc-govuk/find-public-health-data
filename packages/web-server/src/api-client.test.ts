@@ -690,6 +690,17 @@ describe('API call logging', () => {
     expect(lines[0]?.api).not.toHaveProperty('failure');
   });
 
+  it('keeps a searched postcode out of the log', async () => {
+    respondWith({}, 500);
+    const { client, lines } = loggingClient();
+
+    await expect(client.get('/api/areas/postcode?postcode=TR113PX', schema)).rejects.toMatchObject({
+      status: 502,
+    });
+
+    expect(lines[0]).toMatchObject({ api: { path: '/api/areas/postcode?postcode=[redacted]' } });
+  });
+
   it('logs an unexpected status at error as one', async () => {
     respondWith({}, 500);
     const { client, lines } = loggingClient();

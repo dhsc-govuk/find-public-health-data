@@ -164,6 +164,13 @@ the source backup digest, row counts, file sizes and SHA-256 digests. The import
 before writing, copies the files into temporary tables and performs set-based upserts in one
 transaction. This keeps the parameter count constant for the 73,302 areas and 158,929 relationships.
 
+The optional `postcode` manifest entry names `postcode.csv.gz` with columns
+`postcode,msoa_code,icb_code`.
+[Build it from ONSPD](../../tools/data-migration/README.md#refresh-postcodes). Without the entry,
+the import leaves postcode mappings untouched. With it, each code must identify one current area of
+the expected type (MSOA or ICBs). An unresolved code stops the geography import. The import writes
+only new or changed mappings and removes postcodes absent from the file.
+
 `area_neighbour.csv.gz` holds ranked NHS England peer groups. `area_category.csv.gz` holds IMD2025
 and IMD2019 decile memberships for both local authority tiers on April 2023 geography, keyed by area
 code and dimension value id. The import resolves each code to exactly one current area, retains

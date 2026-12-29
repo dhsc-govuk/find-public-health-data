@@ -131,11 +131,13 @@ function ComparisonChart({ areaName, cell, row }: { areaName: string; cell: Cell
 export const TopicDataTable = memo(function TopicDataTable({
   model,
   title,
+  areaCode,
   columns = DEFAULT_TOPIC_COLUMNS,
   id,
 }: {
   model: TopicDataTableModel;
   title: string;
+  areaCode?: string;
   columns?: TopicColumn[];
   id?: string;
 }) {
@@ -211,9 +213,13 @@ export const TopicDataTable = memo(function TopicDataTable({
           className="govuk-table fphd-compare-table fphd-topic-data-table"
         >
           <caption className="govuk-table__caption govuk-table__caption--s">
-            {compared
-              ? `${title} indicators: ${areaList} compared with England`
-              : `${title} indicators for England`}
+            {areaCode
+              ? compared
+                ? `${title} indicators compared with England`
+                : 'Indicators for England'
+              : compared
+                ? `${title} indicators: ${areaList} compared with England`
+                : `${title} indicators for England`}
             <TableSize rows={rows.length} columns={columnCount} />
             {model.mixedGeographyLevels &&
             (columns.includes('minmax') || columns.includes('percentiles')) ? (
@@ -303,7 +309,14 @@ export const TopicDataTable = memo(function TopicDataTable({
               return (
                 <tr className="govuk-table__row" key={row.key}>
                   <th id={rowId} scope="row" className="govuk-table__header fphd-table__frozen">
-                    <Link className="govuk-link" to={indicatorPath(row.slug)}>
+                    <Link
+                      className="govuk-link"
+                      to={
+                        areaCode
+                          ? `${indicatorPath(row.slug)}?as=${encodeURIComponent(areaCode)}`
+                          : indicatorPath(row.slug)
+                      }
+                    >
                       {row.name}
                     </Link>
                     {row.suffix ? ` ${row.suffix}` : ''}

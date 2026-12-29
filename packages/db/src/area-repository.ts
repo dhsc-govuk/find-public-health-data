@@ -1,5 +1,6 @@
 import { and, asc, eq, exists, ilike, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 
+import { ENGLAND_CODE } from './area-level-repository.ts';
 import type { DatabaseReader } from './client.ts';
 import { escapeLike } from './like-pattern.ts';
 import type { ViewSet } from './schema/index.ts';
@@ -227,6 +228,33 @@ export interface AreaLookup {
     neighbours: string[];
     combinedAuthority: AreaSummary | null;
   };
+}
+
+export async function findPostcodeAreas(
+  db: DatabaseReader,
+  views: ViewSet,
+  postcode: string,
+): Promise<AreaLookup[]> {
+  const { postcodeArea, area, areaType, areaRelationship } = views;
+  const key = postcode.replaceAll(' ', '').toUpperCase();
+  // Some statistical regions are linked only through councils. UNION also stops self-links.
+  const rows = await db.execute<Omit<AreaLookup, 'benchmarks'>>(sql`
+    WITH RECURSIVE membership(id) AS (
+      SELECT unnest(array[msoa_area_id, icb_area_id])
+      FROM ${postcodeArea} WHERE postcode = ${key}
+      UNION
+      SELECT r.parent_area_id FROM membership m
+      JOIN ${area} child ON child.id = m.id AND child.is_current
+      JOIN ${areaRelationship} r ON r.child_area_id = m.id AND r.valid_to IS NULL
+    )
+    SELECT a.code, a.name, t.name AS "areaType", t.display_group AS "displayGroup"
+    FROM membership m
+    JOIN ${area} a ON a.id = m.id AND a.is_current
+    JOIN ${areaType} t ON t.id = a.area_type_id
+    WHERE a.code = ${ENGLAND_CODE} OR t.display_group IS NOT NULL
+    ORDER BY t.display_order, a.code
+  `);
+  return [...rows];
 }
 
 /** The given areas with their types, for resolving a selection without the full catalogue. */

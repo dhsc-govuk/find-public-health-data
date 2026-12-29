@@ -87,6 +87,15 @@ describe('requestLogging', () => {
     });
   });
 
+  it('redacts a searched postcode', async () => {
+    const { app, lines } = createApp();
+
+    await request(app).get('/geography?postcode=TR11+3PX&q=e');
+    await settled(lines);
+
+    expect(lines[0]?.req).toMatchObject({ url: '/geography?postcode=[redacted]&q=e' });
+  });
+
   it("redacts the identity provider's error description, which can name the person", async () => {
     const { app, lines } = createApp();
 

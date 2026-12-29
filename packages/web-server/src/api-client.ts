@@ -299,7 +299,8 @@ export function createApiClient({
     let status: number | undefined;
     const fields = (failure?: ApiCallFailure, issues?: SchemaIssue[]) => ({
       method,
-      path,
+      // A postcode can show where the person searching lives.
+      path: path.replace(/([?&]postcode=)[^&]*/, '$1[redacted]'),
       ...(status === undefined ? {} : { status }),
       ms: Math.round(performance.now() - started),
       ...(failure === undefined ? {} : { failure }),

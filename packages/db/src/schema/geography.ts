@@ -58,6 +58,25 @@ export const area = pgTable(
   ],
 );
 
+export const postcodeArea = pgTable(
+  'postcode_area',
+  {
+    postcode: text().primaryKey(),
+    msoaAreaId: uuid()
+      .notNull()
+      .references(() => area.id),
+    icbAreaId: uuid()
+      .notNull()
+      .references(() => area.id),
+  },
+  (t) => [
+    check(
+      'postcode_area_format_check',
+      sql`${t.postcode} ~ '^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][A-Z]{2}$'`,
+    ),
+  ],
+);
+
 export const areaRelationship = pgTable(
   'area_relationship',
   {

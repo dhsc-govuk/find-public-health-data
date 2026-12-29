@@ -233,6 +233,14 @@ export const publishedArea = publishedSchema
   })
   .existing();
 
+export const publishedPostcodeArea = publishedSchema
+  .view('postcode_area', {
+    postcode: text('postcode').notNull(),
+    msoaAreaId: uuid('msoa_area_id').notNull(),
+    icbAreaId: uuid('icb_area_id').notNull(),
+  })
+  .existing();
+
 export const publishedAreaRelationship = publishedSchema
   .view('area_relationship', {
     id: uuid('id').notNull(),
@@ -662,6 +670,7 @@ export const publishedViews = {
   area: publishedArea,
   areaCategory: publishedAreaCategory,
   areaNeighbour: publishedAreaNeighbour,
+  postcodeArea: publishedPostcodeArea,
   areaRelationship: publishedAreaRelationship,
   areaType: publishedAreaType,
   ciMethod: publishedCiMethod,

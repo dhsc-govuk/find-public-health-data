@@ -214,6 +214,29 @@ catalog.
 [db-operations README](../../packages/db-operations/README.md#upload-reference-data) for when to run
 them.
 
+## Refresh postcodes
+
+Run from the repository root with the full, uncompressed ONS Postcode Directory CSV.
+
+```sh
+pnpm --filter @fphd/data-migration data-migration export-postcodes \
+  --csv /path/to/ONSPD.csv --release "February 2026"
+```
+
+The exporter keeps live English postcodes, removes spaces and sorts by postcode. It writes
+`postcode.csv.gz` and updates the manifest in `packages/db-operations/data/geography/`, recording
+the release and source SHA-256. Live postcodes that ONS gives no areas are left out and counted. Use
+`--data-dir` to target a staged data directory with its own `geography/manifest.json`.
+
+Choose the release by its integrated care board codes, not its date, because the core import stops
+on any code the catalogue lacks. February 2026 is the newest release that fits. The exporter maps
+its codes for Surrey Heartlands and Sussex to the ones the catalogue holds. Releases from May 2026
+use the boards' 2026 codes, so the catalogue needs those boards first.
+
+The [ONS licence](https://www.ons.gov.uk/methodology/geography/licences) requires the credits shown
+under the postcode results. When the release year changes, update `POSTCODE_DATA_YEAR` in
+`packages/public-web-features/src/geography/find-page.tsx`.
+
 ## Confidence interval display
 
 The export retains raw CI bounds at both confidence levels, including values above 100 and

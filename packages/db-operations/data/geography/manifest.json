@@ -33,6 +33,13 @@
       "rows": 898,
       "bytes": 3015,
       "sha256": "31ca3cac2acb76d382606c6dfa5cd465c7af2cc1eafa21dc316c9fc582e9f5d5"
+    },
+    "postcode": {
+      "file": "postcode.csv.gz",
+      "source": "ONSPD February 2026, source sha256 3a3e8d31731a4f7fff42b11875fe985c8b05fff0b8752c2ec8be1e3a9d628cac",
+      "rows": 1492016,
+      "bytes": 3940500,
+      "sha256": "0512afa610cd954954c22ae38e4d64a964b0aab66c09d50ae51af9d46ae74727"
     }
   }
 }

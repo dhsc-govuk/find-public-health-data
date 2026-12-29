@@ -14,6 +14,7 @@ import {
   type AreaParent,
   type AreaSummary,
   type AreaWithParent,
+  findPostcodeAreas,
   type IndicatorAreaFilters,
   listAreaNeighbours,
   listAreaParents,
@@ -130,6 +131,7 @@ export interface IndicatorRepository {
 }
 
 export interface AreaRepository {
+  findPostcodeAreas(postcode: string): Promise<AreaLookup[]>;
   listByType(areaTypeName: string): Promise<AreaSummary[]>;
   listDisplayGroups(): Promise<string[]>;
   listByGroup(displayGroup: string, limit?: number): Promise<AreaSummary[]>;
@@ -205,6 +207,7 @@ export function createRepositoriesOn(
 ): Repositories {
   return {
     areas: {
+      findPostcodeAreas: (postcode) => run((db) => findPostcodeAreas(db, views, postcode)),
       listByType: (areaTypeName) => run((db) => listAreasByType(db, views, areaTypeName)),
       listDisplayGroups: () => run((db) => listDisplayGroups(db, views)),
       listByGroup: (displayGroup, limit) =>

@@ -438,6 +438,17 @@ export const areaLookupListSchema = z.array(
   }),
 );
 
+/** The current areas a live postcode falls within. Display groups are null outside the pickers. */
+export const postcodeAreasSchema = z.object({
+  postcode: z.string().min(1),
+  areas: z.array(
+    areaSummarySchema.extend({
+      areaType: z.string().min(1),
+      displayGroup: z.string().min(1).nullable(),
+    }),
+  ),
+});
+
 export const displayGroupListSchema = z.array(z.string().min(1));
 
 export const areaDisplayGroupListSchema = z.array(
@@ -476,6 +487,7 @@ export type AreaWithParent = z.infer<typeof areaDisplayGroupListSchema>[number][
 export type AreaGroup = z.infer<typeof areaGroupListSchema>[number];
 export type AreaLookup = z.infer<typeof areaLookupListSchema>[number];
 export type AreaParent = z.infer<typeof areaParentListSchema>[number];
+export type PostcodeAreas = z.infer<typeof postcodeAreasSchema>;
 
 export const indicatorSearchRowSchema = z.object({
   shortId: z.number().int(),

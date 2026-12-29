@@ -2,7 +2,13 @@ import { Button, Checkboxes, CollapsibleFilterCard, SearchField, UntilHydrated }
 import { Form, Link, useLocation, useNavigate, useNavigation } from 'react-router';
 import { TOPIC_AREA_COLUMNS, TOPIC_COLUMNS, topicColumns } from './data.ts';
 
-export function TopicKeywordSearch({ title }: { title: string }) {
+export function TopicKeywordSearch({
+  title,
+  geography = false,
+}: {
+  title: string;
+  geography?: boolean;
+}) {
   const location = useLocation();
   const navigation = useNavigation();
   const params = new URLSearchParams(
@@ -11,11 +17,16 @@ export function TopicKeywordSearch({ title }: { title: string }) {
       : location.search,
   );
   const cleared = new URLSearchParams(params);
+  if (geography) {
+    params.set('tab-geography', 'data');
+    cleared.set('tab-geography', 'data');
+    cleared.delete('page');
+  }
   cleared.delete('q');
   return (
     <Form
       method="get"
-      action={`${location.pathname}#topic-data`}
+      action={`${location.pathname}#${geography ? 'geography-data' : 'topic-data'}`}
       preventScrollReset
       className="fphd-topic-keyword govuk-!-margin-bottom-6"
     >
@@ -38,7 +49,9 @@ export function TopicKeywordSearch({ title }: { title: string }) {
             Clear search
           </Link>
         }
-        label={`Search ${title.toLowerCase()} indicators`}
+        label={
+          geography ? `Search indicators for ${title}` : `Search ${title.toLowerCase()} indicators`
+        }
         defaultValue={params.get('q') ?? ''}
       />
     </Form>

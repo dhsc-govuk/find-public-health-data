@@ -49,7 +49,7 @@ export async function loadTopics({ context }: LoaderFunctionArgs) {
   return listedTopics(topics);
 }
 
-export async function loadTopicPage(args: LoaderFunctionArgs) {
+export function sharedLoaderArgs(args: LoaderFunctionArgs) {
   const api = args.context.get(apiContext);
   const reads = new Map<object, Map<string, Promise<unknown>>>();
   const sharedApi: ApiClient = {
@@ -69,7 +69,12 @@ export async function loadTopicPage(args: LoaderFunctionArgs) {
   };
   const context = new RouterContextProvider();
   context.set(apiContext, sharedApi);
-  const sharedArgs = { ...args, context };
+  return { ...args, context };
+}
+
+export async function loadTopicPage(args: LoaderFunctionArgs) {
+  const sharedArgs = sharedLoaderArgs(args);
+  const sharedApi = sharedArgs.context.get(apiContext);
   const { slug } = args.params;
   if (!slug) throw new Error('loadTopicPage expects a slug param');
   const topic = await sharedApi.get(apiPath`/api/topics/${slug}`, topicDetailSchema);
@@ -358,43 +363,7 @@ export async function loadTopic(
     tab === 'areas',
   );
   if (tab === 'data') {
-    const levels = [
-      ...new Set(
-        data.selectedAreas
-          .filter(({ code }) => code !== ENGLAND_AREA_CODE)
-          .map(({ code }) => data.benchmarkGeography.levelByCode[code])
-          .filter((level): level is string => Boolean(level)),
-      ),
-    ];
-    const ids = [...new Set(data.selected.map(({ detail }) => detail.shortId))];
-    const ranges = await loadInBatches(
-      ids.flatMap((id) => levels.map((level) => ({ id, level }))),
-      async ({ id, level }) => {
-        try {
-          const { periods } = await context
-            .get(apiContext)
-            .get(
-              `${apiPath`/api/indicators/${String(id)}/range`}?displayGroup=${encodeURIComponent(level)}`,
-              indicatorRangeSchema,
-            );
-          return { id, level, periods };
-        } catch (error) {
-          if (error instanceof Response && error.status === 404) return { id, level, periods: [] };
-          throw error;
-        }
-      },
-    );
-    data.selected = data.selected.map((entry) => ({
-      ...entry,
-      ranges: {
-        ...entry.ranges,
-        ...Object.fromEntries(
-          ranges
-            .filter(({ id }) => id === entry.detail.shortId)
-            .map(({ level, periods }) => [level, periods]),
-        ),
-      },
-    }));
+    data.selected = await withTopicRanges(context.get(apiContext), data);
   }
   return {
     topic,
@@ -419,4 +388,49 @@ export async function loadTopic(
       defaultAreas,
     },
   };
+}
+
+export async function withTopicRanges(
+  api: ApiClient,
+  data: Pick<
+    Awaited<ReturnType<typeof loadIndicatorTableData>>,
+    'selected' | 'selectedAreas' | 'benchmarkGeography'
+  >,
+  councilTier?: 'upper' | 'lower',
+) {
+  const levels = [
+    ...new Set(
+      data.selectedAreas
+        .filter(({ code }) => code !== ENGLAND_AREA_CODE)
+        .map(({ code }) => data.benchmarkGeography.levelByCode[code])
+        .filter((level): level is string => Boolean(level)),
+    ),
+  ];
+  const ids = [...new Set(data.selected.map(({ detail }) => detail.shortId))];
+  const ranges = await loadInBatches(
+    ids.flatMap((id) => levels.map((level) => ({ id, level }))),
+    async ({ id, level }) => {
+      try {
+        const { periods } = await api.get(
+          `${apiPath`/api/indicators/${String(id)}/range`}?${councilTier ? `tier=${councilTier}` : `displayGroup=${encodeURIComponent(level)}`}`,
+          indicatorRangeSchema,
+        );
+        return { id, level, periods };
+      } catch (error) {
+        if (error instanceof Response && error.status === 404) return { id, level, periods: [] };
+        throw error;
+      }
+    },
+  );
+  return data.selected.map((entry) => ({
+    ...entry,
+    ranges: {
+      ...entry.ranges,
+      ...Object.fromEntries(
+        ranges
+          .filter(({ id }) => id === entry.detail.shortId)
+          .map(({ level, periods }) => [level, periods]),
+      ),
+    },
+  }));
 }

@@ -3,7 +3,7 @@ import { request } from '@fphd/express/testing';
 import express, { type Express } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 import { areasRouter } from './areas.ts';
-import { areaLookupListSchema } from './contract.ts';
+import { areaLookupListSchema, postcodeAreasSchema } from './contract.ts';
 
 function createTestApp(overrides: FakeRepositoryOverrides['areas'] = {}): Express {
   const app = express();
@@ -241,5 +241,39 @@ describe('GET /api/areas', () => {
     expect((await request(app).get('/api/areas?areaType=GPs&colour=teal')).status).toBe(200);
     expect(listByType).toHaveBeenCalledWith('GPs');
     expect((await request(app).get('/api/areas?colour=teal')).status).toBe(400);
+  });
+});
+
+describe('GET /api/areas/postcode', () => {
+  it('normalises the lookup and returns a formatted postcode with its areas', async () => {
+    const areas = [{ code: 'E92000001', name: 'England', areaType: 'England', displayGroup: null }];
+    const findPostcodeAreas = vi.fn().mockResolvedValue(areas);
+    const response = await request(createTestApp({ findPostcodeAreas })).get(
+      '/api/areas/postcode?postcode=+tr11++3pX+',
+    );
+    expect(findPostcodeAreas).toHaveBeenCalledWith('TR113PX');
+    expect(response.status).toBe(200);
+    expect(postcodeAreasSchema.parse(response.body)).toEqual({ postcode: 'TR11 3PX', areas });
+  });
+
+  it.each([
+    '',
+    '?postcode=',
+    '?postcode=TR11-3PX',
+    '?postcode=T+R11+3PX',
+    '?postcode=A1%003AB',
+    '?postcode=A11AA&postcode=B11BB',
+  ])('rejects missing or malformed input %s', async (query) => {
+    const response = await request(createTestApp()).get(`/api/areas/postcode${query}`);
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: 'postcode_required' });
+  });
+
+  it('returns 404 for an unknown postcode', async () => {
+    const response = await request(createTestApp({ findPostcodeAreas: async () => [] })).get(
+      '/api/areas/postcode?postcode=EC1A1BB',
+    );
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: 'postcode_not_found' });
   });
 });

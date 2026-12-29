@@ -18,7 +18,7 @@ import type { TopicSort } from './filters.ts';
 
 export function topicDataTableModel(
   selected: SelectedIndicator[],
-  topicSlug: string,
+  topicSlug: string | null,
   geography: BenchmarkGeography = { regionByCode: {}, levelByCode: {} },
   sort?: TopicSort,
 ) {
@@ -87,7 +87,10 @@ export function topicDataTableModel(
           period: rowPeriod,
           unit: entry.detail.unit,
           updatedAt: entry.detail.dataUpdatedAt,
-          subtopics: topicSubtopics(entry, topicSlug),
+          subtopics:
+            topicSlug === null
+              ? entry.detail.topics.map(({ title }) => title)
+              : topicSubtopics(entry, topicSlug),
           england: compared
             ? {
                 value: england?.value ?? null,

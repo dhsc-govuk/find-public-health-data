@@ -20,6 +20,22 @@ export function areasRouter(areas: Repositories['areas']): Router {
     response.status(200).json(await areas.listDisplayGroups());
   });
 
+  router.get('/api/areas/postcode', async (request, response) => {
+    const value = request.query.postcode;
+    const typed = typeof value === 'string' ? value.trim().toUpperCase() : '';
+    if (!/^[A-Z]{1,2}[0-9][A-Z0-9]? *[0-9][A-Z]{2}$/.test(typed)) {
+      response.status(400).json({ error: 'postcode_required' });
+      return;
+    }
+    const postcode = typed.replaceAll(' ', '');
+    const matches = await areas.findPostcodeAreas(postcode);
+    if (!matches.length) {
+      response.status(404).json({ error: 'postcode_not_found' });
+      return;
+    }
+    response.json({ postcode: `${postcode.slice(0, -3)} ${postcode.slice(-3)}`, areas: matches });
+  });
+
   router.get('/api/areas/lookup', async (request, response) => {
     const codes = pickAreaCodes(request.query.areaCode);
 
