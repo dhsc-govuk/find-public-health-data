@@ -296,7 +296,7 @@ export async function loadSearch(
     [
       buildSearchQuery(query, filters, displayGroups, fixedAreaCode ? [fixedAreaCode] : gaCodes),
       sort === 'relevance' ? '' : `sort=${sort}`,
-      fixedAreaCode && sort.startsWith('trend-') ? `trendArea=${fixedAreaCode}` : '',
+      fixedAreaCode && /^(trend|period)-/.test(sort) ? `sortArea=${fixedAreaCode}` : '',
       page === undefined ? '' : `page=${page.number}&limit=${page.size}`,
     ]
       .filter(Boolean)

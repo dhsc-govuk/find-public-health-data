@@ -105,8 +105,12 @@ export function areasRouter(areas: Repositories['areas']): Router {
   router.get('/api/areas/indicators-of-interest', async (request, response) => {
     const [code] = pickAreaCodes(request.query.areaCode, 1);
     const { tier } = request.query;
-    if (!code || (tier !== undefined && tier !== 'upper' && tier !== 'lower')) {
+    if (!code) {
       response.status(400).json({ error: 'area_code_required' });
+      return;
+    }
+    if (tier !== undefined && tier !== 'upper' && tier !== 'lower') {
+      response.status(400).json({ error: 'invalid_tier' });
       return;
     }
     response.status(200).json(await areas.listIndicatorsOfInterest(code, tier));

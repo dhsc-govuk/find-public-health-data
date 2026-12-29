@@ -74,13 +74,17 @@ function InterestTable({
         </thead>
         <tbody className="govuk-table__body">
           {indicators.map((indicator) => (
-            <tr className="govuk-table__row" key={indicator.shortId}>
+            <tr
+              className="govuk-table__row"
+              key={`${indicator.shortId}|${indicator.sex}|${indicator.fromDate}|${indicator.toDate}`}
+            >
               <th className="govuk-table__header govuk-!-font-weight-regular" scope="row">
                 <Link
                   className="govuk-link"
                   to={`${indicatorPath(indicator.slug)}?as=${encodeURIComponent(area.code)}`}
                 >
                   {indicator.name}
+                  {indicator.sex ? ` (${indicator.sex})` : null}
                 </Link>
                 {persistent && indicator.persistentSince ? (
                   <span className="govuk-hint govuk-body-s govuk-!-display-block govuk-!-margin-bottom-0">
@@ -161,12 +165,13 @@ export function InterestSection({
               Where {area.name} is doing {verdict}
             </h3>
             {cards.map(({ title, indicators, ...columns }) => {
+              const total = new Set(indicators.map(({ shortId }) => shortId)).size;
               const missing = columns.side && !ranked;
               const count = missing
                 ? 'Not available'
                 : indicators.length === 0
                   ? 'No indicators'
-                  : `${indicators.length} ${indicators.length === 1 ? 'indicator' : 'indicators'}`;
+                  : `${total} ${total === 1 ? 'indicator' : 'indicators'}`;
               return (
                 <CollapsibleFilterCard
                   active={false}

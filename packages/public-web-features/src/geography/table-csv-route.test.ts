@@ -74,12 +74,6 @@ it('downloads every filtered page in bounded batches in API order', async () => 
           areaData: [{ areaCode: area.code, areaName: area.name, observations: [observation()] }],
         }));
       },
-      ...Object.fromEntries(
-        indicators.map(({ shortId }) => [
-          `GET /api/indicators/${shortId}/range?tier=lower`,
-          { periods: [] },
-        ]),
-      ),
     },
   );
   const response = await loader(args);
@@ -90,6 +84,7 @@ it('downloads every filtered page in bounded batches in API order', async () => 
   );
   expect(rows.map((row) => row.split(',')[0])).toEqual(indicators.map(({ name }) => name));
   expect(api.calls.filter(({ path }) => path.startsWith('/api/indicators/search'))).toHaveLength(2);
+  expect(api.calls.some(({ path }) => path.includes('/range'))).toBe(false);
 });
 
 it('includes every available column for the all-data link', async () => {

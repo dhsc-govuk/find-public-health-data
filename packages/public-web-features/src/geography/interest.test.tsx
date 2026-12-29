@@ -18,6 +18,7 @@ function indicator(shortId: number, overrides: Partial<IndicatorOfInterest> = {}
     yearType: null,
     polarity: 'lower-is-better',
     comparatorMethod: 'Confidence intervals overlapping reference value (95.0)',
+    sex: null,
     fromDate: '2024-01-01',
     toDate: '2024-12-31',
     periodType: null,
@@ -112,4 +113,16 @@ it.each([
   [111, '111th'],
 ])('writes %i as %s', (place, text) => {
   expect(ordinal(place)).toBe(text);
+});
+
+it('says which sex a figure is for when the indicator has none for everyone', () => {
+  show(153, [
+    indicator(1, { sex: 'Female', englandValue: 30 }),
+    indicator(1, { sex: 'Male', englandValue: 30 }),
+  ]);
+  expect(
+    within(card('Significantly better than England 1 indicator'))
+      .getAllByRole('link', { hidden: true })
+      .map((link) => link.textContent),
+  ).toEqual(['Indicator 1 (Female)', 'Indicator 1 (Male)']);
 });

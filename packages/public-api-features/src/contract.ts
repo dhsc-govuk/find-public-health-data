@@ -485,6 +485,7 @@ const indicatorOfInterestSchema = z.object({
     polarity: true,
     comparatorMethod: true,
   }).shape,
+  sex: z.string().nullable(),
   ...interestPeriodShape,
   value: z.number(),
   lowerCi95: z.number().nullable(),

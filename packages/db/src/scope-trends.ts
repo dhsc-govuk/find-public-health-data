@@ -1,5 +1,5 @@
 import { ENGLAND_AREA_CODE } from '@fphd/utils/observation-series';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNotNull } from 'drizzle-orm';
 import type { DatabaseReader } from './client.ts';
 import { indicatorTrendDirections } from './indicator-trends.ts';
 import type { ViewSet } from './schema/index.ts';
@@ -54,11 +54,26 @@ export async function getAreaTrendSummary(
   views: ViewSet,
   areaCode: string,
 ): Promise<TopicTrendSummary> {
-  const { indicator } = views;
+  const { area, indicator, observation } = views;
   const entries = await db
     .select({ id: indicator.id, polarity: indicator.polarity })
-    .from(indicator);
-  return summariseTrends(db, views, entries, areaCode, false);
+    .from(indicator)
+    .where(
+      exists(
+        db
+          .select({ id: observation.id })
+          .from(observation)
+          .innerJoin(area, eq(area.id, observation.areaId))
+          .where(
+            and(
+              eq(observation.indicatorId, indicator.id),
+              eq(area.code, areaCode),
+              isNotNull(observation.value),
+            ),
+          ),
+      ),
+    );
+  return summariseTrends(db, views, entries, areaCode, true);
 }
 
 async function summariseTrends(

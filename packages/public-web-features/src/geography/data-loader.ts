@@ -36,6 +36,8 @@ export async function loadData(
   council: ReturnType<typeof publicCouncilTier>,
   url: URL,
   pageSize?: number,
+  /** The spread of values across the area's type, which costs a request for every indicator. */
+  withRanges = true,
 ) {
   const api = args.context.get(apiContext);
   const params = url.searchParams;
@@ -59,11 +61,17 @@ export async function loadData(
   const selected = await loadInBatches(data, (entry) => withLatestFigures(api, entry, area.code));
   const level = area.displayGroup ?? area.areaType;
   const benchmarkGeography = { regionByCode: {}, levelByCode: { [area.code]: level } };
-  const entries = await withTopicRanges(
-    api,
-    { benchmarkGeography, selectedAreas: [{ code: area.code, name: area.name, level }], selected },
-    council,
-  );
+  const entries = withRanges
+    ? await withTopicRanges(
+        api,
+        {
+          benchmarkGeography,
+          selectedAreas: [{ code: area.code, name: area.name, level }],
+          selected,
+        },
+        council,
+      )
+    : selected;
   // The API has sorted across every page; sorting again here would reorder just this one.
   const table = topicDataTableModel(entries, null, benchmarkGeography);
   return {

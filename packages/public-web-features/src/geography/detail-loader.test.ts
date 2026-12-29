@@ -236,7 +236,7 @@ it.each(['period-desc', 'trend-asc', 'trend-desc', 'trend-better', 'trend-worse'
     const queries = api.calls.filter(({ path }) => path.startsWith('/api/indicators/search'));
     expect(queries).toHaveLength(2);
     expect(queries.at(-1)?.path).toBe(
-      `/api/indicators/search?t=diabetes&src=NHS&areaCode=E06000052&fromYear=2020&sort=${sort}${sort.startsWith('trend-') ? '&trendArea=E06000052' : ''}&page=3&limit=10`,
+      `/api/indicators/search?t=diabetes&src=NHS&areaCode=E06000052&fromYear=2020&sort=${sort}&sortArea=E06000052&page=3&limit=10`,
     );
   },
 );

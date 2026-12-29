@@ -32,6 +32,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  max,
   min,
   or,
   type SQL,
@@ -67,8 +68,8 @@ export interface IndicatorSearchFilters {
   limit: number;
   page?: number | undefined;
   sort?: IndicatorSort | undefined;
-  /** The area whose trends a trend sort goes by, instead of England. */
-  trendAreaCode?: string | undefined;
+  /** The area whose trends and periods a sort goes by, instead of England's and any area's. */
+  sortAreaCode?: string | undefined;
   dataFromYear?: number | undefined;
   dataToYear?: number | undefined;
   updatedWithinMonths?: number | undefined;
@@ -1107,10 +1108,22 @@ export async function searchIndicators(
     .from(indicator)
     .where(where);
   // Worked out at publication and kept on the batch row.
-  const latestPeriod = db
-    .select({ date: observationSeriesBatch.latestPeriod })
-    .from(observationSeriesBatch)
-    .where(eq(observationSeriesBatch.indicatorId, indicator.id));
+  const latestPeriod = filters.sortAreaCode
+    ? db
+        .select({ date: max(observation.toDate) })
+        .from(observation)
+        .innerJoin(area, eq(observation.areaId, area.id))
+        .where(
+          and(
+            eq(observation.indicatorId, indicator.id),
+            eq(area.code, filters.sortAreaCode),
+            isNotNull(observation.value),
+          ),
+        )
+    : db
+        .select({ date: observationSeriesBatch.latestPeriod })
+        .from(observationSeriesBatch)
+        .where(eq(observationSeriesBatch.indicatorId, indicator.id));
   const order =
     filters.sort === 'name-desc'
       ? [desc(indicator.name), asc(indicator.shortId)]
@@ -1209,7 +1222,7 @@ export async function searchIndicators(
       db,
       views,
       matches.map(({ id }) => id),
-      filters.trendAreaCode,
+      filters.sortAreaCode,
     );
     const rank = (row: (typeof matches)[number]) => {
       const direction = directions.get(row.id);

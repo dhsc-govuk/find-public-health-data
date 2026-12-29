@@ -23,6 +23,8 @@ interface IndicatorOfInterest
     IndicatorDetail,
     'shortId' | 'slug' | 'name' | 'unit' | 'yearType' | 'polarity' | 'comparatorMethod'
   > {
+  /** The sex the figures are for, where the indicator has none for everyone together. */
+  sex: string | null;
   fromDate: string;
   toDate: string;
   periodType: ObservationPeriodType | null;
@@ -48,6 +50,7 @@ export interface IndicatorsOfInterest {
 
 type InterestRow = {
   indicator_id: string;
+  sex: string;
   from_date: string;
   to_date: string;
   period_type: ObservationPeriodType | null;
@@ -103,6 +106,9 @@ export async function listIndicatorsOfInterest(
   const samePoint = sql`o.indicator_id = p.indicator_id and o.from_date = p.from_date
     and o.to_date = p.to_date and o.dimension_key = p.dimension_key
     and o.period_type is not distinct from p.period_type`;
+  // Annual and multi-year figures share a segment, so only the length of the period tells them apart.
+  const sameLength = sql`(o.period_type is not null
+    or age(o.to_date + 1, o.from_date) = age(p.to_date + 1, p.from_date))`;
   const better = sql`case when p.polarity = 'higher-is-better'
     then o.value > p.value else o.value < p.value end`;
   const worse = sql`case when p.polarity = 'higher-is-better'
@@ -113,13 +119,28 @@ export async function listIndicatorsOfInterest(
     from ${observation} o join peers on peers.id = o.area_id
     where ${samePoint} and o.value is not null
   )`;
+  // The stored periods skip any the area has no value for, so five of them can span a gap.
+  const missedPeriod = sql`
+    select 1 from placed p join ${observation} o on o.indicator_id = p.indicator_id
+      and o.dimension_key = p.dimension_key and o.period_type is not distinct from p.period_type
+      and ${sameLength} and o.value is not null and o.to_date < p.to_date
+    join peers on peers.id = o.area_id
+    where p.indicator_id = h.indicator_id and p.sex = h.sex and p.series_period = h.series_period
+      and o.from_date > (select min(x.from_date) from ${observation} x where x.id = any(h.ids))
+      and (o.from_date, o.to_date) not in (
+        select x.from_date, x.to_date from ${observation} x where x.id = any(h.ids)
+      )
+    group by o.from_date, o.to_date having count(*) >= ${MIN_RANKED_AREAS}`;
   const rows = await db.execute<InterestRow>(sql`
     with headline as materialized (
-      select s.indicator_id, s.dimension_key, i.polarity, s.recent_observation_ids as ids
+      select s.indicator_id, s.sex, s.period_type as series_period, s.dimension_key, i.polarity,
+        s.recent_observation_ids as ids
       from ${series} s
       join ${area} a on a.id = s.area_id and a.code = ${areaCode} and a.is_current
       join ${indicator} i on i.id = s.indicator_id
-      where s.sex = '' and s.period_type = 'all'
+      -- The variants are the rows a table shows: one for each sex when no total is published.
+      where exists (select 1 from jsonb_array_elements(s.variants) v
+          where v ->> 'sex' = s.sex and v ->> 'periodType' = s.period_type)
         and i.polarity in ('higher-is-better', 'lower-is-better')
         and cardinality(s.recent_observation_ids) > 0
     ), england as materialized (
@@ -136,7 +157,7 @@ export async function listIndicatorsOfInterest(
           select 1 from ${observation} o join england on england.id = o.area_id
           where o.indicator_id = p.indicator_id and o.dimension_key = p.dimension_key
             and o.period_type is not distinct from p.period_type
-            and o.to_date > p.to_date and o.value is not null
+            and ${sameLength} and o.to_date > p.to_date and o.value is not null
         ), false) as ranked
       from latest p
       left join lateral (
@@ -145,37 +166,41 @@ export async function listIndicatorsOfInterest(
       ) e on true
       cross join lateral ${placed} r
     ), placed as (
-      select s.*, ranked and best <= areas * 0.1 as in_best, ranked and worst <= areas * 0.1 as in_worst
+      -- Ties can put an area in both tenths, where it stands out in neither.
+      select s.*, ranked and best <= areas * 0.1 and worst > areas * 0.1 as in_best,
+        ranked and worst <= areas * 0.1 and best > areas * 0.1 as in_worst
       from standing s
     ), persistent as (
-      select p.indicator_id, (array_agg(p.from_date order by p.n desc))[1] as since_from,
+      select p.indicator_id, p.sex, p.series_period,
+        (array_agg(p.from_date order by p.n desc))[1] as since_from,
         (array_agg(p.to_date order by p.n desc))[1] as since_to,
         (array_agg(p.period_type order by p.n desc))[1] as since_type
       from (
-        select h.indicator_id, h.dimension_key, h.polarity, h.in_best, h.in_worst, r.n,
+        select h.indicator_id, h.sex, h.series_period, h.dimension_key, h.polarity, h.in_best, h.in_worst, r.n,
           o.from_date, o.to_date, o.period_type, o.value
         from placed h cross join lateral unnest(h.ids) with ordinality r(id, n)
         join ${observation} o on o.id = r.id
-        where (h.in_best or h.in_worst) and cardinality(h.ids) = 5
+        where (h.in_best or h.in_worst) and cardinality(h.ids) = 5 and not exists (
+          ${missedPeriod}
+        )
       ) p cross join lateral ${placed} r
-      group by p.indicator_id
+      group by p.indicator_id, p.sex, p.series_period
       having bool_and(r.areas >= ${MIN_RANKED_AREAS} and (
         case when p.in_best then r.best else r.worst end) <= r.areas * 0.1)
     )
-    select p.indicator_id, p.from_date::text, p.to_date::text, p.period_type, p.value,
+    select p.indicator_id, p.sex, p.from_date::text, p.to_date::text, p.period_type, p.value,
       p.lower_ci_95, p.upper_ci_95, p.england_value,
       case when in_best or in_worst then areas end as areas,
       case when in_best or in_worst then best end as best,
       case when in_best or in_worst then worst end as worst,
       since_from::text, since_to::text, since_type
     from placed p left join persistent on persistent.indicator_id = p.indicator_id
+      and persistent.sex = p.sex and persistent.series_period = p.series_period
     where in_best or in_worst or lower_ci_95 > england_value or upper_ci_95 < england_value
   `);
-  const details = await getIndicatorDetailsByIds(
-    db,
-    views,
-    rows.map(({ indicator_id }) => indicator_id),
-  );
+  const details = await getIndicatorDetailsByIds(db, views, [
+    ...new Set(rows.map(({ indicator_id }) => indicator_id)),
+  ]);
   const indicators = rows
     .flatMap((row) => {
       const found = details.get(row.indicator_id);
@@ -192,6 +217,7 @@ export async function listIndicatorsOfInterest(
           yearType,
           polarity,
           comparatorMethod,
+          sex: row.sex || null,
           fromDate: row.from_date,
           toDate: row.to_date,
           periodType: row.period_type,
@@ -207,6 +233,6 @@ export async function listIndicatorsOfInterest(
         },
       ];
     })
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name) || (a.sex ?? '').localeCompare(b.sex ?? ''));
   return { rankedAreas, indicators };
 }

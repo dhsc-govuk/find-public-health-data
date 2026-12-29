@@ -733,14 +733,23 @@ describe('search ordering and workload bounds', () => {
     expect(response.status).toBe(400);
     expect(searchWithFilters).not.toHaveBeenCalled();
   });
+  it.each(['', 'areaCode=E06000001&', 'areaCode=E06000001&areaCode=E06000052&'])(
+    'refuses to sort by an area the search is not limited to: "%s"',
+    async (areas) => {
+      const response = await request(createTestApp()).get(
+        `/api/indicators/search?${areas}sortArea=E06000052&sort=trend-better`,
+      );
+      expect(response.status).toBe(400);
+    },
+  );
   it("sorts by one area's trends without a topic", async () => {
     const searchWithFilters = vi.fn().mockResolvedValue({ total: 0, limit: 200, indicators: [] });
     const response = await request(createTestApp({ searchWithFilters })).get(
-      '/api/indicators/search?areaCode=E06000052&trendArea=E06000052&sort=trend-better',
+      '/api/indicators/search?areaCode=E06000052&sortArea=E06000052&sort=trend-better',
     );
     expect(response.status).toBe(200);
     expect(searchWithFilters).toHaveBeenCalledWith(
-      expect.objectContaining({ trendAreaCode: 'E06000052', sort: 'trend-better' }),
+      expect.objectContaining({ sortAreaCode: 'E06000052', sort: 'trend-better' }),
     );
   });
   it.each(['fw=framework-example', 't=diabetes&fw=framework-example'])(
