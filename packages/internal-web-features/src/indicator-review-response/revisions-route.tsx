@@ -2,10 +2,10 @@ import type { ReviewResponseField } from '@fphd/internal-api-features/contract';
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
+import { reviewResponsePath } from '../paths.ts';
 import type { RevisionsValues } from './form.ts';
 import { loadRevisions, sendRevisions } from './loader.ts';
 import { RevisionsPage } from './pages.tsx';
-import { reviewResponsePath } from './paths.ts';
 import { journeySearch } from './query.ts';
 import { useReviewForm } from './review-form.ts';
 

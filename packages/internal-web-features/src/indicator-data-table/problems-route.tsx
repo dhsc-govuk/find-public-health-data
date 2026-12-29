@@ -1,7 +1,7 @@
 import { backLinkHandle, createDocumentMeta } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
-import { indicatorDataTablePath } from '../publish-paths.ts';
+import { indicatorDataTablePath } from '../paths.ts';
 import { loadDataTableProblems } from './loader.ts';
 import { DataTableProblemsPage, PROBLEMS_HEADING } from './pages.tsx';
 

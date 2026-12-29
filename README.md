@@ -137,11 +137,11 @@ unambiguous artifacts.
 `.github/workflows/ci.yml` runs lint, typecheck, the unused code check, unit tests, integration
 tests, e2e tests, the route budgets, `pnpm audit`, a gitleaks scan of the full git history for
 secrets and real email addresses, build, the image builds and scans, the public artifact boundary
-check, the migration drift check and the e2e coverage checks as parallel jobs, except that the e2e
-tests, the route budgets and the image scans wait for the image build. A final `All checks pass` job
-aggregates them and is the single required status check for merging, so the required-check list does
-not need editing whenever a job is added — but a new job must be added to that job's `needs` list,
-or it gates nothing.
+check, the migration drift check, the e2e coverage checks and the R client's check as parallel jobs,
+except that the e2e tests, the route budgets and the image scans wait for the image build. A final
+`All checks pass` job aggregates them and is the single required status check for merging, so the
+required-check list does not need editing whenever a job is added — but a new job must be added to
+that job's `needs` list, or it gates nothing.
 
 Runs are triggered on every pull request (on open, on every push to the branch, on reopening, and
 when a draft is marked ready for review) and on every push to `main`. A draft pull request skips the
@@ -536,14 +536,16 @@ These commands are worth noting:
   Versions being withdrawn have their batch pointers cleared before either row is deleted. Packages
   name their writer `pholio-migration`, which the import loads as the PHOLIO migration user, so
   imported versions and batches carry that user's id. Every indicator a package adds joins the
-  Fingertips team, and an increment leaves an existing indicator's team unchanged. Increments stop
-  and roll back when a migrated indicator has an FPHD draft or a publisher publication or edit;
-  resolve that conflict before retrying. FPHD-only published indicators are outside the migration's
-  relationship coverage and keep their topics, classifications and answers. Batch, observation and
-  observation attribute changes check both incoming and existing owners before writing, including
-  withdrawals. A version cannot move to another indicator. Relationship updates leave historical
-  versions unchanged. The manifest's `source_csv_null` describes the source export only: prepared
-  package CSVs use unquoted empty fields for SQL NULL and quoted empty fields for empty strings.
+  Fingertips team, and an increment leaves an existing indicator's team unchanged. An increment
+  leaves alone any indicator with an FPHD draft or a publisher publication or edit, applies the rest
+  and logs the indicators that missed a change as `heldIndicators`. Once nobody is working on one,
+  the increment's full snapshot brings it back in line (see `tools/data-migration/README.md`).
+  FPHD-only published indicators are outside the migration's relationship coverage and keep their
+  topics, classifications and answers. Batch, observation and observation attribute changes check
+  both incoming and existing owners before writing, including withdrawals. A version cannot move to
+  another indicator. Relationship updates leave historical versions unchanged. The manifest's
+  `source_csv_null` describes the source export only: prepared package CSVs use unquoted empty
+  fields for SQL NULL and quoted empty fields for empty strings.
 - `db reset` returns the database to its freshly created state (recreating the `public` schema and
   dropping the migration watermark) so `db migrate` rebuilds from empty — recreate rather than
   truncate, so it also recovers from a broken migration state. It refuses outside
@@ -751,6 +753,9 @@ reaches Azurite there too.)
 business and feature logic belongs in `packages/*`. `tools/*` holds workspace members that support
 the build rather than ship in it. `apps/operations` is the exception: an application like the other
 four, but it serves no traffic — see [Operational commands](#operational-commands).
+
+`clients/r` is an R package that calls the public API, for analysts to try. It isn't a workspace
+member. Its [README](clients/r/README.md) says how to install and test it.
 
 Each package has a README describing its purpose and entry points:
 

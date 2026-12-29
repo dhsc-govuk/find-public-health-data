@@ -1,12 +1,12 @@
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import { type Actor, changesBetween, listChanges, recordAudit } from '@fphd/db/audit-log';
 import { CLASSIFICATION_DIMENSIONS } from '@fphd/utils/classification-dimension';
 import { and, asc, eq, exists, inArray, ne, not, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { draftStatusSchema } from './contract.ts';
-import { tryUploadLock } from './data-upload-load-repository.ts';
-import { submissionsWithdrawn, type Transaction } from './indicator-repository-sql.ts';
+import { tryUploadLock } from './data-table/data-upload-load-repository.ts';
+import { submissionsWithdrawn } from './indicator-repository-fragments.ts';
 import { replaceLists } from './indicator-version-lists-repository.ts';
 import { isDraftDiscardable } from './indicator-workflow.ts';
 

@@ -13,7 +13,7 @@ import { RouterContextProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import { flashedResponse, redirectWithFlash, withFlashStorage } from '../flash.testing.ts';
-import { FORM_NOT_SAVED } from '../form-refusal.ts';
+import { FORM_NOT_SAVED } from '../form/form-refusal.ts';
 import { signedInContext } from '../session.testing.ts';
 import { indicatorDetail } from '../testing.ts';
 import {

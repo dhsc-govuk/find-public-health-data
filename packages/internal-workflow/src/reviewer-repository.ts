@@ -1,7 +1,5 @@
-import { schema } from '@fphd/db';
+import { schema, type Transaction } from '@fphd/db';
 import { type AuditChanges, listChanges } from '@fphd/db/audit-log';
-
-import type { Transaction } from './database.ts';
 
 const { indicatorVersionSubmissionReviewer } = schema;
 

@@ -274,6 +274,9 @@ describe('the public role', () => {
     'current_published_version',
     'observation',
     'data_migration',
+    'data_migration_catch_up',
+    'data_migration_held_indicator',
+    'data_migration_held_row',
     'observation_series',
     'observation_series_batch',
     'area_category',
@@ -388,6 +391,16 @@ describe('the internal role', () => {
   )('may %s %s', async (privilege, table) => {
     const [row] = await owner<{ granted: boolean }[]>`
       SELECT has_table_privilege(${API_ROLES.internalApi}, ${`public.${table}`}, ${privilege}) AS granted
+    `;
+
+    expect(row?.granted).toBe(true);
+  });
+
+  // The upload analyzes observation after loading a batch. Without MAINTAIN, Postgres skips the
+  // table with only a warning.
+  it('may MAINTAIN observation', async () => {
+    const [row] = await owner<{ granted: boolean }[]>`
+      SELECT has_table_privilege(${API_ROLES.internalApi}, 'public.observation', 'MAINTAIN') AS granted
     `;
 
     expect(row?.granted).toBe(true);

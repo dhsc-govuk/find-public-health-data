@@ -1,6 +1,5 @@
+import type { Transaction } from '@fphd/db';
 import { sql } from 'drizzle-orm';
-
-import type { Transaction } from './database.ts';
 
 // Scopes the slug locks within the two-key advisory lock space; no other lock uses this first key.
 export const SLUG_LOCK_NAMESPACE = 0x736c7567; // 'slug'

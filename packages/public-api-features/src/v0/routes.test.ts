@@ -64,6 +64,23 @@ describe('v0 formats', () => {
     expect(response.body.error).toBe('not_acceptable');
     expectToMatchSpec('/v0/topics', 406, response.body, 'application/problem+json');
   });
+
+  it.each([
+    ['a format it cannot return', '/v0/topics', 'text/html', 406],
+    ['a parameter it does not take', '/v0/topics?colour=blue', 'application/json', 400],
+  ])('sends Vary: Accept when it refuses %s', async (_case, path, accept, status) => {
+    const response = await request(createTestApp()).get(path).set('Accept', accept);
+
+    expect(response.status).toBe(status);
+    expect(response.headers.vary).toBe('Accept');
+  });
+
+  it('sends Vary: Accept on a preflight', async () => {
+    const response = await request(createTestApp()).options('/v0/topics');
+
+    expect(response.status).toBe(204);
+    expect(response.headers.vary).toBe('Accept');
+  });
 });
 
 describe('v0 parameters', () => {
@@ -112,7 +129,7 @@ describe('v0 caching', () => {
   it('sends an ETag, Cache-Control and Vary: Accept', async () => {
     const response = await request(createTestApp()).get('/v0/topics');
 
-    expect(response.headers.etag).toMatch(/^"[\w-]+"$/);
+    expect(response.headers.etag).toMatch(/^W\/"[\w-]+"$/);
     expect(response.headers['cache-control']).toBe('public, max-age=300');
     expect(response.headers.vary).toBe('Accept');
   });
@@ -201,12 +218,13 @@ describe('v0 errors', () => {
     });
 
     const response = await request(app).get('/v0/topics');
+    const answered = await request(createTestApp()).get('/v0/topics');
 
     expect(response.status).toBe(500);
     expect(response.body).toMatchObject({ status: 500, error: 'internal_error' });
     expectToMatchSpec('/v0/topics', 500, response.body, 'application/problem+json');
-    // Express gives the problem a weak ETag of its own, which never earns a 304 for a 500.
-    expect(response.headers.etag).not.toMatch(/^"[\w-]+"$/);
+    // Express gives the problem an ETag of its own, so the route's ETag never earns a 304 for a 500.
+    expect(response.headers.etag).not.toBe(answered.headers.etag);
     expect(response.headers['cache-control']).toBe('no-store');
   });
 

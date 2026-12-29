@@ -181,9 +181,11 @@ export function notModified(
     .digest('base64url')
     .slice(0, 27);
 
-  response.set('ETag', `"${tag}"`);
+  // Weak, because the app may send the same answer gzipped, Brotli-compressed or uncompressed, and
+  // a strong ETag promises the same bytes. If-None-Match compares ETags weakly, so a 304 still
+  // follows.
+  response.set('ETag', `W/"${tag}"`);
   response.set('Cache-Control', `public, max-age=${MAX_AGE_SECONDS}`);
-  response.vary('Accept');
 
   if (!request.fresh) return false;
 
@@ -248,6 +250,15 @@ export function sendTable(
 
   response.type('text/csv; charset=utf-8').send(csvLines(columns, rows, true));
 }
+
+/**
+ * Says that every response varies with `Accept`, including a 400 or 406 sent before a route picks a
+ * format, so a cache never answers one format's request with another's response.
+ */
+export const varyOnAccept: RequestHandler = (_request, response, next) => {
+  response.vary('Accept');
+  next();
+};
 
 /** Lets any website call the API, and read the headers a client needs. */
 export const cors: RequestHandler = (request, response, next) => {

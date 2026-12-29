@@ -5,7 +5,7 @@ import type { ReviewResponseKind } from '@fphd/utils/review-response-kind';
 import type { UpdateDecision } from '@fphd/utils/update-decision';
 import { eq, sql } from 'drizzle-orm';
 
-import { draftJoin, draftVersion } from './indicator-repository-sql.ts';
+import { draftJoin, draftVersion } from './indicator-repository-fragments.ts';
 
 const { indicator } = schema;
 

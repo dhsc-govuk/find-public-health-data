@@ -1,7 +1,6 @@
 import { A, Button, PageIntro } from '@fphd/ui';
 
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
-import { indicatorWithdrawalPath } from '../publish-paths.ts';
+import { indicatorOverviewPath, indicatorWithdrawalPath } from '../paths.ts';
 
 interface WithdrawalPageProps {
   id: string;

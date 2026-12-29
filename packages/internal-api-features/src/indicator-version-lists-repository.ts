@@ -1,12 +1,10 @@
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import {
   CLASSIFICATION_DIMENSIONS,
   type ClassificationDimension,
 } from '@fphd/utils/classification-dimension';
 import type { IndicatorCalculationPart } from '@fphd/utils/source-part';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-
-import type { Transaction } from './indicator-repository-sql.ts';
 
 const {
   classification,

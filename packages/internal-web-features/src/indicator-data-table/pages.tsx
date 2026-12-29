@@ -21,7 +21,7 @@ import {
 } from '@fphd/ui';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
-import { indicatorDataTableCheckPath, indicatorDataTablePath } from '../publish-paths.ts';
+import { indicatorDataTableCheckPath, indicatorDataTablePath } from '../paths.ts';
 import { RelatedGuidanceLink } from '../related-guidance-link.tsx';
 import { checkColumns, dataChanges, rowsShowing, uploadSummary } from './check-data.ts';
 import type { DataTableCheckData } from './check-loader.ts';

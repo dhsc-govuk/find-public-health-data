@@ -105,9 +105,9 @@ const REVIEWER_NOTES_FIELDS: readonly FieldGuidance[] = [
           </p>
           <p className="govuk-body">Or:</p>
           <p className="govuk-body">
-            There is no standard method for [indicator type or situation e.g. non-independence of
-            numerator events]. The confidence interval method has been decided in consultation with
-            [technical group or person’s name]
+            There is no standard method for [indicator type or situation, for example
+            non-independence of numerator events]. The confidence interval method has been decided
+            in consultation with [technical group or person’s name]
           </p>
         </Example>
       </>
@@ -128,8 +128,8 @@ const REVIEWER_NOTES_FIELDS: readonly FieldGuidance[] = [
       <>
         <Example>
           <p className="govuk-body">
-            The source was chosen because it has [e.g. data for all the required geographies, more
-            robust data collection method, etc]
+            The source was chosen because it has [for example, data for all the required geographies
+            or a more robust data collection method]
           </p>
           <p className="govuk-body">
             Other sources were considered. These were: [source], [reason for rejection]
@@ -215,8 +215,8 @@ const REVIEWER_NOTES_FIELDS: readonly FieldGuidance[] = [
           <p className="govuk-body">
             The analysis used the DataLakeR package to extract data from the Data Lake into the R
             environment. The phe_dsr function in the PHEindicatormethods package was used to
-            calculate directly standardised rates using the European Standard Population. As the
-            indicator numerator uses a data source which is not available within CIA, it was not
+            calculate directly standardised rates using the 2013 European Standard Population. As
+            the indicator numerator uses a data source which is not available within CIA, it was not
             possible to use this here.
           </p>
         </Example>

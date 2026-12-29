@@ -314,7 +314,7 @@ export function indicatorsRouter(
   router.get('/v0/indicators', async (request, response) => {
     const query = parseQuery(request, response, {
       q: searchParam(),
-      shortId: listParam(/^\d{1,9}$/, 'indicator short ids'),
+      shortId: listParam(/^\d{1,9}$/, 'indicator short ids of up to nine digits'),
       ...groupQueryShape,
       areaType: listParam(SLUG_PATTERN, 'area type slugs'),
       area: listParam(AREA_CODE_PATTERN, 'area codes'),

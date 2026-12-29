@@ -49,9 +49,7 @@ export function TopicKeywordSearch({
             Clear search
           </Link>
         }
-        label={
-          geography ? `Search indicators for ${title}` : `Search ${title.toLowerCase()} indicators`
-        }
+        label={geography ? `Search indicators for ${title}` : `Search ${title} indicators`}
         defaultValue={params.get('q') ?? ''}
       />
     </Form>

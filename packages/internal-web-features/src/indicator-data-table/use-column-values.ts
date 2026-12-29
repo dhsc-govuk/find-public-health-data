@@ -6,7 +6,7 @@ import type {
 import { useEffect, useRef, useState } from 'react';
 import { useFetcher } from 'react-router';
 
-import { indicatorDataTableCheckPath, indicatorDataTableValuesPath } from '../publish-paths.ts';
+import { indicatorDataTableCheckPath, indicatorDataTableValuesPath } from '../paths.ts';
 import type { submitDataTableCheck } from './check-loader.ts';
 import { COLUMN_FILTERS_FORM, FORM_FIELD, SEARCH_VALUES_INTENT } from './column-filters-form.ts';
 import type { ColumnFilterState } from './column-filters-loader.ts';

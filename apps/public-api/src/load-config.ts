@@ -1,6 +1,10 @@
 import {
+  apiBasicAuthEnvFields,
+  boolSchema,
+  checkApiBasicAuth,
   logEnvFields,
   parseEnv,
+  resolveApiBasicAuth,
   resolveLog,
   resolveShutdown,
   revisionHeaderFor,
@@ -22,11 +26,15 @@ const envSchema = z
     ...logEnvFields,
     ...dbEnvFields,
     ...dbAuthEnvFields,
+    ...apiBasicAuthEnvFields,
+    // Whether to compress responses for clients that accept it. On unless set to false or 0.
+    COMPRESS_RESPONSES: boolSchema.optional(),
     PUBLIC_API_PASSWORD: z.string().min(1).optional(),
     // The API identity's Entra principal, a member of public_api.
     DB_USER: z.string().min(1).optional(),
   })
-  .superRefine((env, ctx) => checkDbLogin(dbLogin(env), ctx));
+  .superRefine((env, ctx) => checkDbLogin(dbLogin(env), ctx))
+  .superRefine(checkApiBasicAuth);
 
 function dbLogin(env: {
   DB_AUTH: 'password' | 'entra';
@@ -58,8 +66,10 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     port: parsed.PORT,
     revision: parsed.REVISION,
     revisionHeader: revisionHeaderFor(parsed.APP_ENV, parsed.REVISION),
+    compress: parsed.COMPRESS_RESPONSES ?? true,
     log: resolveLog(parsed.APP_ENV, parsed),
     shutdown: resolveShutdown(parsed.APP_ENV, parsed),
+    basicAuth: resolveApiBasicAuth(parsed),
     db: {
       host: parsed.DB_HOST,
       port: parsed.DB_PORT,

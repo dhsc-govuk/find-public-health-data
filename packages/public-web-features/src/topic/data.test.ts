@@ -9,6 +9,7 @@ import {
   JUDGEMENT_LABELS,
   TOPIC_COLUMNS,
   topicAllDataSearch,
+  topicAreaRowSort,
   topicColumns,
   topicJudgement,
   topicTableSelection,
@@ -249,4 +250,19 @@ it('orders repeated and comma-separated column choices by the table schema', () 
       ),
     ),
   ).toEqual(['value', 'chart', 'summary', 'minmax', 'percentiles']);
+});
+
+it('reads the area row sort from the Data tab sort, defaulting to subtopic for a topic', () => {
+  expect(topicAreaRowSort(new URLSearchParams())).toBe('subtopic-asc');
+  expect(topicAreaRowSort(new URLSearchParams({ sort: 'name-desc' }))).toBe('name-desc');
+});
+
+it('never gives a framework a subtopic area row sort', () => {
+  expect(topicAreaRowSort(new URLSearchParams(), 'framework')).toBe('name-asc');
+  expect(topicAreaRowSort(new URLSearchParams({ sort: 'name-desc' }), 'framework')).toBe(
+    'name-desc',
+  );
+  expect(topicAreaRowSort(new URLSearchParams({ areaRowSort: 'subtopic-desc' }), 'framework')).toBe(
+    'name-asc',
+  );
 });

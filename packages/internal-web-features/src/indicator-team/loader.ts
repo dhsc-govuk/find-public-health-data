@@ -3,9 +3,9 @@ import type { Team } from '@fphd/auth';
 import { getSession } from '@fphd/web-server/session';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
-import type { FormRefusal } from '../form-refusal.ts';
+import type { FormRefusal } from '../form/form-refusal.ts';
 import { newIndicatorTeams } from '../new-indicator-team.ts';
-import { NEW_INDICATOR_PATH, newIndicatorPath } from '../publish-paths.ts';
+import { NEW_INDICATOR_PATH, newIndicatorPath } from '../paths.ts';
 
 export const TEAM_FIELD = 'team';
 

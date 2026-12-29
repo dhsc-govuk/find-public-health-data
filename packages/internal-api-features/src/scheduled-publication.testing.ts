@@ -1,11 +1,10 @@
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import { rebuildReadModelTables } from '@fphd/internal-read-models';
 import { type SQL, sql, TransactionRollbackError } from 'drizzle-orm';
 import { expect } from 'vitest';
 
 import type { IndicatorDraftAttributes } from './indicator-draft-repository.ts';
 import { LOCK_WAIT } from './indicator-repository.testing.ts';
-import type { Transaction } from './indicator-repository-sql.ts';
 import {
   type OpenedUpdate,
   type PublishingDecision,

@@ -41,15 +41,18 @@ import {
   type PublicDimensionTypeRow,
   type PublicDimensionValueRow,
 } from './dimension-repository.ts';
+import { type Framework, getFrameworkBySlug, listFrameworks } from './framework-repository.ts';
+import {
+  getIndicatorObservations,
+  getIndicatorObservationsForAreas,
+  type IndicatorAreaData,
+} from './indicator-observation-repository.ts';
 import {
   type FoundIndicatorDetail,
   getIndicatorDetailById,
-  getIndicatorObservations,
-  getIndicatorObservationsForAreas,
   getObservationRange,
   getObservationRangeByCategory,
   getObservationRangeByTier,
-  type IndicatorAreaData,
   type IndicatorDetail,
   type IndicatorFacets,
   type IndicatorSearchFilters,
@@ -67,6 +70,7 @@ import { getPublishedIndicatorScatterData } from './indicator-scatter-repository
 import { getIndicatorRankingData, getIndicatorTableData } from './indicator-table-repository.ts';
 import { type GroupRows, getDataVersion, listGroups } from './reference-repository.ts';
 import { publishedViews, type ViewSet } from './schema/index.ts';
+import { getScopeTrendSummary } from './scope-trends.ts';
 import {
   getTopicBySlug,
   getTopicContent,
@@ -121,7 +125,7 @@ export interface IndicatorRepository {
     parentCode?: string,
   ): Promise<ObservationRangePeriod[]>;
   searchWithFilters(filters: IndicatorSearchFilters): Promise<IndicatorSearchResult>;
-  listFacets(topicSlugs?: string[]): Promise<IndicatorFacets>;
+  listFacets(topicSlugs?: string[], frameworkSlugs?: string[]): Promise<IndicatorFacets>;
   /** Published indicators with everything the public API's catalogue gives them. */
   listCatalogue(selection?: CatalogueSelection): Promise<CatalogueEntry[]>;
   /** Published indicators' metadata, without what the catalogue works out from their data. */
@@ -177,6 +181,12 @@ export interface TopicRepository {
   findContent(slug: string): Promise<TopicContent>;
 }
 
+interface FrameworkRepository {
+  list(): Promise<Framework[]>;
+  findBySlug(slug: string): Promise<Framework | undefined>;
+  trendSummary(slug: string, areaCode?: string): Promise<TopicTrendSummary>;
+}
+
 /**
  * The database-backed services an app is given at startup. One prop per architectural
  * concern rather than one per feature: adding an endpoint adds a method or a repository
@@ -188,6 +198,7 @@ export interface Repositories {
   indicators: IndicatorRepository;
   reference: ReferenceRepository;
   topics: TopicRepository;
+  frameworks: FrameworkRepository;
 }
 
 /**
@@ -251,7 +262,8 @@ export function createRepositoriesOn(
       findObservationRangeByTier: (indicatorId, tier, parentCode) =>
         run((db) => getObservationRangeByTier(db, views, indicatorId, tier, parentCode)),
       searchWithFilters: (filters) => run((db) => searchIndicators(db, views, filters)),
-      listFacets: (topicSlugs) => run((db) => listIndicatorFacets(db, views, topicSlugs)),
+      listFacets: (topicSlugs, frameworkSlugs) =>
+        run((db) => listIndicatorFacets(db, views, topicSlugs, frameworkSlugs)),
       listCatalogue: (selection) => run((db) => listCatalogue(db, selection)),
       listCatalogueSummaries: (selection) => run((db) => listCatalogueSummaries(db, selection)),
       findCatalogueShortIds: (selection) => run((db) => findCatalogueShortIds(db, selection)),
@@ -268,6 +280,12 @@ export function createRepositoriesOn(
       listGroups: () => run((db) => listGroups(db)),
       listDimensions: () => run((db) => listPublicDimensions(db)),
       dataVersion: () => run((db) => getDataVersion(db)),
+    },
+    frameworks: {
+      list: () => run((db) => listFrameworks(db, views)),
+      findBySlug: (slug) => run((db) => getFrameworkBySlug(db, views, slug)),
+      trendSummary: (slug, areaCode) =>
+        run((db) => getScopeTrendSummary(db, views, slug, 'framework', areaCode)),
     },
     topics: {
       list: () => run((db) => listTopics(db, views)),
@@ -292,6 +310,7 @@ export function createRepositories(db: Database): Repositories {
     indicators: { ...coalescedReads(repositories.indicators), resolveId, resolveIdBySlug },
     data: repositories.data,
     reference: coalescedReads(repositories.reference),
+    frameworks: coalescedReads(repositories.frameworks),
     topics: coalescedReads(repositories.topics),
   };
 }

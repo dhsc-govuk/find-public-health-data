@@ -5,6 +5,7 @@ import {
   rebuildReadModelTables as rebuildTables,
   refreshIndicatorReadModels,
 } from '@fphd/internal-read-models';
+import { OBSERVATION_SERIES_VERSION } from '@fphd/utils/observation-series';
 import type postgres from 'postgres';
 
 export interface ReadModelRebuildProgress {
@@ -62,4 +63,39 @@ export async function analyzeReadModels(sql: postgres.Sql): Promise<void> {
   await sql`ANALYZE observation_range`;
   await sql`ANALYZE observation_series`;
   await sql`ANALYZE observation_series_batch`;
+}
+
+/** Published indicators whose stored series the public API can't use, by the reason. */
+export interface UnusableSeries {
+  /** The version the public API reads, `OBSERVATION_SERIES_VERSION`. */
+  expectedVersion: number;
+  /** The stored series were built at another version. */
+  otherVersion: number;
+  /** The published batch has no row in `observation_series_batch`. */
+  missing: number;
+}
+
+/**
+ * Counts the published indicators whose series the public API works out from their observations,
+ * because the stored ones are missing or were built at a version other than
+ * `OBSERVATION_SERIES_VERSION`. A rebuild fixes both. It writes a row for every published batch,
+ * even one with no observations, so an indicator is left out only if its published version has no
+ * batch.
+ */
+export async function countUnusableSeries(sql: postgres.Sql): Promise<UnusableSeries> {
+  const [counts] = await sql<Omit<UnusableSeries, 'expectedVersion'>[]>`
+    SELECT
+      count(*) FILTER (WHERE b.version <> ${OBSERVATION_SERIES_VERSION})::int AS "otherVersion",
+      count(*) FILTER (WHERE b.version IS NULL)::int AS missing
+    FROM current_published_version cpv
+    JOIN indicator_version v ON v.id = cpv.id
+    LEFT JOIN observation_series_batch b
+      ON b.upload_batch_id = v.upload_batch_id AND b.indicator_id = cpv.indicator_id
+    WHERE v.upload_batch_id IS NOT NULL
+  `;
+  return {
+    expectedVersion: OBSERVATION_SERIES_VERSION,
+    otherVersion: counts?.otherVersion ?? 0,
+    missing: counts?.missing ?? 0,
+  };
 }

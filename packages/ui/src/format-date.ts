@@ -1,21 +1,21 @@
-/**
- * Pinned: the server renders in UTC and the browser hydrates in the local zone, so an unpinned
- * formatter mismatches on hydration and can disagree on the date.
- */
-export const DISPLAY_TIME_ZONE = 'Europe/London';
+import { UK_TIME_ZONE } from '@fphd/utils/uk-time-zone';
 
+/**
+ * The formatters pin the UK time zone: the server renders in UTC and the browser hydrates in the
+ * local zone, so an unpinned formatter mismatches on hydration and can disagree on the date.
+ */
 const dateFormats = {
   short: new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-    timeZone: DISPLAY_TIME_ZONE,
+    timeZone: UK_TIME_ZONE,
   }),
   long: new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-    timeZone: DISPLAY_TIME_ZONE,
+    timeZone: UK_TIME_ZONE,
   }),
 } as const;
 
@@ -23,7 +23,7 @@ const timeFormat = new Intl.DateTimeFormat('en-GB', {
   hour: 'numeric',
   minute: '2-digit',
   hour12: true,
-  timeZone: DISPLAY_TIME_ZONE,
+  timeZone: UK_TIME_ZONE,
 });
 
 export type DateFormat = keyof typeof dateFormats | 'longWithTime';

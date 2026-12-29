@@ -4,18 +4,21 @@ import {
   type IndicatorAssignReviewersError,
   indicatorAdminDetailSchema,
   indicatorAssignReviewersErrorSchema,
+  reviewerOptionsErrorSchema,
   reviewerOptionsSchema,
 } from '@fphd/internal-api-features/contract';
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { getSession } from '@fphd/web-server/session';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
-import { formRefusal } from '../form-refusal.ts';
+import { formRefusal } from '../form/form-refusal.ts';
+import { withListFocus } from '../form/list-form.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { type OverviewFlash, setOverviewFlash } from '../indicator-overview/notifications.ts';
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
-import { withListFocus } from '../list-form.ts';
+import { indicatorOverviewPath } from '../paths.ts';
+import { reviewerOidsContext } from '../reviewer-oids.ts';
 import {
   type ReviewerAssignmentState,
   type ReviewerAssignmentValues,
@@ -38,7 +41,7 @@ function requireReviewerAssigner(context: LoaderFunctionArgs['context']): void {
   const session = getSession(context);
 
   if (session === undefined || !canAssignReviewers(session)) {
-    throw new Response('Not Found', { status: 404 });
+    throw notFound();
   }
 }
 
@@ -53,18 +56,27 @@ export async function loadReviewerAssignment({ context, params }: LoaderFunction
   requireReviewerAssigner(context);
 
   const api = context.get(apiContext);
-  const [indicator, { reviewers: options }] = await Promise.all([
-    api.get(apiPath`/api/internal/indicators/${id}`, indicatorAdminDetailSchema),
-    api.get(apiPath`/api/internal/indicators/${id}/reviewer-options`, reviewerOptionsSchema),
-  ]);
+  const indicator = await api.get(
+    apiPath`/api/internal/indicators/${id}`,
+    indicatorAdminDetailSchema,
+  );
   const { draftReviewers, draftSubmissionNumber } = indicator;
 
-  if (draftSubmissionNumber === null) throw new Response('Not Found', { status: 404 });
+  if (draftSubmissionNumber === null) throw notFound();
 
   if (!indicator.actions.includes('assign_reviewers')) {
     setOverviewFlash(context, 'assign-refused');
     throw redirect(indicatorOverviewPath(id));
   }
+
+  const options = await api.post(
+    apiPath`/api/internal/indicators/${id}/reviewer-options`,
+    { reviewerOids: await context.get(reviewerOidsContext)() },
+    reviewerOptionsSchema,
+    reviewerOptionsErrorSchema,
+  );
+
+  if (!options.ok) throw new Error(`The API refused the reviewer options: ${options.error.error}`);
 
   const reviewerIds = draftReviewers.map((reviewer) => reviewer.id);
   const values: ReviewerAssignmentValues = {
@@ -74,7 +86,7 @@ export async function loadReviewerAssignment({ context, params }: LoaderFunction
     addReviewer: '',
   };
 
-  return { id, options, currentReviewers: draftReviewers, values };
+  return { id, options: options.data.reviewers, currentReviewers: draftReviewers, values };
 }
 
 /**
@@ -103,13 +115,16 @@ export async function assignReviewers({
   if (taken.fieldErrors.addReviewer !== undefined) return taken;
 
   const { submissionNumber, previousReviewerIds, reviewerIds } = taken.values;
-  const result = await context
-    .get(apiContext)
-    .postToMember(
-      apiPath`/api/internal/indicators/${id}/assign-reviewers`,
-      { submissionNumber, previousReviewerIds, reviewerIds },
-      indicatorAssignReviewersErrorSchema,
-    );
+  const result = await context.get(apiContext).postToMember(
+    apiPath`/api/internal/indicators/${id}/assign-reviewers`,
+    {
+      submissionNumber,
+      previousReviewerIds,
+      reviewerIds,
+      reviewerOids: await context.get(reviewerOidsContext)(),
+    },
+    indicatorAssignReviewersErrorSchema,
+  );
 
   if (result.ok) {
     setOverviewFlash(context, 'reviewers-assigned');

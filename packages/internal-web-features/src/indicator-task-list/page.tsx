@@ -7,9 +7,12 @@ import {
   InsetText,
   TaskList,
 } from '@fphd/ui';
-import { indicatorPreviewPath } from '../indicator-preview/paths.ts';
 import { type TaskGroup, taskGroups } from '../indicator-tasks.ts';
-import { indicatorSampleAnswersPath, indicatorTaskListPath } from '../publish-paths.ts';
+import {
+  indicatorPreviewPath,
+  indicatorSampleAnswersPath,
+  indicatorTaskListPath,
+} from '../paths.ts';
 import { IndicatorHeading } from '../status-tag/indicator-heading.tsx';
 import type { IndicatorTaskList, ReviewerRequests } from './loader.ts';
 import { ReviewTaskList } from './review-task-list.tsx';

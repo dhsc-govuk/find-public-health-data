@@ -1,5 +1,5 @@
 {
-  "id": "8e63b10d-7331-40c7-9a2a-b49dd7a328e6",
+  "id": "63f47d31-8d19-4e82-af25-6e6b69b67b16",
   "prevId": "9c2ccce4-9304-43ec-bd9e-218e75d7da4f",
   "version": "7",
   "dialect": "postgresql",
@@ -661,6 +661,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "snapshot_manifest_sha256": {
+          "name": "snapshot_manifest_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "predecessor_id": {
           "name": "predecessor_id",
           "type": "text",
@@ -706,8 +712,186 @@
         "data_migration_sha256_check": {
           "name": "data_migration_sha256_check",
           "value": "\"data_migration\".\"package_sha256\" ~ '^[a-f0-9]{64}$'"
+        },
+        "data_migration_snapshot_manifest_sha256_check": {
+          "name": "data_migration_snapshot_manifest_sha256_check",
+          "value": "\"data_migration\".\"snapshot_manifest_sha256\" ~ '^[a-f0-9]{64}$'"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.data_migration_catch_up": {
+      "name": "data_migration_catch_up",
+      "schema": "",
+      "columns": {
+        "migration_id": {
+          "name": "migration_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "package_sha256": {
+          "name": "package_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "applied_at": {
+          "name": "applied_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "data_migration_catch_up_migration_id_data_migration_id_fk": {
+          "name": "data_migration_catch_up_migration_id_data_migration_id_fk",
+          "tableFrom": "data_migration_catch_up",
+          "tableTo": "data_migration",
+          "columnsFrom": [
+            "migration_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "data_migration_catch_up_migration_id_applied_at_pk": {
+          "name": "data_migration_catch_up_migration_id_applied_at_pk",
+          "columns": [
+            "migration_id",
+            "applied_at"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "data_migration_catch_up_sha256_check": {
+          "name": "data_migration_catch_up_sha256_check",
+          "value": "\"data_migration_catch_up\".\"package_sha256\" ~ '^[a-f0-9]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.data_migration_held_indicator": {
+      "name": "data_migration_held_indicator",
+      "schema": "",
+      "columns": {
+        "indicator_id": {
+          "name": "indicator_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "since_migration_id": {
+          "name": "since_migration_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "held_at": {
+          "name": "held_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "data_migration_held_indicator_indicator_id_indicator_id_fk": {
+          "name": "data_migration_held_indicator_indicator_id_indicator_id_fk",
+          "tableFrom": "data_migration_held_indicator",
+          "tableTo": "indicator",
+          "columnsFrom": [
+            "indicator_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.data_migration_held_row": {
+      "name": "data_migration_held_row",
+      "schema": "",
+      "columns": {
+        "table_name": {
+          "name": "table_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "row_id": {
+          "name": "row_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "indicator_id": {
+          "name": "indicator_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "data_migration_held_row_indicator_id_idx": {
+          "name": "data_migration_held_row_indicator_id_idx",
+          "columns": [
+            {
+              "expression": "indicator_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "data_migration_held_row_indicator_id_indicator_id_fk": {
+          "name": "data_migration_held_row_indicator_id_indicator_id_fk",
+          "tableFrom": "data_migration_held_row",
+          "tableTo": "indicator",
+          "columnsFrom": [
+            "indicator_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "data_migration_held_row_table_name_row_id_pk": {
+          "name": "data_migration_held_row_table_name_row_id_pk",
+          "columns": [
+            "table_name",
+            "row_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.deprivation_scheme": {
@@ -1704,69 +1888,6 @@
         "area_type_hierarchy_type_check": {
           "name": "area_type_hierarchy_type_check",
           "value": "\"area_type\".\"hierarchy_type\" IN ('NHS', 'Administrative')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.postcode_area": {
-      "name": "postcode_area",
-      "schema": "",
-      "columns": {
-        "postcode": {
-          "name": "postcode",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "msoa_area_id": {
-          "name": "msoa_area_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "icb_area_id": {
-          "name": "icb_area_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "postcode_area_msoa_area_id_area_id_fk": {
-          "name": "postcode_area_msoa_area_id_area_id_fk",
-          "tableFrom": "postcode_area",
-          "tableTo": "area",
-          "columnsFrom": [
-            "msoa_area_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "postcode_area_icb_area_id_area_id_fk": {
-          "name": "postcode_area_icb_area_id_area_id_fk",
-          "tableFrom": "postcode_area",
-          "tableTo": "area",
-          "columnsFrom": [
-            "icb_area_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "postcode_area_format_check": {
-          "name": "postcode_area_format_check",
-          "value": "\"postcode_area\".\"postcode\" ~ '^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][A-Z]{2}$'"
         }
       },
       "isRLSEnabled": false
@@ -7836,32 +7957,6 @@
         }
       },
       "name": "observation_series_batch",
-      "schema": "published",
-      "isExisting": true,
-      "materialized": false
-    },
-    "published.postcode_area": {
-      "columns": {
-        "postcode": {
-          "name": "postcode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "msoa_area_id": {
-          "name": "msoa_area_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "icb_area_id": {
-          "name": "icb_area_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "name": "postcode_area",
       "schema": "published",
       "isExisting": true,
       "materialized": false

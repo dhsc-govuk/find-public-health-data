@@ -10,7 +10,7 @@ import {
   testAuthenticator,
   testAuthorization,
 } from './testing.ts';
-import { internalValueTypesAndUnitsRouter } from './value-types-and-units.ts';
+import { valueTypesAndUnitsRouter } from './value-types-and-units.ts';
 
 const path = '/api/internal/value-types-and-units';
 
@@ -24,7 +24,7 @@ function createTestApp(
   const repositories = createFakeInternalRepositories({ valueTypesAndUnits: overrides });
 
   return createRouterTestApp(
-    internalValueTypesAndUnitsRouter(repositories.valueTypesAndUnits, testAuthenticator),
+    valueTypesAndUnitsRouter(repositories.valueTypesAndUnits, testAuthenticator),
   );
 }
 

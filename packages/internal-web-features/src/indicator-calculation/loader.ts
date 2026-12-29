@@ -7,7 +7,7 @@ import {
 import { standardCalculationMethodOf } from '@fphd/utils/standard-methods';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
-import { loadIndicatorSectionResponse, saveIndicatorSection } from '../indicator-section.ts';
+import { loadIndicatorSectionResponse, saveIndicatorSection } from '../form/indicator-section.ts';
 
 /** The draft's value type, and its standard calculation method or null where it has none. */
 export interface CalculationValueTypeSummary {

@@ -1,4 +1,5 @@
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import type { LoaderFunctionArgs } from 'react-router';
 
 import { findGeographyGroups } from '../geography/loader.ts';
@@ -11,8 +12,7 @@ export async function loadGeography({ context, request }: LoaderFunctionArgs) {
   const level = url.searchParams.get('level') ?? '';
   const displayGroup = url.searchParams.get('displayGroup') ?? level;
   const indicator = url.searchParams.get('indicator') ?? undefined;
-  if (indicator && !isIndicatorSegment(indicator))
-    return new Response('Not Found', { status: 404 });
+  if (indicator && !isIndicatorSegment(indicator)) return notFound();
   const groups = await findGeographyGroups(api, {
     level: displayGroup,
     query: url.searchParams.get('q') ?? '',

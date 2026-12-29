@@ -135,6 +135,13 @@ export const topicDetailSchema = topicSummarySchema.extend({
   subtopics: z.array(z.object({ slug: z.string().min(1), title: z.string().min(1) })).optional(),
 });
 
+export const frameworkSummarySchema = topicSummarySchema.omit({ createdAt: true, updatedAt: true });
+export const frameworkSummaryListSchema = z.array(frameworkSummarySchema);
+export const frameworkDetailSchema = frameworkSummarySchema.extend({
+  classificationSlug: z.string().min(1),
+});
+export type FrameworkSummary = z.infer<typeof frameworkSummarySchema>;
+
 export const topicTrendSummarySchema = z.object({
   total: z.number().int().nonnegative(),
   better: z.number().int().nonnegative(),

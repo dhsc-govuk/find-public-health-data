@@ -3,8 +3,8 @@ import {
   indicatorAssignReviewersSchema,
 } from '@fphd/internal-api-features/contract';
 
-import type { FormFailure } from '../indicator-section.ts';
-import { type ListIntent, readListIntent } from '../list-form.ts';
+import type { FormFailure } from '../form/form-refusal.ts';
+import { type ListIntent, readListIntent } from '../form/list-form.ts';
 
 export const SELECT_A_REVIEWER = 'Select a reviewer';
 
@@ -18,6 +18,9 @@ export interface ReviewerAssignmentValues {
   reviewerIds: string[];
   addReviewer: string;
 }
+
+/** An assignment as the page sends it. The server adds who may review, never the browser. */
+const pageAssignmentSchema = indicatorAssignReviewersSchema.omit({ reviewerOids: true });
 
 export type ReviewerAssignmentField = 'addReviewer';
 
@@ -39,7 +42,7 @@ export function readReviewerAssignmentForm(formData: FormData): {
   const ids = (name: string) => formData.getAll(name).filter((id) => typeof id === 'string');
   const chosen = formData.get('addReviewer');
   const addReviewer = typeof chosen === 'string' ? chosen : '';
-  const sent = indicatorAssignReviewersSchema.safeParse({
+  const sent = pageAssignmentSchema.safeParse({
     submissionNumber: Number(formData.get('submissionNumber')),
     previousReviewerIds: ids('previousReviewerIds'),
     reviewerIds: ids('reviewerIds'),

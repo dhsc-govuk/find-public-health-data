@@ -14,7 +14,7 @@ import {
 import { RouterContextProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import { FORM_NOT_SAVED } from '../form-refusal.ts';
+import { FORM_NOT_SAVED } from '../form/form-refusal.ts';
 import { NO_PAGE_CONTENT, SHOWN_VERSION } from '../testing.ts';
 import { REMOVE_SUBTOPIC_UNANSWERED, statusChangeUnanswered } from './form.ts';
 import {

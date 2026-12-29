@@ -1,6 +1,6 @@
 import { Radios, Textarea } from '@fphd/ui';
 
-import type { FormValues } from './form-values.ts';
+import type { FormValues } from './form/form-values.ts';
 
 interface YesNoQuestionProps<Field extends string> {
   /** The radios' field. Its Yes reveals the details field, and its No reveals any `noDetail`. */

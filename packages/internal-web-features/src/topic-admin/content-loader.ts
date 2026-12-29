@@ -13,10 +13,11 @@ import {
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
 import { setFlash } from '@fphd/web-server/flash';
+import { notFound } from '@fphd/web-server/not-found';
 import { type LoaderFunctionArgs, redirect } from 'react-router';
 
 import { versionedAction } from '../edit-version.ts';
-import { type FormRefusal, formRefusal } from '../form-refusal.ts';
+import { type FormRefusal, formRefusal } from '../form/form-refusal.ts';
 import { requireTopicId } from './loader.ts';
 import { pageContentTabPath } from './paths.ts';
 
@@ -24,7 +25,7 @@ import { pageContentTabPath } from './paths.ts';
 function requireContentField(params: LoaderFunctionArgs['params']): TopicContentField {
   const field = topicContentFieldSchema.safeParse(params.field);
 
-  if (!field.success) throw new Response('Not Found', { status: 404 });
+  if (!field.success) throw notFound();
 
   return field.data;
 }

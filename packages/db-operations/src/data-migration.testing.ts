@@ -63,7 +63,10 @@ export interface MigrationFixtureOptions {
   migrationId?: string;
   predecessor?: string;
   cutoffAt?: string;
+  snapshotManifestSha256?: string;
   upserts?: Record<string, CsvFixture>;
+  /** Row counts the manifest declares in place of the ones its files hold. */
+  declaredRows?: Record<string, number>;
   deletes?: Record<string, string[]>;
   deleteHeaders?: Record<string, string[]>;
   deleteRows?: Record<string, number>;
@@ -135,7 +138,12 @@ export async function migrationFixture(
     const file = `${table}.csv.gz`;
     const bytes = gzipSync(csv);
     await writeFile(join(directory, file), bytes);
-    const upserts = { file, rows: rows.length, bytes: bytes.length, sha256: digest(bytes) };
+    const upserts = {
+      file,
+      rows: options.declaredRows?.[table] ?? rows.length,
+      bytes: bytes.length,
+      sha256: digest(bytes),
+    };
     if (options.baseline) {
       tables[table] = upserts;
     } else {
@@ -163,6 +171,9 @@ export async function migrationFixture(
     migration_id: options.migrationId ?? (options.baseline ? 'baseline-1' : 'increment-2'),
     kind: options.baseline ? 'baseline' : 'incremental',
     predecessor: options.baseline ? null : (options.predecessor ?? 'baseline-1'),
+    snapshot_manifest_sha256: options.baseline
+      ? undefined
+      : (options.snapshotManifestSha256 ?? '0'.repeat(64)),
     source: {
       system: 'fingertips',
       environment: 'live',
@@ -180,7 +191,9 @@ export async function migrationFixture(
     },
     tables,
   });
-  return { manifest, sha256: digest(Buffer.from(JSON.stringify(manifest))) };
+  const manifestJson = Buffer.from(JSON.stringify(manifest));
+  await writeFile(join(directory, 'manifest.json'), manifestJson);
+  return { manifest, sha256: digest(manifestJson) };
 }
 
 function digest(bytes: Buffer): string {

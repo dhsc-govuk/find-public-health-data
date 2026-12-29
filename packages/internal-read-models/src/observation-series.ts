@@ -6,6 +6,7 @@ import {
   observationPeriodSql,
   periodLengthSql,
   schema,
+  type Transaction,
   trendSummarySql,
 } from '@fphd/db';
 import {
@@ -29,7 +30,7 @@ import {
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 
 import { visibleObservations } from './observation-visibility.ts';
-import type { ReadModelTiming, Transaction } from './read-models.ts';
+import type { ReadModelTiming } from './read-models.ts';
 
 const {
   area,

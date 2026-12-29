@@ -3,12 +3,12 @@ import {
   publishingDateTimeFields,
 } from '@fphd/internal-api-features/contract';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
 import { PublishingDateFields, publishingDateFieldIds } from '../publishing-date-fields.tsx';
 import { SHOWN_FIELD } from './loader.ts';
 
 interface PublicationDatePageProps
-  extends Omit<SectionPageProps<PublishingDateTimeField>, 'version'> {
+  extends Omit<QuestionPageProps<PublishingDateTimeField>, 'version'> {
   /** The date the page first showed, which the save sends back. */
   shownScheduledPublishAt: string;
 }
@@ -19,7 +19,7 @@ export function PublicationDatePage({
   ...form
 }: PublicationDatePageProps) {
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       fieldIds={publishingDateFieldIds}
       form={form}
       fields={publishingDateTimeFields.options}
@@ -32,6 +32,6 @@ export function PublicationDatePage({
         fieldErrors={form.fieldErrors}
         values={form.values}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

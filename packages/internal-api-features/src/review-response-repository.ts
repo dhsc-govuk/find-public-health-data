@@ -1,4 +1,4 @@
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import type { Actor, AuditChanges } from '@fphd/db/audit-log';
 import {
   type IndicatorStepResult,
@@ -9,7 +9,6 @@ import { type FlaggableTaskKey, isFlaggableOn } from '@fphd/utils/indicator-task
 import { REVIEW_RESPONSE_STEPS, type ReviewResponseKind } from '@fphd/utils/review-response-kind';
 import { and, eq, sql } from 'drizzle-orm';
 
-import type { Transaction } from './indicator-repository-sql.ts';
 import { assignedReviewerIds } from './reviewer-repository.ts';
 
 const {

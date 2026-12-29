@@ -295,7 +295,7 @@ describe('loadSearch', () => {
     const client = api();
 
     await loadSearch(loaderArgs(client, 'http://localhost/topics/topic-a'), {
-      topicSlug: 'topic-a',
+      pinnedScope: { type: 'topic', filterSlug: 'topic-a' },
       path: '/topics/topic-a',
     });
 
@@ -506,7 +506,11 @@ describe('loadSearch', () => {
 
     const { searchResult } = await loadSearch(
       loaderArgs(client, 'http://localhost/topics/cancer?vt=Proportion&vt=nonsense'),
-      { topicSlug: 'cancer', path: '/topics/cancer', complete: true },
+      {
+        pinnedScope: { type: 'topic', filterSlug: 'cancer' },
+        path: '/topics/cancer',
+        complete: true,
+      },
     );
 
     expect(searchResult.indicators.map(({ shortId }) => shortId)).toEqual([1, 2, 3]);
@@ -533,7 +537,7 @@ describe('loadSearch', () => {
     const client = api();
 
     await loadSearch(loaderArgs(client, 'http://localhost/topics/injuries?t=cancer&vt=nonsense'), {
-      topicSlug: 'injuries',
+      pinnedScope: { type: 'topic', filterSlug: 'injuries' },
       path: '/topics/injuries',
     });
 

@@ -7,6 +7,7 @@ import {
 } from '@fphd/beta-access/context';
 import type { Logger } from '@fphd/logger';
 import { loggerContext } from '@fphd/web-server/logger-context';
+import { notFound } from '@fphd/web-server/not-found';
 import {
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -34,7 +35,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Off wherever basic auth guards the site instead, so its pages are not there. */
 function requireBetaAccess(context: Readonly<RouterContextProvider>): BetaAccess {
   const betaAccess = context.get(betaAccessContext);
-  if (betaAccess === undefined) throw new Response('Not Found', { status: 404 });
+  if (betaAccess === undefined) throw notFound();
   return betaAccess;
 }
 

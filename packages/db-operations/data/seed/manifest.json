@@ -118,8 +118,8 @@
   "relationships": {
     "file": "indicator-relationships.json",
     "rows": 14,
-    "bytes": 6873,
-    "sha256": "605db3b9349ad616db837f008e4c59899bd058b759d7016ed09a987b87d4ae8d"
+    "bytes": 6241,
+    "sha256": "25061073f2dea5a52ead55b0dcba82d92506e1a8b6320c67bb89313c9c7209a6"
   },
   "tables": {
     "ci_method": {

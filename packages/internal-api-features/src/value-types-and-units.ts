@@ -5,7 +5,7 @@ import { Router } from 'express';
 import type { InternalValueTypeAndUnitRepository } from './repositories.ts';
 
 /** The value types and units a publisher chooses from. */
-export function internalValueTypesAndUnitsRouter(
+export function valueTypesAndUnitsRouter(
   valueTypesAndUnits: InternalValueTypeAndUnitRepository,
   session: RequestAuthenticator,
 ): Router {

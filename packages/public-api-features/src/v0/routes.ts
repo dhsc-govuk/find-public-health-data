@@ -5,7 +5,7 @@ import { areasRouter } from './areas.ts';
 import { dataRouter } from './data.ts';
 import { dimensionsRouter } from './dimensions.ts';
 import { groupsRouter } from './groups.ts';
-import { cors, handleError, notFound } from './http.ts';
+import { cors, handleError, notFound, varyOnAccept } from './http.ts';
 import { indicatorsRouter } from './indicators.ts';
 import { openApiRouter } from './openapi.ts';
 
@@ -16,6 +16,7 @@ import { openApiRouter } from './openapi.ts';
 export function v0Routes(repositories: Repositories): Router {
   const router = Router();
 
+  router.use('/v0', varyOnAccept);
   router.use('/v0', cors);
   router.use(openApiRouter());
   router.use(groupsRouter(repositories.reference));

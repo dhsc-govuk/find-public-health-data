@@ -1,1 +1,1 @@
-export { reactRouterConfig as default } from '../web-config.ts';
+export { reactRouterConfig as default } from '../../web-config.ts';

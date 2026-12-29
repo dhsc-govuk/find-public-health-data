@@ -671,6 +671,9 @@ importers:
       '@fphd/logger':
         specifier: workspace:*
         version: link:../logger
+      compression:
+        specifier: 'catalog:'
+        version: 1.8.2
       express:
         specifier: 'catalog:'
         version: 5.3.0
@@ -681,6 +684,9 @@ importers:
       '@fphd/db':
         specifier: workspace:*
         version: link:../db
+      '@types/compression':
+        specifier: 'catalog:'
+        version: 1.8.1
       '@types/express':
         specifier: 'catalog:'
         version: 5.0.6
@@ -829,6 +835,9 @@ importers:
       '@fphd/logger':
         specifier: workspace:*
         version: link:../logger
+      basic-auth:
+        specifier: 'catalog:'
+        version: 3.1.0
       express:
         specifier: 'catalog:'
         version: 5.3.0
@@ -1210,6 +1219,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@fphd/utils':
+        specifier: workspace:*
+        version: link:../utils
       '@not-govuk/back-link':
         specifier: 'catalog:'
         version: 0.19.5(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
@@ -1386,9 +1398,6 @@ importers:
       '@redis/entraid':
         specifier: 'catalog:'
         version: 6.4.0(@redis/client@6.4.0)
-      basic-auth:
-        specifier: 'catalog:'
-        version: 3.1.0
       compression:
         specifier: 'catalog:'
         version: 1.8.2
@@ -1508,6 +1517,9 @@ importers:
 
   tools/e2e-coverage:
     devDependencies:
+      '@fphd/artefact-boundary':
+        specifier: workspace:*
+        version: link:../artefact-boundary
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6

@@ -9,15 +9,6 @@ import {
   Tabs,
 } from '@fphd/ui';
 import type { ReactNode } from 'react';
-import { NEW_INDICATOR_PATH } from '../publish-paths.ts';
-import {
-  INDICATOR_HEADINGS,
-  INDICATOR_KEYS,
-  INDICATOR_SORT_COLUMNS,
-  indicatorCells,
-} from './indicator-cells.tsx';
-import type { IndicatorAdminListItem, IndicatorsUnderReview } from './loader.ts';
-import type { DashboardNotification } from './notifications.ts';
 import {
   ALL_INDICATORS_TAB,
   ALL_OTHER_TAB,
@@ -27,8 +18,17 @@ import {
   type DashboardSorts,
   type DashboardTable,
   dashboardPath,
+  NEW_INDICATOR_PATH,
   YOUR_TEAMS_TAB,
-} from './paths.ts';
+} from '../paths.ts';
+import {
+  INDICATOR_HEADINGS,
+  INDICATOR_KEYS,
+  INDICATOR_SORT_COLUMNS,
+  indicatorCells,
+} from './indicator-cells.tsx';
+import type { IndicatorAdminListItem, IndicatorsUnderReview } from './loader.ts';
+import type { DashboardNotification } from './notifications.ts';
 import { DashboardSearch } from './search-form.tsx';
 import { SortableTable } from './sortable-table.tsx';
 import {

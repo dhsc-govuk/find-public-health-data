@@ -42,11 +42,15 @@ it('maps grouping dimensions onto core data and applies incremental updates and 
 it('protects a publisher-owned indicator’s grouping metadata from import changes', async () => {
   await db.baseline({ upserts: { indicator_grouping: grouping(1) } });
   await db.sql`UPDATE indicator_version SET created_by = ${PUBLISHER}, updated_by = ${PUBLISHER} WHERE id = ${VERSION_ID}`;
-  const relationships = { indicators: [], indicatorTopics: [] };
-  await expect(
-    db.apply({ relationships, upserts: { indicator_grouping: grouping(3) } }),
-  ).rejects.toThrow(/indicator_grouping upsert conflicts with FPHD publisher work/);
-  await expect(db.apply({ relationships, deletes: { indicator_grouping: [id] } })).rejects.toThrow(
-    /indicator_grouping delete conflicts with FPHD publisher work/,
-  );
+  const before = await db.sql`SELECT * FROM indicator_grouping`;
+  const upserted = await db.apply({ upserts: { indicator_grouping: grouping(3) } });
+  expect(upserted.heldIndicators).toEqual([108]);
+  const deleted = await db.apply({
+    migrationId: 'increment-3',
+    predecessor: 'increment-2',
+    cutoffAt: '2026-09-23T10:00:00Z',
+    deletes: { indicator_grouping: [id] },
+  });
+  expect(deleted.changes.indicator_grouping).toEqual({ upserts: 0, deletes: 0 });
+  expect(await db.sql`SELECT * FROM indicator_grouping`).toEqual(before);
 });

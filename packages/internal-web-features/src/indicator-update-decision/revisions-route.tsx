@@ -5,8 +5,8 @@ import { useLoaderData } from 'react-router';
 import type { RevisionsValues } from '../indicator-review-response/form.ts';
 import { RevisionsPage } from '../indicator-review-response/pages.tsx';
 import { useReviewForm } from '../indicator-review-response/review-form.ts';
+import { updateDecisionPath } from '../paths.ts';
 import { loadUpdateRevisions, sendUpdateRevisions } from './loader.ts';
-import { updateDecisionPath } from './paths.ts';
 
 export const loader = loadUpdateRevisions;
 

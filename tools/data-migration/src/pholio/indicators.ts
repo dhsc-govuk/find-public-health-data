@@ -6,7 +6,7 @@ import { plainTextFromHtml } from '../plain-text.ts';
 import { standardMethodUsed } from '../standard-method.ts';
 import { indicatorAnalyticalSettings, type SourceGroupingSetting } from './analytical-settings.ts';
 import { ciMethodAnswers, type PholioCiMethod } from './ci-method.ts';
-import type { PholioExportOptions } from './context.ts';
+import { type PholioExportOptions, selectedIndicators } from './context.ts';
 import { sourceUpdateFrequency } from './frequency.ts';
 import { type GroupingBaselineExclusion, loadObservationGroupings } from './groupings.ts';
 import { uploadBatchId } from './ids.ts';
@@ -70,9 +70,9 @@ export async function exportIndicators(context: PholioExportOptions) {
   const indicatorEnteredAt = new Map<number, string>();
   const countIsNumerator = new Set<number>();
 
-  const selected = new Set(
-    context.indicatorSelection.kind === 'approved' ? context.indicatorSelection.indicators : [],
-  );
+  // Each query of CoreDataSet reads only the rows of the selected indicators, because the table
+  // holds tens of millions of rows.
+  const { ids: selected, sql: selectedSql } = selectedIndicators(context.indicatorSelection);
   const excluded = new Set(excludedIndicators);
   // Always exclude the one test indicator the alpha migration hard-coded.
   excluded.add(94204);
@@ -117,6 +117,7 @@ export async function exportIndicators(context: PholioExportOptions) {
          ELSE NULL
        END AS ci_confidence_level
      FROM dbo.CoreDataSet
+     WHERE IndicatorID IN (${selectedSql})
      GROUP BY IndicatorID`,
   );
   const formattingMaximumById = new Map(
@@ -198,10 +199,6 @@ export async function exportIndicators(context: PholioExportOptions) {
   // with the same period, so duplicates change no shape. CoreDataSet holds tens of millions of
   // rows, so the distinct shapes stream in and only what judging the time periods needs is kept.
   const shapesById = new Map<number, PeriodShapes>();
-  const inSelection =
-    context.indicatorSelection.kind === 'approved'
-      ? `WHERE c.IndicatorID IN (${[...selected].map((id) => Number(id)).join(',') || 'NULL'})`
-      : '';
   await streamPholio<ObservationExclusionRow>(
     pool,
     `SELECT DISTINCT c.IndicatorID, c.SexID, c.AgeID, c.Year, c.YearRange, c.Quarter, c.Month,
@@ -211,15 +208,9 @@ export async function exportIndicators(context: PholioExportOptions) {
        CASE WHEN c.Denominator = -1 THEN -1 END AS Denominator
      FROM dbo.CoreDataSet c
      LEFT JOIN dbo.IndicatorMetadata im ON c.IndicatorID = im.IndicatorID
-     ${inSelection}`,
+     WHERE c.IndicatorID IN (${selectedSql})`,
     (row) => {
-      const reason = observationExclusionReason(
-        row,
-        excluded,
-        context.indicatorSelection,
-        selected,
-        groupings,
-      );
+      const reason = observationExclusionReason(row, excluded, selected, groupings);
       if (reason !== undefined) return;
       const shapes = shapesById.get(row.IndicatorID) ?? new PeriodShapes();
       shapes.add({
@@ -239,7 +230,7 @@ export async function exportIndicators(context: PholioExportOptions) {
      FROM (
        SELECT DISTINCT IndicatorID, UploadBatchId
        FROM dbo.CoreDataSet
-       WHERE UploadBatchId IS NOT NULL
+       WHERE UploadBatchId IS NOT NULL AND IndicatorID IN (${selectedSql})
      ) d
      INNER JOIN dbo.UploadJob u ON u.Guid = CONVERT(varchar(36), d.UploadBatchId)
      WHERE u.Status = 1000
@@ -289,17 +280,14 @@ export async function exportIndicators(context: PholioExportOptions) {
   );
 
   const sourceIds = new Set(metaRows.map((row) => row.IndicatorID));
-  if (context.indicatorSelection.kind === 'approved') {
-    const missing = [...selected].filter((id) => !sourceIds.has(id) || id === 94204);
-    if (missing.length)
-      throw new Error(
-        `Approved indicators missing from Pholio or reserved for tests: ${missing.join(', ')}`,
-      );
-  }
-  const excludedNonApprovedIndicators =
-    context.indicatorSelection.kind === 'approved'
-      ? metaRows.filter((row) => row.IndicatorID !== 94204 && !selected.has(row.IndicatorID)).length
-      : 0;
+  const missing = [...selected].filter((id) => !sourceIds.has(id) || id === 94204);
+  if (missing.length)
+    throw new Error(
+      `Approved indicators missing from Pholio or reserved for tests: ${missing.join(', ')}`,
+    );
+  const excludedNonApprovedIndicators = metaRows.filter(
+    (row) => row.IndicatorID !== 94204 && !selected.has(row.IndicatorID),
+  ).length;
   const updateFrequencyByIndicator = new Map(
     selectedRows.map((row) => {
       const id = row.IndicatorID;
@@ -347,7 +335,7 @@ export async function exportIndicators(context: PholioExportOptions) {
   for (const row of metaRows) {
     const id = row.IndicatorID;
     if (excluded.has(id)) continue;
-    if (context.indicatorSelection.kind === 'approved' && !selected.has(id)) continue;
+    if (!selected.has(id)) continue;
 
     const name = indicatorNames.get(id);
     if (name === undefined) throw new Error(`Indicator ${id}: missing reviewed name`);

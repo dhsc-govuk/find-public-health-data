@@ -5,8 +5,10 @@ import {
 } from '@azure/identity';
 import {
   createFakeUsersDirectory,
+  createReviewerOidsReader,
   createSignInRecorder,
   devToolsContext,
+  reviewerOidsContext,
 } from '@fphd/internal-web-features';
 import { createLogger } from '@fphd/logger';
 import { createApiClient } from '@fphd/web-server/api-client';
@@ -27,7 +29,7 @@ import * as config from './config.ts';
 
 const flashStorage = createFlashSessionStorage({ audience: 'internal', ...config.webSession });
 
-function directory(): Directory {
+function createDirectory(): Directory {
   if (config.directory === 'fake') return createFakeUsersDirectory();
 
   // Deployed, internal-web signs in to Graph as itself, with its certificate. Locally there's no
@@ -48,6 +50,9 @@ function directory(): Directory {
     parentGroupIds: Object.keys(config.oidc.teamParentGroups),
   });
 }
+
+const directory = createDirectory();
+const readReviewerOids = createReviewerOidsReader(directory, config.reviewerGroupIds);
 
 // For what happens outside a request, such as the Redis connection dropping. Always JSON, because
 // this module also runs inside Vite in development, where pino-pretty's transport can't load.
@@ -84,7 +89,7 @@ export const app = await createOidcReactRouterApp(
       secure: config.session.secure,
       idleSeconds: config.session.idleSeconds,
       maxSeconds: config.session.maxSeconds,
-      onTokens: createSignInRecorder({ apiUrl: config.apiUrl, directory: directory() }),
+      onTokens: createSignInRecorder({ apiUrl: config.apiUrl, directory }),
       refusedPath: '/access-denied',
       failedPath: '/sign-in-failed',
     },
@@ -109,6 +114,7 @@ export const app = await createOidcReactRouterApp(
       );
       setFlashStorage(context, flashStorage);
       context.set(devToolsContext, config.offersDevTools);
+      context.set(reviewerOidsContext, readReviewerOids);
       context.set(environmentContext, config.environmentName);
       context.set(feedbackMailboxContext, config.feedbackMailbox);
       context.set(searchPageSizeContext, config.searchPageSize);

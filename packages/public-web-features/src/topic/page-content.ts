@@ -11,17 +11,20 @@ export interface TopicPageContent {
   otherInformation: MarkdownHtml | null;
 }
 
-function rendered(text: string | null): MarkdownHtml | null {
+function rendered(text: string | null | undefined): MarkdownHtml | null {
   return text ? renderMarkdown(text) : null;
 }
 
 /** The topic's page content, rendered from Markdown here, in the loader, on the server. */
-export function topicPageContent({ description, content }: TopicDetail): TopicPageContent {
+export function topicPageContent({
+  description,
+  content,
+}: Pick<TopicDetail, 'description'> & Partial<Pick<TopicDetail, 'content'>>): TopicPageContent {
   return {
     summary: rendered(description),
-    officialStatistics: rendered(content.officialStatistics),
-    reports: rendered(content.reports),
-    regionalAndLocal: rendered(content.regionalAndLocal),
-    otherInformation: rendered(content.otherInformation),
+    officialStatistics: rendered(content?.officialStatistics),
+    reports: rendered(content?.reports),
+    regionalAndLocal: rendered(content?.regionalAndLocal),
+    otherInformation: rendered(content?.otherInformation),
   };
 }

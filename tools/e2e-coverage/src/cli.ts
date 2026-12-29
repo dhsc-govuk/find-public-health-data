@@ -1,7 +1,8 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { capture } from './exec.ts';
+import { capture } from '@fphd/artefact-boundary/exec';
+
 import { isPageModule } from './modules.ts';
 import { collectRoutes } from './routes.ts';
 import {

@@ -13,6 +13,7 @@ import type { CommandContext } from './commands.ts';
 import {
   bootstrap,
   importCoreData,
+  migrate,
   migrateLiveData,
   principalsToBootstrap,
   rolesToBootstrap,
@@ -32,6 +33,8 @@ const mocks = vi.hoisted(() => ({
   createOwnerGroup: vi.fn(),
   readOwnSessions: vi.fn(),
   terminateSession: vi.fn(),
+  migrateToLatest: vi.fn(),
+  countUnusableSeries: vi.fn(),
 }));
 
 vi.mock('./data-migration-package.ts', () => ({
@@ -48,6 +51,8 @@ vi.mock('@fphd/db-operations', async (importOriginal) => ({
   createOwnerGroup: mocks.createOwnerGroup,
   readOwnSessions: mocks.readOwnSessions,
   terminateSession: mocks.terminateSession,
+  migrateToLatest: mocks.migrateToLatest,
+  countUnusableSeries: mocks.countUnusableSeries,
 }));
 vi.mock('@fphd/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@fphd/db')>()),
@@ -242,6 +247,58 @@ describe('bootstrap under DB_AUTH=entra', () => {
     await expect(bootstrap(entraContext())).rejects.toThrow('function does not exist');
 
     expect(server.end).toHaveBeenCalledOnce();
+  });
+});
+
+describe('migrate', () => {
+  function migrateContext() {
+    const warn = vi.fn();
+    const context: CommandContext = {
+      sql: {} as SqlClient,
+      config: {} as Config,
+      logger: { warn } as unknown as Logger,
+    };
+    return { context, warn };
+  }
+
+  it.each([
+    { expectedVersion: 13, otherVersion: 781, missing: 0 },
+    { expectedVersion: 13, otherVersion: 0, missing: 4 },
+  ])(
+    'warns once and succeeds with $otherVersion at another version and $missing missing',
+    async (counts) => {
+      mocks.countUnusableSeries.mockResolvedValue(counts);
+      const { context, warn } = migrateContext();
+
+      await migrate(context);
+
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        counts,
+        expect.stringContaining('db rebuild-read-models'),
+      );
+    },
+  );
+
+  it('does not warn when every stored series can be used', async () => {
+    mocks.countUnusableSeries.mockResolvedValue({
+      expectedVersion: 13,
+      otherVersion: 0,
+      missing: 0,
+    });
+    const { context, warn } = migrateContext();
+
+    await migrate(context);
+
+    expect(mocks.migrateToLatest).toHaveBeenCalledOnce();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('does not count when the migration fails', async () => {
+    mocks.migrateToLatest.mockRejectedValueOnce(new Error('migration failed'));
+
+    await expect(migrate(migrateContext().context)).rejects.toThrow('migration failed');
+
+    expect(mocks.countUnusableSeries).not.toHaveBeenCalled();
   });
 });
 

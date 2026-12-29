@@ -2,8 +2,8 @@ import { type PolarityField, polaritySection } from '@fphd/internal-api-features
 import { titleFromPage } from '@fphd/ui';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
-import { loadIndicatorSection, saveIndicatorSection } from '../indicator-section.ts';
-import { sectionBackLinkHandle, useSectionForm } from '../indicator-section-route.ts';
+import { loadIndicatorSection, saveIndicatorSection } from '../form/indicator-section.ts';
+import { taskListBackLinkHandle, useQuestionPage } from '../form/question-page-route.ts';
 import { PolarityPage } from './page.tsx';
 
 export const loader = (args: LoaderFunctionArgs) => loadIndicatorSection(args, polaritySection);
@@ -12,10 +12,10 @@ export const action = (args: ActionFunctionArgs) => saveIndicatorSection(args, p
 
 export const meta = titleFromPage;
 
-export const handle = sectionBackLinkHandle;
+export const handle = taskListBackLinkHandle;
 
 export function PolarityRoute() {
-  return <PolarityPage {...useSectionForm<PolarityField>()} />;
+  return <PolarityPage {...useQuestionPage<PolarityField>()} />;
 }
 
 export default PolarityRoute;

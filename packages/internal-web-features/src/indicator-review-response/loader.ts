@@ -18,12 +18,13 @@ import {
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
 import { takeFlash } from '@fphd/web-server/flash';
+import { notFound } from '@fphd/web-server/not-found';
 import { getSession } from '@fphd/web-server/session';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
 import { requireIndicatorId } from '../indicator-id.ts';
 import { setOverviewFlash } from '../indicator-overview/notifications.ts';
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
+import { indicatorOverviewPath, reviewResponsePath } from '../paths.ts';
 import {
   type ApprovalValues,
   approvalValuesFrom,
@@ -38,7 +39,6 @@ import {
   type UpdateApprovalValues,
   updateApprovalValuesFrom,
 } from './form.ts';
-import { reviewResponsePath } from './paths.ts';
 import { isRevisionsJourney, journeyFrom, journeySearch, type ReviewJourney } from './query.ts';
 import { REVIEW_DATE_REFUSED, type ReviewFormState, sendReviewResponse } from './send.ts';
 
@@ -49,7 +49,7 @@ function requireReviewer(context: Context): void {
   const session = getSession(context);
 
   if (session === undefined || !canReviewIndicators(session)) {
-    throw new Response('Not Found', { status: 404 });
+    throw notFound();
   }
 }
 
@@ -120,7 +120,7 @@ function firstPageSubmission(
   page: 'response-type' | 'update-approval',
 ): number {
   requireOwnPage(indicator, id, page === 'update-approval');
-  if (indicator.draftSubmissionNumber === null) throw new Response('Not Found', { status: 404 });
+  if (indicator.draftSubmissionNumber === null) throw notFound();
 
   return indicator.draftSubmissionNumber;
 }

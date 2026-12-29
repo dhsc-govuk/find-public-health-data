@@ -1,8 +1,8 @@
 import { A, Button, formatDate, Table, Textarea } from '@fphd/ui';
 
 import { VERSION_FIELD } from '../edit-version.ts';
+import { reviewerNoteEditPath } from '../paths.ts';
 import type { AuthorNotes, ReviewerNote } from './loader.ts';
-import { reviewerNoteEditPath } from './paths.ts';
 import { NOTE_ID_FIELD, REVIEWER_NOTE_FIELD, type ReviewerNoteForm } from './reviewer-note-form.ts';
 
 /** A note's date and text, as every notes table shows them. */

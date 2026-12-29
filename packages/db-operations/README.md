@@ -71,12 +71,14 @@ do.
 ## Core data import
 
 The topics, subtopics and tags follow the publisher design's tagging page, which DHSC has still to
-agree. `topics.json` contains its 19 topics and `subtopics.json` its 87 subtopics. Dental and oral
-health, Muscles, bones and joints, and Sight and hearing have no subtopics. `classifications.json`
-holds its measure types (`indicator_type`), frameworks and programmes (`framework`), life stages
-(`life_stage`) and risk factors (`risk_factor`), each dimension in the order the page lists it. The
-import stores each classification's place in the file as its `position`, and the tagging page lists
-each dimension in that order.
+agree. `topics.json` contains the 27 topics of tagging framework v3 and `subtopics.json` their 96
+subtopics. Alcohol, Dental and oral health, Diet, weight, obesity and physical activity, Drugs and
+substance misuse, Gambling, Muscles, bones and joints, Palliative and end of life care, Sight and
+hearing, and Smoking and vaping have no subtopics. `classifications.json` holds its measure types
+(`indicator_type`), frameworks and programmes (`framework`), life stages (`life_stage`) and risk
+factors (`risk_factor`), each dimension in the order the page lists it. The import stores each
+classification's place in the file as its `position`, and the tagging page lists each dimension in
+that order.
 
 The Fingertips indicators' placements come from the V2
 [taxonomy workbook](https://docs.google.com/spreadsheets/d/1BEmVbqbxgjD2fbvX6Fg9GlAQ44eKioII/edit).
@@ -84,15 +86,27 @@ The Fingertips indicators' placements come from the V2
 migration tool's `generate-taxonomy-relationships` maps the workbook's names onto the lists above,
 and stops on a name it has no mapping for. Only the workbook's Public Health Outcomes Framework maps
 to a framework the lists hold. The snapshot's `overrides` records provisional placements separately
-from the source workbook, including indicator 276 under Cancer → All cancers; confirm that placement
-before launch.
+from the source workbook, including indicator 276 under Cancer → All cancers, which the migration
+tool moves to Cancer with no subtopic; confirm that placement before launch.
+
+Tagging framework v3 made Health behaviours' subtopics and Place of death and end of life care
+topics of their own, which the name maps follow. It removed Mental health and wellbeing and the
+subtopics All respiratory disease and All liver disease, which have no single successor.
+`data/taxonomy-v3-placements.json` replaces each workbook placement under them, indicator by
+indicator: from the consumer prototype's v3 tags where it has them, otherwise with the nearest new
+subtopic. Those tags are a first pass that a subject expert has still to check. It also removed All
+cancers: following the framework's decision of 25 November 2026, the migration tool places every All
+cancers placement under Cancer with no subtopic, with no entry in the replacements file.
 
 An indicator may have several subtopic placements under the same topic. The subtopic bridge's
-foreign keys require both that topic membership and a subtopic belonging to it. A topic with
-subtopics needs at least one of them, which the tagging page and the migration tool both check.
-Draft copies preserve placements. The workbook leaves 15 population and area-context indicators
-untagged, and the relationship files list them in `areaContextIndicators`, with no topic or
-classification.
+foreign keys require both that topic membership and a subtopic belonging to it. An indicator may
+also have a topic that has subtopics with none of them: the tagging page and the topic pages offer
+"No sub-topic". The migration tool still stops on a workbook placement at the level of a topic that
+has subtopics, as a gap in its name maps, but makes two on purpose: the replacements file puts four
+self-harm and suicide indicators under Suicide prevention, and the All cancers indicators go to
+Cancer, both with no subtopic. Draft copies preserve placements. The workbook leaves 15 population
+and area-context indicators untagged, and the relationship files list them in
+`areaContextIndicators`, with no topic or classification.
 
 The source's measure types and life-stage tags remain a first pass needing subject matter review;
 this snapshot does not constitute production approval or change the launch indicator selection.
@@ -113,6 +127,11 @@ without changing the primary key. Rows in the database but absent from the file 
 left alone, never deleted. Re-runs are true no-ops (`updated_at` untouched), so the import is safe
 to run repeatedly, in any environment. The import writes as the Core data import system user. It
 records nothing in the audit log, which is for changes made through the service.
+
+Topics and subtopics are the exception: the import only inserts the ones a database lacks, so a
+topic manager's edits survive a re-run. A change to an existing topic's description in `topics.json`
+reaches a database that holds the topic through a migration that changes it only while it still has
+the imported wording, as 0127 does for Diabetes and 0130 for three topics.
 
 `topic-content.json` holds the page content a topic's More information tab shows. A topic's overview
 summary is its `description` in `topics.json`. Topic content is only ever inserted, for a topic with
@@ -214,14 +233,16 @@ Deploy the operations image and run `db import-core-data` before applying a pack
 new rows. The export and receiver share format version 15, which carries the reference catalogs in
 full in incremental packages.
 
-The observation-series migrations create empty read models. For an existing environment, run
-`db rebuild-read-models` after `db migrate` and before rolling the apps to populate them for every
-published indicator. The public API uses full-history fallbacks until the rebuild completes.
-`db import-core-data` only imports reference data; the dummy seed and the live-data import rebuild
-read models themselves. Scheduled publication refreshes the published indicator in the publication
-transaction. Imported versions carry `published_from` beside their period metadata. After deploying
-its migration, re-export and import the data to populate the date, then rebuild read models.
-Existing null dates show every retained observation.
+The observation-series migrations create empty read models. To fill them for the first time in an
+existing environment, run `db rebuild-read-models` after `db migrate` and before rolling the apps.
+The public API uses full-history fallbacks until the rebuild completes. A later change that raises
+the series version needs its rebuild after the apps are deployed instead: see
+[Read models](../internal-read-models/README.md). `db import-core-data` only imports reference data;
+the dummy seed and the live-data import rebuild read models themselves. Scheduled publication
+refreshes the published indicator in the publication transaction. Imported versions carry
+`published_from` beside their period metadata. After deploying its migration, re-export and import
+the data to populate the date, then rebuild read models. Existing null dates show every retained
+observation.
 
 ## Integration tests
 

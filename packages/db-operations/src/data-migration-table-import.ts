@@ -15,7 +15,7 @@ import {
 } from './data-migration-copy.ts';
 import { validateMigrationHeader } from './data-migration-header.ts';
 import { dataMigrationKey } from './data-migration-manifest.ts';
-import { assertMigrationPublisherRowsUnchanged } from './data-migration-publisher-work.ts';
+import { withholdPublisherRows } from './data-migration-publisher-work.ts';
 import { FINGERTIPS_GOAL_COLUMN_DEFINITIONS } from './fingertips-goals.ts';
 import { LEGACY_STAGED_COLUMN_DEFINITIONS } from './legacy-format-and-sources.ts';
 import { needsReferenceMapping, remapReferenceColumns } from './reference-data-maps.ts';
@@ -105,6 +105,29 @@ async function stageCoreDataMap(
 }
 
 /**
+ * Which rows of a package file to load: an increment's, all of them counted against its manifest
+ * and any of a held indicator withheld, or only those of a snapshot that meet a condition.
+ */
+export type PackageRows = { expected: number; migrationId: string } | { only: string };
+
+/** Counts the rows staged, which for a whole file must be as many as its manifest declares. */
+export async function countStaged(
+  tx: postgres.TransactionSql,
+  stage: string,
+  rows: { expected: number | undefined } | { only: string },
+  describe: (staged: number, expected: number | undefined) => string,
+): Promise<number> {
+  const [row] = await tx.unsafe<{ count: number }[]>(
+    `SELECT count(*)::int AS count FROM "${stage}"`,
+  );
+  const staged = Number(row?.count ?? 0);
+  if ('expected' in rows && staged !== rows.expected) {
+    throw new Error(describe(staged, rows.expected));
+  }
+  return staged;
+}
+
+/**
  * Stages indicator_version rows (with legacy source, goal and core data columns), builds the core
  * data maps, then inserts into indicator_version with FK references rewritten to core data IDs.
  */
@@ -112,8 +135,9 @@ export async function applyIndicatorVersionRows(
   tx: postgres.TransactionSql,
   directory: string,
   phase: 'baseline' | 'upsert',
+  rows: PackageRows,
   report: DataMigrationProgressReporter,
-): Promise<{ hasBatchPointers: boolean }> {
+): Promise<{ hasBatchPointers: boolean; applied: number }> {
   const file = `${directory}/indicator_version.csv.gz`;
   const { rawHeader, columns } = await validateMigrationHeader(tx, 'indicator_version', file);
 
@@ -132,6 +156,14 @@ export async function applyIndicatorVersionRows(
     `staging indicator_version`,
     { table: 'indicator_version', phase },
     report,
+    'only' in rows ? rows.only : undefined,
+  );
+
+  const staged = await countStaged(
+    tx,
+    'migration_source_indicator_version',
+    rows,
+    (count, expected) => `indicator_version staged ${count} rows; package declares ${expected}`,
   );
 
   const [unpublished] = await tx<{ count: number }[]>`
@@ -163,6 +195,18 @@ export async function applyIndicatorVersionRows(
     );
   }
 
+  await assertPackageActors(tx, 'indicator_version', 'migration_source_indicator_version');
+  const withheld =
+    phase === 'upsert' && 'migrationId' in rows
+      ? await withholdPublisherRows(
+          tx,
+          'indicator_version',
+          'migration_source_indicator_version',
+          phase,
+          rows.migrationId,
+        )
+      : 0;
+
   const [draftConflict] = await tx<{ count: number }[]>`
     SELECT count(*)::int AS count FROM migration_source_indicator_version staged
     JOIN indicator_version existing ON existing.id = staged.id
@@ -172,7 +216,6 @@ export async function applyIndicatorVersionRows(
     throw new Error('Data migration would overwrite a non-published indicator version');
   }
 
-  await assertPackageActors(tx, 'indicator_version', 'migration_source_indicator_version');
   const conflicts = await tx<{ shortId: number }[]>`
     SELECT DISTINCT i.short_id AS "shortId"
     FROM migration_source_indicator_version staged
@@ -232,7 +275,7 @@ export async function applyIndicatorVersionRows(
     `);
   }
 
-  return { hasBatchPointers: columns.includes('upload_batch_id') };
+  return { hasBatchPointers: columns.includes('upload_batch_id'), applied: staged - withheld };
 }
 
 /** Connects staged versions after their batches exist, resolving their mutual foreign keys. */
@@ -255,9 +298,9 @@ export async function applyUpserts(
   tx: postgres.TransactionSql,
   table: string,
   file: string,
-  expected: number,
+  rows: PackageRows,
   report: DataMigrationProgressReporter,
-): Promise<void> {
+): Promise<number> {
   const { rawHeader, columns } = await validateMigrationHeader(tx, table, file);
 
   const stage = upsertStage(table);
@@ -273,15 +316,30 @@ export async function applyUpserts(
     `loading ${table} upserts`,
     { table, phase: 'upsert' },
     report,
+    'only' in rows ? rows.only : undefined,
   );
-  const [staged] = await tx.unsafe<{ count: number }[]>(
-    `SELECT count(*)::int AS count FROM "${stage}"`,
+  const staged = await countStaged(
+    tx,
+    stage,
+    rows,
+    (count, expected) => `${table} staged ${count} upserts; package declares ${expected}`,
   );
-  if (Number(staged?.count) !== expected) {
-    throw new Error(`${table} staged ${staged?.count ?? 0} upserts; package declares ${expected}`);
-  }
   await assertPackageActors(tx, table, stage);
-  await assertMigrationPublisherRowsUnchanged(tx, table, stage, 'upsert');
+  const withheld =
+    'migrationId' in rows
+      ? await withholdPublisherRows(tx, table, stage, 'upsert', rows.migrationId)
+      : 0;
+  if ('only' in rows && columns.includes('indicator_id')) {
+    const [taken] = await tx.unsafe<{ count: number }[]>(`
+      SELECT count(*)::int AS count FROM "${stage}" s JOIN "${table}" t ON t.id = s.id
+      WHERE t.indicator_id <> s.indicator_id
+    `);
+    if (taken?.count) {
+      throw new Error(
+        `The snapshot would take ${taken.count} ${table} rows from another indicator`,
+      );
+    }
+  }
   await remapReferenceColumns(tx, table, stage);
   const key = dataMigrationKey(table);
   const assignments = columns
@@ -292,6 +350,7 @@ export async function applyUpserts(
   await tx.unsafe(
     `INSERT INTO "${table}" ${insertStaged(table, columns, stage)} ON CONFLICT (${quoteIdentifiers(key)}) ${conflict}`,
   );
+  return staged - withheld;
 }
 
 /**

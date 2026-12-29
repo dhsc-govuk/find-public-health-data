@@ -4,11 +4,12 @@ import { schema } from '@fphd/db';
 import { createTestDb, type TestDb } from '@fphd/db/testing';
 import { READ_MODEL_TABLES } from '@fphd/internal-read-models';
 import { createLightTestDb } from '@fphd/internal-read-models/testing';
+import { OBSERVATION_SERIES_VERSION } from '@fphd/utils/observation-series';
 import { eq, sql as fragment, getTableColumns, inArray } from 'drizzle-orm';
 import type postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { rebuildReadModels } from './read-models.ts';
+import { countUnusableSeries, rebuildReadModels } from './read-models.ts';
 
 const { IMPORTED_INDICATOR_TEAM_ID, SYSTEM_USER_IDS } = schema;
 
@@ -392,6 +393,29 @@ describe('the read-model rebuild', () => {
     expect(await rowsOf(second.id)).toEqual(secondBefore);
   });
 
+  it('clears the count of published indicators whose stored series cannot be used', async () => {
+    const db = draftDb.db;
+    const { currentPublishedVersion, observationSeriesBatch } = schema;
+    expect(await countUnusableSeries(draftSql)).toMatchObject({ otherVersion: 0, missing: 0 });
+    const [first, second] = await db
+      .select({ id: currentPublishedVersion.indicatorId })
+      .from(currentPublishedVersion)
+      .orderBy(currentPublishedVersion.indicatorId);
+    if (!first || !second) throw new Error('Expected two published indicators');
+
+    await db
+      .update(observationSeriesBatch)
+      .set({ version: OBSERVATION_SERIES_VERSION - 1 })
+      .where(eq(observationSeriesBatch.indicatorId, first.id));
+    await db
+      .delete(observationSeriesBatch)
+      .where(eq(observationSeriesBatch.indicatorId, second.id));
+    expect(await countUnusableSeries(draftSql)).toMatchObject({ otherVersion: 1, missing: 1 });
+
+    await rebuildReadModels(draftSql);
+    expect(await countUnusableSeries(draftSql)).toMatchObject({ otherVersion: 0, missing: 0 });
+  });
+
   it('removes stale rows whose indicator no longer exists', async () => {
     const db = draftDb.db;
     await db.insert(schema.availableData).values({
@@ -437,3 +461,14 @@ describe('the read-model rebuild', () => {
     }
   });
 });
+
+// Explicit timeout: the template copy in the body queues behind the copy lock, like the beforeAll
+// copies the raised hookTimeout covers.
+it('counts no unusable series in a new database', async () => {
+  const empty = await createTestDb();
+  try {
+    expect(await countUnusableSeries(empty.sql)).toMatchObject({ otherVersion: 0, missing: 0 });
+  } finally {
+    await empty.drop();
+  }
+}, 60_000);

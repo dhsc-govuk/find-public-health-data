@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import { agesSection } from './indicator-ages-contract.ts';
-import { benchmarkingSection } from './indicator-benchmarking-contract.ts';
-import { calculationSection } from './indicator-calculation-contract.ts';
-import { confidenceIntervalsSection } from './indicator-confidence-intervals-contract.ts';
-import { definitionAndRationaleSection } from './indicator-definition-and-rationale-contract.ts';
-import { formatAndSourcesSection } from './indicator-format-and-sources-contract.ts';
-import { justificationsSection } from './indicator-justifications-contract.ts';
-import { otherCommentsSection } from './indicator-other-comments-contract.ts';
-import { otherNotesAndCaveatsSection } from './indicator-other-notes-and-caveats-contract.ts';
-import type { IndicatorSection } from './indicator-section-contract.ts';
-import { updateFrequencySection } from './indicator-update-frequency-contract.ts';
-import { valueTypeAndUnitsSection } from './indicator-value-type-and-units-contract.ts';
-import { varianceAndQualitySection } from './indicator-variance-and-quality-contract.ts';
+import { agesSection } from './sections/indicator-ages-contract.ts';
+import { benchmarkingSection } from './sections/indicator-benchmarking-contract.ts';
+import { calculationSection } from './sections/indicator-calculation-contract.ts';
+import { confidenceIntervalsSection } from './sections/indicator-confidence-intervals-contract.ts';
+import { definitionAndRationaleSection } from './sections/indicator-definition-and-rationale-contract.ts';
+import { formatAndSourcesSection } from './sections/indicator-format-and-sources-contract.ts';
+import { justificationsSection } from './sections/indicator-justifications-contract.ts';
+import { otherCommentsSection } from './sections/indicator-other-comments-contract.ts';
+import { otherNotesAndCaveatsSection } from './sections/indicator-other-notes-and-caveats-contract.ts';
+import type { IndicatorSection } from './sections/indicator-section-contract.ts';
+import { updateFrequencySection } from './sections/indicator-update-frequency-contract.ts';
+import { valueTypeAndUnitsSection } from './sections/indicator-value-type-and-units-contract.ts';
+import { varianceAndQualitySection } from './sections/indicator-variance-and-quality-contract.ts';
 import { sectionFieldErrors } from './testing.ts';
 import { longText, shortText } from './text-contract.ts';
 

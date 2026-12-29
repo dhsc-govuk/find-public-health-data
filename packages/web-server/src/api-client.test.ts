@@ -96,6 +96,30 @@ describe('createApiClient', () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe('http://api:4000/api/topics');
   });
 
+  it('sends basic auth credentials as UTF-8 with every request when given them', async () => {
+    const fetchMock = respondWith([]);
+
+    await createApiClient({
+      ...baseOptions(),
+      basicAuth: { username: 'tëster', password: 'lan:tern' },
+      headers: { 'x-request-id': 'abc' },
+    }).get('/api/topics', schema);
+
+    const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
+    expect(headers.get('authorization')).toBe(
+      `Basic ${Buffer.from('tëster:lan:tern', 'utf8').toString('base64')}`,
+    );
+    expect(headers.get('x-request-id')).toBe('abc');
+  });
+
+  it('sends no authorization without credentials', async () => {
+    const fetchMock = respondWith([]);
+
+    await createApiClient(baseOptions()).get('/api/topics', schema);
+
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).has('authorization')).toBe(false);
+  });
+
   it('passes a 404 through so a route can render its not-found boundary', async () => {
     respondWith({}, 404);
 
@@ -140,6 +164,25 @@ describe('createApiClient', () => {
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
       headers: { cookie: 'fphd-internal-session=a-token' },
     });
+  });
+
+  // The API would otherwise gzip every answer, because Node's fetch asks for gzip by default.
+  it('asks the API not to compress its answer, whatever the method', async () => {
+    // A new response for each call, because a response's body can be read only once.
+    const fetchMock = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response(JSON.stringify({ slug: 'a-topic' })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const api = createApiClient({ ...baseOptions(), headers: { cookie: 'a=b' } });
+
+    await api.get('/api/topics/a-topic', topicSchema);
+    await api.put('/api/internal/topics/1', { slug: 'a-topic' }, topicSchema, errorSchema);
+    await api.delete('/api/internal/topics/1', errorSchema);
+
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init).toMatchObject({ headers: { 'accept-encoding': 'identity', cookie: 'a=b' } });
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('gives up on a request that never answers', async () => {

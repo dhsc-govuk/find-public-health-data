@@ -8,7 +8,17 @@ import {
   qaConfirmationSection,
   varianceAndQualitySection,
 } from './contract.ts';
-import type { IndicatorSectionColumns } from './indicator-section.ts';
+import {
+  changesTask,
+  type SavedTaskKey,
+  TASK_AUDIT_FIELDS,
+} from './indicator-task-audit-fields.ts';
+import {
+  classificationAuditField,
+  type IndicatorDraftLists,
+  LIST_AUDIT_FIELDS,
+} from './indicator-version-lists-repository.ts';
+import type { IndicatorSectionColumns } from './sections/indicator-section-column-helpers.ts';
 import {
   calculationColumns,
   confidenceIntervalsColumns,
@@ -21,26 +31,20 @@ import {
   updateFrequencyColumns,
   updateSummaryColumns,
   valueTypeAndUnitsColumns,
-} from './indicator-section-columns.ts';
+} from './sections/indicator-section-columns.ts';
 import {
   agesColumns,
   benchmarkingColumns,
   formatAndSourcesColumns,
   researchLinksColumns,
   taggingColumns,
-} from './indicator-section-list-columns.ts';
-import { formatAndSources, publishingDate, tagging } from './indicator-sections.testing.ts';
+} from './sections/indicator-section-list-columns.ts';
 import {
-  changesTask,
-  type SavedTaskKey,
-  TASK_AUDIT_FIELDS,
-} from './indicator-task-audit-fields.ts';
-import {
-  classificationAuditField,
-  type IndicatorDraftLists,
-  LIST_AUDIT_FIELDS,
-} from './indicator-version-lists-repository.ts';
-import { periodTypeAnswers } from './period-type.testing.ts';
+  formatAndSources,
+  publishingDate,
+  tagging,
+} from './sections/indicator-sections.testing.ts';
+import { periodTypeAnswers } from './sections/period-type.testing.ts';
 
 // The version's columns no task's save writes: identity, workflow, the data table and legacy ones.
 const UNSAVED_COLUMNS = [

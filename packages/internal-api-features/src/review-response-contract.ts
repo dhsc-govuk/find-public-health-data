@@ -4,6 +4,7 @@ import { isOneOf } from '@fphd/utils/is-one-of';
 import { isDayOfMonth } from '@fphd/utils/period-type';
 import { IMRG_DECISION_KINDS, REVIEW_RESPONSE_KINDS } from '@fphd/utils/review-response-kind';
 import { type UkDate, ukDaysUntil } from '@fphd/utils/uk-time';
+import { UK_TIME_ZONE } from '@fphd/utils/uk-time-zone';
 
 import { longText } from './text-contract.ts';
 
@@ -49,7 +50,7 @@ const ukDateFormat = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'long',
   year: 'numeric',
-  timeZone: 'Europe/London',
+  timeZone: UK_TIME_ZONE,
 });
 
 /** The refusal of an IMRG date before the version's first submission, dated in the UK. */

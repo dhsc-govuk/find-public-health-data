@@ -19,6 +19,7 @@ export {
   pingDb,
   type Schema,
   type SqlClient,
+  type Transaction,
 } from './client.ts';
 export {
   type AgeRangeFilter,
@@ -43,17 +44,19 @@ export {
   resolveDbLogin,
   resolveDbTls,
 } from './env.ts';
+export type { Framework } from './framework-repository.ts';
 export { dimensionKeyOrder, dimensionKeyRank, headlineOrder } from './headline-order.ts';
+export type {
+  IndicatorAreaData,
+  IndicatorObservation,
+} from './indicator-observation-repository.ts';
 export {
   completeIndicatorDetail,
   type FoundIndicatorDetail,
   getIndicatorDetailById,
-  getIndicatorObservations,
-  type IndicatorAreaData,
   type IndicatorDataValue,
   type IndicatorDetail,
   type IndicatorFacets,
-  type IndicatorObservation,
   type IndicatorProviderSource,
   type IndicatorSearchFilters,
   type IndicatorSearchResult,
@@ -63,7 +66,6 @@ export {
   listPublishedIndicators,
   type PublishedIndicator,
   resolveIndicatorIdBySlug,
-  resolvePublishedIndicatorId,
   searchIndicators,
 } from './indicator-repository.ts';
 export type {
@@ -91,4 +93,4 @@ export {
 } from './repositories.ts';
 export { createVersionedViews, publishedViews, type ViewSet } from './schema/published.ts';
 export * as schema from './schema.ts';
-export { getTopicBySlug, listTopics, type Topic } from './topic-repository.ts';
+export { listTopics, type Topic } from './topic-repository.ts';

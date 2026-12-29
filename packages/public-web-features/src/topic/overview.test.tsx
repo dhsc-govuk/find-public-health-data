@@ -44,7 +44,6 @@ function card(
           trends: TRENDS,
           area: undefined,
           unavailableArea: undefined,
-          ...overview,
           highlights: topicOverviewModel(
             topicTableSelection(
               [
@@ -62,6 +61,7 @@ function card(
               8,
             ),
           ),
+          ...overview,
         }}
       />
     </MemoryRouter>,
@@ -289,6 +289,24 @@ it('names the chosen area in the heading, intro and each highlighted card', () =
   });
 });
 
+it('links to every indicator it counts, keeping the area but not filters from another tab', () => {
+  const doc = card(
+    [],
+    {},
+    {
+      search: {
+        ...EMPTY_SEARCH_STATE,
+        q: 'missing',
+        sources: ['Example source'],
+        gaCodes: ['E10000032'],
+      } as Props['overview']['search'],
+      area: { code: 'E10000032', name: 'West Sussex' },
+    },
+  );
+  const link = [...doc.querySelectorAll('a')].find((a) => a.textContent?.startsWith('View all'));
+  expect(link?.getAttribute('href')).toBe('/topics/diabetes?tab-topic=data&ga=E10000032');
+});
+
 it('says the chosen area has no indicators, and shows nothing else, when it has no data', () => {
   const doc = card([], {}, { unavailableArea: 'Westminster', trends: { ...TRENDS, total: 2 } });
   expect(overviewText(doc)).toEqual({
@@ -300,6 +318,13 @@ it('says the chosen area has no indicators, and shows nothing else, when it has 
   expect(doc.querySelector('.fphd-topic-trend-counts')).toBeNull();
   expect(doc.body.textContent).not.toMatch(/View all diabetes indicators|Highlighted indicators/);
   expect(doc.querySelector('.fphd-topic-highlight')).toBeNull();
+});
+
+it('leaves out the highlights when there are no indicators to show', () => {
+  const doc = card([], {}, { highlights: [] });
+
+  expect(doc.body.textContent).toMatch(/View all diabetes indicators/);
+  expect(doc.body.textContent).not.toMatch(/Highlighted indicators/);
 });
 
 it('introduces the overview with the overview summary', () => {

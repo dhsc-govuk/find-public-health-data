@@ -6,6 +6,17 @@ export type StageResult = Partial<Record<string, ExportedFile>>;
 
 export type IndicatorSelection = { kind: 'approved'; indicators: readonly number[] };
 
+export interface SelectedIndicators {
+  ids: ReadonlySet<number>;
+  /** The ids for a SQL `IN (...)` list. It is NULL when none are selected, so it matches no row. */
+  sql: string;
+}
+
+export function selectedIndicators(selection: IndicatorSelection): SelectedIndicators {
+  const ids = new Set(selection.indicators);
+  return { ids, sql: [...ids].map((id) => Number(id)).join(',') || 'NULL' };
+}
+
 export interface PholioSource {
   pool: mssql.ConnectionPool;
   outDir: string;

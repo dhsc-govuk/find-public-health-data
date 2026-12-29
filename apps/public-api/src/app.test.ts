@@ -1,8 +1,13 @@
-import type { Topic } from '@fphd/db';
+import { once } from 'node:events';
+import { createServer, get, type IncomingHttpHeaders, type IncomingMessage } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
+
+import type { DataRowRecord, Topic } from '@fphd/db';
 import { createFakeRepositories } from '@fphd/db/testing';
 import { request } from '@fphd/express/testing';
 import { createLogger } from '@fphd/logger';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from './app.ts';
 
@@ -118,7 +123,7 @@ describe('public API', () => {
     ['get', `/api/internal/indicators/${anyId}/data-table/values`],
     ['get', '/api/internal/topics'],
     ['put', `/api/internal/topics/${anyId}/content/reports`],
-    ['get', `/api/internal/indicators/${anyId}/reviewer-options`],
+    ['post', `/api/internal/indicators/${anyId}/reviewer-options`],
     ['get', `/api/internal/indicators/${anyId}/notes-for-reviewers`],
     ['get', `/api/internal/indicators/${anyId}/history`],
     ['post', `/api/internal/indicators/${anyId}/assign-reviewers`],
@@ -287,7 +292,7 @@ describe('public API', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(facets);
-    expect(listFacets).toHaveBeenCalledExactlyOnceWith([]);
+    expect(listFacets).toHaveBeenCalledExactlyOnceWith([], []);
   });
 
   it('passes the t topic slugs to listFacets', async () => {
@@ -306,7 +311,7 @@ describe('public API', () => {
     const response = await request(app).get('/api/indicators/facets?t=cancer');
 
     expect(response.status).toBe(200);
-    expect(listFacets).toHaveBeenCalledExactlyOnceWith(['cancer']);
+    expect(listFacets).toHaveBeenCalledExactlyOnceWith(['cancer'], []);
   });
 
   it('passes q and every dimension param to searchWithFilters with limit 200', async () => {
@@ -438,4 +443,207 @@ describe('public API', () => {
     expect(response.status).not.toBe(404);
     expect(response.status).toBe(200);
   });
+});
+
+const dataRow: DataRowRecord = {
+  shortId: 90366,
+  indicatorSlug: 'life-expectancy-at-birth',
+  indicatorName: 'Life expectancy at birth',
+  polarity: 'higher-is-better',
+  comparatorMethod: 'Confidence intervals overlapping reference value (95.0)',
+  areaCode: 'E06000047',
+  areaName: 'County Durham',
+  areaLevel: 'counties-and-unitary-authorities',
+  areaValidFrom: '2009-04-01',
+  areaValidTo: null,
+  fromDate: '2021-01-01',
+  toDate: '2023-12-31',
+  cumulative: false,
+  sex: 'f',
+  age: '0-4',
+  ageFrom: 'P0Y',
+  ageUnder: 'P5Y',
+  deprivation: null,
+  deprivationGroups: null,
+  deprivationScheme: null,
+  ethnicity: null,
+  ethnicityScheme: null,
+  socioeconomicGroup: null,
+  socioeconomicGroupScheme: null,
+  religion: null,
+  religionScheme: null,
+  sexuality: null,
+  sexualityScheme: null,
+  category1Type: null,
+  category1: null,
+  value: 81.2,
+  lowerCi95: 80.9,
+  upperCi95: 81.5,
+  lowerCi998: 80.7,
+  upperCi998: 81.7,
+  count: null,
+  numerator: null,
+  denominator: null,
+  note: 'n101',
+  benchmarkCode: 'E92000001',
+  benchmarkValue: 83,
+};
+
+/**
+ * Enough batches of rows that the compressor falls behind and the route waits for it to drain
+ * many times over: each batch is around 30 KB of CSV, past the compressor's 16 KB buffer.
+ */
+async function* manyBatches(): AsyncIterable<DataRowRecord[]> {
+  for (let batch = 0; batch < 100; batch++) {
+    yield Array.from({ length: 100 }, (_, index) => ({ ...dataRow, value: batch * 100 + index }));
+  }
+}
+
+function dataApp(compress: boolean) {
+  return createApp({
+    logger,
+    compress,
+    repositories: createFakeRepositories({
+      reference: { dataVersion: async () => 'v1' },
+      areas: { listLevels: async () => [] },
+      data: { stream: () => manyBatches() },
+    }),
+  });
+}
+
+/** A GET whose body is read as the bytes sent, which supertest would decompress. */
+async function rawGet(
+  app: ReturnType<typeof createApp>,
+  path: string,
+  headers: Record<string, string>,
+): Promise<{ status: number | undefined; headers: IncomingHttpHeaders; body: Buffer }> {
+  const server = createServer(app).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const { port } = server.address() as AddressInfo;
+    const response = await new Promise<IncomingMessage>((resolve, reject) => {
+      get({ host: '127.0.0.1', port, path, headers }, resolve).on('error', reject);
+    });
+    const chunks: Buffer[] = [];
+    for await (const chunk of response) chunks.push(chunk as Buffer);
+    return { status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks) };
+  } finally {
+    server.close();
+  }
+}
+
+describe('public API compression', () => {
+  const warnings: Error[] = [];
+  const onWarning = (warning: Error) => warnings.push(warning);
+
+  beforeAll(() => {
+    process.on('warning', onWarning);
+  });
+
+  afterEach(() => {
+    warnings.length = 0;
+  });
+
+  afterAll(() => {
+    process.off('warning', onWarning);
+  });
+
+  it('streams /v0/data with Brotli, decoding to the same CSV as an uncompressed request', async () => {
+    const plain = await rawGet(dataApp(true), '/v0/data', { 'accept-encoding': 'identity' });
+    const brotli = await rawGet(dataApp(true), '/v0/data', { 'accept-encoding': 'gzip, br' });
+
+    expect(plain.headers['content-encoding']).toBeUndefined();
+    expect(brotli.headers['content-encoding']).toBe('br');
+    expect(brotli.body.length).toBeLessThan(plain.body.length / 5);
+    expect(brotliDecompressSync(brotli.body).toString()).toBe(plain.body.toString());
+    expect(plain.body.toString().split('\r\n')).toHaveLength(100 * 100 + 2);
+  });
+
+  it('streams /v0/data with gzip to a client that accepts only gzip', async () => {
+    const plain = await rawGet(dataApp(true), '/v0/data', {});
+    const gzip = await rawGet(dataApp(true), '/v0/data', { 'accept-encoding': 'gzip' });
+
+    expect(gzip.headers['content-encoding']).toBe('gzip');
+    expect(gunzipSync(gzip.body).toString()).toBe(plain.body.toString());
+  });
+
+  // The route waits for 'drain' each time the compressor falls behind. A listener left behind on
+  // each wait would pile up on the compressor until Node warns of a leak.
+  it('leaves no drain listeners behind while it waits for the compressor', async () => {
+    await rawGet(dataApp(true), '/v0/data', { 'accept-encoding': 'br' });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(warnings.map(({ name }) => name)).not.toContain('MaxListenersExceededWarning');
+  });
+
+  it('says the response varies by Accept-Encoding, and sends it uncompressed when switched off', async () => {
+    const on = await rawGet(dataApp(true), '/v0/data', { 'accept-encoding': 'br' });
+    const off = await rawGet(dataApp(false), '/v0/data', { 'accept-encoding': 'br' });
+
+    expect(on.headers.vary).toBe('Accept-Encoding, Accept');
+    expect(off.headers.vary).toBe('Accept');
+    expect(off.headers['content-encoding']).toBeUndefined();
+  });
+
+  // A cache that revalidates a compressed copy keeps the 304's Vary, so it must match the 200's.
+  it('sends a 304 the same Vary as the response it stands for', async () => {
+    const app = dataApp(true);
+    const first = await rawGet(app, '/v0/data', { 'accept-encoding': 'br' });
+    const revalidated = await rawGet(app, '/v0/data', {
+      'accept-encoding': 'br',
+      'if-none-match': String(first.headers.etag),
+    });
+
+    expect(revalidated.status).toBe(304);
+    expect(revalidated.headers.vary).toBe(first.headers.vary);
+    expect(first.headers.vary).toBe('Accept-Encoding, Accept');
+  });
+});
+
+it('mounts framework lists, details and trends without exposing internal row ids', async () => {
+  const slug = 'public-health-outcomes';
+  const classificationSlug = 'framework-public-health-outcomes-framework';
+  const row = {
+    id: '00000000-0000-7000-8000-000000000007',
+    dimension: 'framework' as const,
+    slug: classificationSlug,
+    name: 'PHOF',
+    position: 0,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  const trends = {
+    total: 0,
+    better: 0,
+    worse: 0,
+    unchanged: 0,
+    increasing: 0,
+    decreasing: 0,
+    unavailable: 0,
+  };
+  const repositories = createFakeRepositories({
+    frameworks: {
+      list: async () => [row],
+      findBySlug: async () => row,
+      trendSummary: async () => trends,
+    },
+  });
+  const app = createTestApp(repositories);
+  const responses = await Promise.all(
+    ['/api/frameworks', `/api/frameworks/${slug}`, `/api/frameworks/${slug}/trends`].map((path) =>
+      request(app).get(path),
+    ),
+  );
+  expect(responses.map(({ status }) => status)).toEqual([200, 200, 200]);
+  expect(responses[0]?.body).toEqual([
+    { slug, title: 'Public Health Outcomes Framework', description: expect.any(String) },
+  ]);
+  expect(responses[1]?.body).toMatchObject({
+    slug,
+    classificationSlug,
+    title: 'Public Health Outcomes Framework',
+    description: expect.any(String),
+  });
+  expect(responses[2]?.body).toEqual(trends);
+  for (const response of responses) expect(JSON.stringify(response.body)).not.toContain(row.id);
 });

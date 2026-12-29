@@ -6,8 +6,8 @@ import { asc, eq } from 'drizzle-orm';
 import { v7 as randomUuidV7 } from 'uuid';
 import { describe, expect } from 'vitest';
 
-import { confirmDataTable } from './data-table-check-repository.ts';
-import { processDataUpload } from './data-upload-load-repository.ts';
+import { confirmDataTable } from './data-table/data-table-check-repository.ts';
+import { processDataUpload } from './data-table/data-upload-load-repository.ts';
 import { updateIndicatorDraft } from './indicator-draft-repository.ts';
 import { ACTOR, AS_ACTOR, AS_OTHER_ACTOR, repositoryTest } from './indicator-repository.testing.ts';
 import { sentBackDraft } from './indicator-workflow.testing.ts';

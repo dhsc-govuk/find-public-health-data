@@ -1,6 +1,6 @@
 import { firstRadioId, Radios } from '@fphd/ui';
 
-import { IndicatorSectionForm, QUESTION_HEADING_SIZE } from '../indicator-section-form.tsx';
+import { QUESTION_HEADING_SIZE, QuestionForm } from '../form/question-form.tsx';
 import type { DecisionValues } from './loader.ts';
 
 const DECISION_QUESTION = 'What should happen to this update?';
@@ -15,7 +15,7 @@ interface UpdateDecisionPageProps {
 /** The core team's choice for a submitted update, sent with the submission it was shown. */
 export function UpdateDecisionPage({ submissionNumber, ...form }: UpdateDecisionPageProps) {
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       fieldIds={{ updateDecision: firstRadioId('updateDecision') }}
       fields={['updateDecision']}
       form={form}
@@ -37,6 +37,6 @@ export function UpdateDecisionPage({ submissionNumber, ...form }: UpdateDecision
           { value: 'request_revisions', label: 'Request revisions' },
         ]}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

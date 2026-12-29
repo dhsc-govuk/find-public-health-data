@@ -1,5 +1,4 @@
 import type { SqlClient } from '@fphd/db';
-import { migrateToLatest } from '@fphd/db-operations';
 import type { Logger } from '@fphd/logger';
 
 import { openConsole } from './console.ts';
@@ -7,6 +6,7 @@ import {
   bootstrap,
   diagnose,
   importCoreData,
+  migrate,
   migrateLiveData,
   rebuildReadModels,
   reset,
@@ -49,14 +49,7 @@ export const commands: Record<string, Command> = {
   },
   'db migrate': {
     description: 'Apply every pending migration',
-    run: ({ sql, logger }) =>
-      migrateToLatest(sql, {
-        onPreviewViewsLost: (error) =>
-          logger.error(
-            { err: error },
-            'Could not recreate the preview views after the migration failed',
-          ),
-      }),
+    run: migrate,
   },
   'db status': {
     description: 'Report the state of every migration, and fail if one blocks migrating',

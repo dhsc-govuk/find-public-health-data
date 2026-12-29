@@ -17,6 +17,8 @@ const PAGE_SPECS: Readonly<Record<string, string>> = {
   '/geography': 'find-geography.spec.ts',
   '/geography/:code': 'geography.spec.ts',
   '/search': 'search.spec.ts',
+  '/frameworks-and-programmes': 'frameworks.spec.ts',
+  '/frameworks-and-programmes/:slug': 'framework.spec.ts',
   '/topics': 'topics.spec.ts',
   '/topics/:slug': 'topic.spec.ts',
   '/indicator/:slug': 'indicator.spec.ts',

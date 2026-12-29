@@ -1,8 +1,12 @@
 import type { z } from '@fphd/config/zod';
 import type { Logger } from '@fphd/logger';
 
+import { notFound } from './not-found.ts';
+
 export interface ApiClientOptions {
   baseUrl: string;
+  /** Sent with every request when the API is behind HTTP basic auth. */
+  basicAuth?: { username: string; password: string } | undefined;
   /** Sent with every request — the internal app forwards its session cookie this way. */
   headers?: Record<string, string>;
   /** The page request's logger, from `loggerContext`, which gets a line for each call. */
@@ -204,10 +208,6 @@ function unexpectedResponse(path: string) {
   return new Response(`Unexpected response from ${path}`, { status: 502 });
 }
 
-function notFound(): never {
-  throw new Response('Not Found', { status: 404 });
-}
-
 /**
  * The API answered with a shape this app does not understand. Failing here keeps the mismatch
  * at the boundary instead of rendering undefined fields down the page.
@@ -260,11 +260,20 @@ async function memberRefusal<E>(
   response: Response,
   statuses: readonly number[],
 ) {
-  if (response.status === 404) notFound();
+  if (response.status === 404) throw notFound();
   if (statuses.includes(response.status)) {
     return refusal(path, errorSchema, response);
   }
   return undefined;
+}
+
+/**
+ * RFC 7617's credentials, as UTF-8 to match the charset `basicAuth` asks for. Built without
+ * Node's `Buffer`, because this module is also bundled for the browser.
+ */
+function basicAuthorization({ username, password }: { username: string; password: string }) {
+  const bytes = new TextEncoder().encode(`${username}:${password}`);
+  return `Basic ${btoa(String.fromCharCode(...bytes))}`;
 }
 
 // `duplex` is required of a streamed body, and missing from the DOM library's RequestInit.
@@ -272,14 +281,24 @@ type CallInit = Omit<RequestInit, 'method' | 'signal'> & { duplex?: 'half' };
 
 export function createApiClient({
   baseUrl,
+  basicAuth,
   headers = {},
   logger,
   signal,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   uploadTimeoutMs = DEFAULT_UPLOAD_TIMEOUT_MS,
 }: ApiClientOptions): ApiClient {
+  // The API compresses its responses for clients that accept it, and Node's fetch asks for gzip by
+  // default. These calls stay inside the hosting environment, where sending the bytes is cheaper
+  // than compressing and decompressing them, so every call asks for no compression.
+  const requestHeaders = {
+    ...headers,
+    ...(basicAuth === undefined ? {} : { authorization: basicAuthorization(basicAuth) }),
+    'accept-encoding': 'identity',
+  };
+
   const json = (body: unknown): CallInit => ({
-    headers: { ...headers, 'content-type': 'application/json' },
+    headers: { ...requestHeaders, 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
 
@@ -311,7 +330,7 @@ export function createApiClient({
       combined.throwIfAborted();
       const response = await fetch(`${baseUrl}${path}`, { ...init, method, signal: combined });
       status = response.status;
-      if (status === 403) notFound();
+      if (status === 403) throw notFound();
       const result = await answer(response);
       logger.debug({ api: fields() }, 'API call');
       return result;
@@ -353,8 +372,8 @@ export function createApiClient({
 
   return {
     get(path, schema) {
-      return call('GET', path, { headers }, async (response) => {
-        if (response.status === 404) notFound();
+      return call('GET', path, { headers: requestHeaders }, async (response) => {
+        if (response.status === 404) throw notFound();
         if (response.status === 409) {
           throw new ApiConflictError(path, await readJson(path, response));
         }
@@ -421,7 +440,7 @@ export function createApiClient({
       if (sent === null) startTimer();
 
       const init: CallInit = {
-        headers: { ...headers, 'content-type': contentType },
+        headers: { ...requestHeaders, 'content-type': contentType },
         body: sent,
         duplex: 'half',
       };
@@ -432,7 +451,7 @@ export function createApiClient({
           path,
           init,
           async (response) => {
-            if (response.status === 404) notFound();
+            if (response.status === 404) throw notFound();
             if (REFUSAL_STATUSES.postStream.includes(response.status)) {
               return refusal(path, errorSchema, response);
             }
@@ -450,8 +469,8 @@ export function createApiClient({
     },
 
     delete(path, errorSchema) {
-      return call('DELETE', path, { headers }, async (response) => {
-        if (response.status === 404) notFound();
+      return call('DELETE', path, { headers: requestHeaders }, async (response) => {
+        if (response.status === 404) throw notFound();
         if (REFUSAL_STATUSES.delete.includes(response.status)) {
           return refusal(path, errorSchema, response);
         }

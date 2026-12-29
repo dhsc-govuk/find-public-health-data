@@ -14,8 +14,8 @@ import { Button, fieldInputId, firstRadioId, Radios, SelectAutocomplete, Textare
 import { INDICATOR_DISCLOSURE_CONTROL_LABELS } from '@fphd/utils/disclosure-control';
 import { useRef } from 'react';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
-import { useSelectedValue } from '../selected-value.ts';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
+import { useSelectedValue } from '../form/selected-value.ts';
 import {
   ADD_DATA_VALUE_INTENT,
   addSourceIntent,
@@ -417,7 +417,7 @@ function DataValues({
 }
 
 interface FormatAndSourcesPageProps
-  extends SectionPageProps<FormatAndSourcesPageFormField, FormatAndSourcesPageValues> {
+  extends QuestionPageProps<FormatAndSourcesPageFormField, FormatAndSourcesPageValues> {
   providers: readonly DataProvider[];
 }
 
@@ -429,7 +429,7 @@ export function FormatAndSourcesPage({ providers, ...form }: FormatAndSourcesPag
   const { fieldErrors, values } = form;
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       continueOnEnter
       fieldIds={fieldIdsOf(values.dataValues.length)}
       fields={pageFields(values.dataValues.length)}
@@ -478,6 +478,6 @@ export function FormatAndSourcesPage({ providers, ...form }: FormatAndSourcesPag
           },
         ]}
       />
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

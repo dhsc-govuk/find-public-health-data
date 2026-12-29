@@ -91,7 +91,7 @@ const SUBTOPIC_SLUG_TAKEN = {
  * The admin's view of topics, with the ids a write needs to address and who last changed each
  * one. Mounted only by `internal-api`; `public-api` must 404 every path here.
  */
-export function internalTopicsRouter(
+export function topicsRouter(
   topics: InternalTopicRepository,
   session: RequestAuthenticator,
 ): Router {

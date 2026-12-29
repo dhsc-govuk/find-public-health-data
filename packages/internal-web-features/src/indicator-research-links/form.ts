@@ -5,9 +5,9 @@ import {
   type ResearchLinksFormValues,
 } from '@fphd/internal-api-features/contract';
 
-import { readFormValues } from '../form-values.ts';
-import type { FormFailure } from '../indicator-section.ts';
-import { type ListIntent, readListIntent, readListItems } from '../list-form.ts';
+import type { FormFailure } from '../form/form-refusal.ts';
+import { readFormValues } from '../form/form-values.ts';
+import { type ListIntent, readListIntent, readListItems } from '../form/list-form.ts';
 
 /** The page as the action re-renders it: after a refusal, or with an earlier link removed. */
 export type ResearchLinksPageState = FormFailure<ResearchLinksField, ResearchLinksFormValues>;

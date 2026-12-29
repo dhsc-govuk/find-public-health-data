@@ -54,6 +54,7 @@ const server = startServer({
     session: authenticator,
     signIns: { issuer, teamParentGroups },
     storage,
+    compress: config.compress,
     revisionHeader: config.revisionHeader,
   }),
   host: config.host,

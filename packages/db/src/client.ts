@@ -14,6 +14,9 @@ export type SqlClient = postgres.Sql;
 // shutdown, instead of leaving the process to hang on an open socket.
 export type Database = PostgresJsDatabase<Schema> & { $client: postgres.Sql };
 
+/** A transaction opened on a `Database`, as its `transaction` callback receives it. */
+export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+
 /**
  * What the read repositories need of the database: a client, or a transaction one of them has
  * open, such as the preview's, which sets which version its views show first.

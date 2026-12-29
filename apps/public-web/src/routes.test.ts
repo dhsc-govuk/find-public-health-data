@@ -25,4 +25,18 @@ describe('routes', () => {
   it('puts every page under the shell layout', () => {
     expect(routes.map((entry) => entry.file)).toEqual(['./shell.tsx']);
   });
+
+  it('keeps framework pages and downloads inside the private beta gate', () => {
+    const gate = routes
+      .flatMap((entry) => [entry, ...(entry.children ?? [])])
+      .find(({ file }) => file === './private-beta-gate.tsx');
+
+    for (const path of [
+      'frameworks-and-programmes',
+      'frameworks-and-programmes/:slug',
+      'frameworks-and-programmes/:slug/table.csv',
+    ]) {
+      expect(gate?.children?.some((child) => child.path === path)).toBe(true);
+    }
+  });
 });

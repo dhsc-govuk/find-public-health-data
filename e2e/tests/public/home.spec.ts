@@ -43,7 +43,7 @@ test('puts the ways to find data side by side on desktop and one under the other
     .getByRole('main')
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { level: 3 }) });
-  // Measures all cards in one call, so their positions come from the same layout. When the
+  // Measures the cards in one call, so their positions come from the same layout. When the
   // viewport narrows, GOV.UK Frontend collapses the service navigation behind a Menu button,
   // which moves the cards up. Two separate boundingBox() calls can land either side of that.
   const measureCards = () =>
@@ -55,18 +55,24 @@ test('puts the ways to find data side by side on desktop and one under the other
     );
 
   await page.setViewportSize({ width: 1280, height: 900 });
-  const [desktopGeo, desktopTopic, desktopAll] = await measureCards();
-  if (!desktopGeo || !desktopTopic || !desktopAll)
-    throw new Error('all cards must be visible on desktop');
+  const [desktopGeo, desktopTopic, desktopFramework, desktopAll] = await measureCards();
+  if (!desktopGeo || !desktopTopic || !desktopFramework || !desktopAll)
+    throw new Error('four cards must be visible on desktop');
   expect(desktopTopic.x).toBeGreaterThan(desktopGeo.x + desktopGeo.width);
   expect(desktopTopic.y).toBeCloseTo(desktopGeo.y, 0);
-  expect(desktopAll.y).toBeGreaterThanOrEqual(desktopGeo.y + desktopGeo.height);
+  expect(desktopFramework.x).toBeCloseTo(desktopGeo.x, 0);
+  expect(desktopFramework.y).toBeGreaterThanOrEqual(desktopGeo.y + desktopGeo.height);
+  expect(desktopAll.x).toBeCloseTo(desktopTopic.x, 0);
+  expect(desktopAll.y).toBeCloseTo(desktopFramework.y, 0);
 
   await page.setViewportSize({ width: 375, height: 800 });
-  const [mobileGeo, mobileTopic, mobileAll] = await measureCards();
-  if (!mobileGeo || !mobileTopic || !mobileAll)
-    throw new Error('all cards must be visible on mobile');
+  const [mobileGeo, mobileTopic, mobileFramework, mobileAll] = await measureCards();
+  if (!mobileGeo || !mobileTopic || !mobileFramework || !mobileAll)
+    throw new Error('four cards must be visible on mobile');
   expect(mobileTopic.y).toBeGreaterThanOrEqual(mobileGeo.y + mobileGeo.height);
+  expect(mobileFramework.x).toBeCloseTo(mobileTopic.x, 0);
+  expect(mobileFramework.y).toBeGreaterThanOrEqual(mobileTopic.y + mobileTopic.height);
+  expect(mobileAll.y).toBeGreaterThanOrEqual(mobileFramework.y + mobileFramework.height);
   expect(mobileAll.x).toBeCloseTo(mobileTopic.x, 0);
   expect(mobileAll.y).toBeGreaterThanOrEqual(mobileTopic.y + mobileTopic.height);
 });
@@ -92,4 +98,12 @@ test('links the footer only to Contact, GDS, the Open Government Licence and Cro
     'Open Government Licence v3.0',
     '© Crown copyright',
   ]);
+});
+
+test('opens frameworks and programmes from the homepage card', async ({ page }) => {
+  await page.getByRole('link', { name: 'Browse by framework or programme', exact: true }).click();
+  await expect(page).toHaveURL('/frameworks-and-programmes');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Frameworks and programmes' }),
+  ).toBeVisible();
 });

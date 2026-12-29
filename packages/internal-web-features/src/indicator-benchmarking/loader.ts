@@ -6,9 +6,12 @@ import {
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
 import { versionedAction } from '../edit-version.ts';
+import {
+  loadIndicatorSectionAnswers,
+  saveIndicatorSectionValues,
+} from '../form/indicator-section.ts';
+import { withListFocus } from '../form/list-form.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
-import { loadIndicatorSectionAnswers, saveIndicatorSectionValues } from '../indicator-section.ts';
-import { withListFocus } from '../list-form.ts';
 import {
   type BenchmarkingPageState,
   readBenchmarkingForm,

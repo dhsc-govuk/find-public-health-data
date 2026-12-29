@@ -1,8 +1,6 @@
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import { type Actor, type AuditEntry, recordAudit } from '@fphd/db/audit-log';
 import { and, asc, desc, eq, exists, inArray, notExists, type SQL, sql } from 'drizzle-orm';
-
-import type { Transaction } from './indicator-repository-sql.ts';
 
 const {
   currentPublishedVersion,

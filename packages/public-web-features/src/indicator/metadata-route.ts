@@ -1,5 +1,6 @@
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { type LoaderFunctionArgs, redirect } from 'react-router';
 import type { IndicatorQuestion } from './loader.ts';
 import {
@@ -17,7 +18,7 @@ export async function loadIndicatorMetadata({
   params,
 }: LoaderFunctionArgs): Promise<Response> {
   const slug = params.slug;
-  if (!slug || !isIndicatorSegment(slug)) throw new Response('Not Found', { status: 404 });
+  if (!slug || !isIndicatorSegment(slug)) throw notFound();
   const { detailSchema, links } = context.get(indicatorPageContext);
   const detail = await context.get(apiContext).get(apiPath`/api/indicators/${slug}`, detailSchema);
   const metadataPath = links.metadata(detail.slug);

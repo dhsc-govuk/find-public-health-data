@@ -2,7 +2,7 @@ import { request } from '@fphd/express/testing';
 import type { Express } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
-import { internalCiMethodsRouter } from './ci-methods.ts';
+import { ciMethodsRouter } from './ci-methods.ts';
 import { ciMethodListSchema } from './contract.ts';
 import {
   createFakeInternalRepositories,
@@ -30,7 +30,7 @@ const methods = [
 function createTestApp(overrides: FakeInternalRepositoryOverrides['ciMethods'] = {}): Express {
   const repositories = createFakeInternalRepositories({ ciMethods: overrides });
 
-  return createRouterTestApp(internalCiMethodsRouter(repositories.ciMethods, testAuthenticator));
+  return createRouterTestApp(ciMethodsRouter(repositories.ciMethods, testAuthenticator));
 }
 
 describe('GET /api/internal/ci-methods', () => {

@@ -42,6 +42,16 @@ it('carries columns and sorting through topic filter forms', () => {
   );
 });
 
+it('keeps every column a form without JavaScript submits as repeated params', () => {
+  expect(
+    topicDisplayParams(
+      new URLSearchParams(
+        'columns-topic=none&columns-topic=period&columns-topic=value&sort=name-asc',
+      ),
+    ),
+  ).toEqual({ 'columns-topic': 'none,period,value', sort: 'name-asc' });
+});
+
 it("doesn't offer the search page's recently updated sort on the topic Data tab", () => {
   expect(topicSort('recently-updated')).toBeUndefined();
   expect(topicSort('period-desc')).toBe('period-desc');

@@ -22,6 +22,7 @@ import { pagePath } from '@fphd/web-server/page-url';
 import { searchPageSizeContext } from '@fphd/web-server/search-page-size-context';
 import type { LoaderFunctionArgs } from 'react-router';
 import { redirect } from 'react-router';
+import { defaultSort, type PinnedScope, scopeParam } from '../browse-scope.ts';
 import {
   normalizePublicLevels,
   publicGeographyLevels,
@@ -173,7 +174,7 @@ export async function lookUpChosenAreas(api: ApiClient, params: URLSearchParams)
 export async function loadSearch(
   { context, request }: LoaderFunctionArgs,
   {
-    topicSlug,
+    pinnedScope,
     path = '/search',
     geographyGroup,
     geographyPreviews,
@@ -181,7 +182,7 @@ export async function loadSearch(
     publicGeographies = false,
     page,
   }: {
-    topicSlug?: string;
+    pinnedScope?: PinnedScope;
     path?: string;
     geographyGroup?: string;
     geographyPreviews?: Promise<
@@ -200,10 +201,14 @@ export async function loadSearch(
     params.delete(key);
     if (period[key]) params.set(key, period[key]);
   }
-  if (topicSlug) {
-    params.delete('t');
-    params.delete('t-add');
-    params.set('t', topicSlug);
+  const pinnedParam = pinnedScope ? scopeParam(pinnedScope.type) : undefined;
+  if (pinnedScope && pinnedParam) {
+    params.delete(pinnedParam);
+    params.delete(`${pinnedParam}-add`);
+    params.set(pinnedParam, pinnedScope.filterSlug);
+    // A framework page has no topic or subtopic filter, so neither may narrow it unseen.
+    if (pinnedScope.type === 'framework')
+      for (const key of ['t', 't-add', 'subtopic']) params.delete(key);
   }
   const api = context.get(apiContext);
   const query = queryText(params.get('q'), MAX_INDICATOR_QUERY_LENGTH);
@@ -212,15 +217,15 @@ export async function loadSearch(
   const hasAddControl = addParams.some((p) => params.has(`${p}-add`));
 
   // A topic page offers only the filter values its own indicators carry.
-  const facetsPath = topicSlug
-    ? `/api/indicators/facets?t=${encodeURIComponent(topicSlug)}`
+  const facetsPath = pinnedScope
+    ? `/api/indicators/facets?${pinnedParam}=${encodeURIComponent(pinnedScope.filterSlug)}`
     : '/api/indicators/facets';
 
   const [catalogueGroups, chosenAreas] = await Promise.all([
     api.get('/api/areas/display-groups', displayGroupListSchema),
     lookUpChosenAreas(api, params),
   ]);
-  const publicOnly = publicGeographies || Boolean(topicSlug && !geographyGroup);
+  const publicOnly = publicGeographies || Boolean(pinnedScope && !geographyGroup);
   const displayGroups = publicOnly ? publicGeographyLevels(catalogueGroups) : catalogueGroups;
   if (publicOnly) {
     const levels = normalizePublicLevels(params.getAll('geo'));
@@ -243,6 +248,8 @@ export async function loadSearch(
 
     const next = new URLSearchParams(params);
     next.delete('page');
+    // The path already names the page's own topic or framework.
+    if (pinnedParam) next.delete(pinnedParam);
 
     for (const dim of DIMENSIONS) {
       const addKey = `${dim.param}-add`;
@@ -278,8 +285,8 @@ export async function loadSearch(
     throw redirect(`${path}${search ? `?${search}` : ''}`, { status: 302 });
   }
 
-  const sort = topicSlug
-    ? (topicSort(params.get('sort')) ?? 'subtopic-asc')
+  const sort = pinnedScope
+    ? (topicSort(params.get('sort'), pinnedScope.type) ?? defaultSort(pinnedScope.type))
     : searchSort(params.get('sort'));
   const searchQueryFor = (filters: URLSearchParams) =>
     [
@@ -311,7 +318,7 @@ export async function loadSearch(
   const filters = withOfferedValues(
     params,
     facets,
-    topicSlug ? DIMENSIONS.filter(({ isTopicDimension }) => !isTopicDimension) : DIMENSIONS,
+    pinnedParam ? DIMENSIONS.filter(({ param }) => param !== pinnedParam) : DIMENSIONS,
   );
   const searchQuery = searchQueryFor(filters);
   const firstResult =
@@ -337,11 +344,11 @@ export async function loadSearch(
 
   return {
     q: query,
-    topics: topicSlug ? [] : pickStrings(filters, 't'),
+    topics: pinnedParam === 't' ? [] : pickStrings(filters, 't'),
     ...(subtopics.length ? { subtopics } : {}),
     indicatorTypes: pickStrings(filters, 'it'),
     lifeStages: pickStrings(filters, 'ls'),
-    frameworks: pickStrings(filters, 'fw'),
+    frameworks: pinnedParam === 'fw' ? [] : pickStrings(filters, 'fw'),
     populations: pickStrings(filters, 'pg'),
     inequalities: pickStrings(filters, 'eq'),
     sources: pickStrings(filters, 'source'),

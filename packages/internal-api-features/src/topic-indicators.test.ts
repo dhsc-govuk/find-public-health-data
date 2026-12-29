@@ -14,7 +14,7 @@ import {
   testAuthenticator,
   testAuthorization,
 } from './testing.ts';
-import { internalTopicIndicatorsRouter } from './topic-indicators.ts';
+import { topicIndicatorsRouter } from './topic-indicators.ts';
 
 const TOPIC_ID = '00000000-0000-7000-8000-000000000001';
 const INDICATOR_ID = '00000000-0000-7000-8000-000000000002';
@@ -34,10 +34,7 @@ function createTestApp(
 ): Express {
   const repositories = createFakeInternalRepositories({ topics: overrides });
 
-  return createRouterTestApp(
-    internalTopicIndicatorsRouter(repositories.topics, testAuthenticator),
-    logger,
-  );
+  return createRouterTestApp(topicIndicatorsRouter(repositories.topics, testAuthenticator), logger);
 }
 
 function adminAuthorization(roles: readonly string[] = ['data-publisher', 'core-admin']) {

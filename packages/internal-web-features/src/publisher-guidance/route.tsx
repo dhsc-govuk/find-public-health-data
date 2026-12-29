@@ -1,7 +1,7 @@
 import { backLinkHandle, createDocumentMeta } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
-import { DASHBOARD_PATH } from '../dashboard/paths.ts';
+import { DASHBOARD_PATH } from '../paths.ts';
 import { loadPublisherGuidance } from './loader.ts';
 import { PUBLISHER_GUIDANCE_TITLE, PublisherGuidancePage } from './page.tsx';
 

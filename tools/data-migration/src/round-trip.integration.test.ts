@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { schema } from '@fphd/db';
 import { createTestDb, type TestDb } from '@fphd/db/testing';
 import { applyDataMigration, rebuildReadModels, sha256 } from '@fphd/db-operations';
 import {
@@ -10,7 +11,7 @@ import {
   incrementalManifestSchema,
 } from '@fphd/db-operations/data-migration-contract';
 import type postgres from 'postgres';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { createIncremental } from './diff.ts';
 import { type ExportRow, TableWriter } from './pholio/table-writer.ts';
@@ -18,12 +19,14 @@ import { deterministicUuid, prepareBaseline } from './prepare-baseline.ts';
 import { TABLES } from './tables.ts';
 import { verifyPackageFiles } from './verify.ts';
 
+const { SYSTEM_USER_IDS } = schema;
+
 let database: TestDb;
 let sql: postgres.Sql;
 let directory: string;
 let topicId: string;
 
-beforeAll(async () => {
+beforeEach(async () => {
   database = await createTestDb({ template: 'core' });
   sql = database.sql;
   const [topic] = await sql<{ id: string }[]>`SELECT id FROM topic ORDER BY id LIMIT 1`;
@@ -32,7 +35,7 @@ beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), 'fphd-exporter-round-trip-'));
 });
 
-afterAll(async () => {
+afterEach(async () => {
   await database?.drop();
   if (directory) await rm(directory, { recursive: true });
 });
@@ -182,10 +185,9 @@ async function apply(out: string) {
   );
   await verifyPackageFiles(out, manifest);
   const digest = await sha256(join(out, 'manifest.json'));
-  await sql.begin(async (tx) => {
-    await applyDataMigration(tx, out, manifest, digest);
-  });
+  const result = await sql.begin((tx) => applyDataMigration(tx, out, manifest, digest));
   await rebuildReadModels(sql);
+  return result;
 }
 
 it('imports baseline dates, date-only corrections, observations and withdrawal', async () => {
@@ -305,4 +307,42 @@ it('imports baseline dates, date-only corrections, observations and withdrawal',
   ]);
   expect(await sql`SELECT id FROM published.observation`).toEqual([]);
   expect((await sql`SELECT id FROM data_migration`).length).toBe(4);
+});
+
+it('catches a held indicator up only from the snapshot its increment was built from', async () => {
+  const dates = { from_date: '2025-01-01', to_date: '2025-12-31' };
+  const first = await snapshot('baseline-1', '2026-10-01T00:00:00Z', [
+    { id: 2, ...dates, value: 10 },
+  ]);
+  await apply(first);
+  const [draft] = await sql<{ id: string }[]>`
+    INSERT INTO indicator_version (indicator_id, name, slug, created_by, updated_by)
+    SELECT v.indicator_id, 'Draft', v.slug, ${SYSTEM_USER_IDS.testSeed}, ${SYSTEM_USER_IDS.testSeed}
+    FROM indicator_version v WHERE v.name = 'Round trip indicator' RETURNING id
+  `;
+  if (!draft) throw new Error('Missing publisher draft');
+  const second = await snapshot('increment-2', '2026-11-01T00:00:00Z', [
+    { id: 2, ...dates, value: 20 },
+  ]);
+  const increment = join(directory, 'increment');
+  await createIncremental(first, second, increment, 'increment-2');
+  expect(await apply(increment)).toMatchObject({ applied: true, heldIndicators: [108] });
+  await sql`DELETE FROM indicator_version WHERE id = ${draft.id}`;
+
+  const reviewedAgain = join(directory, 'reviewed-again.json');
+  await writeFile(
+    reviewedAgain,
+    JSON.stringify({
+      indicators: [108, 109],
+      areaContextIndicators: [108],
+      indicatorTopics: [{ fingertipsId: 109, topicId }],
+    }),
+  );
+  const rebuilt = join(directory, 'rebuilt');
+  await prepareBaseline(join(directory, 'increment-2'), 'increment-2', reviewedAgain, rebuilt);
+  await expect(apply(rebuilt)).rejects.toThrow('not the snapshot that increment-2 was built from');
+  expect(await sql`SELECT value FROM observation`).toEqual([{ value: 10 }]);
+
+  expect(await apply(second)).toMatchObject({ applied: true, caughtUp: [108] });
+  expect(await sql`SELECT value FROM observation`).toEqual([{ value: 20 }]);
 });

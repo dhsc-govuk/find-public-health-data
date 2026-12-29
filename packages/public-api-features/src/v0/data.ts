@@ -101,7 +101,7 @@ const FILTER_PARAMS: readonly DataFilterColumn[] = [
 ];
 
 const dataQueryShape = {
-  indicator: listParam(/^\d{1,9}$/, 'indicator short ids'),
+  indicator: listParam(/^\d{1,9}$/, 'indicator short ids of up to nine digits'),
   ...groupQueryShape,
   ...areaQuery,
   include: listParam(new RegExp(`^(${INCLUDES.join('|')})$`), `one of ${INCLUDES.join(', ')}`),
@@ -109,7 +109,7 @@ const dataQueryShape = {
   to: partialDateParam('2022 or 2022-03'),
   latest: z
     .string()
-    .regex(/^[1-9]\d{0,5}$/, 'must be a whole number from 1')
+    .regex(/^[1-9]\d{0,5}$/, 'must be a whole number from 1 to 999999')
     .optional(),
   benchmark: z.string().regex(SLUG_PATTERN, 'must be england or an area type').optional(),
   ...Object.fromEntries(FILTER_PARAMS.map((name) => [name, dimensionParam])),
@@ -118,8 +118,14 @@ const dataQueryShape = {
     .regex(DEPRIVATION_LIST, 'must be groups from 1 to 10 separated by commas')
     .optional(),
   deprivationGroups: z.enum(['5', '10']).optional(),
-  ageFrom: z.string().regex(DURATION, 'must be a duration such as P50Y').optional(),
-  ageUnder: z.string().regex(DURATION, 'must be a duration such as P70Y').optional(),
+  ageFrom: z
+    .string()
+    .regex(DURATION, 'must be a duration of up to four digits, such as P50Y')
+    .optional(),
+  ageUnder: z
+    .string()
+    .regex(DURATION, 'must be a duration of up to four digits, such as P70Y')
+    .optional(),
 } as const;
 
 type DataQueryParams = Partial<
@@ -390,19 +396,6 @@ async function withIncluded(
   return { ...query, areas: { kind: 'codes', codes: [...all] } };
 }
 
-/** Resolves once the response can take more, or the client has gone. */
-function drainedOrClosed(response: Response): Promise<void> {
-  return new Promise((resolve) => {
-    const done = () => {
-      response.off('drain', done);
-      response.off('close', done);
-      resolve();
-    };
-    response.on('drain', done);
-    response.on('close', done);
-  });
-}
-
 /**
  * Writes the rows as they arrive. The query sorts every matching row before it returns the first
  * batch, so the status is sent only once that batch is in, and a failed or timed-out query still
@@ -419,8 +412,21 @@ async function streamRows(
   if (response.destroyed) return;
   const iterator = batches[Symbol.asyncIterator]();
   let closed = false;
+  // Set while a write waits for the response to take more, and called once it can or the client
+  // has gone.
+  let resumeWriting: (() => void) | undefined;
+  const resume = () => {
+    const waiting = resumeWriting;
+    resumeWriting = undefined;
+    waiting?.();
+  };
+  // One 'drain' listener for the whole response, added before the first write. Response
+  // compression moves 'drain' listeners onto its compressor, where `off` can't remove them, so a
+  // listener added and removed for each wait would pile up there.
+  response.on('drain', resume);
   response.on('close', () => {
     closed = true;
+    resume();
   });
   let next = await iterator.next();
   // A client that left while the query ran gets nothing, and the cursor closes now.
@@ -429,7 +435,10 @@ async function streamRows(
     return;
   }
   const write = async (chunk: string) => {
-    if (!response.write(chunk)) await drainedOrClosed(response);
+    if (response.write(chunk) || closed) return;
+    await new Promise<void>((resolve) => {
+      resumeWriting = resolve;
+    });
   };
   let rows = 0;
   const chunkOf = (batch: DataRowRecord[]) =>

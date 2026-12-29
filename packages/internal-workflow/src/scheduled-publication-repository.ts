@@ -1,10 +1,10 @@
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import { type Actor, type AuditChanges, changesBetween } from '@fphd/db/audit-log';
 import { refreshIndicatorReadModels } from '@fphd/internal-read-models';
 import type { Logger } from '@fphd/logger';
 import { and, asc, eq, lt, lte, notInArray, sql } from 'drizzle-orm';
 
-import { hasSqlState, type Transaction } from './database.ts';
+import { hasSqlState } from './database.ts';
 import { type IndicatorStepResult, takeIndicatorStepIn } from './indicator-step-repository.ts';
 import type { IndicatorDraftVersion } from './indicator-version-repository.ts';
 import { slugOfRename, slugOnPublication } from './publication-slug-repository.ts';

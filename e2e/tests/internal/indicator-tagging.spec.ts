@@ -82,15 +82,16 @@ async function addTag(page: Page, list: List, name: string, navigates = false) {
 }
 
 /**
- * Adds a topic that has subtopics with one of them, which the page asks for once the topic is
- * chosen; without JavaScript, once Add topic has sent the choice.
+ * Adds a topic that has subtopics with one of them, or alone with "No sub-topic", which the page
+ * asks for once the topic is chosen; without JavaScript, once Add topic has sent the choice.
  */
 async function addTopic(page: Page, topic: string, subtopic: string, navigates = false) {
   await choose(page, LISTS.topic.label, topic);
   if (navigates) await press(page, LISTS.topic.add, navigates);
   await choose(page, `Select a subtopic for ${topic}`, subtopic);
   await press(page, 'Add topic and subtopic', navigates);
-  await expect(removeButton(page, 'topic', `${topic}: ${subtopic}`)).toBeVisible();
+  const added = subtopic === 'No sub-topic' ? topic : `${topic}: ${subtopic}`;
+  await expect(removeButton(page, 'topic', added)).toBeVisible();
 }
 
 async function answer(page: Page, name: string, choice: 'Yes' | 'No') {
@@ -249,10 +250,12 @@ test('asks "Select a subtopic for" a topic that has subtopics, and adds the two 
   await expect(select(page, 'Select a subtopic for Cancer')).toBeVisible();
   await expect(topicButtons).toHaveText(['Add topic and subtopic']);
   expect(await optionsOf(page, 'addSubtopic')).toEqual([
-    'All cancers',
+    'No sub-topic',
     'Bowel cancer',
     'Breast cancer',
+    'Lung cancer',
     'Other cancers',
+    'Prostate cancer',
   ]);
   await expect(removeButtons(page, 'topic')).toHaveCount(0);
   await expectNoAccessibilityViolations(page, testInfo);
@@ -271,6 +274,20 @@ test('asks "Select a subtopic for" a topic that has subtopics, and adds the two 
     'Remove topic Dental and oral health',
   ]);
   await expect(page.getByLabel(/^Select a subtopic for/)).toHaveCount(0);
+});
+
+test('adds a topic that has subtopics on its own with "No sub-topic", and saves it', async ({
+  page,
+}) => {
+  const taskListPath = await openSectionPage(page, SECTION);
+  const pagePath = new URL(page.url()).pathname;
+  await tagEverything(page);
+  await addTopic(page, 'Suicide prevention', 'No sub-topic');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(taskListPath);
+
+  await page.goto(pagePath);
+  await expect(removeButton(page, 'topic', 'Suicide prevention')).toBeVisible();
 });
 
 test('refuses a topic that has subtopics without one of them', async ({ page }) => {
@@ -326,18 +343,18 @@ test('adds tags to each list and removes them, clearing the select', async ({ pa
   await choose(page, MEASURE_TYPE, 'Outcome');
 
   await addTag(page, 'topic', 'Dental and oral health');
-  await addTopic(page, 'Cancer', 'All cancers');
+  await addTopic(page, 'Cancer', 'Lung cancer');
   await addTopic(page, 'Cancer', 'Breast cancer');
 
   await expect(removeButtons(page, 'topic')).toHaveText([
     'Remove topic Dental and oral health',
-    'Remove topic Cancer: All cancers',
+    'Remove topic Cancer: Lung cancer',
     'Remove topic Cancer: Breast cancer',
   ]);
   await expect(select(page, LISTS.topic.label)).toHaveValue('');
 
   await removeButton(page, 'topic', 'Dental and oral health').click();
-  await removeButton(page, 'topic', 'Cancer: All cancers').click();
+  await removeButton(page, 'topic', 'Cancer: Lung cancer').click();
 
   await expect(removeButtons(page, 'topic')).toHaveText(['Remove topic Cancer: Breast cancer']);
   await expect(chosenOption(page, MEASURE_TYPE)).toHaveText('Outcome');

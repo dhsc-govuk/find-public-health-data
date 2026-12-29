@@ -421,6 +421,56 @@ it('uses canonical eight-period history until the new cache column has been rebu
   expect(normalise(actual)).toEqual(normalise(expected));
 });
 
+it('reads only the indicators awaiting a rebuild from their observations', async () => {
+  const [stale, current] = ids.slice(1, 3);
+  if (!stale || !current) throw new Error('Expected seeded indicators');
+  const identities = await db
+    .select({ id: publishedIndicator.id, shortId: publishedIndicator.shortId })
+    .from(publishedIndicator)
+    .where(inArray(publishedIndicator.id, [stale, current]));
+  const shortIdOf = (id: string) => identities.find((row) => row.id === id)?.shortId ?? 0;
+  const codes = ['E92000001'];
+  const shortIds = [shortIdOf(stale), shortIdOf(current)];
+  const [batch] = await database.db
+    .select()
+    .from(observationSeriesBatch)
+    .where(eq(observationSeriesBatch.indicatorId, stale));
+  if (!batch) throw new Error('Expected a completed read model');
+  const [, currentBefore] = await getIndicatorTableData(db, publishedViews, shortIds, codes);
+  expect(currentBefore?.tableSeries?.length).toBeGreaterThan(0);
+  try {
+    await database.db
+      .update(observationSeriesBatch)
+      .set({ version: 0 })
+      .where(eq(observationSeriesBatch.indicatorId, stale));
+    const cached = await getIndicatorSeriesData(
+      db,
+      publishedViews,
+      [stale, current],
+      codes,
+      'recent',
+    );
+    expect([...(cached?.keys() ?? [])]).toEqual([current]);
+
+    const [staleNow, currentNow] = await getIndicatorTableData(db, publishedViews, shortIds, codes);
+    expect(currentNow).toEqual(currentBefore);
+    const canonical = await getIndicatorObservationData(
+      db,
+      publishedViews,
+      [stale],
+      codes,
+      'table',
+    );
+    expect(staleNow?.areaData[0]?.observations.length).toBeGreaterThan(0);
+    expect(staleNow?.areaData).toEqual(canonical.get(stale)?.areaData);
+  } finally {
+    await database.db
+      .update(observationSeriesBatch)
+      .set({ version: batch.version })
+      .where(eq(observationSeriesBatch.indicatorId, stale));
+  }
+});
+
 it('uses canonical data when the published batch has no completed read model', async () => {
   const id = ids[0];
   if (!id) throw new Error('Expected seed data');
@@ -456,10 +506,14 @@ it('matches canonical topic trends when published-batch trend inputs are availab
 });
 
 it.each(['latest', 'recent', 'ranking', 'sparkline'] as const)(
-  'uses canonical reads if publication changes while fetching cached %s points',
+  'uses canonical reads only for the indicator whose publication changes while fetching cached %s points',
   async (mode) => {
     const id = ids[1 + ['latest', 'recent', 'ranking', 'sparkline'].indexOf(mode)];
-    if (!id) throw new Error('Expected a seeded indicator');
+    const unaffected = ids[5];
+    if (!id || !unaffected) throw new Error('Expected seeded indicators');
+    const codes = ['E92000001'];
+    const before = await getIndicatorSeriesData(db, publishedViews, [unaffected], codes, mode);
+    expect(before?.has(unaffected)).toBe(true);
     let switched = false;
     const changing = new Proxy(db, {
       get(target, property, receiver) {
@@ -473,10 +527,15 @@ it.each(['latest', 'recent', 'ranking', 'sparkline'] as const)(
         };
       },
     });
-    expect(
-      await getIndicatorSeriesData(changing, publishedViews, [id], ['E92000001'], mode),
-    ).toBeUndefined();
+    const cached = await getIndicatorSeriesData(
+      changing,
+      publishedViews,
+      [id, unaffected],
+      codes,
+      mode,
+    );
     expect(switched).toBe(true);
+    expect(cached).toEqual(before);
     const [identity] = await database.sql<{ shortId: number }[]>`
       select short_id as "shortId" from indicator where id = ${id}`;
     const [loaded] = await getIndicatorTableData(

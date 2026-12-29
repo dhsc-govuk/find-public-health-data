@@ -8,11 +8,15 @@ import { downloadFrom } from '../support/downloads.ts';
 import { openTopicPage, topicPageTests } from '../support/topic-page.ts';
 
 test('shows a topic', async ({ page }) => {
-  await page.goto('/topics/health-behaviours');
+  await page.goto('/topics/diet-weight-obesity-and-physical-activity');
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Health behaviours' })).toBeVisible();
   await expect(
-    page.locator('#topic-overview').getByText('Everyday behaviours that affect health'),
+    page.getByRole('heading', { level: 1, name: 'Diet, weight, obesity and physical activity' }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator('#topic-overview')
+      .getByText('Diet, healthy weight, obesity and physical activity'),
   ).toBeVisible();
 });
 
@@ -24,7 +28,7 @@ test('answers a topic that does not exist with the not-found page', async ({ pag
 });
 
 test('has no WCAG 2.2 AA violations', async ({ page }, testInfo) => {
-  await page.goto('/topics/health-behaviours');
+  await page.goto('/topics/diet-weight-obesity-and-physical-activity');
 
   await expectNoAccessibilityViolations(page, testInfo);
 });

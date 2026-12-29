@@ -11,6 +11,7 @@ export const {
   oidc,
   port,
   redis,
+  reviewerGroupIds,
   revision,
   revisionHeader,
   searchPageSize,

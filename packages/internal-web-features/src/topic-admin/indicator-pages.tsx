@@ -17,7 +17,7 @@ import {
 } from '@fphd/ui';
 import { Fragment } from 'react';
 
-import { addIntent, focusesPicker, type ListFocus, removeIntent } from '../list-form.ts';
+import { addIntent, focusesPicker, type ListFocus, removeIntent } from '../form/list-form.ts';
 import {
   HIGHLIGHT_CHANGE_FIELD,
   HIGHLIGHT_FIELD,

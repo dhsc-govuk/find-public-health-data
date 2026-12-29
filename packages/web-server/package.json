@@ -40,6 +40,11 @@
       "types": "./src/flash.ts",
       "default": "./dist/flash.js"
     },
+    "./not-found": {
+      "development": "./src/not-found.ts",
+      "types": "./src/not-found.ts",
+      "default": "./dist/not-found.js"
+    },
     "./oidc-auth": {
       "development": "./src/oidc-auth.ts",
       "types": "./src/oidc-auth.ts",
@@ -120,7 +125,6 @@
     "@react-router/express": "catalog:",
     "@react-router/node": "catalog:",
     "@redis/entraid": "catalog:",
-    "basic-auth": "catalog:",
     "compression": "catalog:",
     "express": "catalog:",
     "openid-client": "catalog:",

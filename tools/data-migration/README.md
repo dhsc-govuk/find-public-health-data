@@ -51,13 +51,14 @@ moves to this service. The operations image applies the packages with `db migrat
   package, then rebuild read models. Migration alone leaves existing versions' dates null and their
   rows visible. Incremental snapshots must use matching column headers, so regenerate the previous
   prepared snapshot with the new exporter before diffing it against the new snapshot.
-- `scanned_observations` counts all source observations, including compound-age expansion.
-  `source_observations` counts the selected observations after the base filters (test id, unapproved
-  ids, note 506, empty sentinel rows and years before 1900). `excluded_observations` totals the
-  remaining explicit-indicator, publication-format and duplicate exclusions, each counted
-  independently during pre-flight. Written observations plus those exclusions must equal
-  `source_observations`; written observations plus every reason in `observation_exclusions` must
-  equal `scanned_observations`. A mismatch fails export.
+- `scanned_observations` counts all source observations, including compound-age expansion. SQL
+  Server counts the observations of unselected indicators, so only the selected indicators' rows
+  stream into the export. `source_observations` counts the selected observations after the base
+  filters (test id, unapproved ids, note 506, empty sentinel rows and years before 1900).
+  `excluded_observations` totals the remaining explicit-indicator, publication-format and duplicate
+  exclusions, each counted independently during pre-flight. Written observations plus those
+  exclusions must equal `source_observations`; written observations plus every reason in
+  `observation_exclusions` must equal `scanned_observations`. A mismatch fails export.
 - Area codes retain their exact source spelling, including upper- and lower-case N prefixes. No
   prefix is stripped and no area identities are merged. `L_Areas.IsCurrent` supplies
   `area.is_current`; area and relationship validity dates stay null because Pholio does not supply
@@ -94,6 +95,8 @@ moves to this service. The operations image applies the packages with `db migrat
   data writes the same rows, so an increment carries only real changes. The export time appears only
   in the manifest.
 - The expected live database name must match `DB_NAME()`.
+- `export-pholio` logs how long each stage took as it finishes, such as
+  `stage observations: 41m 12s`.
 - Analytical settings use the owning profile's groupings. The verified 91871 and 93553
   reconciliations require an exact match against the recorded owner and source grouping settings.
   Their evidence and original settings are retained as `analytical_reconciliations` in package
@@ -294,11 +297,16 @@ committing.
 Generate draft relationships from the committed V2 workbook snapshot. The command maps the
 workbook's topic, subtopic and tag names onto the core data's lists through the name maps in
 `src/taxonomy.ts`, and stops on a name they don't cover or a topic-level placement under a topic
-that has subtopics. Frameworks other than the Public Health Outcomes Framework are dropped:
+that has subtopics. A placement under a topic or subtopic that tagging framework v3 removed without
+a single successor is replaced from `taxonomy-v3-placements.json`, which must cover each one and may
+place an indicator at the level of a topic that has subtopics. A Cancer → All cancers placement goes
+to Cancer with no subtopic and needs no entry there. Frameworks other than the Public Health
+Outcomes Framework are dropped:
 
 ```sh
 pnpm --filter @fphd/data-migration data-migration generate-taxonomy-relationships \
   --source ../../packages/db-operations/data/taxonomy-v2.json \
+  --replacements ../../packages/db-operations/data/taxonomy-v3-placements.json \
   --topics ../../packages/db-operations/data/topics.json \
   --subtopics ../../packages/db-operations/data/subtopics.json \
   --classifications ../../packages/db-operations/data/classifications.json \
@@ -307,12 +315,12 @@ pnpm --filter @fphd/data-migration data-migration generate-taxonomy-relationship
 
 `--indicators /secure/indicator-ids.json` limits the output to an exact selection and refuses ids
 outside the workbook's in-scope list, except the reviewed provisional Cancer → All cancers placement
-for explicitly selected indicator 276. That exception checks the excluded source entry and carries a
-TODO for review before launch. It does not change publication eligibility or supply approval
-metadata. Resolve differences with the launch list during review. The workbook marks 15 indicators
-as area context and excludes other indicators; neither status is replaced with a guessed assignment.
-The snapshot remains a proposal for iteration and user testing, and its generated relationships
-require review before production use.
+for explicitly selected indicator 276, which goes to Cancer with no subtopic like the rest. That
+exception checks the excluded source entry and carries a TODO for review before launch. It does not
+change publication eligibility or supply approval metadata. Resolve differences with the launch list
+during review. The workbook marks 15 indicators as area context and excludes other indicators;
+neither status is replaced with a guessed assignment. The snapshot remains a proposal for iteration
+and user testing, and its generated relationships require review before production use.
 
 ## Export pre-flight checks
 
@@ -456,6 +464,29 @@ staged output and leave both full snapshots intact.
 Archive and apply that output in the same way as the baseline. Retain each prepared full snapshot
 until the next increment has been built. Comparing complete ordered snapshots captures inserts,
 corrections and deletions without relying on source update timestamps.
+
+The two snapshots can come from databases with different names, as each restored backup has.
+
+The importer leaves alone any indicator a publisher has worked on and applies the rest. It records
+the indicators that missed a change in `data_migration_held_indicator` and lists them as
+`heldIndicators` in its result. A change to an indicator's topics, tags or update date alone counts.
+They stay held in later increments, because an increment only holds what changed since the one
+before.
+
+Tagging or untagging an indicator from a topic's page does not hold it. Its topics and subtopics
+then stay as the admin left them in every later package, and the rest of it follows Fingertips. The
+importer finds these indicators through the audit log, so clearing that log would let the next
+package replace their topics.
+
+A held indicator catches up from the prepared full snapshot the last increment was built from.
+Archive that snapshot as it is and apply it like any package: it has the increment's migration ID,
+which tells the importer to rebuild only the held indicators no publisher is working on any more,
+and nothing else. The increment names the snapshot it was built from by its manifest's SHA-256, and
+the importer refuses any other, such as one prepared again for the same release. The result lists
+them as `caughtUp`. An increment's `readyToCatchUp` says which held indicators were ready when it
+was applied. One whose publisher has published their own version stays held. Each snapshot that
+catches an indicator up is recorded in `data_migration_catch_up`, which also makes the public API's
+clients fetch the data again.
 
 ## Apply and verify
 

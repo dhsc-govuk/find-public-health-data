@@ -1,5 +1,5 @@
 import { type EntraIdentity, identityFromClaims, UnusableClaimsError } from '@fphd/auth/claims';
-import { identifyRequest } from '@fphd/express';
+import { identifyRequest, requestId } from '@fphd/express';
 import type { Request, RequestHandler, Response } from 'express';
 import { createRemoteJWKSet, errors, type JWTVerifyGetKey, jwtVerify } from 'jose';
 
@@ -126,12 +126,12 @@ export function requireApiSession(response: Response): ApiSession {
   return session;
 }
 
-/** The identity `requireIdentity` verified; only a handler mounted behind it can ask for it. */
+/** The identity a guard verified; only a handler mounted behind one can ask for it. */
 export function requireVerifiedIdentity(response: Response): EntraIdentity {
   const identity = authLocals(response).identity;
 
   if (identity === undefined) {
-    throw new Error('requireVerifiedIdentity called outside a route guarded by requireIdentity');
+    throw new Error('requireVerifiedIdentity called outside a guarded route');
   }
 
   return identity;
@@ -197,6 +197,7 @@ export function requireUser(
     }
 
     authLocals(response).apiSession = session;
+    authLocals(response).identity = identity;
 
     next();
   };
@@ -218,4 +219,30 @@ export function requireIdentity(
 
     next();
   };
+}
+
+/**
+ * Admits a caller whose token also carries `scope`. It goes after the route's guard, for a route
+ * that needs a scope besides the guard's own.
+ */
+export function requireScope(scope: string): RequestHandler {
+  return (_request, response, next) => {
+    if (!requireVerifiedIdentity(response).scopes.includes(scope)) {
+      response.status(403).json({ error: 'forbidden' });
+      return;
+    }
+
+    next();
+  };
+}
+
+/** Who makes a change, and the request it came in, as the audit log records them. */
+export interface ApiActor {
+  userId: string;
+  requestId: string | null;
+}
+
+/** The signed-in user and the request id, for a handler whose write records its actor. */
+export function requireApiActor(request: Request, response: Response): ApiActor {
+  return { userId: requireApiSession(response).sub, requestId: requestId(request) ?? null };
 }

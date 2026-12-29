@@ -204,6 +204,44 @@ export function parseEnv<T extends z.ZodType>(
  */
 const apiUrlSchema = z.url().transform((value) => value.replace(/\/+$/, ''));
 
+// RFC 7617 splits the credentials at the first colon, so a username cannot contain one.
+const basicAuthUsernameSchema = z
+  .string()
+  .regex(/^[^:]*$/, 'must not contain a colon')
+  .optional();
+
+/**
+ * HTTP basic auth in front of public-api, until it opens to everyone. public-api checks these
+ * credentials and public-web sends them with every call, so one pair turns both on.
+ */
+export const apiBasicAuthEnvFields = {
+  API_BASIC_AUTH_USERNAME: basicAuthUsernameSchema,
+  API_BASIC_AUTH_PASSWORD: z.string().optional(),
+};
+
+type ApiBasicAuthEnv = z.output<z.ZodObject<typeof apiBasicAuthEnvFields>>;
+
+export function checkApiBasicAuth(value: ApiBasicAuthEnv, context: z.RefinementCtx): void {
+  if (
+    (value.API_BASIC_AUTH_USERNAME === undefined) !==
+    (value.API_BASIC_AUTH_PASSWORD === undefined)
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['API_BASIC_AUTH_PASSWORD'],
+      message: 'API_BASIC_AUTH_USERNAME and API_BASIC_AUTH_PASSWORD must be set together',
+    });
+  }
+}
+
+/** The API's credentials, or undefined when its basic auth is off. */
+export function resolveApiBasicAuth(parsed: ApiBasicAuthEnv) {
+  return parsed.API_BASIC_AUTH_USERNAME === undefined ||
+    parsed.API_BASIC_AUTH_PASSWORD === undefined
+    ? undefined
+    : { username: parsed.API_BASIC_AUTH_USERNAME, password: parsed.API_BASIC_AUTH_PASSWORD };
+}
+
 function webServerFields(defaults: { apiUrl: string; port: number }) {
   return {
     ...serverEnvFields(defaults),
@@ -215,11 +253,7 @@ function webServerFields(defaults: { apiUrl: string; port: number }) {
     // Proxies between the client and the app, whose X-Forwarded-* headers are trusted:
     // Front Door then Container Apps ingress today. 0 trusts none.
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).default(2),
-    // RFC 7617 splits the credentials at the first colon, so a username cannot contain one.
-    BASIC_AUTH_USERNAME: z
-      .string()
-      .regex(/^[^:]*$/, 'must not contain a colon')
-      .optional(),
+    BASIC_AUTH_USERNAME: basicAuthUsernameSchema,
     BASIC_AUTH_PASSWORD: z.string().optional(),
     // The address the feedback link in the phase banner emails.
     FEEDBACK_MAILBOX: z.email().optional(),
@@ -272,6 +306,12 @@ const signInFields = {
     .transform((value) => value.split(/\s+/).filter((scope) => scope !== '')),
   // Where Entra's groups and their members come from: Microsoft Graph, or the fake users.
   DIRECTORY: z.enum(['graph', 'fake']).default('graph'),
+  // The ids of the groups whose members may be chosen as reviewers here, space-separated.
+  REVIEWER_GROUP_IDS: z
+    .string()
+    .default('')
+    .transform((value) => value.split(/\s+/).filter((id) => id !== ''))
+    .pipe(z.array(z.uuid())),
   // Redis keeps the sessions, so that any replica can serve any request. Without it, sessions
   // live in the process's memory, which only a local app may do.
   REDIS_HOST: z.string().min(1).optional(),
@@ -332,6 +372,20 @@ export function checkTeamParentGroups(
     ctx.addIssue({
       code: 'custom',
       path: ['TEAM_PARENT_GROUPS'],
+      message: 'is required when deployed',
+    });
+  }
+}
+
+/** With no reviewer groups, nobody can be assigned a review, which is never right when deployed. */
+function checkReviewerGroups(
+  env: { APP_ENV: AppEnv; REVIEWER_GROUP_IDS: readonly string[] },
+  ctx: z.RefinementCtx,
+): void {
+  if (isDeployedEnv(env.APP_ENV) && env.REVIEWER_GROUP_IDS.length === 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['REVIEWER_GROUP_IDS'],
       message: 'is required when deployed',
     });
   }
@@ -531,15 +585,17 @@ export function loadWebServerConfig(
 ) {
   const parsed = parseEnv(
     z
-      .object({ ...webServerFields(defaults), ...betaAccessFields })
+      .object({ ...webServerFields(defaults), ...betaAccessFields, ...apiBasicAuthEnvFields })
       .refine(basicAuthSetTogether, basicAuthPairError)
-      .superRefine(checkBetaAccess),
+      .superRefine(checkBetaAccess)
+      .superRefine(checkApiBasicAuth),
     env,
   );
 
   return {
     ...webServerConfig(parsed),
     betaAccess: betaAccessConfig(parsed),
+    apiBasicAuth: resolveApiBasicAuth(parsed),
   } as const;
 }
 
@@ -554,7 +610,8 @@ export function loadSignInWebServerConfig(
       .refine(basicAuthSetTogether, basicAuthPairError)
       .superRefine(checkSessionStore)
       .superRefine(checkCredential)
-      .superRefine(checkTeamParentGroups),
+      .superRefine(checkTeamParentGroups)
+      .superRefine(checkReviewerGroups),
     env,
   );
   const secure = isDeployedEnv(parsed.APP_ENV);
@@ -571,6 +628,7 @@ export function loadSignInWebServerConfig(
       teamParentGroups: parsed.TEAM_PARENT_GROUPS,
     },
     directory: parsed.DIRECTORY,
+    reviewerGroupIds: parsed.REVIEWER_GROUP_IDS,
     redis:
       parsed.REDIS_HOST === undefined
         ? undefined

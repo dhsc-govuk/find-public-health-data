@@ -5,12 +5,13 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
 import { requireEditableIndicator } from '../editable-indicator.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { setOverviewFlash } from '../indicator-overview/notifications.ts';
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
+import { indicatorOverviewPath } from '../paths.ts';
 
 /**
  * The submission to withdraw. A draft never submitted has none, so the page does not exist; one
@@ -26,7 +27,7 @@ export async function loadIndicatorWithdrawal({ context, params }: LoaderFunctio
 
   const { draftSubmissionNumber } = indicator;
 
-  if (draftSubmissionNumber === null) throw new Response('Not Found', { status: 404 });
+  if (draftSubmissionNumber === null) throw notFound();
 
   if (!indicator.actions.includes('withdraw')) {
     setOverviewFlash(context, 'withdraw-refused');

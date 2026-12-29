@@ -15,7 +15,7 @@ import type {
   ValueTypeAndUnitOptions,
 } from './contract.ts';
 import { type DataProviderRow, listDataProviders } from './data-provider-repository.ts';
-import type { DataTablePage } from './data-table-check-contract.ts';
+import type { DataTablePage } from './data-table/data-table-check-contract.ts';
 import {
   type ConfirmDataTableResult,
   confirmDataTable,
@@ -24,25 +24,32 @@ import {
   type FindDraftDataTableResult,
   findDraftDataTable,
   readDataTablePage,
-} from './data-table-check-repository.ts';
-import type { DataTableColumnValues, DataTableValuesQuery } from './data-table-filter-contract.ts';
-import { type FilterableDataTable, listDataTableValues } from './data-table-filter-repository.ts';
+} from './data-table/data-table-check-repository.ts';
+import type {
+  DataTableColumnValues,
+  DataTableValuesQuery,
+} from './data-table/data-table-filter-contract.ts';
+import {
+  type FilterableDataTable,
+  listDataTableValues,
+} from './data-table/data-table-filter-repository.ts';
 import type {
   DataTableReferenceList,
   DataTableReferenceRows,
-} from './data-table-reference-contract.ts';
+} from './data-table/data-table-reference-contract.ts';
 import {
+  analyzeObservations,
   type DataUpload,
   type ProcessDataUploadResult,
   processDataUpload,
-} from './data-upload-load-repository.ts';
+} from './data-table/data-upload-load-repository.ts';
 import {
   findUploadDraftVersion,
   getLatestDataUpload,
   type LatestDataUploadRow,
   listDataTableReferenceData,
   type UploadDraftRow,
-} from './data-upload-repository.ts';
+} from './data-table/data-upload-repository.ts';
 import type { EditPrecondition } from './edit-version.ts';
 import { type DiscardDraftResult, discardDraft } from './indicator-discard-repository.ts';
 import {
@@ -75,6 +82,8 @@ import {
   listIndicatorsUnderReview,
   listUpdatesAwaitingDecision,
 } from './indicator-list-repository.ts';
+import type { InternalPreviewRepository } from './indicator-preview.ts';
+import { createPreviewRepositories, findPreviewVersion } from './indicator-preview-repository.ts';
 import {
   type CreateDraftFromPublishedResult,
   createDraftFromPublished,
@@ -90,8 +99,6 @@ import {
   submitIndicator,
   withdrawSubmission,
 } from './indicator-workflow-repository.ts';
-import type { InternalPreviewRepository } from './preview.ts';
-import { createPreviewRepositories, findPreviewVersion } from './preview-repository.ts';
 import {
   type RespondToReviewResult,
   type ReviewResponse,
@@ -164,6 +171,7 @@ import { type DecideUpdateResult, decideUpdate } from './update-decision-reposit
 import {
   findTeamNames,
   findUserContext,
+  findUserIds,
   recordSignIn,
   type SignIn,
   type UserContext,
@@ -306,11 +314,13 @@ export interface InternalIndicatorRepository {
   draftFromPublished(indicatorId: string, actor: Actor): Promise<CreateDraftFromPublishedResult>;
   /**
    * Submits the draft for approval, or resubmits it once its requested changes are answered, as
-   * long as it is complete and `draftUpdatedAt` is current.
+   * long as it is complete and `draftUpdatedAt` is current. A resubmission keeps its reviewers who
+   * are in `roleHolderIds`.
    */
   submit(
     indicatorId: string,
     draftUpdatedAt: Date,
+    roleHolderIds: readonly string[],
     actor: Actor,
   ): Promise<IndicatorStepResult<'changed' | 'incomplete' | 'flagged' | 'no_response'>>;
   /**
@@ -328,10 +338,14 @@ export interface InternalIndicatorRepository {
     submissionNumber: number,
     actor: Actor,
   ): Promise<IndicatorStepResult<'changed'>>;
-  /** Assigns or changes the reviewers, as long as the submission and reviewers shown are current. */
+  /**
+   * Assigns or changes the reviewers, each one of `roleHolderIds`, as long as the submission and
+   * reviewers shown are current.
+   */
   assignReviewers(
     indicatorId: string,
     assignment: ReviewerAssignment,
+    roleHolderIds: readonly string[],
     actor: Actor,
   ): Promise<IndicatorStepResult<'changed' | 'not_a_reviewer'>>;
   /** Records an assigned reviewer's response, which ends the submission they were shown. */
@@ -374,8 +388,8 @@ export interface InternalCiMethodRepository {
 
 /** The reviewers an IMRG manager chooses from. */
 export interface InternalReviewerRepository {
-  /** The reviewers who may review the indicator, with how many indicators each is reviewing. */
-  listOptions(indicatorId: string): Promise<ReviewerOption[]>;
+  /** Those of `roleHolderIds` who may review the indicator, with how many each is reviewing. */
+  listOptions(indicatorId: string, roleHolderIds: readonly string[]): Promise<ReviewerOption[]>;
 }
 
 /** The people and teams FPHD knows, as their sign-ins report them. */
@@ -387,6 +401,8 @@ export interface InternalUserRepository {
     groupIds: readonly string[],
     parentGroupIds: readonly string[],
   ): Promise<UserContext | undefined>;
+  /** The `app_user` ids of those with these Entra object ids who have signed in. */
+  findIds(issuer: string, oids: readonly string[]): Promise<string[]>;
   findTeamNames(teamIds: readonly string[]): Promise<Record<string, string>>;
 }
 
@@ -429,6 +445,8 @@ export interface InternalDataUploadRepository {
     openFile: () => Promise<Readable>,
     signal: AbortSignal,
   ): Promise<ProcessDataUploadResult>;
+  /** Refreshes the planner's statistics after a load, answering the milliseconds it took. */
+  analyzeObservations(): Promise<number>;
   findDraftDataTable(indicatorId: string): Promise<FindDraftDataTableResult>;
   readPage(dataTable: DraftDataTableRow, request: DataTablePageRequest): Promise<DataTablePage>;
   /** The values the data table can be filtered by, of one column or matching a search. */
@@ -482,6 +500,7 @@ export function createInternalRepositories(db: Database): InternalRepositories {
       findDraft: (indicatorId) => findUploadDraftVersion(db, indicatorId),
       findLatest: (draftId) => getLatestDataUpload(db, draftId),
       process: (upload, openFile, signal) => processDataUpload(db, upload, openFile, signal),
+      analyzeObservations: () => analyzeObservations(db),
       findDraftDataTable: (indicatorId) => findDraftDataTable(db, indicatorId),
       readPage: (dataTable, request) => readDataTablePage(db, dataTable, request),
       listValues: (dataTable, query) => listDataTableValues(db, dataTable, query),
@@ -509,14 +528,14 @@ export function createInternalRepositories(db: Database): InternalRepositories {
       updateDraft: (indicatorId, task, attributes, lists, actor, precondition) =>
         updateIndicatorDraft(db, indicatorId, task, attributes, lists, actor, precondition),
       draftFromPublished: (indicatorId, actor) => createDraftFromPublished(db, indicatorId, actor),
-      submit: (indicatorId, draftUpdatedAt, actor) =>
-        submitIndicator(db, indicatorId, draftUpdatedAt, actor),
+      submit: (indicatorId, draftUpdatedAt, roleHolderIds, actor) =>
+        submitIndicator(db, indicatorId, draftUpdatedAt, roleHolderIds, actor),
       discardDraft: (indicatorId, draftUpdatedAt, actor) =>
         discardDraft(db, indicatorId, draftUpdatedAt, actor),
       withdraw: (indicatorId, submissionNumber, actor) =>
         withdrawSubmission(db, indicatorId, submissionNumber, actor),
-      assignReviewers: (indicatorId, assignment, actor) =>
-        assignReviewers(db, indicatorId, assignment, actor),
+      assignReviewers: (indicatorId, assignment, roleHolderIds, actor) =>
+        assignReviewers(db, indicatorId, assignment, roleHolderIds, actor),
       respond: (indicatorId, response, actor) => respondToReview(db, indicatorId, response, actor),
       decideUpdate: (indicatorId, decision, actor) =>
         decideUpdate(db, indicatorId, decision, actor),
@@ -533,7 +552,8 @@ export function createInternalRepositories(db: Database): InternalRepositories {
         updateReviewerNote(db, indicatorId, noteId, text, precondition, actor),
     },
     reviewers: {
-      listOptions: (indicatorId) => listReviewerOptions(db, indicatorId),
+      listOptions: (indicatorId, roleHolderIds) =>
+        listReviewerOptions(db, indicatorId, roleHolderIds),
     },
     tags: {
       listOptions: () => listTagOptions(db),
@@ -565,6 +585,7 @@ export function createInternalRepositories(db: Database): InternalRepositories {
       recordSignIn: (signIn) => recordSignIn(db, signIn),
       findContext: (issuer, oid, groupIds, parentGroupIds) =>
         findUserContext(db, issuer, oid, groupIds, parentGroupIds),
+      findIds: (issuer, oids) => findUserIds(db, issuer, oids),
       findTeamNames: (teamIds) => findTeamNames(db, teamIds),
     },
     valueTypesAndUnits: {

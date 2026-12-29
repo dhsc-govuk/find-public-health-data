@@ -37,8 +37,13 @@ published lengths. Multiples of 12 months use years, such as `1-year`, `3-year`,
 spans use their inclusive day count, such as `500-day`. Each length has its own history; an `all`
 choice elects one of those histories rather than combining lengths. The batch marker records the
 series algorithm version. Readers use canonical histories for older versions until publication or
-`pnpm db:rebuild-read-models` refreshes them. Deployment needs no manual rebuild. The cache period
-column remains PostgreSQL `text`; widening its TypeScript type needs no migration.
+`pnpm db:rebuild-read-models` refreshes them. That fallback is correct but too slow for the full
+data: a large topic page's tables time out. So when a change raises the version, rebuild the read
+models straight after deploying it to each environment. On dev, the PR label `rebuild-read-models`
+does this. `db migrate` logs a warning when published indicators' stored series are missing or at
+another version, with a count of each. In a deploy it runs before the apps are updated, so a release
+that raises the version warns wherever indicators with data are published. The cache period column
+remains PostgreSQL `text`; widening its TypeScript type needs no migration.
 
 Cumulative financial quarters carry `cumulative-quarter-YYYY-MM-DD`, where the date is the baseline.
 Every endpoint shares that identity, including endpoints covering whole years. The newest published

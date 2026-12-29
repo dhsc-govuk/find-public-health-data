@@ -1,4 +1,5 @@
-import { FAKE_USER_IDS } from '@fphd/auth';
+import { FAKE_USER_IDS, fakeUsers } from '@fphd/auth';
+import { canReviewIndicators } from '@fphd/auth/permissions';
 import { type Database, schema } from '@fphd/db';
 import type { Actor } from '@fphd/db/audit-log';
 import type { FlaggableTaskKey } from '@fphd/utils/indicator-task-key';
@@ -22,11 +23,38 @@ import {
 import { schedulePublication } from './indicator-scheduling-repository.ts';
 import { completeTaskListDraft } from './indicator-task-list.testing.ts';
 import type { IndicatorDraftLists } from './indicator-version-lists-repository.ts';
-import { assignReviewers, submitIndicator } from './indicator-workflow-repository.ts';
+import * as workflow from './indicator-workflow-repository.ts';
 import { type ReviewResponse, respondToReview } from './review-response-repository.ts';
 import { decideUpdate } from './update-decision-repository.ts';
 
 const { indicatorVersion, topic, uploadBatch } = schema;
+
+/** The fake users with the reviewer role, as the reviewer groups' members would be. */
+export const REVIEWER_ROLE_HOLDERS: readonly string[] = fakeUsers
+  .filter(canReviewIndicators)
+  .map(({ id }) => id);
+
+/** Submits as the repository does, while the fake reviewers hold the role unless told. */
+export function submitIndicator(
+  db: Database,
+  indicatorId: string,
+  shown: Date,
+  actor: Actor,
+  roleHolderIds: readonly string[] = REVIEWER_ROLE_HOLDERS,
+) {
+  return workflow.submitIndicator(db, indicatorId, shown, roleHolderIds, actor);
+}
+
+/** Assigns as the repository does, while the fake reviewers hold the role unless told. */
+export function assignReviewers(
+  db: Database,
+  indicatorId: string,
+  assignment: workflow.ReviewerAssignment,
+  actor: Actor,
+  roleHolderIds: readonly string[] = REVIEWER_ROLE_HOLDERS,
+) {
+  return workflow.assignReviewers(db, indicatorId, assignment, roleHolderIds, actor);
+}
 
 /** The draft's `updatedAt`, as a publisher loading its task list would be shown it. */
 export async function draftUpdatedAt(db: Database, versionId: string): Promise<Date> {

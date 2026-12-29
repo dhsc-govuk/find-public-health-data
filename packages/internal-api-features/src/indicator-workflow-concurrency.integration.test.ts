@@ -6,8 +6,8 @@ import { takeIndicatorStep } from '@fphd/internal-workflow';
 import { eq } from 'drizzle-orm';
 import { v7 as randomUuidV7 } from 'uuid';
 import { describe, expect } from 'vitest';
-import { confirmDataTable } from './data-table-check-repository.ts';
-import { processDataUpload } from './data-upload-load-repository.ts';
+import { confirmDataTable } from './data-table/data-table-check-repository.ts';
+import { processDataUpload } from './data-table/data-upload-load-repository.ts';
 import { updateIndicatorDraft } from './indicator-draft-repository.ts';
 import {
   AS_ACTOR,
@@ -16,17 +16,18 @@ import {
   newDraft,
   repositoryTest,
 } from './indicator-repository.testing.ts';
-import { completeDraft, draftUpdatedAt, ukToday } from './indicator-workflow.testing.ts';
+import {
+  assignReviewers,
+  completeDraft,
+  draftUpdatedAt,
+  submitIndicator,
+  ukToday,
+} from './indicator-workflow.testing.ts';
 import {
   stepWhileWriteHolds,
   writeWhileStepHolds,
 } from './indicator-workflow-concurrency.testing.ts';
-import {
-  assignReviewers,
-  replaceReviewers,
-  submitIndicator,
-  withdrawSubmission,
-} from './indicator-workflow-repository.ts';
+import { replaceReviewers, withdrawSubmission } from './indicator-workflow-repository.ts';
 import {
   type ReviewResponse,
   respondToReview,

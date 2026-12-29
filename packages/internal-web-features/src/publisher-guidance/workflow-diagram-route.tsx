@@ -1,5 +1,6 @@
 import { backLinkHandle, DocumentTitle, titleFromPage } from '@fphd/ui';
 import { INDICATOR_STATUSES, type IndicatorStatus } from '@fphd/utils/indicator-status';
+import { notFound } from '@fphd/web-server/not-found';
 import { type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
 import { publisherGuidancePath, WORKFLOW_DIAGRAM_SLUGS } from './paths.ts';
@@ -22,7 +23,7 @@ export function loader({ params }: LoaderFunctionArgs) {
   const indicatorStatus = INDICATOR_STATUSES.find(
     (status) => WORKFLOW_DIAGRAM_SLUGS[status] === params.diagram,
   );
-  if (indicatorStatus === undefined) throw new Response('Not Found', { status: 404 });
+  if (indicatorStatus === undefined) throw notFound();
 
   return { indicatorStatus };
 }

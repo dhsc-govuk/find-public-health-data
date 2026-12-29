@@ -5,16 +5,17 @@ import {
   UPDATE_DECISION_STEPS,
 } from '@fphd/internal-api-features/contract';
 import { indicatorPath } from '@fphd/utils/indicator-path';
-import { indicatorPreviewPath } from '../indicator-preview/paths.ts';
-import { reviewResponsePath } from '../indicator-review-response/paths.ts';
-import { updateDecisionPath } from '../indicator-update-decision/paths.ts';
 import {
+  indicatorAssignReviewersPath,
   indicatorDiscardPath,
+  indicatorPreviewPath,
+  indicatorPublicationDatePath,
   indicatorStartUpdatePath,
   indicatorTaskListPath,
   indicatorWithdrawalPath,
-} from '../publish-paths.ts';
-import { indicatorAssignReviewersPath, indicatorPublicationDatePath } from './paths.ts';
+  reviewResponsePath,
+  updateDecisionPath,
+} from '../paths.ts';
 
 interface ActionLink {
   href: string;

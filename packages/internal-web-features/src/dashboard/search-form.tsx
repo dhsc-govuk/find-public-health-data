@@ -11,7 +11,7 @@ import {
   DASHBOARD_TABLES,
   type DashboardSorts,
   dashboardPath,
-} from './paths.ts';
+} from '../paths.ts';
 
 const LABEL = 'Search indicators by name or who created them';
 

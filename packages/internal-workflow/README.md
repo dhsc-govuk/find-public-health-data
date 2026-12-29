@@ -13,10 +13,10 @@ on through it. The checks on who may take a step stay in `@fphd/internal-api-fea
 fake users' roles. A step that carries reviewers onto a new submission, such as resubmit, is passed
 the reviewers to carry (`reviewersToCarry`), and refuses to run without them.
 
-| Entry       | Purpose                                                                                                                                                                                                                         |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.`         | `allowedSteps`; `takeIndicatorStep` and `takeIndicatorStepIn`, the step engine, with their option types; `publishDueVersions` and `publishNextDueVersion`; `isPublished`, `Transaction`, `hasSqlState` and `violatesConstraint` |
-| `./diagram` | `workflowGraph`: every state a draft version can reach and the steps between them, from the step table. It has no database imports.                                                                                             |
+| Entry       | Purpose                                                                                                                                                                                                                                                                       |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.`         | `allowedSteps`; `takeIndicatorStep` and `takeIndicatorStepIn`, the step engine, with their option types; `publishDueVersions` and `publishNextDueVersion`; `isPublished`; `hasSqlState` and `violatesConstraint`, with the `UNIQUE_VIOLATION` and `EXCLUSION_VIOLATION` codes |
+| `./diagram` | `workflowGraph`: every state a draft version can reach and the steps between them, from the step table. It has no database imports.                                                                                                                                           |
 
 ## Workflow diagram
 

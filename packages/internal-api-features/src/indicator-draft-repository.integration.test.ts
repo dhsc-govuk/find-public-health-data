@@ -1,5 +1,5 @@
 import { TEAM_IDS } from '@fphd/auth';
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import type { Actor } from '@fphd/db/audit-log';
 import { auditEntriesFor } from '@fphd/db/testing';
 import { SLUG_LOCK_NAMESPACE } from '@fphd/internal-workflow';
@@ -35,11 +35,10 @@ import {
   typeClassification,
   underFive,
 } from './indicator-repository.testing.ts';
-import { periodTypeColumns } from './indicator-section-columns.ts';
 import { changesTask } from './indicator-task-audit-fields.ts';
-import { completeDraft } from './indicator-workflow.testing.ts';
-import { submitIndicator } from './indicator-workflow-repository.ts';
-import { periodTypeAnswers } from './period-type.testing.ts';
+import { completeDraft, submitIndicator } from './indicator-workflow.testing.ts';
+import { periodTypeColumns } from './sections/indicator-section-columns.ts';
+import { periodTypeAnswers } from './sections/period-type.testing.ts';
 
 const { indicator, indicatorVersion } = schema;
 
@@ -50,8 +49,6 @@ async function slugOf(db: Database, versionId: string): Promise<string | undefin
     .where(eq(indicatorVersion.id, versionId));
   return row?.slug;
 }
-
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /** Sessions in this test's database waiting on a slug lock. */
 async function slugLockWaiters(db: Database): Promise<number> {

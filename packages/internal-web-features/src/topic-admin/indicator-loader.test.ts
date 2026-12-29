@@ -9,7 +9,7 @@ import { RouterContextProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import { flashedResponse, redirectWithFlash, withFlashStorage } from '../flash.testing.ts';
-import { addIntent, removeIntent } from '../list-form.ts';
+import { addIntent, removeIntent } from '../form/list-form.ts';
 import { NO_PAGE_CONTENT, SHOWN_VERSION } from '../testing.ts';
 import {
   HIGHLIGHT_UNANSWERED,

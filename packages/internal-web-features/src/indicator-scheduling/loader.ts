@@ -11,15 +11,15 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { getSession } from '@fphd/web-server/session';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
-import { formRefusal } from '../form-refusal.ts';
-import { readFormValues } from '../form-values.ts';
+import { type FormFailure, formRefusal } from '../form/form-refusal.ts';
+import { readFormValues } from '../form/form-values.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { type OverviewFlash, setOverviewFlash } from '../indicator-overview/notifications.ts';
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
-import type { FormFailure } from '../indicator-section.ts';
+import { indicatorOverviewPath } from '../paths.ts';
 import { publishingDateControlNames } from '../publishing-date-form.ts';
 
 /** The hidden field carrying the date the page showed, which the save sends back. */
@@ -35,7 +35,7 @@ function requireScheduler(context: LoaderFunctionArgs['context']): void {
   const session = getSession(context);
 
   if (session === undefined || !canSchedulePublication(session)) {
-    throw new Response('Not Found', { status: 404 });
+    throw notFound();
   }
 }
 

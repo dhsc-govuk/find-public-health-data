@@ -18,14 +18,14 @@ test('has no WCAG 2.2 AA violations', async ({ page }, testInfo) => {
 });
 
 test('filters and highlights topics for a publisher', async ({ page }, testInfo) => {
-  await page.getByRole('searchbox', { name: 'Search for topics' }).fill('health beh');
+  await page.getByRole('searchbox', { name: 'Search for topics' }).fill('palliat');
 
   await expect(page.locator('.fphd-card-list').getByRole('heading', { level: 2 })).toHaveCount(1);
   await expect(page.locator('.fphd-card-list').getByRole('heading', { level: 2 })).toHaveText(
-    'Health behaviours',
+    'Palliative and end of life care',
   );
-  await expect(page.getByRole('link', { name: 'Health behaviours' }).locator('mark')).toHaveText(
-    'Health beh',
-  );
+  await expect(
+    page.getByRole('link', { name: 'Palliative and end of life care' }).locator('mark'),
+  ).toHaveText('Palliat');
   await expectNoAccessibilityViolations(page, testInfo);
 });

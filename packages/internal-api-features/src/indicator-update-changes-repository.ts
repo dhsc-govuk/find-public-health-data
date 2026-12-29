@@ -1,11 +1,10 @@
-import { schema } from '@fphd/db';
+import { schema, type Transaction } from '@fphd/db';
 import { changesBetween } from '@fphd/db/audit-log';
 import type { IndicatorStepWrite } from '@fphd/internal-workflow';
 import { eq, inArray } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
 
 import { draftListsOf, getPublishedAnswers } from './indicator-draft-repository.ts';
-import type { Transaction } from './indicator-repository-sql.ts';
 import { type ReferenceNames, referencedIds, updateChanges } from './indicator-update-changes.ts';
 
 const {

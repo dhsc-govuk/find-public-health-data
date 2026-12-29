@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
-import { type FormValues, readFormValues } from '../form-values.ts';
+import { type FormValues, readFormValues } from '../form/form-values.ts';
 
 /** The answers in the form around `element`, or undefined when it is in none. */
 function answersAround<Field extends string>(

@@ -4,14 +4,12 @@ import {
   observationRangeSql,
   observationSegmentSql,
   schema,
+  type Transaction,
 } from '@fphd/db';
 import { and, countDistinct, eq, isNotNull, isNull, max, or, sql } from 'drizzle-orm';
 
 import { replaceObservationSeries } from './observation-series.ts';
 import { visibleObservations } from './observation-visibility.ts';
-
-/** A transaction opened on a `Database`, as its `transaction` callback receives it. */
-export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /** The derived tables, so the rebuild, the seed's truncate and the row-count report agree. */
 export const READ_MODEL_TABLES = [

@@ -35,6 +35,7 @@ export const app = createReactRouterApp(() => import('virtual:react-router/serve
       apiContext,
       createApiClient({
         baseUrl: config.apiUrl,
+        basicAuth: config.apiBasicAuth,
         headers: forwardedRequestIdHeaders(request),
         logger: context.get(loggerContext),
         signal,

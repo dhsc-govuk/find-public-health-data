@@ -1,10 +1,10 @@
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
+import { reviewResponsePath } from '../paths.ts';
 import type { DateValues } from './form.ts';
 import { chooseReviewDate, loadReviewDate } from './loader.ts';
 import { ReviewDatePage } from './pages.tsx';
-import { reviewResponsePath } from './paths.ts';
 import { journeySearch } from './query.ts';
 import { useReviewForm } from './review-form.ts';
 

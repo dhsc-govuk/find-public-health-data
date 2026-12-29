@@ -185,6 +185,12 @@
       "types": "./src/uk-time.ts",
       "default": "./dist/uk-time.js"
     },
+    "./uk-time-zone": {
+      "browser": "./src/uk-time-zone.ts",
+      "development": "./src/uk-time-zone.ts",
+      "types": "./src/uk-time-zone.ts",
+      "default": "./dist/uk-time-zone.js"
+    },
     "./update-frequency": {
       "browser": "./src/update-frequency.ts",
       "development": "./src/update-frequency.ts",

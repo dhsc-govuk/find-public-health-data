@@ -2,7 +2,7 @@ import { ApiConflictError } from '@fphd/web-server/api-client';
 import { redirect } from 'react-router';
 
 import { setOverviewFlash } from './indicator-overview/notifications.ts';
-import { indicatorOverviewPath } from './indicator-overview/paths.ts';
+import { indicatorOverviewPath } from './paths.ts';
 
 type FlashContext = Parameters<typeof setOverviewFlash>[0];
 

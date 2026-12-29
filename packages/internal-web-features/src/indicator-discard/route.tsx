@@ -1,7 +1,7 @@
 import { backLinkHandle, createDocumentMeta } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
+import { indicatorOverviewPath } from '../paths.ts';
 import { discardDraft, loadIndicatorDiscard } from './loader.ts';
 import { DISCARD_TITLE, IndicatorDiscardPage } from './page.tsx';
 

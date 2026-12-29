@@ -16,16 +16,13 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { apiPath } from '@fphd/web-server/api-client';
 import { apiContext } from '@fphd/web-server/api-context';
+import { notFound } from '@fphd/web-server/not-found';
 import { getSession } from '@fphd/web-server/session';
 import { type ActionFunctionArgs, type LoaderFunctionArgs, redirect } from 'react-router';
 
-import { FORM_NOT_SAVED } from '../form-refusal.ts';
+import { FORM_NOT_SAVED } from '../form/form-refusal.ts';
 import { requireIndicatorId } from '../indicator-id.ts';
 import { type OverviewFlash, setOverviewFlash } from '../indicator-overview/notifications.ts';
-import {
-  indicatorOverviewPath,
-  indicatorPublicationDatePath,
-} from '../indicator-overview/paths.ts';
 import {
   type RevisionsValues,
   readRevisions,
@@ -33,7 +30,12 @@ import {
 } from '../indicator-review-response/form.ts';
 import { journeyFrom } from '../indicator-review-response/query.ts';
 import type { ReviewFormState } from '../indicator-review-response/send.ts';
-import { updateDecisionPath, updateRevisionsPath } from './paths.ts';
+import {
+  indicatorOverviewPath,
+  indicatorPublicationDatePath,
+  updateDecisionPath,
+  updateRevisionsPath,
+} from '../paths.ts';
 
 type Context = LoaderFunctionArgs['context'];
 
@@ -46,7 +48,7 @@ function requireDecider(context: Context): void {
   const session = getSession(context);
 
   if (session === undefined || !canDecideUpdates(session)) {
-    throw new Response('Not Found', { status: 404 });
+    throw notFound();
   }
 }
 
@@ -145,7 +147,7 @@ export async function loadUpdateDecision({ context, params, request }: LoaderFun
   requireDecider(context);
   const { draftSubmissionNumber } = await waitingUpdate(context, id);
 
-  if (draftSubmissionNumber === null) throw new Response('Not Found', { status: 404 });
+  if (draftSubmissionNumber === null) throw notFound();
 
   const chosen = updateDecisionSchema.safeParse(new URL(request.url).searchParams.get('decision'));
 

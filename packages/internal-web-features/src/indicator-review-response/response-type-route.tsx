@@ -1,7 +1,7 @@
 import { backLinkHandle, titleFromPage } from '@fphd/ui';
 import { useLoaderData } from 'react-router';
 
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
+import { indicatorOverviewPath } from '../paths.ts';
 import type { ResponseTypeValues } from './form.ts';
 import { chooseResponseType, loadResponseType } from './loader.ts';
 import { ResponseTypePage } from './pages.tsx';

@@ -4,8 +4,7 @@ import { apiContext } from '@fphd/web-server/api-context';
 import { type ActionFunctionArgs, redirect } from 'react-router';
 
 import { requireIndicatorId } from '../indicator-id.ts';
-import { indicatorOverviewPath } from '../indicator-overview/paths.ts';
-import { indicatorTaskListPath } from '../publish-paths.ts';
+import { indicatorOverviewPath, indicatorTaskListPath } from '../paths.ts';
 
 /**
  * Opens a draft of the live indicator from its published version, from the overview's "Update

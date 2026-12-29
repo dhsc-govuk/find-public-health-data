@@ -1,9 +1,7 @@
-import { type Database, schema } from '@fphd/db';
+import { type Database, schema, type Transaction } from '@fphd/db';
 import { inArray, sql } from 'drizzle-orm';
 
 const { SYSTEM_USER_IDS, topic, topicSlug } = schema;
-
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 export interface ExistingTopic {
   id: string;

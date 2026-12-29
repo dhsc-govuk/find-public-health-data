@@ -13,10 +13,10 @@ import {
   searchAreas,
 } from './area-repository.ts';
 import type { Database } from './client.ts';
+import { getIndicatorObservations } from './indicator-observation-repository.ts';
 import {
   completeIndicatorDetail,
   getIndicatorDetailById,
-  getIndicatorObservations,
   getObservationRange,
   getObservationRangeByCategory,
   getObservationRangeByTier,
@@ -1231,7 +1231,7 @@ describe('searchIndicators', () => {
     const { indicators } = await searchIndicators(
       db,
       publishedViews,
-      noFilters({ topics: ['health-behaviours'] }),
+      noFilters({ topics: ['diet-weight-obesity-and-physical-activity'] }),
     );
 
     expect(indicators.length).toBeGreaterThan(0);

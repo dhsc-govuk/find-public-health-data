@@ -3,12 +3,14 @@
 export { z } from 'zod';
 export {
   type AppEnv,
+  apiBasicAuthEnvFields,
   appEnvFields,
   appEnvSchema,
   type BetaAccessConfig,
   type BetaInvitee,
   type BetaInviteeEntry,
   boolSchema,
+  checkApiBasicAuth,
   checkTeamParentGroups,
   DEV_CLASS_APP_ENVS,
   type EnvironmentName,
@@ -21,6 +23,7 @@ export {
   logEnvFields,
   parseEnv,
   portSchema,
+  resolveApiBasicAuth,
   resolveLog,
   resolveShutdown,
   revisionHeaderFor,

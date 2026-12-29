@@ -69,6 +69,7 @@ export function quoteIdentifiers(values: readonly string[]): string {
   return values.map((value) => `"${value.replaceAll('"', '""')}"`).join(', ');
 }
 
+/** Copies a package file into a table: all of it, or the rows that meet the `only` condition. */
 export async function copyInto(
   tx: postgres.TransactionSql,
   target: string,
@@ -77,11 +78,12 @@ export async function copyInto(
   label: string,
   progress: Omit<DataMigrationProgress, 'state' | 'percent'>,
   report: DataMigrationProgressReporter,
+  only?: string,
 ): Promise<void> {
   report({ ...progress, state: 'started' });
   const writable = await tx
     .unsafe(
-      `COPY "${target}" (${quoteIdentifiers(columns)}) FROM STDIN WITH (FORMAT csv, HEADER true)`,
+      `COPY "${target}" (${quoteIdentifiers(columns)}) FROM STDIN WITH (FORMAT csv, HEADER true)${only === undefined ? '' : ` WHERE ${only}`}`,
     )
     .writable();
   await copyWithProgress(file, writable, label, (percent) =>

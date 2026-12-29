@@ -9,12 +9,13 @@ import { Button, fieldInputId, firstRadioId, Radios, Select, TextInput } from '@
 import { CLASSIFICATION_IDS } from '@fphd/utils/classification-dimension';
 import type { ElementType, ReactNode } from 'react';
 
-import { IndicatorSectionForm, type SectionPageProps } from '../indicator-section-form.tsx';
-import { addIntent, focusesPicker, type ListFocus, removeIntent } from '../list-form.ts';
-import { useSelectedValue } from '../selected-value.ts';
+import { addIntent, focusesPicker, type ListFocus, removeIntent } from '../form/list-form.ts';
+import { QuestionForm, type QuestionPageProps } from '../form/question-form.tsx';
+import { useSelectedValue } from '../form/selected-value.ts';
 import {
   ADD_TAG_FIELDS,
   type AddedTagList,
+  noSubtopicFor,
   type TaggingPageField,
   type TaggingPageValues,
 } from './form.ts';
@@ -118,7 +119,8 @@ function addedTopics(
 
 /**
  * The topic question: a select and its Add button. Choosing a topic with subtopics asks for one
- * of them instead, in a select whose button adds the two together. In the browser the subtopic
+ * of them instead, in a select whose button adds the two together; its "No sub-topic" adds the
+ * topic alone. In the browser the subtopic
  * select follows the topic as it is chosen. Without JavaScript, Add topic sends the form back
  * to ask for the subtopic, so it stays under the topic select. After an Add or a Remove, focus
  * goes to the subtopic select if it is shown, as it is when the page asks for a subtopic, and
@@ -177,7 +179,11 @@ function TopicPicker({
             label={`Select a subtopic for ${chosen.name}`}
             labelHeading="h3"
             name="addSubtopic"
-            options={selectOptions(subtopics)}
+            options={[
+              { label: 'Select', value: '' },
+              { label: 'No sub-topic', value: noSubtopicFor(chosen.id) },
+              ...subtopics.map(({ id, name }) => ({ label: name, value: id })),
+            ]}
           />
           <Button className="fphd-add-button" name="intent" value={addIntent('subtopicIds')}>
             Add topic and subtopic
@@ -236,7 +242,7 @@ function TagPicker({
   );
 }
 
-interface TaggingPageProps extends SectionPageProps<TaggingPageField, TaggingPageValues> {
+interface TaggingPageProps extends QuestionPageProps<TaggingPageField, TaggingPageValues> {
   options: TagOptions;
 }
 
@@ -272,7 +278,7 @@ export function TaggingPage({ options, ...form }: TaggingPageProps) {
   );
 
   return (
-    <IndicatorSectionForm
+    <QuestionForm
       continueOnEnter
       fieldIds={{
         topicIds: fieldInputId('addTopic'),
@@ -319,6 +325,6 @@ export function TaggingPage({ options, ...form }: TaggingPageProps) {
       )}
       {yesNo('hasLifeStage', LIFE_STAGE_QUESTION, picker('lifeStageIds', 'h3'))}
       {yesNo('hasRiskFactor', RISK_FACTOR_QUESTION, picker('riskFactorIds', 'h3'))}
-    </IndicatorSectionForm>
+    </QuestionForm>
   );
 }

@@ -79,6 +79,8 @@ Periods, dates and observations:
   reads.
 - `./uk-time`: conversions between an instant and a date and time on the UK's clocks, GMT or BST as
   the date has it.
+- `./uk-time-zone`: `UK_TIME_ZONE`, the time zone name those clocks follow. It has a module of its
+  own so a browser bundle that needs only the name doesn't load `@date-fns/tz`.
 - `./age-range`: the ends of an observation's age band. It has the units they are written in and the
   pattern of an end as an ISO 8601 duration, such as `P5Y`. `durationDays` and `isoDurationDays`
   give an end's length in days. `./ages` covers the ages a publisher gives for an indicator.
