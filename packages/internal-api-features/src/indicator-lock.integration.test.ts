@@ -9,8 +9,7 @@ import { indicatorTaskKeySchema } from './contract.ts';
 import { editVersion } from './edit-version.ts';
 import { internalApiRoutes } from './index.ts';
 import { AS_ACTOR, newDraft } from './indicator-repository.testing.ts';
-import { completeDraft } from './indicator-workflow.testing.ts';
-import { submitIndicator } from './indicator-workflow-repository.ts';
+import { completeDraft, submitIndicator } from './indicator-workflow.testing.ts';
 import { createInternalRepositories } from './repositories.ts';
 import {
   createRouterTestApp,

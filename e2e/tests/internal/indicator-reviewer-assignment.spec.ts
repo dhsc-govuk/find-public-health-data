@@ -68,6 +68,17 @@ test('assigns reviewers to an indicator opened from Unassigned indicators', asyn
   await expect(dashboardRow(page, 'Unassigned', name)).toHaveCount(0);
 });
 
+test('offers only the members of the reviewer groups', async ({ browser, page }) => {
+  const id = await submitNewIndicator(browser, uniqueIndicatorName('who can review'));
+  await page.goto(assignPath(id));
+
+  // Everyone has signed in, so the publishers, manager and admin are missing because of their
+  // groups. Counts are left out, as they change while other specs run.
+  await expect(
+    page.getByLabel('Reviewer', { exact: true }).getByRole('option', { includeHidden: true }),
+  ).toHaveText(['Select', /^Jamie Evans \(/, /^Morgan Hughes \(/, /^Robin Shaw \(/]);
+});
+
 test('changes the reviewers of an indicator in review', async ({ browser, page }) => {
   const name = uniqueIndicatorName('change reviewers');
   const id = await submitNewIndicator(browser, name);

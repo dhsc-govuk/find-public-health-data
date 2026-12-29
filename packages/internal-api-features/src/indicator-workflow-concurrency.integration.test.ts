@@ -16,17 +16,18 @@ import {
   newDraft,
   repositoryTest,
 } from './indicator-repository.testing.ts';
-import { completeDraft, draftUpdatedAt, ukToday } from './indicator-workflow.testing.ts';
+import {
+  assignReviewers,
+  completeDraft,
+  draftUpdatedAt,
+  submitIndicator,
+  ukToday,
+} from './indicator-workflow.testing.ts';
 import {
   stepWhileWriteHolds,
   writeWhileStepHolds,
 } from './indicator-workflow-concurrency.testing.ts';
-import {
-  assignReviewers,
-  replaceReviewers,
-  submitIndicator,
-  withdrawSubmission,
-} from './indicator-workflow-repository.ts';
+import { replaceReviewers, withdrawSubmission } from './indicator-workflow-repository.ts';
 import {
   type ReviewResponse,
   respondToReview,

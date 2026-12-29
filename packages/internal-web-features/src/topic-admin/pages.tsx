@@ -84,6 +84,7 @@ export function TopicDashboardPage({
       </Button>
       <Table
         aria-label="Topics, by name"
+        className="fphd-table--plain-row-headers"
         headings={{
           title: 'Topic',
           updatedAt: 'Last edited',
@@ -155,6 +156,7 @@ function SubtopicsTab({ topicId, subtopics }: { topicId: string; subtopics: Subt
       ) : (
         <Table
           aria-label="Sub-topics, by name"
+          className="fphd-table--plain-row-headers"
           headings={{ title: 'Sub-topic', actions: 'Actions' }}
           keys={['title', 'actions']}
           data={subtopics.map((subtopic) => ({

@@ -9,8 +9,13 @@ import { describe, expect } from 'vitest';
 
 import { type CreatedIndicatorDraft, createIndicatorDraft } from './indicator-draft-repository.ts';
 import { AS_ACTOR, newDraft, repositoryTest } from './indicator-repository.testing.ts';
-import { answerUpdate, completeDraft, updateInReview } from './indicator-workflow.testing.ts';
-import { assignReviewers, submitIndicator } from './indicator-workflow-repository.ts';
+import {
+  answerUpdate,
+  assignReviewers,
+  completeDraft,
+  submitIndicator,
+  updateInReview,
+} from './indicator-workflow.testing.ts';
 import { respondToReview } from './review-response-repository.ts';
 
 const {
@@ -218,6 +223,22 @@ describe('a resubmission', () => {
     expect(latest.status).toBe('in_review');
     expect((await reviewersOf(db, latest.id)).map(({ reviewerId }) => reviewerId)).toEqual([
       REVIEWER,
+    ]);
+  });
+
+  repositoryTest('leaves out a reviewer who no longer holds the role', async ({ db }) => {
+    const round = await inReview(db, await newDraft(db, 'Resubmitted after a reviewer left'), [
+      REVIEWER,
+      SECOND_REVIEWER,
+    ]);
+    await sentBack(db, round);
+
+    await submitIndicator(db, round.indicatorId, round.shown, AS_ACTOR, [SECOND_REVIEWER]);
+
+    const latest = await latestOf(db, round.versionId);
+    expect(latest.status).toBe('in_review');
+    expect((await reviewersOf(db, latest.id)).map(({ reviewerId }) => reviewerId)).toEqual([
+      SECOND_REVIEWER,
     ]);
   });
 

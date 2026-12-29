@@ -194,12 +194,31 @@ export function UpdatesReview() {
         <li>revised - if there are clear issues that need to be resolved</li>
       </ul>
       <p className="govuk-body">
-        Revisions and IMRG review will follow the same process as for new indicators.
+        IMRG review and requested revisions will follow the same process as for new indicators.
       </p>
       <p className="govuk-body">
         Once an update has been approved for publishing, the core DHSC team will confirm the
         publication date. They may change the date from the one you initially proposed. Once the
         publication date has been confirmed, the update will go live on the specified date.
+      </p>
+    </>
+  );
+}
+
+export function TeamQaCheck() {
+  return (
+    <>
+      <p className="govuk-body">
+        Before you submit an indicator or update, a second member of your team must check it. They
+        then complete the QA (quality assurance) confirmation task.
+      </p>
+      <p className="govuk-body">
+        The person who does the QA check must not be the person who created the indicator or update.
+        They should check for any errors or issues with the data and metadata, and either inform you
+        of the issues or they can make corrections themselves.
+      </p>
+      <p className="govuk-body">
+        To complete the task, the person who did the check ticks ‘Yes’ and continues.
       </p>
     </>
   );

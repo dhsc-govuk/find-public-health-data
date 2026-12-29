@@ -171,6 +171,7 @@ import { type DecideUpdateResult, decideUpdate } from './update-decision-reposit
 import {
   findTeamNames,
   findUserContext,
+  findUserIds,
   recordSignIn,
   type SignIn,
   type UserContext,
@@ -313,11 +314,13 @@ export interface InternalIndicatorRepository {
   draftFromPublished(indicatorId: string, actor: Actor): Promise<CreateDraftFromPublishedResult>;
   /**
    * Submits the draft for approval, or resubmits it once its requested changes are answered, as
-   * long as it is complete and `draftUpdatedAt` is current.
+   * long as it is complete and `draftUpdatedAt` is current. A resubmission keeps its reviewers who
+   * are in `roleHolderIds`.
    */
   submit(
     indicatorId: string,
     draftUpdatedAt: Date,
+    roleHolderIds: readonly string[],
     actor: Actor,
   ): Promise<IndicatorStepResult<'changed' | 'incomplete' | 'flagged' | 'no_response'>>;
   /**
@@ -335,10 +338,14 @@ export interface InternalIndicatorRepository {
     submissionNumber: number,
     actor: Actor,
   ): Promise<IndicatorStepResult<'changed'>>;
-  /** Assigns or changes the reviewers, as long as the submission and reviewers shown are current. */
+  /**
+   * Assigns or changes the reviewers, each one of `roleHolderIds`, as long as the submission and
+   * reviewers shown are current.
+   */
   assignReviewers(
     indicatorId: string,
     assignment: ReviewerAssignment,
+    roleHolderIds: readonly string[],
     actor: Actor,
   ): Promise<IndicatorStepResult<'changed' | 'not_a_reviewer'>>;
   /** Records an assigned reviewer's response, which ends the submission they were shown. */
@@ -381,8 +388,8 @@ export interface InternalCiMethodRepository {
 
 /** The reviewers an IMRG manager chooses from. */
 export interface InternalReviewerRepository {
-  /** The reviewers who may review the indicator, with how many indicators each is reviewing. */
-  listOptions(indicatorId: string): Promise<ReviewerOption[]>;
+  /** Those of `roleHolderIds` who may review the indicator, with how many each is reviewing. */
+  listOptions(indicatorId: string, roleHolderIds: readonly string[]): Promise<ReviewerOption[]>;
 }
 
 /** The people and teams FPHD knows, as their sign-ins report them. */
@@ -394,6 +401,8 @@ export interface InternalUserRepository {
     groupIds: readonly string[],
     parentGroupIds: readonly string[],
   ): Promise<UserContext | undefined>;
+  /** The `app_user` ids of those with these Entra object ids who have signed in. */
+  findIds(issuer: string, oids: readonly string[]): Promise<string[]>;
   findTeamNames(teamIds: readonly string[]): Promise<Record<string, string>>;
 }
 
@@ -519,14 +528,14 @@ export function createInternalRepositories(db: Database): InternalRepositories {
       updateDraft: (indicatorId, task, attributes, lists, actor, precondition) =>
         updateIndicatorDraft(db, indicatorId, task, attributes, lists, actor, precondition),
       draftFromPublished: (indicatorId, actor) => createDraftFromPublished(db, indicatorId, actor),
-      submit: (indicatorId, draftUpdatedAt, actor) =>
-        submitIndicator(db, indicatorId, draftUpdatedAt, actor),
+      submit: (indicatorId, draftUpdatedAt, roleHolderIds, actor) =>
+        submitIndicator(db, indicatorId, draftUpdatedAt, roleHolderIds, actor),
       discardDraft: (indicatorId, draftUpdatedAt, actor) =>
         discardDraft(db, indicatorId, draftUpdatedAt, actor),
       withdraw: (indicatorId, submissionNumber, actor) =>
         withdrawSubmission(db, indicatorId, submissionNumber, actor),
-      assignReviewers: (indicatorId, assignment, actor) =>
-        assignReviewers(db, indicatorId, assignment, actor),
+      assignReviewers: (indicatorId, assignment, roleHolderIds, actor) =>
+        assignReviewers(db, indicatorId, assignment, roleHolderIds, actor),
       respond: (indicatorId, response, actor) => respondToReview(db, indicatorId, response, actor),
       decideUpdate: (indicatorId, decision, actor) =>
         decideUpdate(db, indicatorId, decision, actor),
@@ -543,7 +552,8 @@ export function createInternalRepositories(db: Database): InternalRepositories {
         updateReviewerNote(db, indicatorId, noteId, text, precondition, actor),
     },
     reviewers: {
-      listOptions: (indicatorId) => listReviewerOptions(db, indicatorId),
+      listOptions: (indicatorId, roleHolderIds) =>
+        listReviewerOptions(db, indicatorId, roleHolderIds),
     },
     tags: {
       listOptions: () => listTagOptions(db),
@@ -575,6 +585,7 @@ export function createInternalRepositories(db: Database): InternalRepositories {
       recordSignIn: (signIn) => recordSignIn(db, signIn),
       findContext: (issuer, oid, groupIds, parentGroupIds) =>
         findUserContext(db, issuer, oid, groupIds, parentGroupIds),
+      findIds: (issuer, oids) => findUserIds(db, issuer, oids),
       findTeamNames: (teamIds) => findTeamNames(db, teamIds),
     },
     valueTypesAndUnits: {
