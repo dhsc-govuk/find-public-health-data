@@ -14,6 +14,7 @@ import {
 } from '@fphd/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { SectionError } from '../data-section.tsx';
 import { displayLimit, england } from './find-groups.ts';
 import type { FindGeographyData } from './find-loader.ts';
 import { FIND_GEOGRAPHY_PATH, geographyHref } from './links.ts';
@@ -40,8 +41,18 @@ function Browse({ query, groups, matches, load, cancel }: PageProps) {
     );
     return () => clearTimeout(timer);
   }, [term, query, load, cancel]);
-  const filtered = term !== query && matches?.query === term ? matches : { query, groups };
-  const total = filtered.groups.reduce((sum, group) => sum + group.total, 0);
+  const [previous, setPrevious] = useState<FindGeographyData>();
+  useEffect(() => {
+    if (matches?.groups || !matches) setPrevious(matches);
+  }, [matches]);
+  const current = term !== query && matches?.query === term ? matches : undefined;
+  const filtered = current?.groups
+    ? current
+    : term !== query && previous
+      ? previous
+      : { query, groups };
+  const failed = current ? current.groups === null : filtered.groups === null;
+  const total = filtered.groups?.reduce((sum, group) => sum + group.total, 0) ?? 0;
   useEffect(() => {
     if (tree.current && filtered.query) tree.current.scrollTop = 0;
   }, [filtered.query]);
@@ -82,7 +93,7 @@ function Browse({ query, groups, matches, load, cancel }: PageProps) {
         <A href={geographyHref(england.code)}>{england.name}</A>
       </p>
       <p className="govuk-visually-hidden" aria-live="polite">
-        {filtered.query
+        {!failed && filtered.query && filtered.groups
           ? total === 0
             ? 'No geographies match'
             : total === 1
@@ -90,11 +101,17 @@ function Browse({ query, groups, matches, load, cancel }: PageProps) {
               : `${total} geographies found`
           : ''}
       </p>
+      {failed ? (
+        <SectionError
+          label="Geographies"
+          href={current ? `${FIND_GEOGRAPHY_PATH}?q=${encodeURIComponent(term)}` : undefined}
+        />
+      ) : null}
       <fieldset className="fphd-geo-alt__tree" ref={tree} aria-label="Geographies grouped by level">
-        {filtered.groups.length === 0 ? (
+        {!failed && filtered.groups?.length === 0 ? (
           <p className="govuk-body-s">No geographies match your search.</p>
         ) : null}
-        {filtered.groups.map(({ name, areas, total }) => (
+        {filtered.groups?.map(({ name, areas, total }) => (
           <details
             className="fphd-geo-alt__group--single"
             key={`${filtered.query}:${name}`}
@@ -168,7 +185,9 @@ function Postcode({ result }: Pick<FindGeographyData, 'result'>) {
         </div>
         <Button type="submit">Search</Button>
       </form>
-      {result && !error ? (
+      {result?.failed ? (
+        <SectionError label="Postcode results" />
+      ) : result && !error ? (
         <>
           <h2 ref={heading} tabIndex={-1} className="govuk-heading-m">
             {result.rows ? 'Geographies available for' : 'We could not find any areas for'}{' '}

@@ -6,7 +6,7 @@ import { searchPageSizeContext } from '@fphd/web-server/search-page-size-context
 import { type LoaderFunctionArgs, redirect } from 'react-router';
 import { DIMENSIONS } from '../search/url.ts';
 import { sharedLoaderArgs } from '../topic/loader.ts';
-import { loadData } from './data-loader.ts';
+import { loadAreaSearch, loadData } from './data-loader.ts';
 import { areaTypeLabel, publicCouncilTier, publicGeographyLevels } from './groups.ts';
 import { geographyHref } from './links.ts';
 import { loadOverview } from './overview-loader.ts';
@@ -55,18 +55,24 @@ export async function loadGeographyPage(args: LoaderFunctionArgs) {
   const [found] = await api.get(`/api/areas/lookup?areaCode=${code}`, areaLookupListSchema);
   const area = found && describeArea(found, url.searchParams.get('tier'));
   if (!found || !area) throw new Response('Not Found', { status: 404 });
-  if (area.code !== args.params.code)
+  if (
+    area.code !== args.params.code ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('/_.data')
+  )
     throw redirect(geographyHref(area.code) + pageSearch(url), 301);
-  const content = loadData(
-    shared,
-    found,
-    area.council,
-    url,
-    args.context.get(searchPageSizeContext),
-  );
-  // A no-script filter redirect must reach the router before streaming starts.
-  if (DIMENSIONS.some(({ param }) => url.searchParams.has(`${param}-add`))) await content;
-  const overview = loadOverview(api, area.code, area.council);
+  const results = loadAreaSearch(shared, found.code, url, args.context.get(searchPageSizeContext));
+  // Redirects must reach the router before streaming starts.
+  if (
+    url.searchParams.has('page') ||
+    DIMENSIONS.some(({ param }) => url.searchParams.has(`${param}-add`))
+  ) {
+    await results.catch((error) => {
+      if (error instanceof Response && error.headers.has('Location')) throw error;
+    });
+  }
+  const content = loadData(shared, found, area.council, url, results);
+  const overview = loadOverview(api, area.code, area.council, args.request.signal);
   const completed = url.pathname.endsWith('.data')
     ? undefined
     : await Promise.allSettled([overview, content]);

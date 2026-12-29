@@ -1,6 +1,20 @@
 import { type ReactNode, Suspense, useEffect, useState } from 'react';
 import { Await, useLocation } from 'react-router';
 
+export function SectionError({ label, href }: { label: string; href?: string | undefined }) {
+  const location = useLocation();
+  const url = href ?? `${location.pathname}${location.search}${location.hash}`;
+  return (
+    <p className="govuk-body" role="alert">
+      {label} could not be loaded.{' '}
+      <a className="govuk-link" href={url}>
+        Try again
+      </a>
+      .
+    </p>
+  );
+}
+
 export function DataSection<T>({
   label,
   resolve,
@@ -14,15 +28,6 @@ export function DataSection<T>({
   const url = `${location.pathname}${location.search}${location.hash}`;
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
-  const errorElement = (
-    <p className="govuk-body">
-      {label} could not be loaded.{' '}
-      <a className="govuk-link" href={url}>
-        Try again
-      </a>
-      .
-    </p>
-  );
   // Keep the same tree when document values become deferred navigation data, preserving controls.
   return (
     <Suspense
@@ -43,7 +48,7 @@ export function DataSection<T>({
         </p>
       }
     >
-      <Await resolve={resolve} errorElement={errorElement}>
+      <Await resolve={resolve} errorElement={<SectionError label={label} />}>
         {children}
       </Await>
     </Suspense>

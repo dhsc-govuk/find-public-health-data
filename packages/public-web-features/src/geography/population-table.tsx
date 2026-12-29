@@ -43,11 +43,7 @@ export function PopulationTable({ population }: { population: Population }) {
             ];
             return (
               <tr className="govuk-table__row" key={row.age}>
-                <th
-                  scope="row"
-                  className="govuk-table__header govuk-!-font-weight-regular"
-                  style={{ whiteSpace: 'nowrap' }}
-                >
+                <th scope="row" className="govuk-table__header govuk-!-font-weight-regular">
                   {row.age}
                 </th>
                 {columns.map((label, i) => (

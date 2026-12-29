@@ -169,6 +169,7 @@ export function indicatorsRouter(
     const facets: IndicatorFacets = await indicators.listFacets(
       pickStrings(request.query.t),
       pickStrings(request.query.fw),
+      pickAreaCodes(request.query.areaCode, 1)[0],
     );
     response.status(200).json(facets);
   });
@@ -201,14 +202,15 @@ export function indicatorsRouter(
       filters.limit = queryLimit(request.query.limit, MAX_INDICATOR_FILTER_RESULTS) ?? 10;
     }
     const requestedSort = indicatorSort(sort);
-    const [sortArea] = pickAreaCodes(request.query.sortArea, 1);
-    if (sortArea && (filters.areaCodes.length !== 1 || filters.areaCodes[0] !== sortArea)) {
+    const { sortArea } = request.query;
+    const [sortAreaCode, ...otherAreas] = filters.areaCodes;
+    if (sortArea !== undefined && (sortArea !== sortAreaCode || otherAreas.length > 0)) {
       response.status(400).json({ error: 'sort_area_must_be_the_only_area' });
       return;
     }
     if (
       requestedSort?.startsWith('trend-') &&
-      !sortArea &&
+      sortArea === undefined &&
       filters.topics.length !== 1 &&
       filters.frameworks.length !== 1
     ) {
@@ -216,7 +218,7 @@ export function indicatorsRouter(
       return;
     }
     if (requestedSort) filters.sort = requestedSort;
-    if (sortArea) filters.sortAreaCode = sortArea;
+    if (sortArea !== undefined) filters.sortAreaCode = sortAreaCode;
     if (fromYear) filters.dataFromYear = Number(fromYear);
     if (toYear) filters.dataToYear = Number(toYear);
     if (updatedWithin) filters.updatedWithinMonths = Number(updatedWithin);

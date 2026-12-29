@@ -1,9 +1,9 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { replaceObservationSeries } from '../../internal-read-models/src/observation-series.ts';
 import type { Database } from './client.ts';
 import { dimensionKey } from './dimension-key.ts';
-import { searchIndicators } from './indicator-repository.ts';
+import { listIndicatorFacets, searchIndicators } from './indicator-repository.ts';
 import { listIndicatorsOfInterest } from './indicators-of-interest.ts';
 import {
   area,
@@ -26,6 +26,7 @@ import { apiLogin, createTestDb, type TestDb } from './testing.ts';
 const COUNCILS = Array.from({ length: 20 }, (_, index) => `E1000${String(index).padStart(4, '0')}`);
 const [FIRST = '', SECOND = '', THIRD = ''] = COUNCILS;
 const REGION = 'E12000001';
+const SUPPRESSED = 'E40000001';
 let database: TestDb;
 let publicDb: Database;
 const areaIds = new Map<string, string>();
@@ -43,7 +44,7 @@ beforeAll(async () => {
   const areas = await database.db
     .insert(area)
     .values(
-      ['E92000001', REGION, ...COUNCILS].map((code) => ({
+      ['E92000001', REGION, SUPPRESSED, ...COUNCILS].map((code) => ({
         code,
         name: code,
         areaTypeId: type.id,
@@ -200,15 +201,71 @@ it('is not persistent after one period outside the tenth, or with fewer than fiv
     });
 });
 
-it('does not rank an area whose figures are older than England’s', async () => {
+it('does not rank an area whose figures are older than its type’s', async () => {
   await publish('Late', 'lower-is-better', inOrder({ [FIRST]: [1, 1, 1, 1] }));
   expect(await named(FIRST, 'Late')).toMatchObject({ toDate: '2023-12-31', rank: null });
+});
+
+it('still ranks a type whose newest figures are a year behind England’s', async () => {
+  await publish('Behind', 'lower-is-better', {
+    ...inOrder(),
+    E92000001: [10, 10, 10, 10, 10, 10],
+  });
+  expect(await named(FIRST, 'Behind')).toMatchObject({ toDate: '2024-12-31', rank: { best: 1 } });
 });
 
 it('shares a place between ties', async () => {
   await publish('Tied', 'lower-is-better', inOrder({ [SECOND]: [1, 1, 1, 1, 1] }));
   expect(await named(FIRST, 'Tied')).toMatchObject({ rank: { best: 1 } });
   expect(await named(SECOND, 'Tied')).toMatchObject({ rank: { best: 1 } });
+});
+
+it('is not persistent after a period when every area tied', async () => {
+  const tiedOnce = Object.fromEntries(
+    COUNCILS.map((code, index) => [code, [index + 1, index + 1, 7, index + 1, index + 1]]),
+  );
+  await publish('Tied once', 'lower-is-better', inOrder(tiedOnce));
+  expect(await named(FIRST, 'Tied once')).toMatchObject({
+    rank: { best: 1 },
+    persistentSince: null,
+  });
+});
+
+it('is not persistent across a cumulative total the area has no value for', async () => {
+  const six = Object.fromEntries(
+    COUNCILS.map((code, index) => [code, Array<number | null>(6).fill(index + 1)]),
+  );
+  await publish(
+    'Cumulative gap',
+    'lower-is-better',
+    { E92000001: Array(6).fill(10), ...six, [FIRST]: [1, 1, 1, 1, null, 1] },
+    { periodType: 'cumulative-quarter-2020-01-01' },
+  );
+  expect(await named(FIRST, 'Cumulative gap')).toMatchObject({
+    rank: { best: 1 },
+    persistentSince: null,
+  });
+  expect(await named(SECOND, 'Cumulative gap')).toMatchObject({
+    persistentSince: { toDate: '2021-12-31' },
+  });
+});
+
+it('does not rank a month behind its type’s when the months differ in length', async () => {
+  const months = [
+    ['2024-01-31', '2024-02-28'],
+    ['2024-03-01', '2024-03-31'],
+  ] as const;
+  const id = await publish('Monthly', 'lower-is-better', {
+    E92000001: [10, 10],
+    ...Object.fromEntries(COUNCILS.map((code, index) => [code, [index + 1, index + 1]])),
+    [FIRST]: [1],
+  });
+  for (const [index, [fromDate, toDate]] of months.entries())
+    await database.db
+      .update(observation)
+      .set({ fromDate, toDate })
+      .where(and(eq(observation.indicatorId, id), eq(observation.toDate, `${2020 + index}-12-31`)));
+  expect(await named(FIRST, 'Monthly')).toMatchObject({ toDate: '2024-02-28', rank: null });
 });
 
 it('leaves out indicators with no better direction, and England', async () => {
@@ -232,11 +289,12 @@ it('compares a type with too few areas with England alone', async () => {
 });
 
 it('counts trends only for the indicators with a value for the area', async () => {
+  const total = async () => (await getAreaTrendSummary(publicDb, publishedViews, REGION)).total;
+  const before = await total();
   await publish('No value here', 'lower-is-better', { E92000001: [1], [REGION]: [null] });
-  expect(await getAreaTrendSummary(publicDb, publishedViews, REGION)).toMatchObject({
-    total: 1,
-    unavailable: 1,
-  });
+  expect(await total()).toBe(before);
+  await publish('Value here', 'lower-is-better', { E92000001: [1], [REGION]: [1] });
+  expect(await total()).toBe(before + 1);
 });
 
 it("sorts indicators by the named area's trends rather than England's", async () => {
@@ -283,6 +341,45 @@ it("sorts indicators by the named area's trends rather than England's", async ()
   expect((await names(undefined, 'period-desc'))[0]).toBe('Sort older here');
 });
 
+it('matches years against the figures of the area searched', async () => {
+  await publish('Years', 'higher-is-better', { E92000001: [1, 1, 1], [THIRD]: [null, 1] });
+  const total = async (dataFromYear: number, areaCodes: string[]) =>
+    (
+      await searchIndicators(publicDb, publishedViews, {
+        query: 'Years',
+        topics: [],
+        indicatorTypes: [],
+        lifeStages: [],
+        frameworks: [],
+        populations: [],
+        inequalities: [],
+        displayGroups: [],
+        areaCodes,
+        sources: [],
+        valueTypes: [],
+        yearTypes: [],
+        limit: 10,
+        dataFromYear,
+      })
+    ).total;
+  expect(await total(2020, [THIRD])).toBe(0);
+  expect(await total(2021, [THIRD])).toBe(1);
+  expect(await total(2022, [THIRD])).toBe(0);
+  expect(await total(2022, [])).toBe(1);
+});
+
+it('offers an area only the filters its own indicators carry', async () => {
+  await publish('Facets', 'higher-is-better', {
+    E92000001: [1],
+    [THIRD]: [1],
+    [SUPPRESSED]: [null],
+  });
+  const valueTypes = async (areaCode: string) =>
+    (await listIndicatorFacets(publicDb, publishedViews, [], [], areaCode)).valueTypes;
+  expect(await valueTypes(THIRD)).toEqual(['Proportion']);
+  expect(await valueTypes(SUPPRESSED)).toEqual([]);
+});
+
 it('ranks each sex against its own when no total is published', async () => {
   await publish('By sex', 'lower-is-better', inOrder(), { sexes: ['Male', 'Female'] });
   const { indicators } = await listIndicatorsOfInterest(publicDb, publishedViews, SECOND);
@@ -325,7 +422,7 @@ it('gives no standing where every area ties', async () => {
   expect(await named(FIRST, 'Level')).toMatchObject({ rank: null, persistentSince: null });
 });
 
-it('still ranks three-year figures when England also has a newer annual one', async () => {
+it('still ranks three-year figures when its type also has newer annual ones', async () => {
   const id = await publish('Rolling', 'lower-is-better', inOrder(), { years: 3 });
   const [existing] = await database.db
     .select()
@@ -333,15 +430,17 @@ it('still ranks three-year figures when England also has a newer annual one', as
     .where(eq(observation.indicatorId, id))
     .limit(1);
   if (!existing) throw new Error('Rolling fixture missing');
-  await database.db.insert(observation).values({
-    indicatorId: id,
-    areaId: areaIds.get('E92000001') as string,
-    fromDate: '2025-01-01',
-    toDate: '2025-12-31',
-    value: 10,
-    dimensionKey: '',
-    uploadBatchId: existing.uploadBatchId,
-  });
+  await database.db.insert(observation).values(
+    COUNCILS.map((code) => ({
+      indicatorId: id,
+      areaId: areaIds.get(code) as string,
+      fromDate: '2025-01-01',
+      toDate: '2025-12-31',
+      value: 10,
+      dimensionKey: '',
+      uploadBatchId: existing.uploadBatchId as string,
+    })),
+  );
   expect(await named(FIRST, 'Rolling')).toMatchObject({
     fromDate: '2022-01-01',
     toDate: '2024-12-31',

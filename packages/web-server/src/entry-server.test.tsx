@@ -124,7 +124,7 @@ describe('React Router server rendering', () => {
       renderer.options?.onAllReady?.();
     });
     const response = handleRequest(
-      new Request('https://example.com/'),
+      new Request('https://example.com/geography?postcode=TR11+3PX&q=x&postcode=AB12CD'),
       200,
       new Headers(),
       entryContext,
@@ -139,7 +139,10 @@ describe('React Router server rendering', () => {
     expect(renderer.pipe).toHaveBeenCalledOnce();
     expect(logger.error).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
-      { url: 'https://example.com/', unfinishedSections: 2 },
+      {
+        url: 'https://example.com/geography?postcode=[redacted]&q=x&postcode=[redacted]',
+        unfinishedSections: 2,
+      },
       'Document render deadline exceeded',
     );
   });

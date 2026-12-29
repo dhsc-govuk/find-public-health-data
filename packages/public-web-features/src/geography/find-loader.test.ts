@@ -39,9 +39,9 @@ it('splits the complete catalogue by tier and disambiguates names before limitin
     },
   });
   expect(result).toBeNull();
-  expect(groups.map((g) => g.total)).toEqual([1, 1, 135]);
-  expect(groups[2]?.areas).toHaveLength(100);
-  expect(groups[2]?.areas[0]?.name).toBe('Area 0 (E02000000)');
+  expect(groups?.map((g) => g.total)).toEqual([1, 1, 135]);
+  expect(groups?.[2]?.areas).toHaveLength(100);
+  expect(groups?.[2]?.areas[0]?.name).toBe('Area 0 (E02000000)');
 });
 
 it('searches by name, hiding non-public groups and unmatched tiers', async () => {
@@ -51,7 +51,7 @@ it('searches by name, hiding non-public groups and unmatched tiers', async () =>
       { ...cornwall, displayGroup: 'GP practices' },
     ],
   });
-  expect(groups.map((g) => g.name)).toEqual([
+  expect(groups?.map((g) => g.name)).toEqual([
     'Upper-tier local authorities',
     'Lower-tier local authorities',
   ]);
@@ -70,7 +70,7 @@ it('counts all matches when other levels fill the resource limit', async () => {
       },
     ],
   });
-  expect(groups.map((g) => g.total)).toEqual([1, 1]);
+  expect(groups?.map((g) => g.total)).toEqual([1, 1]);
 });
 
 it.each([
@@ -110,5 +110,26 @@ it('keeps unknown postcodes distinct from unexpected failures', async () => {
   const lookup = (status: number) =>
     load('?postcode=tr113px', { 'GET /api/areas/postcode': fails(new Response(null, { status })) });
   expect((await lookup(404)).result).toEqual({ postcode: 'TR11 3PX' });
-  await expect(lookup(503)).rejects.toMatchObject({ status: 503 });
+  expect((await lookup(503)).result).toMatchObject({ failed: true });
+});
+
+it('keeps postcode results when browsing fails', async () => {
+  const data = await load('?postcode=tr113px', {
+    'GET /api/areas': fails(new Error()),
+    'GET /api/areas/postcode': { postcode: 'TR11 3PX', areas: [cornwall] },
+  });
+  expect(data.groups).toBeNull();
+  expect(data.result?.rows?.[0]?.name).toBe('Cornwall');
+});
+it('matches a name with repeated spaces', async () => {
+  const { groups } = await load('?q=South++West', {
+    'GET /api/areas/search': [
+      { ...cornwall, name: 'South West', code: 'E12000009', displayGroup: 'Statistical regions' },
+    ],
+  });
+  expect(groups).toHaveLength(1);
+});
+it('propagates aborted searches', async () => {
+  const error = new DOMException('Disconnected', 'AbortError');
+  await expect(load('', { 'GET /api/areas': fails(error) })).rejects.toBe(error);
 });

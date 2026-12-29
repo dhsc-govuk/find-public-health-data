@@ -1,6 +1,7 @@
 import type { z } from '@fphd/config/zod';
 import type { Logger } from '@fphd/logger';
 
+import { redactPostcode } from './log-url.ts';
 import { notFound } from './not-found.ts';
 
 export interface ApiClientOptions {
@@ -319,7 +320,7 @@ export function createApiClient({
     const fields = (failure?: ApiCallFailure, issues?: SchemaIssue[]) => ({
       method,
       // A postcode can show where the person searching lives.
-      path: path.replace(/([?&]postcode=)[^&]*/, '$1[redacted]'),
+      path: redactPostcode(path),
       ...(status === undefined ? {} : { status }),
       ms: Math.round(performance.now() - started),
       ...(failure === undefined ? {} : { failure }),

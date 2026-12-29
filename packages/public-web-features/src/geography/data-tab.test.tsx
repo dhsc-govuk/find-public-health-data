@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { indicatorDetail, selected } from '../indicator/view.testing.ts';
 import { EMPTY_SEARCH_STATE } from '../search/url.ts';
 import { topicDataKey } from '../topic/filters.ts';
@@ -14,9 +14,9 @@ function show(england = false) {
   const area = {
     code: england ? 'E92000001' : 'E06000052',
     name: england ? 'England' : 'Cornwall',
-    type: 'country',
-    caption: 'Country',
-    council: undefined,
+    type: england ? 'country' : 'lower-tier local authority',
+    caption: england ? 'Country' : 'Lower-tier local authority',
+    council: england ? undefined : ('lower' as const),
   };
   const pathname = `/geography/${area.code}`;
   const search =
@@ -53,7 +53,16 @@ function show(england = false) {
 }
 
 it('offers indicator filters and comparison columns without geography or subtopic choices', () => {
+  using format = vi.spyOn(Number.prototype, 'toLocaleString');
   show();
+  expect(document.querySelector('tbody a')?.getAttribute('href')).toContain(
+    '?as=E06000052&tier-E06000052=lower',
+  );
+  expect(
+    format.mock.calls.some(
+      (args, i) => Number(format.mock.contexts[i]) === 15 && args[0] === 'en-GB',
+    ),
+  ).toBe(true);
   for (const name of [
     'Topics and types',
     'Frameworks and programmes',
@@ -86,7 +95,6 @@ it('offers indicator filters and comparison columns without geography or subtopi
   expect(all.searchParams.has('t')).toBe(false);
   expect(all.searchParams.get('tier')).toBe('lower');
   expect(all.searchParams.get('columns-topic')).toContain('percentiles');
-  expect(document.querySelector('tbody a')?.getAttribute('href')).toContain('?as=E06000052');
   const next = document.querySelector<HTMLAnchorElement>('a[href*="page=2"]');
   expect(next?.href).toContain('tier=lower');
   expect(next?.href).toContain('t=diabetes');

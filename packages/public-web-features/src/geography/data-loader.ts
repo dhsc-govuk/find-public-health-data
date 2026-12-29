@@ -7,7 +7,7 @@ import { loadAreaData } from '../indicator/area-data.ts';
 import { loadInBatches } from '../indicator/batches.ts';
 import type { SelectedIndicator } from '../indicator/loader.ts';
 import { loadIndicatorTableEntries } from '../indicator/table-loader.ts';
-import { type IndicatorFacets, loadSearch } from '../search/loader.ts';
+import { type IndicatorFacets, loadSearch, redirectToResultPage } from '../search/loader.ts';
 import { searchPageNumber } from '../search/pagination.ts';
 import type { SearchState } from '../search/url.ts';
 import { topicDataKey, topicSort } from '../topic/filters.ts';
@@ -27,7 +27,24 @@ async function withLatestFigures(api: ApiClient, entry: SelectedIndicator, code:
     code === ENGLAND_AREA_CODE
       ? others
       : await loadAreaData(api, String(entry.detail.shortId), [ENGLAND_AREA_CODE]);
-  return { ...entry, areaData: [...england, { ...local, observations: figures }] };
+  return { ...entry, areaData: [{ ...local, observations: figures }, ...england] };
+}
+
+export async function loadAreaSearch(
+  args: LoaderFunctionArgs,
+  code: string,
+  url: URL,
+  pageSize?: number,
+) {
+  const result = await loadSearch(args, {
+    path: geographyHref(code),
+    fixedAreaCode: code,
+    ...(pageSize
+      ? { page: { number: searchPageNumber(url.searchParams.get('page')), size: pageSize } }
+      : { complete: true }),
+  });
+  if (pageSize) redirectToResultPage(url, result.searchResult.page);
+  return result;
 }
 
 export async function loadData(
@@ -35,7 +52,7 @@ export async function loadData(
   area: AreaLookup,
   council: ReturnType<typeof publicCouncilTier>,
   url: URL,
-  pageSize?: number,
+  results = loadAreaSearch(args, area.code, url),
   /** The spread of values across the area's type, which costs a request for every indicator. */
   withRanges = true,
 ) {
@@ -43,13 +60,7 @@ export async function loadData(
   const params = url.searchParams;
   const path = geographyHref(area.code);
   const sort = topicSort(params.get('sort'), 'geography') ?? 'name-asc';
-  const { searchResult, ...filters } = await loadSearch(args, {
-    path,
-    fixedAreaCode: area.code,
-    ...(pageSize
-      ? { page: { number: searchPageNumber(params.get('page')), size: pageSize } }
-      : { complete: true }),
-  });
+  const { searchResult, ...filters } = await results;
   const { indicators, total, limit, page = 1 } = searchResult;
   const search: SearchState & { facets: IndicatorFacets } = filters;
   const codes = area.code === ENGLAND_AREA_CODE ? [area.code] : [area.code, ENGLAND_AREA_CODE];

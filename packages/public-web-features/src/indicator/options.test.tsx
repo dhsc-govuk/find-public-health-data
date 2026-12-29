@@ -136,7 +136,11 @@ it('toggles both benchmarks independently and retains an explicit empty choice',
 it('submits checked benchmarks with one sentinel and preserves none when all are unticked', () => {
   const Routes = benchmarkRoutes();
   render(
-    <Routes initialEntries={['/?as=E08000003&cmp-108=region&cmp-108=england&columns-108=value']} />,
+    <Routes
+      initialEntries={[
+        '/?as=E06000052&tier-E06000052=lower&cmp-108=region&cmp-108=england&columns-108=value',
+      ]}
+    />,
   );
   const checkbox = screen.getByRole('checkbox', { name: 'England' });
   const form = checkbox.closest('form');
@@ -152,6 +156,7 @@ it('submits checked benchmarks with one sentinel and preserves none when all are
     input.checked = false;
   expect(submitted().getAll('cmp-108')).toEqual(['']);
   expect(selectedBenchmarks(submitted(), 108)).toEqual([]);
+  expect(submitted().get('tier-E06000052')).toBe('lower');
   expect(submitted().get('columns-108')).toBe('value');
   const fieldset = form.querySelector('fieldset');
   expect(fieldset?.querySelector('legend')?.className).toBe(

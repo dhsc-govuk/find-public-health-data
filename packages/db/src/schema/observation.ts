@@ -112,7 +112,7 @@ export const observation = pgTable(
       sql`coalesce(${t.periodType}, '')`,
     ),
     // The segment is last so that one population's figures are found without reading every breakdown.
-    index('idx_observation_indicator_dates').on(
+    index('idx_observation_indicator_dates_dimension').on(
       t.indicatorId,
       t.fromDate,
       t.toDate,

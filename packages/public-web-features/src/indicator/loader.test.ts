@@ -1333,3 +1333,16 @@ describe('loadIndicatorPage notices of area types without data', () => {
     expect(data.selected).toHaveLength(1);
   });
 });
+
+it('uses a per-area lower tier without selecting the whole level', async () => {
+  const client = api();
+  const result = await loadIndicator(
+    args(
+      client,
+      'http://localhost/indicator/indicator-108?as=E06000052&tier-E06000052=lower&cmp-108=england',
+    ),
+  );
+  expect(result.benchmarkGeography.tierByCode).toEqual({ E06000052: 'lower' });
+  expect(paths(client)).toContain('/api/indicators/108/range?tier=lower');
+  expect(result.selectedAreas.map((area) => area.code)).toEqual(['E06000052']);
+});

@@ -2,6 +2,7 @@ import { formatDate, TableScrollRegion, TableSize } from '@fphd/ui';
 import { indicatorPath } from '@fphd/utils/indicator-path';
 import { memo, type ReactNode, useId } from 'react';
 import { Link } from 'react-router';
+import { geographyIndicatorHref, type IndicatorArea } from '../../geography/links.ts';
 import { SpineChart, SpineChartKey } from '../../indicator/charts/spine-chart.tsx';
 import {
   formatCalculatedValue,
@@ -131,13 +132,13 @@ function ComparisonChart({ areaName, cell, row }: { areaName: string; cell: Cell
 export const TopicDataTable = memo(function TopicDataTable({
   model,
   title,
-  areaCode,
+  area,
   columns = DEFAULT_TOPIC_COLUMNS,
   id,
 }: {
   model: TopicDataTableModel;
   title: string;
-  areaCode?: string;
+  area?: IndicatorArea;
   columns?: TopicColumn[];
   id?: string;
 }) {
@@ -213,7 +214,7 @@ export const TopicDataTable = memo(function TopicDataTable({
           className="govuk-table fphd-compare-table fphd-topic-data-table"
         >
           <caption className="govuk-table__caption govuk-table__caption--s">
-            {areaCode
+            {area
               ? compared
                 ? `${title} indicators compared with England`
                 : 'Indicators for England'
@@ -311,11 +312,7 @@ export const TopicDataTable = memo(function TopicDataTable({
                   <th id={rowId} scope="row" className="govuk-table__header fphd-table__frozen">
                     <Link
                       className="govuk-link"
-                      to={
-                        areaCode
-                          ? `${indicatorPath(row.slug)}?as=${encodeURIComponent(areaCode)}`
-                          : indicatorPath(row.slug)
-                      }
+                      to={area ? geographyIndicatorHref(row.slug, area) : indicatorPath(row.slug)}
                     >
                       {row.name}
                     </Link>

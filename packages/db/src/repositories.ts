@@ -126,7 +126,11 @@ export interface IndicatorRepository {
     parentCode?: string,
   ): Promise<ObservationRangePeriod[]>;
   searchWithFilters(filters: IndicatorSearchFilters): Promise<IndicatorSearchResult>;
-  listFacets(topicSlugs?: string[], frameworkSlugs?: string[]): Promise<IndicatorFacets>;
+  listFacets(
+    topicSlugs?: string[],
+    frameworkSlugs?: string[],
+    areaCode?: string,
+  ): Promise<IndicatorFacets>;
   /** Published indicators with everything the public API's catalogue gives them. */
   listCatalogue(selection?: CatalogueSelection): Promise<CatalogueEntry[]>;
   /** Published indicators' metadata, without what the catalogue works out from their data. */
@@ -269,8 +273,8 @@ export function createRepositoriesOn(
       findObservationRangeByTier: (indicatorId, tier, parentCode) =>
         run((db) => getObservationRangeByTier(db, views, indicatorId, tier, parentCode)),
       searchWithFilters: (filters) => run((db) => searchIndicators(db, views, filters)),
-      listFacets: (topicSlugs, frameworkSlugs) =>
-        run((db) => listIndicatorFacets(db, views, topicSlugs, frameworkSlugs)),
+      listFacets: (topicSlugs, frameworkSlugs, areaCode) =>
+        run((db) => listIndicatorFacets(db, views, topicSlugs, frameworkSlugs, areaCode)),
       listCatalogue: (selection) => run((db) => listCatalogue(db, selection)),
       listCatalogueSummaries: (selection) => run((db) => listCatalogueSummaries(db, selection)),
       findCatalogueShortIds: (selection) => run((db) => findCatalogueShortIds(db, selection)),

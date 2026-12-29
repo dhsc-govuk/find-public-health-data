@@ -78,6 +78,7 @@ export function PopulationPyramid({ population }: { population: Population }) {
     setActive({ index, sex, keyboard: true });
   }
   const point = active && data[active.index];
+  const count = point && active ? (active.sex === 'Male' ? point.row.male : point.row.female) : 0;
   const fields =
     point && active
       ? [
@@ -85,7 +86,7 @@ export function PopulationPyramid({ population }: { population: Population }) {
           ['Sex', active.sex],
           [
             name,
-            `${Math.abs(point[active.sex]).toFixed(2)}% (${(active.sex === 'Male' ? point.row.male : point.row.female).toLocaleString('en-GB')} people)`,
+            `${Math.abs(point[active.sex]).toFixed(2)}% (${count.toLocaleString('en-GB')} ${count === 1 ? 'person' : 'people'})`,
           ],
           ...(hasEngland
             ? [

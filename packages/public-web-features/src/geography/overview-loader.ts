@@ -10,6 +10,7 @@ import type { ApiClient } from '@fphd/web-server/api-client';
 import { loadAreaData } from '../indicator/area-data.ts';
 import { areaTypeLabel, type publicCouncilTier } from './groups.ts';
 import { populationIndicator, populationModel } from './population-model.ts';
+import { sectionFailure } from './section-failure.ts';
 
 type CouncilTier = ReturnType<typeof publicCouncilTier>;
 
@@ -53,18 +54,26 @@ async function loadNeighbours(api: ApiClient, code: string, council: CouncilTier
   });
 }
 
-export async function loadOverview(api: ApiClient, code: string, council: CouncilTier) {
+export async function loadOverview(
+  api: ApiClient,
+  code: string,
+  council: CouncilTier,
+  signal?: AbortSignal,
+) {
+  const failed = (error: unknown) => sectionFailure(error, signal);
   const tier = council ? `&tier=${council}` : '';
   const [trends, interest, population, neighbours] = await Promise.all([
-    api.get(`/api/areas/trends?areaCode=${code}`, topicTrendSummarySchema),
+    api.get(`/api/areas/trends?areaCode=${code}`, topicTrendSummarySchema).catch(failed),
     code === ENGLAND_AREA_CODE
       ? null
-      : api.get(
-          `/api/areas/indicators-of-interest?areaCode=${code}${tier}`,
-          indicatorsOfInterestSchema,
-        ),
-    loadPopulation(api, code),
-    loadNeighbours(api, code, council),
+      : api
+          .get(
+            `/api/areas/indicators-of-interest?areaCode=${code}${tier}`,
+            indicatorsOfInterestSchema,
+          )
+          .catch(failed),
+    loadPopulation(api, code).catch(failed),
+    loadNeighbours(api, code, council).catch(failed),
   ]);
   return { trends, interest, population, neighbours };
 }

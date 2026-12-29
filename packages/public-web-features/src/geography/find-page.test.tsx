@@ -139,3 +139,10 @@ it('includes the submit button and links inside native disclosures in the server
   expect(doc.querySelector('details:not([open]) summary')?.textContent).toBe('Statistical regions');
   expect(doc.querySelector('details a')?.getAttribute('href')).toBe('/geography/E12000009');
 });
+
+it('offers a retry instead of empty results for failed sections', () => {
+  page({ groups: null, result: { postcode: 'TR11 3PX', failed: true } });
+  expect(screen.getAllByRole('link', { name: 'Try again' })).toHaveLength(2);
+  expect(screen.queryByText(/No geographies match/)).toBeNull();
+  expect(screen.queryByText(/could not find any areas/)).toBeNull();
+});

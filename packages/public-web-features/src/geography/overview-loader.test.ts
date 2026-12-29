@@ -1,4 +1,4 @@
-import { createFakeApiClient, fails } from '@fphd/web-server/testing';
+import { createFakeApiClient, type FakeApiStubs, fails } from '@fphd/web-server/testing';
 import { expect, it } from 'vitest';
 import { loadOverview } from './overview-loader.ts';
 
@@ -12,7 +12,7 @@ const trends = {
   unavailable: 0,
 };
 
-function fakeApi() {
+function fakeApi(stubs: FakeApiStubs = {}) {
   return createFakeApiClient({
     'GET /api/areas/trends': trends,
     'GET /api/areas/indicators-of-interest': { rankedAreas: 153, indicators: [] },
@@ -25,6 +25,7 @@ function fakeApi() {
       { code: 'E06000066', name: 'Somerset', areaType: 'UA', displayGroup: 'Local authorities' },
       { code: 'E10000008', name: 'Devon', areaType: 'County', displayGroup: 'Local authorities' },
     ],
+    ...stubs,
   });
 }
 
@@ -54,4 +55,22 @@ it('compares England with nothing', async () => {
   const overview = await loadOverview(api, 'E92000001', undefined);
   expect(overview.interest).toBeNull();
   expect(api.calls.some(({ path }) => path.includes('of-interest'))).toBe(false);
+});
+
+it.each([
+  ['areas/trends', 'trends'],
+  ['areas/indicators-of-interest', 'interest'],
+  ['areas/parents', 'population'],
+  ['indicators/92708/data', 'population'],
+  ['areas/neighbours', 'neighbours'],
+])('isolates failure of %s', async (path, key) => {
+  const normal = await loadOverview(fakeApi(), 'E06000052', 'upper');
+  const api = fakeApi({ [`GET /api/${path}`]: fails(new Response(null, { status: 503 })) });
+  expect(await loadOverview(api, 'E06000052', 'upper')).toEqual({ ...normal, [key]: undefined });
+});
+it('propagates an aborted overview', async () => {
+  const error = new DOMException('Disconnected', 'AbortError');
+  await expect(
+    loadOverview(fakeApi({ 'GET /api/areas/trends': fails(error) }), 'E06000052', 'upper'),
+  ).rejects.toBe(error);
 });

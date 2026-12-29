@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { SectionError } from '../data-section.tsx';
 import { TrendCounts } from '../topic/trend-counts.tsx';
 import type { GeographyPageData } from './detail-loader.ts';
 import { areaTypePlural } from './groups.ts';
@@ -24,10 +25,14 @@ export function Overview({
     })}`;
   return (
     <>
-      <h2 className="govuk-heading-l">
-        {name} has {trends.total} {trends.total === 1 ? 'indicator' : 'indicators'} in total
-      </h2>
-      {trends.total > 0 ? (
+      {trends === undefined ? (
+        <SectionError label="Indicator trends" />
+      ) : (
+        <h2 className="govuk-heading-l">
+          {name} has {trends.total} {trends.total === 1 ? 'indicator' : 'indicators'} in total
+        </h2>
+      )}
+      {trends && trends.total > 0 ? (
         <>
           <p className="govuk-body">In {name}, the trend over the last 5 reporting periods is:</p>
           <TrendCounts sortedHref={dataTab} trends={trends} />
@@ -38,14 +43,18 @@ export function Overview({
           </p>
         </>
       ) : null}
-      {interest && trends.total > 0 ? (
+      {interest === undefined ? (
+        <SectionError label="Indicators of interest" />
+      ) : interest && trends?.total !== 0 ? (
         <InterestSection area={area} interest={interest} plural={areaTypePlural(code, council)} />
       ) : null}
       <h2 className="govuk-heading-l">Demographic information for {name}</h2>
       <h3 className="govuk-heading-m" id="geo-population-pyramid-heading">
         {population?.title ?? 'Population'} by age and sex
       </h3>
-      {population ? (
+      {population === undefined ? (
+        <SectionError label="Population by age and sex" />
+      ) : population ? (
         <div className="fphd-population">
           <p className="govuk-body">{population.summary}</p>
           <PopulationPyramid population={population} />
@@ -57,12 +66,15 @@ export function Overview({
       ) : (
         <p className="govuk-body">Population by age and sex is not available for {name}.</p>
       )}
-      {neighbours.length > 0 ? (
+      {neighbours === undefined ? (
+        <SectionError label="Statistical neighbours" />
+      ) : neighbours.length > 0 ? (
         <>
           <h2 className="govuk-heading-l">Statistical neighbours for {name}</h2>
           <p className="govuk-body">
-            The {neighbours.length} upper-tier local authorities most similar to {name}, most
-            similar first.
+            {neighbours.length === 1
+              ? `The upper-tier local authority most similar to ${name}.`
+              : `The ${neighbours.length} upper-tier local authorities most similar to ${name}, most similar first.`}
           </p>
           <ol className="govuk-list govuk-list--number fphd-neighbour-list">
             {neighbours.map((neighbour) => (

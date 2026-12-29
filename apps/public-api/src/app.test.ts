@@ -292,7 +292,7 @@ describe('public API', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(facets);
-    expect(listFacets).toHaveBeenCalledExactlyOnceWith([], []);
+    expect(listFacets).toHaveBeenCalledExactlyOnceWith([], [], undefined);
   });
 
   it('passes the t topic slugs to listFacets', async () => {
@@ -311,7 +311,7 @@ describe('public API', () => {
     const response = await request(app).get('/api/indicators/facets?t=cancer');
 
     expect(response.status).toBe(200);
-    expect(listFacets).toHaveBeenCalledExactlyOnceWith(['cancer'], []);
+    expect(listFacets).toHaveBeenCalledExactlyOnceWith(['cancer'], [], undefined);
   });
 
   it('passes q and every dimension param to searchWithFilters with limit 200', async () => {

@@ -10,6 +10,7 @@ import {
   ServerRouter,
 } from 'react-router';
 
+import { redactPostcode } from './log-url.ts';
 import { loggerContext } from './logger-context.ts';
 import { nonceContext } from './nonce-context.ts';
 
@@ -47,7 +48,10 @@ export default function handleRequest(
       if (!deadlineExpired || deadlineLogged) return;
       deadlineLogged = true;
       logger.warn(
-        { url: request.url, ...(sections === undefined ? {} : { unfinishedSections: sections }) },
+        {
+          url: redactPostcode(request.url),
+          ...(sections === undefined ? {} : { unfinishedSections: sections }),
+        },
         'Document render deadline exceeded',
       );
     };

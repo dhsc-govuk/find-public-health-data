@@ -6,6 +6,7 @@ import {
   getIndicatorDetailsByIds,
   type IndicatorDetail,
 } from './indicator-repository.ts';
+import { observationPeriodSql } from './observation-series-sql.ts';
 import type { ViewSet } from './schema/index.ts';
 
 /** Fewer areas than this can't be split into tenths. */
@@ -108,11 +109,15 @@ export async function listIndicatorsOfInterest(
     and o.period_type is not distinct from p.period_type`;
   // Annual and multi-year figures share a segment, so only the length of the period tells them apart.
   const sameLength = (row: SQL) => sql`(o.period_type is not null
-    or age(o.to_date + 1, o.from_date) = age(${row}.to_date + 1, ${row}.from_date))`;
+    or ${observationPeriodSql(sql`o.from_date`, sql`o.to_date`)}
+      = ${observationPeriodSql(sql`${row}.from_date`, sql`${row}.to_date`)})`;
   const better = sql`case when p.polarity = 'higher-is-better'
     then o.value > p.value else o.value < p.value end`;
   const worse = sql`case when p.polarity = 'higher-is-better'
     then o.value < p.value else o.value > p.value end`;
+  // Ties can put an area in both tenths, where it stands out in neither.
+  const inBest = sql`(best <= areas * 0.1 and worst > areas * 0.1)`;
+  const inWorst = sql`(worst <= areas * 0.1 and best > areas * 0.1)`;
   const placed = sql`(
     select count(*)::int as areas, (count(*) filter (where ${better}) + 1)::int as best,
       (count(*) filter (where ${worse}) + 1)::int as worst
@@ -125,7 +130,7 @@ export async function listIndicatorsOfInterest(
     where o.indicator_id = h.indicator_id and o.dimension_key = h.dimension_key
       and o.period_type is not distinct from h.period_type and ${sameLength(sql`h`)}
       and o.value is not null and o.to_date < h.to_date
-      and o.from_date > (select min(x.from_date) from ${observation} x where x.id = any(h.ids))
+      and o.to_date > (select min(x.to_date) from ${observation} x where x.id = any(h.ids))
       and (o.from_date, o.to_date) not in (
         select x.from_date, x.to_date from ${observation} x where x.id = any(h.ids)
       )
@@ -151,12 +156,13 @@ export async function listIndicatorsOfInterest(
       from headline h join ${observation} o on o.id = h.ids[1]
     ), standing as materialized (
       select p.*, e.value as england_value, r.areas, r.best, r.worst,
-        -- An area England has newer figures for is no longer ranked: its place is out of date.
+        -- Once enough of its type have newer figures to rank, an area's older place is out of date.
         coalesce(r.areas >= ${MIN_RANKED_AREAS} and not exists (
-          select 1 from ${observation} o join england on england.id = o.area_id
+          select 1 from ${observation} o join peers on peers.id = o.area_id
           where o.indicator_id = p.indicator_id and o.dimension_key = p.dimension_key
             and o.period_type is not distinct from p.period_type
-            and ${sameLength(sql`p`)} and o.to_date > p.to_date and o.value is not null
+            and ${sameLength(sql`p`)} and o.from_date >= p.from_date and o.to_date > p.to_date and o.value is not null
+          group by o.from_date, o.to_date having count(*) >= ${MIN_RANKED_AREAS}
         ), false) as ranked
       from latest p
       left join lateral (
@@ -165,9 +171,7 @@ export async function listIndicatorsOfInterest(
       ) e on true
       cross join lateral ${placed} r
     ), placed as (
-      -- Ties can put an area in both tenths, where it stands out in neither.
-      select s.*, ranked and best <= areas * 0.1 and worst > areas * 0.1 as in_best,
-        ranked and worst <= areas * 0.1 and best > areas * 0.1 as in_worst
+      select s.*, ranked and ${inBest} as in_best, ranked and ${inWorst} as in_worst
       from standing s
     ), persistent as (
       select p.indicator_id, p.sex, p.series_period,
@@ -184,8 +188,8 @@ export async function listIndicatorsOfInterest(
         )
       ) p cross join lateral ${placed} r
       group by p.indicator_id, p.sex, p.series_period
-      having bool_and(r.areas >= ${MIN_RANKED_AREAS} and (
-        case when p.in_best then r.best else r.worst end) <= r.areas * 0.1)
+      having bool_and(areas >= ${MIN_RANKED_AREAS}
+        and case when p.in_best then ${inBest} else ${inWorst} end)
     )
     select p.indicator_id, p.sex, p.from_date::text, p.to_date::text, p.period_type, p.value,
       p.lower_ci_95, p.upper_ci_95, p.england_value,

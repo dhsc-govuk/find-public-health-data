@@ -144,6 +144,10 @@
 .fphd-population {
   max-width: 760px;
 
+  th[scope="row"] {
+    white-space: nowrap;
+  }
+
   [role="application"]:focus-visible {
     outline: 3px solid $govuk-focus-colour;
     outline-offset: 2px;

@@ -1,10 +1,10 @@
 import type { IndicatorOfInterest, IndicatorsOfInterest } from '@fphd/public-api-features/contract';
 import { CollapsibleFilterCard, TableScrollRegion } from '@fphd/ui';
-import { indicatorPath } from '@fphd/utils/indicator-path';
 import { expandedPeriodLabel } from '@fphd/utils/period-label';
 import { Link } from 'react-router';
 import { formatCalculatedValue, withUnit } from '../indicator/data.ts';
 import { topicJudgement } from '../topic/data.ts';
+import { geographyIndicatorHref, type IndicatorArea } from './links.ts';
 
 type Side = 'best' | 'worst';
 
@@ -39,7 +39,7 @@ function InterestTable({
   side,
   persistent = false,
 }: {
-  area: { code: string; name: string };
+  area: IndicatorArea;
   caption: string;
   indicators: IndicatorOfInterest[];
   side?: Side;
@@ -79,10 +79,7 @@ function InterestTable({
               key={`${indicator.shortId}|${indicator.sex}|${indicator.fromDate}|${indicator.toDate}`}
             >
               <th className="govuk-table__header govuk-!-font-weight-regular" scope="row">
-                <Link
-                  className="govuk-link"
-                  to={`${indicatorPath(indicator.slug)}?as=${encodeURIComponent(area.code)}`}
-                >
+                <Link className="govuk-link" to={geographyIndicatorHref(indicator.slug, area)}>
                   {indicator.name}
                   {indicator.sex ? ` (${indicator.sex})` : null}
                 </Link>
@@ -121,7 +118,7 @@ export function InterestSection({
   plural,
   interest,
 }: {
-  area: { code: string; name: string };
+  area: IndicatorArea;
   /** The area's type in the plural, such as "upper-tier local authorities". */
   plural: string;
   interest: IndicatorsOfInterest;

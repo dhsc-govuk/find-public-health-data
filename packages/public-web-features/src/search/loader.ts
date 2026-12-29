@@ -48,6 +48,15 @@ async function loadListedTopics(api: ApiClient) {
   return listedTopics(topics);
 }
 
+export function redirectToResultPage(url: URL, returnedPage = 1) {
+  const params = url.searchParams;
+  const page = String(returnedPage);
+  if (params.has('page') && params.get('page') !== page) {
+    params.set('page', page);
+    throw redirect(pagePath(url), { status: 302 });
+  }
+}
+
 /**
  * The search page reads one page of results at a time. A page number that isn't one of the
  * result pages redirects to the nearest that is: the first for anything but a whole number, and
@@ -66,11 +75,7 @@ export async function loadSearchPage(args: LoaderFunctionArgs, publicGeographies
     }),
     loadListedTopics(args.context.get(apiContext)),
   ]);
-  const page = String(search.searchResult.page ?? 1);
-  if (params.has('page') && params.get('page') !== page) {
-    params.set('page', page);
-    throw redirect(pagePath(url), { status: 302 });
-  }
+  redirectToResultPage(url, search.searchResult.page);
   return {
     ...search,
     sort: searchSort(params.get('sort')),
@@ -219,10 +224,12 @@ export async function loadSearch(
   const addParams = DIMENSIONS.map((d) => d.param);
   const hasAddControl = addParams.some((p) => params.has(`${p}-add`));
 
-  // A topic page offers only the filter values its own indicators carry.
+  // A topic or geography page offers only the filter values its own indicators carry.
   const facetsPath = pinnedScope
     ? `/api/indicators/facets?${pinnedParam}=${encodeURIComponent(pinnedScope.filterSlug)}`
-    : '/api/indicators/facets';
+    : fixedAreaCode
+      ? `/api/indicators/facets?areaCode=${encodeURIComponent(fixedAreaCode)}`
+      : '/api/indicators/facets';
 
   const [catalogueGroups, chosenAreas] = await Promise.all([
     fixedAreaCode ? [] : api.get('/api/areas/display-groups', displayGroupListSchema),

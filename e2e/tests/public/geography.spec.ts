@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { expectNoAccessibilityViolations } from '../support/accessibility.ts';
 import { downloadFrom } from '../support/downloads.ts';
+import { expectHydrated } from '../support/govuk-frontend.ts';
 
 const cornwall = '/geography/E06000052';
 
@@ -33,6 +34,7 @@ test('sums up the indicators, what stands out and the statistical neighbours', a
   page,
 }, testInfo) => {
   await page.goto('/geography/E08000003');
+  await expectHydrated(page);
   const overview = page.locator('#geography-overview');
   await expect(
     overview.getByRole('heading', { name: /^Manchester has \d+ indicators in total$/ }),
@@ -60,12 +62,16 @@ test('sums up the indicators, what stands out and the statistical neighbours', a
 
 test('keeps the lower tier and selected geography on Data', async ({ page }, testInfo) => {
   await page.goto(`${cornwall}?tier=lower`);
+  await expectHydrated(page);
   await expect(page.getByText('Lower-tier local authority', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Data' }).click();
   await expect(page).toHaveURL(/tab-geography=data/);
   const panel = page.locator('#geography-data');
   await expect(panel.getByRole('heading', { name: /^\d+ indicators/ })).toBeVisible();
-  await expect(panel.locator('tbody a').first()).toHaveAttribute('href', /\?as=E06000052$/);
+  await expect(panel.locator('tbody a').first()).toHaveAttribute(
+    'href',
+    /\?as=E06000052&tier-E06000052=lower$/,
+  );
   await expectNoAccessibilityViolations(page, testInfo);
   await panel.getByLabel('Sort by').selectOption('name-desc');
   await expect(page).toHaveURL(/sort=name-desc/);
@@ -74,6 +80,7 @@ test('keeps the lower tier and selected geography on Data', async ({ page }, tes
 
 test('filters and sorts local indicators and downloads the displayed columns', async ({ page }) => {
   await page.goto(`${cornwall}?tier=lower&tab-geography=data`);
+  await expectHydrated(page);
   const panel = page.locator('#geography-data');
   const count = panel.getByRole('heading', { name: /^[\d,]+ indicators?$/ });
   const total = async () => Number((await count.innerText()).split(' ')[0]?.replaceAll(',', ''));

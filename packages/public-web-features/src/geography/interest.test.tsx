@@ -7,7 +7,7 @@ import { InterestSection, ordinal } from './interest.tsx';
 
 afterEach(cleanup);
 
-const area = { code: 'E08000003', name: 'Manchester' };
+const area = { code: 'E08000003', name: 'Manchester', council: 'upper' as const };
 
 function indicator(shortId: number, overrides: Partial<IndicatorOfInterest> = {}) {
   return {
@@ -125,4 +125,19 @@ it('says which sex a figure is for when the indicator has none for everyone', ()
       .getAllByRole('link', { hidden: true })
       .map((link) => link.textContent),
   ).toEqual(['Indicator 1 (Female)', 'Indicator 1 (Male)']);
+});
+
+it('links to the individual lower-tier council', () => {
+  render(
+    <MemoryRouter>
+      <InterestSection
+        area={{ code: 'E06000052', name: 'Cornwall', council: 'lower' }}
+        plural="lower-tier local authorities"
+        interest={{ rankedAreas: 300, indicators: [indicator(3, { englandValue: 30 })] }}
+      />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText('Indicator 3').closest('a')?.getAttribute('href')).toBe(
+    '/indicator/indicator-3?as=E06000052&tier-E06000052=lower',
+  );
 });

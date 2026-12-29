@@ -15,6 +15,7 @@ import {
 } from './find-groups.ts';
 import { publicGeographyGroups, sourceGeographyGroup } from './groups.ts';
 import { findGeographyGroups } from './loader.ts';
+import { sectionFailure } from './section-failure.ts';
 
 async function browse(api: ApiClient, query: string, full: boolean) {
   if (query && !mayMatchSuffix(query) && !full) {
@@ -34,7 +35,7 @@ async function browse(api: ApiClient, query: string, full: boolean) {
 
 const malformed = 'Enter a full UK postcode, like TR11 3PX';
 
-async function lookup(api: ApiClient, value: string | null) {
+async function lookup(api: ApiClient, value: string | null, signal: AbortSignal) {
   if (value === null) return null;
   const raw = value.trim().toUpperCase();
   if (!raw) return { error: 'Enter a postcode', postcode: value };
@@ -61,7 +62,8 @@ async function lookup(api: ApiClient, value: string | null) {
   } catch (error) {
     if (error instanceof Response && error.status === 404)
       return { postcode: `${key.slice(0, -3)} ${key.slice(-3)}` };
-    throw error;
+    sectionFailure(error, signal);
+    return { postcode: value, failed: true };
   }
 }
 
@@ -70,10 +72,10 @@ export async function loadFindGeography({ context, request }: LoaderFunctionArgs
   const params = new URL(request.url).searchParams;
   const query = nameQuery(params);
   const [groups, result] = await Promise.all([
-    browse(api, query, params.has('live')),
-    lookup(api, params.get('postcode')),
+    browse(api, query, params.has('live')).catch((error) => sectionFailure(error, request.signal)),
+    lookup(api, params.get('postcode'), request.signal),
   ]);
-  return { query, groups, result };
+  return { query, groups: groups ?? null, result };
 }
 
 export type FindGeographyData = Awaited<ReturnType<typeof loadFindGeography>>;

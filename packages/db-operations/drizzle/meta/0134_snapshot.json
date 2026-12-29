@@ -4409,8 +4409,8 @@
           "method": "btree",
           "with": {}
         },
-        "idx_observation_indicator_dates": {
-          "name": "idx_observation_indicator_dates",
+        "idx_observation_indicator_dates_dimension": {
+          "name": "idx_observation_indicator_dates_dimension",
           "columns": [
             {
               "expression": "indicator_id",

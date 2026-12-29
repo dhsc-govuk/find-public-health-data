@@ -1,6 +1,7 @@
 import {
   DEFAULT_AREA_SEARCH_RESULTS,
   MAX_AREA_NAME_LENGTH,
+  queryText,
 } from '@fphd/public-api-features/contract';
 import { publicGeographyGroups } from './groups.ts';
 import type { GeographyOptions } from './loader.ts';
@@ -34,7 +35,7 @@ export function needsCatalogue(groups: GeographyOptions['groups']) {
 }
 
 export function linkGroups(groups: GeographyOptions['groups'], query: string) {
-  const term = query.toLowerCase();
+  const term = queryText(query, MAX_AREA_NAME_LENGTH).toLowerCase();
   return publicGeographyGroups(groups)
     .map(({ name, areas }) => {
       const counts = new Map<string, number>();

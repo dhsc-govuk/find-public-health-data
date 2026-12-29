@@ -11,6 +11,7 @@ it.each([
   ['?cmp-108=', [], ['']],
   ['?cmp-108=none', [], ['none']],
   ['?cmp-108=region&cmp-108=england', [], ['region', 'england']],
+  ['?as=E06000052&tier-E06000052=lower', ['E06000052'], []],
   ['?as=E08000003', ['E08000003'], []],
 ] as const)('preserves the no-JavaScript benchmark choice for %s', (search, codes, expected) => {
   const Routes = createRoutesStub([
@@ -29,6 +30,9 @@ it.each([
   const form = container.querySelector('form');
   if (!form) throw new Error('Geography form missing');
   expect(new FormData(form).getAll('cmp-108')).toEqual(expected);
+  expect(new FormData(form).get('tier-E06000052')).toBe(
+    new URLSearchParams(search).get('tier-E06000052'),
+  );
 });
 
 it('ticks no England benchmark for an indicator without an England value', () => {

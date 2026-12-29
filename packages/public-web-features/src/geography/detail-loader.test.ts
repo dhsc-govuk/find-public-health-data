@@ -4,6 +4,7 @@ import { createFakeApiClient, type FakeApiStubs, fails } from '@fphd/web-server/
 import { type LoaderFunctionArgs, RouterContextProvider } from 'react-router';
 import { expect, it } from 'vitest';
 import { indicatorDetail, observation, sex } from '../indicator/view.testing.ts';
+import { loadData } from './data-loader.ts';
 import { loadGeographyPage } from './detail-loader.ts';
 
 const cornwall = {
@@ -48,7 +49,7 @@ function setup(path: string, stubs: FakeApiStubs = {}) {
   const url = new URL(`http://localhost/geography/${path}`);
   const args = {
     context,
-    params: { code: url.pathname.split('/').at(-1)?.replace('.data', '') },
+    params: { code: url.pathname.split('/')[2]?.replace('.data', '') },
     request: new Request(url),
     url,
     pattern: '/geography/:code',
@@ -56,14 +57,17 @@ function setup(path: string, stubs: FakeApiStubs = {}) {
   return { api, args };
 }
 
-it('keeps tier and tab on a canonical redirect', async () => {
-  const { args } = setup('e06000052.data?tier=lower&tab-geography=data&_routes=x');
-  const response = await loadGeographyPage(args).catch((error: Response) => error);
-  expect(response).toMatchObject({ status: 301 });
-  expect(response instanceof Response && response.headers.get('Location')).toBe(
-    '/geography/E06000052?tier=lower&tab-geography=data',
-  );
-});
+it.each(['e06000052.data', 'E06000052/', 'E06000052/_.data'])(
+  'keeps tier and tab on a canonical redirect for %s',
+  async (path) => {
+    const { args } = setup(`${path}?tier=lower&tab-geography=data&_routes=x`);
+    const response = await loadGeographyPage(args).catch((error: Response) => error);
+    expect(response).toMatchObject({ status: 301 });
+    expect(response instanceof Response && response.headers.get('Location')).toBe(
+      '/geography/E06000052?tier=lower&tab-geography=data',
+    );
+  },
+);
 
 it.each([
   { reason: 'unknown', lookup: [] },
@@ -139,10 +143,26 @@ it('shows a row for each sex and the spread across the chosen council tier', asy
         ],
       },
     ],
-    'GET /api/indicators/108/range': { periods: [] },
+    'GET /api/indicators/108/range': {
+      periods: ['Male', 'Female'].map((segment, i) => ({
+        fromDate: '2024-01-01',
+        toDate: '2024-12-31',
+        segment,
+        min: i + 1,
+        max: i + 11,
+        p25: 4,
+        p75: 9,
+      })),
+    },
   });
   const { table } = await (await loadGeographyPage(args)).content;
-  expect(api.calls.map(({ path }) => path)).toContain('/api/indicators/108/range?tier=lower');
+  const requested = api.calls.map(({ path }) => path);
+  expect(requested).toContain('/api/indicators/108/range?tier=lower');
+  expect(requested).toContain('/api/indicators/facets?areaCode=E06000052');
+  expect(table.rows.map((row) => row.cells[0]?.range)).toMatchObject([
+    { min: 2, max: 12 },
+    { min: 1, max: 11 },
+  ]);
   expect(table.rows.map(({ suffix, cells }) => [suffix, cells[0]?.value])).toEqual([
     ['(Female)', 7.5],
     ['(Male)', 6.9],
@@ -226,6 +246,7 @@ it.each(['period-desc', 'trend-asc', 'trend-desc', 'trend-better', 'trend-worse'
   async (sort) => {
     const { args, api } = setup(
       `E06000052?tier=lower&ga=E92000001&geo=Local+authorities&areaCode=E12000009&subtopic=x&t=diabetes&t=unknown&source=NHS&fromYear=2020&sort=${sort}&page=3`,
+      { 'GET /api/indicators/search': { page: 3, total: 21, limit: 10, indicators: [] } },
     );
     const result = await loadGeographyPage(args);
     expect(result.area.council).toBe('lower');
@@ -248,3 +269,63 @@ it('redirects a no-script addition before streaming and keeps the lower tier', a
     '/geography/E06000052?tier=lower&tab-geography=data&t=diabetes',
   );
 });
+
+it('redirects an out-of-range data page before streaming', async () => {
+  const { args } = setup(
+    'E06000052.data?tier=lower&tab-geography=data&page=9999&t=diabetes&_routes=x',
+    { 'GET /api/indicators/search': { page: 3, total: 21, limit: 10, indicators: [] } },
+  );
+  const response = await loadGeographyPage(args).catch((error: Response) => error);
+  expect(response instanceof Response && response.headers.get('Location')).toBe(
+    '/geography/E06000052?tier=lower&tab-geography=data&page=3&t=diabetes',
+  );
+});
+
+it.each(['page', 'CSV'])(
+  'uses local sex rows despite a blank newest period in the %s model',
+  async (view) => {
+    const detail = indicatorDetail(108);
+    const male = observation(5, [sex('Male')]);
+    const female = observation(6, [sex('Female')]);
+    const england = {
+      areaCode: 'E92000001',
+      areaName: 'England',
+      observations: [observation(10), male, female],
+    };
+    const { args } = setup(cornwall.code, {
+      'GET /api/indicators/search': {
+        page: 1,
+        total: 1,
+        limit: 10,
+        indicators: [{ ...detail, topics: [], classifications: [], latestPeriod: observation() }],
+      },
+      'GET /api/indicator-data': [
+        {
+          detail,
+          areaData: [
+            england,
+            {
+              areaCode: cornwall.code,
+              areaName: cornwall.name,
+              observations: [
+                male,
+                female,
+                { ...male, value: null, fromDate: '2025-01-01', toDate: '2025-12-31' },
+              ],
+            },
+          ],
+        },
+      ],
+      'GET /api/indicators/108/data': england,
+      'GET /api/indicators/108/range': { periods: [] },
+    });
+    const { table } =
+      view === 'page'
+        ? await (await loadGeographyPage(args)).content
+        : await loadData(args, cornwall, 'upper', args.url, undefined, false);
+    expect(table.rows.map((row) => [row.suffix, row.cells[0]?.value])).toEqual([
+      ['(Female)', 6],
+      ['(Male)', 5],
+    ]);
+  },
+);

@@ -10,13 +10,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('uses the resource for live name matches and asks the server for totals at the cap', async () => {
+it('keeps live matches on failure and recovers with server totals at the cap', async () => {
   const area = { code: 'E06000052', name: 'Cornwall' };
   const response = (count: number) =>
     Response.json({ groups: [{ name: 'Local authorities', areas: Array(count).fill(area) }] });
   const fetch = vi
     .fn()
     .mockResolvedValueOnce(response(1))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
     .mockResolvedValueOnce(response(DEFAULT_AREA_SEARCH_RESULTS));
   vi.stubGlobal('fetch', fetch);
   const serverLoader = vi.fn().mockResolvedValue({
@@ -44,9 +45,14 @@ it('uses the resource for live name matches and asks the server for totals at th
   expect(await screen.findByText('2 geographies found')).toBeTruthy();
   expect(fetch).toHaveBeenCalledWith('/geographies?q=Cornwall', expect.anything());
   expect(serverLoader).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: 'Cornwalls' } });
+  expect((await screen.findByRole('alert')).textContent).toContain('Try again');
+  expect(screen.getByLabelText('Postcode')).toBeTruthy();
+  expect(screen.getAllByText('Cornwall')).toHaveLength(2);
   fireEvent.change(input, { target: { value: 'a' } });
   expect(await screen.findByText('234 geographies found')).toBeTruthy();
   expect(serverLoader).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 it('drops a name search that fails after the box is cleared', async () => {

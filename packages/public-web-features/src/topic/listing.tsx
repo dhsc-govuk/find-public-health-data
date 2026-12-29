@@ -181,7 +181,7 @@ export function TopicListing({
           aria-live="polite"
           className="govuk-heading-m govuk-!-margin-bottom-0"
         >
-          {total.toLocaleString()} {total === 1 ? 'indicator' : 'indicators'}
+          {total.toLocaleString('en-GB')} {total === 1 ? 'indicator' : 'indicators'}
           {loading ? (
             <span className="govuk-body-s govuk-!-margin-left-2" role="status">
               Updating results…
@@ -275,7 +275,7 @@ export function TopicListing({
             id={tableId}
             model={table}
             title={title}
-            {...(geography ? { areaCode: data.area.code } : {})}
+            {...(geography ? { area: data.area } : {})}
             columns={columns}
           />
         </div>
