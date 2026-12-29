@@ -13,6 +13,7 @@ export {
 } from './indicator-preview/loader.ts';
 export { IndicatorPreviewPage } from './indicator-preview/page.tsx';
 export { DASHBOARD_PATH, dashboardPath, indicatorOverviewPath } from './paths.ts';
+export { createReviewerOidsReader, reviewerOidsContext } from './reviewer-oids.ts';
 export { AccountPage } from './sign-in/account-page.tsx';
 export { createFakeUsersDirectory } from './sign-in/fake-directory.ts';
 export { SignInLandingPage } from './sign-in/page.tsx';

@@ -182,6 +182,7 @@ jobs:
       API_AUDIENCE: fphd-internal-api-local
       API_SCOPES: access_as_user Directory.Report
       TEAM_PARENT_GROUPS: '{"044a6430-5ef2-41d7-848c-fb86fa47bcd3":"publishing"}'
+      REVIEWER_GROUP_IDS: 01a22cc1-3bb1-76c9-822d-4d86c81a0b18
     strategy:
       # One entry's failures must not hide the state of the others.
       fail-fast: false
@@ -359,6 +360,7 @@ jobs:
       API_AUDIENCE: fphd-internal-api-local
       API_SCOPES: access_as_user Directory.Report
       TEAM_PARENT_GROUPS: '{"044a6430-5ef2-41d7-848c-fb86fa47bcd3":"publishing"}'
+      REVIEWER_GROUP_IDS: 01a22cc1-3bb1-76c9-822d-4d86c81a0b18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

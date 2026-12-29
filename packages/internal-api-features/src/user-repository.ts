@@ -77,6 +77,25 @@ export async function recordSignIn(
   });
 }
 
+/**
+ * The `app_user` ids of the people with these Entra object ids. It leaves out anyone FPHD has no
+ * row for, because they have never signed in.
+ */
+export async function findUserIds(
+  db: Database,
+  issuer: string,
+  oids: readonly string[],
+): Promise<string[]> {
+  if (oids.length === 0) return [];
+
+  const rows = await db
+    .select({ id: appUser.id })
+    .from(appUser)
+    .where(and(eq(appUser.oidcIssuer, issuer), inArray(appUser.oidcSubject, [...oids])));
+
+  return rows.map(({ id }) => id);
+}
+
 /** The names of the teams with these ids, by id. */
 export async function findTeamNames(
   db: Database,

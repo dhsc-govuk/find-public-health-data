@@ -8,8 +8,7 @@ import { describe, expect } from 'vitest';
 
 import type { EditPrecondition } from './edit-version.ts';
 import { AS_ACTOR, newDraft, repositoryTest } from './indicator-repository.testing.ts';
-import { completeDraft } from './indicator-workflow.testing.ts';
-import { assignReviewers, submitIndicator } from './indicator-workflow-repository.ts';
+import { assignReviewers, completeDraft, submitIndicator } from './indicator-workflow.testing.ts';
 import {
   addReviewerNote,
   listReviewerNotes,

@@ -21,6 +21,8 @@ import {
 
 const ID = '00000000-0000-7000-8000-000000000001';
 const OTHER_TEAM_ID = '00000000-0000-7000-8000-00000000000b';
+const REVIEWER_OID = '00000000-0000-7000-8000-0000000000b1';
+const ROLE_HOLDER_ID = '00000000-0000-7000-8000-0000000000a1';
 const DRAFT_UPDATED_AT = '2026-10-22T09:30:00.123Z';
 // Midday on 2 November 2026 in the UK, which is on GMT then.
 const NOW = new Date('2026-11-02T12:00:00.000Z');
@@ -69,7 +71,12 @@ function createTestApp(
   });
 
   return createRouterTestApp(
-    indicatorSubmissionsRouter(repositories.indicators, testAuthenticator, () => NOW),
+    indicatorSubmissionsRouter(
+      repositories.indicators,
+      testAuthenticator,
+      async (oids) => (oids.includes(REVIEWER_OID) ? [ROLE_HOLDER_ID] : []),
+      () => NOW,
+    ),
     logger,
   );
 }
@@ -251,7 +258,52 @@ describe('POST /api/internal/indicators/:id/submit', () => {
       .send({ draftUpdatedAt: DRAFT_UPDATED_AT });
 
     expect(response.status).toBe(204);
-    expect(submit).toHaveBeenCalledWith(ID, new Date(DRAFT_UPDATED_AT), testActor(response));
+    expect(submit).toHaveBeenCalledWith(ID, new Date(DRAFT_UPDATED_AT), [], testActor(response));
+  });
+
+  it('passes on who may review, for a resubmission to keep its reviewers', async () => {
+    const submit = vi.fn().mockResolvedValue({ ok: true });
+
+    const response = await request(createTestApp({ submit }))
+      .post(path)
+      .set(
+        'Authorization',
+        await testAuthorization(['data-publisher'], undefined, { directory: true }),
+      )
+      .send({ draftUpdatedAt: DRAFT_UPDATED_AT, reviewerOids: [REVIEWER_OID] });
+
+    expect(response.status).toBe(204);
+    expect(submit).toHaveBeenCalledWith(
+      ID,
+      new Date(DRAFT_UPDATED_AT),
+      [ROLE_HOLDER_ID],
+      testActor(response),
+    );
+  });
+
+  it('refuses who may review from a client that may not report what Entra says', async () => {
+    const submit = vi.fn();
+
+    const response = await request(createTestApp({ submit }))
+      .post(path)
+      .set('Authorization', await publisherAuthorization())
+      .send({ draftUpdatedAt: DRAFT_UPDATED_AT, reviewerOids: [REVIEWER_OID] });
+
+    expect(response.status).toBe(403);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('refuses a list of reviewers that is not one', async () => {
+    const response = await request(createTestApp())
+      .post(path)
+      .set(
+        'Authorization',
+        await testAuthorization(['data-publisher'], undefined, { directory: true }),
+      )
+      .send({ draftUpdatedAt: DRAFT_UPDATED_AT, reviewerOids: ['jamie'] });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: 'invalid_request' });
   });
 
   it.each([
@@ -335,16 +387,33 @@ describe('POST /api/internal/indicators/:id/assign-reviewers', () => {
   const path = `/api/internal/indicators/${ID}/assign-reviewers`;
   const REVIEWER = '00000000-0000-7000-8000-0000000000a1';
   const OTHER_REVIEWER = '00000000-0000-7000-8000-0000000000a2';
-  const body = { submissionNumber: 1, previousReviewerIds: [], reviewerIds: [REVIEWER] };
+  const body = {
+    submissionNumber: 1,
+    previousReviewerIds: [],
+    reviewerIds: [REVIEWER],
+    reviewerOids: [REVIEWER_OID],
+  };
 
   function managerAuthorization() {
-    return testAuthorization(['imrg-manager'], []);
+    return testAuthorization(['imrg-manager'], [], { directory: true });
   }
 
   it('rejects an anonymous request', async () => {
     const response = await request(createTestApp()).post(path).send(body);
 
     expect(response.status).toBe(401);
+  });
+
+  it('refuses a client that may not report what Entra says', async () => {
+    const assignReviewers = vi.fn();
+
+    const response = await request(createTestApp({ assignReviewers }))
+      .post(path)
+      .set('Authorization', await testAuthorization(['imrg-manager'], []))
+      .send(body);
+
+    expect(response.status).toBe(403);
+    expect(assignReviewers).not.toHaveBeenCalled();
   });
 
   it('answers a reviewer, who may not see it, as not found', async () => {
@@ -408,10 +477,10 @@ describe('POST /api/internal/indicators/:id/assign-reviewers', () => {
     const response = await request(createTestApp({ assignReviewers }, logger))
       .post(path)
       .set('Authorization', await managerAuthorization())
-      .send(change);
+      .send({ ...change, reviewerOids: [REVIEWER_OID] });
 
     expect(response.status).toBe(204);
-    expect(assignReviewers).toHaveBeenCalledWith(ID, change, testActor(response));
+    expect(assignReviewers).toHaveBeenCalledWith(ID, change, [ROLE_HOLDER_ID], testActor(response));
     expect(await handlerLogLines(lines)).toEqual([
       expect.objectContaining({ level: 30, msg: 'Reviewers assigned', indicatorId: ID }),
     ]);
@@ -422,6 +491,7 @@ describe('POST /api/internal/indicators/:id/assign-reviewers', () => {
     ['a reviewer twice', { ...body, reviewerIds: [REVIEWER, REVIEWER] }, 'duplicate_reviewers'],
     ['a reviewer id that is not one', { ...body, reviewerIds: ['jamie'] }, 'invalid_request'],
     ['no submission number', { ...body, submissionNumber: undefined }, 'invalid_request'],
+    ['no list of who may review', { ...body, reviewerOids: undefined }, 'invalid_request'],
     ['no reviewers shown', { ...body, previousReviewerIds: undefined }, 'invalid_request'],
   ])('refuses %s without asking the repository', async (_, sent, error) => {
     const assignReviewers = vi.fn();

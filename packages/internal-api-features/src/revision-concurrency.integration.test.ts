@@ -5,12 +5,11 @@ import { describe, expect } from 'vitest';
 import { confirmDataTable } from './data-table/data-table-check-repository.ts';
 import { updateIndicatorDraft } from './indicator-draft-repository.ts';
 import { AS_ACTOR, AS_OTHER_ACTOR, repositoryTest } from './indicator-repository.testing.ts';
-import { sentBackDraft } from './indicator-workflow.testing.ts';
+import { sentBackDraft, submitIndicator } from './indicator-workflow.testing.ts';
 import {
   stepWhileWriteHolds,
   writeWhileStepHolds,
 } from './indicator-workflow-concurrency.testing.ts';
-import { submitIndicator } from './indicator-workflow-repository.ts';
 import { revisionReplyVersion, saveRevisionResponse } from './revision-response-repository.ts';
 
 const {

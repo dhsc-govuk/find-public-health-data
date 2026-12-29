@@ -1,5 +1,3 @@
-import { fakeUsers } from '@fphd/auth';
-import { canReviewIndicators } from '@fphd/auth/permissions';
 import { type Database, schema, type Transaction } from '@fphd/db';
 import type { CarriedReviewer } from '@fphd/internal-workflow';
 import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
@@ -17,11 +15,6 @@ const {
 } = schema;
 
 type Reader = Database | Transaction;
-
-/** Everyone holding the IMRG reviewer role: the fake users with it, until roles are stored. */
-function reviewerRoleHolderIds(): string[] {
-  return fakeUsers.filter(canReviewIndicators).map(({ id }) => id);
-}
 
 async function creatorOf(db: Reader, indicatorId: string): Promise<string | null | undefined> {
   const [row] = await db
@@ -52,16 +45,18 @@ async function latestDraftSubmitterOf(
 }
 
 /**
- * The reviewers who may review the indicator: everyone with the role but its creator and
- * `submitterId`, who submitted its draft's latest submission.
+ * The reviewers who may review the indicator: everyone in `roleHolderIds`, the users with the
+ * reviewer role now, but its creator and `submitterId`, who submitted its draft's latest
+ * submission.
  */
 export async function findEligibleReviewerIds(
   db: Reader,
   indicatorId: string,
   submitterId: string | undefined,
+  roleHolderIds: readonly string[],
 ): Promise<string[]> {
   const excluded = [await creatorOf(db, indicatorId), submitterId];
-  return reviewerRoleHolderIds().filter((id) => !excluded.includes(id));
+  return roleHolderIds.filter((id) => !excluded.includes(id));
 }
 
 /** The reviewers assigned to the submission. */
@@ -82,6 +77,7 @@ export async function carriedReviewersOf(
   indicatorId: string,
   submissionId: string,
   submitterId: string,
+  roleHolderIds: readonly string[],
 ): Promise<CarriedReviewer[]> {
   const [rows, eligible] = await Promise.all([
     db
@@ -92,7 +88,7 @@ export async function carriedReviewersOf(
       .from(indicatorVersionSubmissionReviewer)
       .where(eq(indicatorVersionSubmissionReviewer.submissionId, submissionId))
       .orderBy(asc(indicatorVersionSubmissionReviewer.reviewerId)),
-    findEligibleReviewerIds(db, indicatorId, submitterId),
+    findEligibleReviewerIds(db, indicatorId, submitterId, roleHolderIds),
   ]);
   return rows.filter(({ reviewerId }) => eligible.includes(reviewerId));
 }
@@ -104,11 +100,13 @@ export async function carriedReviewersOf(
 export async function listReviewerOptions(
   db: Database,
   indicatorId: string,
+  roleHolderIds: readonly string[],
 ): Promise<ReviewerOption[]> {
   const ids = await findEligibleReviewerIds(
     db,
     indicatorId,
     await latestDraftSubmitterOf(db, indicatorId),
+    roleHolderIds,
   );
   if (ids.length === 0) return [];
 
