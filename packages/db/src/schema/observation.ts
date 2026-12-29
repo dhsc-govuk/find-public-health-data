@@ -111,7 +111,13 @@ export const observation = pgTable(
       t.dimensionKey,
       sql`coalesce(${t.periodType}, '')`,
     ),
-    index('idx_observation_indicator_dates').on(t.indicatorId, t.fromDate, t.toDate),
+    // The segment is last so that one population's figures are found without reading every breakdown.
+    index('idx_observation_indicator_dates').on(
+      t.indicatorId,
+      t.fromDate,
+      t.toDate,
+      t.dimensionKey,
+    ),
     index('idx_observation_indicator_area_from').on(t.indicatorId, t.areaId, t.fromDate),
     // Only cumulative quarter observations, which few indicators have. Finding an indicator's
     // cumulative series then reads these rows alone, not all of its observations.

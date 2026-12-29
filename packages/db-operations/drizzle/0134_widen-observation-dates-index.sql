@@ -1,0 +1,2 @@
+DROP INDEX "idx_observation_indicator_dates";--> statement-breakpoint
+CREATE INDEX "idx_observation_indicator_dates" ON "observation" USING btree ("indicator_id","from_date","to_date","dimension_key");

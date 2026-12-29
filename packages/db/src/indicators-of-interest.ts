@@ -1,5 +1,5 @@
 import { ENGLAND_AREA_CODE, type ObservationPeriodType } from '@fphd/utils/observation-series';
-import { and, count, eq, inArray, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import type { DatabaseReader } from './client.ts';
 import {
   completeIndicatorDetail,
@@ -107,8 +107,8 @@ export async function listIndicatorsOfInterest(
     and o.to_date = p.to_date and o.dimension_key = p.dimension_key
     and o.period_type is not distinct from p.period_type`;
   // Annual and multi-year figures share a segment, so only the length of the period tells them apart.
-  const sameLength = sql`(o.period_type is not null
-    or age(o.to_date + 1, o.from_date) = age(p.to_date + 1, p.from_date))`;
+  const sameLength = (row: SQL) => sql`(o.period_type is not null
+    or age(o.to_date + 1, o.from_date) = age(${row}.to_date + 1, ${row}.from_date))`;
   const better = sql`case when p.polarity = 'higher-is-better'
     then o.value > p.value else o.value < p.value end`;
   const worse = sql`case when p.polarity = 'higher-is-better'
@@ -121,11 +121,10 @@ export async function listIndicatorsOfInterest(
   )`;
   // The stored periods skip any the area has no value for, so five of them can span a gap.
   const missedPeriod = sql`
-    select 1 from placed p join ${observation} o on o.indicator_id = p.indicator_id
-      and o.dimension_key = p.dimension_key and o.period_type is not distinct from p.period_type
-      and ${sameLength} and o.value is not null and o.to_date < p.to_date
-    join peers on peers.id = o.area_id
-    where p.indicator_id = h.indicator_id and p.sex = h.sex and p.series_period = h.series_period
+    select 1 from ${observation} o join peers on peers.id = o.area_id
+    where o.indicator_id = h.indicator_id and o.dimension_key = h.dimension_key
+      and o.period_type is not distinct from h.period_type and ${sameLength(sql`h`)}
+      and o.value is not null and o.to_date < h.to_date
       and o.from_date > (select min(x.from_date) from ${observation} x where x.id = any(h.ids))
       and (o.from_date, o.to_date) not in (
         select x.from_date, x.to_date from ${observation} x where x.id = any(h.ids)
@@ -157,7 +156,7 @@ export async function listIndicatorsOfInterest(
           select 1 from ${observation} o join england on england.id = o.area_id
           where o.indicator_id = p.indicator_id and o.dimension_key = p.dimension_key
             and o.period_type is not distinct from p.period_type
-            and ${sameLength} and o.to_date > p.to_date and o.value is not null
+            and ${sameLength(sql`p`)} and o.to_date > p.to_date and o.value is not null
         ), false) as ranked
       from latest p
       left join lateral (
