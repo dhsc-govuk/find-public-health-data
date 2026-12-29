@@ -3,7 +3,7 @@ import { apiLogin, createTestDb, type TestDb } from '@fphd/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { findTeamNames, findUserContext, recordSignIn } from './user-repository.ts';
+import { findTeamNames, findUserContext, findUserIds, recordSignIn } from './user-repository.ts';
 
 const { appUser, team } = schema;
 
@@ -165,5 +165,17 @@ describe('findUserContext', () => {
     expect(
       await findUserContext(db, ISSUER, '01a22cb0-0000-7000-8000-00000000b0ee', [], [PUBLISHERS]),
     ).toBeUndefined();
+  });
+});
+
+describe('findUserIds', () => {
+  it('finds those who have signed in with this issuer, leaving out everyone else', async () => {
+    const oid = '01a22cb0-0000-7000-8000-00000000b0f1';
+    const neverSignedIn = '01a22cb0-0000-7000-8000-00000000b0f2';
+    const userId = await recordSignIn(db, { issuer: ISSUER, oid, name: 'Alex Reed', teams: [] });
+
+    expect(await findUserIds(db, ISSUER, [oid, neverSignedIn])).toEqual([userId]);
+    expect(await findUserIds(db, 'https://other.example.test/v2.0', [oid])).toEqual([]);
+    expect(await findUserIds(db, ISSUER, [])).toEqual([]);
   });
 });

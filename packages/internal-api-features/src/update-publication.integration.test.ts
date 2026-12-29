@@ -19,8 +19,8 @@ import {
   type OpenedUpdate,
   scheduledPublishAtOf,
   scheduledUpdate,
+  submitIndicator,
 } from './indicator-workflow.testing.ts';
-import { submitIndicator } from './indicator-workflow-repository.ts';
 import {
   dataUpdatedAtOf,
   deferScheduledVersions,

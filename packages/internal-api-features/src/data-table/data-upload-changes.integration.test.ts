@@ -18,8 +18,8 @@ import {
   answerUpdate,
   completeDraft,
   draftUpdatedAt,
+  submitIndicator,
 } from '../indicator-workflow.testing.ts';
-import { submitIndicator } from '../indicator-workflow-repository.ts';
 import { decideUpdate } from '../update-decision-repository.ts';
 import {
   confirmDataTable,

@@ -131,7 +131,8 @@ records nothing in the audit log, which is for changes made through the service.
 Topics and subtopics are the exception: the import only inserts the ones a database lacks, so a
 topic manager's edits survive a re-run. A change to an existing topic's description in `topics.json`
 reaches a database that holds the topic through a migration that changes it only while it still has
-the imported wording, as 0127 does for Diabetes and 0130 for three topics.
+the imported wording, as 0127 does for Diabetes and 0130 for three topics. A rename in
+`subtopics.json` needs a migration in the same way, as 0132 does for two sub-topics.
 
 `topic-content.json` holds the page content a topic's More information tab shows. A topic's overview
 summary is its `description` in `topics.json`. Topic content is only ever inserted, for a topic with

@@ -1,4 +1,9 @@
-import { type RequestAuthenticator, requireApiActor } from '@fphd/api-server';
+import {
+  DIRECTORY_REPORT,
+  type RequestAuthenticator,
+  requireApiActor,
+  requireScope,
+} from '@fphd/api-server';
 import type { IndicatorStepResult } from '@fphd/internal-workflow';
 import { type RequestHandler, type Response, Router } from 'express';
 
@@ -24,6 +29,7 @@ import {
 } from './indicator-access.ts';
 import { mayTakeStep } from './indicator-workflow.ts';
 import type { InternalIndicatorRepository } from './repositories.ts';
+import type { UserIdFinder } from './reviewers.ts';
 
 /** The guard on a workflow step's route: `requireIndicatorAccess` with the step's permission. */
 export function requireStep(
@@ -47,6 +53,14 @@ export function refuse<Reason extends string>(
   response.status(reason === 'no_draft' ? 404 : 409).json({ error: reason });
 }
 
+const requireDirectoryReport = requireScope(DIRECTORY_REPORT);
+
+/** Only a client with `Directory.Report` may say who the reviewers are; others may leave it out. */
+const requireScopeForReviewerOids: RequestHandler = (request, response, next) =>
+  request.body?.reviewerOids === undefined
+    ? next()
+    : requireDirectoryReport(request, response, next);
+
 /** Why an assignment's reviewers are refused before the repository is asked, if they are. */
 function reviewerListProblem(
   reviewerIds: readonly string[],
@@ -64,6 +78,7 @@ function reviewerListProblem(
 export function indicatorSubmissionsRouter(
   indicators: InternalIndicatorRepository,
   session: RequestAuthenticator,
+  findUserIds: UserIdFinder,
   now: () => Date = () => new Date(),
 ): Router {
   const router = Router();
@@ -71,21 +86,24 @@ export function indicatorSubmissionsRouter(
   router.post(
     '/api/internal/indicators/:id/submit',
     requireStep(session, indicators, 'submit'),
+    requireScopeForReviewerOids,
     async (request, response) => {
       const { id } = guardedIndicator(response);
 
       const body = indicatorSubmitSchema.safeParse(request.body);
 
       if (!body.success) {
-        response
-          .status(400)
-          .json({ error: 'invalid_draft_updated_at' } satisfies IndicatorSubmitError);
+        const badDate = body.error.issues.some(({ path }) => path[0] === 'draftUpdatedAt');
+        response.status(400).json({
+          error: badDate ? 'invalid_draft_updated_at' : 'invalid_request',
+        } satisfies IndicatorSubmitError);
         return;
       }
 
       const result = await indicators.submit(
         id,
         new Date(body.data.draftUpdatedAt),
+        await findUserIds(body.data.reviewerOids ?? []),
         requireApiActor(request, response),
       );
 
@@ -135,6 +153,7 @@ export function indicatorSubmissionsRouter(
   router.post(
     '/api/internal/indicators/:id/assign-reviewers',
     requireStep(session, indicators, 'assign_reviewers'),
+    requireDirectoryReport,
     async (request, response) => {
       const { id } = guardedIndicator(response);
 
@@ -147,7 +166,8 @@ export function indicatorSubmissionsRouter(
         return;
       }
 
-      const problem = reviewerListProblem(body.data.reviewerIds);
+      const { reviewerOids, ...assignment } = body.data;
+      const problem = reviewerListProblem(assignment.reviewerIds);
 
       if (problem !== undefined) {
         response.status(400).json(problem);
@@ -156,7 +176,8 @@ export function indicatorSubmissionsRouter(
 
       const result = await indicators.assignReviewers(
         id,
-        body.data,
+        assignment,
+        await findUserIds(reviewerOids),
         requireApiActor(request, response),
       );
 
