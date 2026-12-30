@@ -73,9 +73,11 @@ export async function loadGeographyPage(args: LoaderFunctionArgs) {
   }
   const content = loadData(shared, found, area.council, url, results);
   const overview = loadOverview(api, area.code, area.council, args.request.signal);
-  const completed = url.pathname.endsWith('.data')
-    ? undefined
-    : await Promise.allSettled([overview, content]);
+  // React keeps the old page, and the address its controls build on, until streamed data arrives. A
+  // choice made on the Data tab in that time would undo the one before it, so its data comes whole.
+  const streams =
+    url.pathname.endsWith('.data') && url.searchParams.get('tab-geography') !== 'data';
+  const completed = streams ? undefined : await Promise.allSettled([overview, content]);
   return {
     area,
     overview: completed?.[0].status === 'fulfilled' ? completed[0].value : overview,

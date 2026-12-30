@@ -21,11 +21,20 @@ test('shows local and national population figures and supports keyboard explorat
   await expect(pyramid.locator('.recharts-line-curve')).toHaveCount(2);
   await pyramid.press('End');
   await pyramid.press('ArrowUp');
-  const tooltip = pyramid.locator('.fphd-chart-tooltip');
+  const tooltip = page.locator('.fphd-population .fphd-chart-tooltip');
   await expect(tooltip).toContainText('2.57% (15,019 people)');
   await pyramid.press('ArrowRight');
   await expect(tooltip).toContainText('2.45% (14,271 people)');
   await pyramid.press('Escape');
+  await expect(tooltip).toHaveCount(0);
+  const plot = await pyramid.boundingBox();
+  if (!plot) throw new Error('The pyramid is not visible');
+  // The oldest band's bars are short, so this point is in its row but beside its bar.
+  await page.mouse.click(plot.x + 130, plot.y + 50);
+  await page.mouse.move(plot.x + plot.width / 2, plot.y + plot.height + 40);
+  await expect(tooltip).toContainText('Age band: 90 and over');
+  await expect(tooltip).toContainText('Sex: Male');
+  await page.keyboard.press('Escape');
   await expect(tooltip).toHaveCount(0);
   await expectNoAccessibilityViolations(page, testInfo);
 });
@@ -102,6 +111,7 @@ test('filters and sorts local indicators and downloads the displayed columns', a
   await panel.getByRole('button', { name: 'Table columns', exact: true }).click();
   await panel.getByRole('checkbox', { name: 'Data last updated' }).uncheck();
   await expect(updated).toHaveCount(0);
+  await expect(page).toHaveURL(/sort=name-desc.*columns-topic=/);
   await panel.getByText('Download or share data', { exact: true }).click();
   const { text } = await downloadFrom(page, 'Download filtered data (CSV)', 'link');
   expect(text.split(/\r?\n/)[0]).toBe(

@@ -88,6 +88,13 @@ it('defers navigation data and handles an unpublished population indicator', asy
   );
 });
 
+it('returns a change made on the Data tab whole, so the next choice builds on it', async () => {
+  const { args } = setup('E06000052.data?tab-geography=data&sort=name-desc');
+  const result = await loadGeographyPage(args);
+  expect(result.content).toMatchObject({ total: 0, sort: 'name-desc' });
+  expect(result.overview).toMatchObject({ neighbours: [] });
+});
+
 it('fixes the area, requests one sorted page and uses its local period with the matching England figure', async () => {
   const detail = indicatorDetail(108);
   const earlier = { ...observation(0), fromDate: '2023-01-01', toDate: '2023-12-31' };

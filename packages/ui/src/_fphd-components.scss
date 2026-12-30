@@ -148,13 +148,13 @@
     white-space: nowrap;
   }
 
-  [role="application"]:focus-visible {
-    outline: 3px solid $govuk-focus-colour;
-    outline-offset: 2px;
+  .fphd-chart-key {
+    @include govuk-font-size($size: 16);
+
+    justify-content: center;
   }
 
-  &__legend,
-  &__benchmark {
+  &__legend {
     @include govuk-font($size: 16);
     display: flex;
     align-items: center;
@@ -172,13 +172,6 @@
       height: 12px;
       margin-right: 6px;
     }
-  }
-
-  &__benchmark::before {
-    content: "";
-    width: 28px;
-    border-top: 2px solid $govuk-text-colour;
-    margin-right: 6px;
   }
 }
 

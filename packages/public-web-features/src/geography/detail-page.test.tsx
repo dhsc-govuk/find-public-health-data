@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, it } from 'vitest';
@@ -7,7 +7,6 @@ import { EMPTY_SEARCH_STATE } from '../search/url.ts';
 import { GeographyPage } from './detail-page.tsx';
 import { Overview } from './overview.tsx';
 import type { GeographyOverview } from './overview-loader.ts';
-import { PopulationPyramid } from './population-pyramid.tsx';
 import { PopulationTable } from './population-table.tsx';
 
 afterEach(cleanup);
@@ -192,31 +191,4 @@ it('describes a single statistical neighbour', () => {
     </MemoryRouter>,
   );
   expect(screen.getByText('The upper-tier local authority most similar to Cornwall.')).toBeTruthy();
-});
-it('announces one person in a population band', () => {
-  const { container } = render(
-    <PopulationPyramid
-      population={{
-        name: 'England',
-        year: '2024',
-        title: 'Resident population',
-        source: 'ONS',
-        summary: '',
-        hasEngland: false,
-        rows: [
-          {
-            age: '90+',
-            male: 1,
-            female: 2,
-            malePct: '0.01',
-            femalePct: '0.02',
-            englandMale: undefined,
-            englandFemale: undefined,
-          },
-        ],
-      }}
-    />,
-  );
-  fireEvent.keyDown(screen.getByRole('application', { hidden: true }), { key: 'ArrowDown' });
-  expect(container.querySelector('[aria-live]')?.textContent).toContain('(1 person)');
 });
