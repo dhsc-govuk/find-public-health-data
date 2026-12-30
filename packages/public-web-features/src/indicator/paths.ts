@@ -78,6 +78,10 @@ export function indicatorSelectionUrl(
   }
   params.delete('as');
   params.delete('als');
+  for (const key of [...params.keys()]) {
+    if (key.startsWith('tier-') && !areaCodes.includes(key.slice('tier-'.length)))
+      params.delete(key);
+  }
   for (const code of areaCodes) params.append('as', code);
   for (const level of areaLevels) params.append('als', level);
   return `${location.pathname}?${params}`;

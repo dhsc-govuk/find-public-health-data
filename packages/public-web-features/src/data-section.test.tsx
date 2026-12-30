@@ -109,7 +109,7 @@ it('renders navigation while sections load and reveals each section independentl
 it('keeps a failed section inside its boundary with a retry link', async () => {
   const data = Promise.withResolvers<string>();
   render(
-    <MemoryRouter initialEntries={['/topics/cancer?geo=NHS+regions']}>
+    <MemoryRouter initialEntries={['/topics/cancer?geo=NHS+regions#topic-data']}>
       <h1>Cancer</h1>
       <DataSection label="Data" resolve={data.promise}>
         {(value) => <p>{value}</p>}

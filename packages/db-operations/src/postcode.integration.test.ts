@@ -60,7 +60,8 @@ it('imports both hierarchies, skips unchanged rows and replaces obsolete mapping
   const changed = await fixture([cornwall.replace('E54000036', 'E54000053')]);
   expect((await importGeographyCoreData(database.sql, changed, directory)).postcode).toEqual({
     summary: { inserted: 0, updated: 1, unchanged: 0 },
-    orphaned: 1,
+    orphaned: 0,
+    removed: 1,
   });
   expect(await areas.findPostcodeAreas('RH117DH')).toEqual([]);
   expect(await areas.findPostcodeAreas('TR113PX')).toContainEqual(

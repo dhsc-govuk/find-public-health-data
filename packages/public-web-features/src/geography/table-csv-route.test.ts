@@ -80,7 +80,7 @@ it('downloads every filtered page in bounded batches in API order', async () => 
   expect(response.headers.get('Content-Type')).toContain('text/csv');
   const [header, ...rows] = (await response.text()).trim().split('\n');
   expect(header).toBe(
-    'Indicator,Unit,Cornwall calculated value,Cornwall period,Cornwall comparison summary,England calculated value',
+    'Indicator,Topics,Unit,Cornwall calculated value,Cornwall period,Cornwall comparison summary,England calculated value',
   );
   expect(rows.map((row) => row.split(',')[0])).toEqual(indicators.map(({ name }) => name));
   expect(api.calls.filter(({ path }) => path.startsWith('/api/indicators/search'))).toHaveLength(2);
@@ -88,7 +88,13 @@ it('downloads every filtered page in bounded batches in API order', async () => 
 });
 
 it('includes every available column for the all-data link', async () => {
-  const detail = indicatorDetail();
+  const detail = {
+    ...indicatorDetail(),
+    topics: [
+      { slug: 'cancer', title: 'Cancer' },
+      { slug: 'diabetes', title: 'Diabetes' },
+    ],
+  };
   const { args, api } = setup(topicAllDataSearch(area.code, 'lower'), {
     'GET /api/indicators/search': {
       total: 1,
@@ -107,8 +113,10 @@ it('includes every available column for the all-data link', async () => {
   expect(api.calls.map(({ path }) => path)).toContain(
     '/api/indicators/search?areaCode=E06000052&sort=name-asc',
   );
-  expect((await response.text()).split('\n')[0]).toBe(
-    'Indicator,Unit,Most recent period,Last updated,Cornwall trend (last 5 periods),Cornwall count,Cornwall calculated value,Cornwall period,Cornwall comparison summary,England lowest,England 25th percentile,England 75th percentile,England highest,England count,England calculated value',
+  const [header, row] = (await response.text()).split('\n');
+  expect(row?.startsWith(`${detail.name},Cancer; Diabetes,`)).toBe(true);
+  expect(header).toBe(
+    'Indicator,Topics,Unit,Most recent period,Last updated,Cornwall trend (last 5 periods),Cornwall count,Cornwall calculated value,Cornwall period,Cornwall comparison summary,England lowest,England 25th percentile,England 75th percentile,England highest,England count,England calculated value',
   );
 });
 

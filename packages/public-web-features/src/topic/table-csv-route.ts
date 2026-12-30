@@ -91,6 +91,7 @@ export async function loadTopicTableCsv(args: LoaderFunctionArgs, scope: BrowseS
 // Built from the same model as the on-screen table, so the download has the same columns.
 export function dataCsv(table: TopicDataTableModel, params: URLSearchParams, scope: ListingScope) {
   const columns = topicColumns(params);
+  const topicsColumn = { topic: 'Subtopic', geography: 'Topics', framework: undefined }[scope];
   const measures = columns.filter((column) => ['trend', 'count', 'value'].includes(column));
   const englandMeasures = topicEnglandMeasures(columns, table.compared);
   const spreadLabels = {
@@ -119,7 +120,7 @@ export function dataCsv(table: TopicDataTableModel, params: URLSearchParams, sco
   return tableCsv([
     [
       'Indicator',
-      ...(scope === 'topic' ? ['Subtopic'] : []),
+      ...(topicsColumn ? [topicsColumn] : []),
       'Unit',
       ...(columns.includes('period') ? ['Most recent period'] : []),
       ...(columns.includes('updated') ? ['Last updated'] : []),
@@ -131,7 +132,7 @@ export function dataCsv(table: TopicDataTableModel, params: URLSearchParams, sco
     ],
     ...table.rows.map((row) => [
       row.name + (row.suffix ? ` ${row.suffix}` : ''),
-      ...(scope === 'topic' ? [row.subtopics.join('; ')] : []),
+      ...(topicsColumn ? [row.subtopics.join('; ')] : []),
       row.unit,
       ...(columns.includes('period') ? [row.period || 'No data'] : []),
       ...(columns.includes('updated')

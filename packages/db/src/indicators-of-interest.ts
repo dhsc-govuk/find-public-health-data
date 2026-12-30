@@ -1,5 +1,5 @@
 import { ENGLAND_AREA_CODE, type ObservationPeriodType } from '@fphd/utils/observation-series';
-import { and, count, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, isNotNull, type SQL, sql } from 'drizzle-orm';
 import type { DatabaseReader } from './client.ts';
 import {
   completeIndicatorDetail,
@@ -97,10 +97,18 @@ export async function listIndicatorsOfInterest(
   tier?: 'upper' | 'lower',
 ): Promise<IndicatorsOfInterest> {
   if (areaCode === ENGLAND_AREA_CODE) return { rankedAreas: 0, indicators: [] };
-  const { area, indicator, observation, observationSeries: series } = views;
+  const { area, areaType, indicator, observation, observationSeries: series } = views;
   const prefixes = rankedAreaPrefixes(areaCode, tier);
   const isPeer = prefixes.length
-    ? and(eq(area.isCurrent, true), inArray(sql`left(${area.code}, 3)`, prefixes))
+    ? and(
+        eq(area.isCurrent, true),
+        inArray(sql`left(${area.code}, 3)`, prefixes),
+        // Abolished councils stay current, but their area types are in no display group.
+        inArray(
+          area.areaTypeId,
+          db.select({ id: areaType.id }).from(areaType).where(isNotNull(areaType.displayGroup)),
+        ),
+      )
     : sql`false`;
   const [peerCount] = await db.select({ total: count() }).from(area).where(isPeer);
   const rankedAreas = peerCount?.total ?? 0;

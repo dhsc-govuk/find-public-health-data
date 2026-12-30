@@ -177,8 +177,8 @@ export async function importCoreData({ sql, logger }: CommandContext): Promise<v
     references,
     geography,
   } = await importCoreDataFromFiles(sql);
-  for (const [table, { summary, orphaned }] of Object.entries(geography)) {
-    logger.info({ table, ...summary }, 'Geography core data imported');
+  for (const [table, { summary, orphaned, removed }] of Object.entries(geography)) {
+    logger.info({ table, ...summary, removed }, 'Geography core data imported');
     if (orphaned > 0)
       logger.warn(
         { table, count: orphaned },

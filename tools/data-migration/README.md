@@ -204,9 +204,10 @@ two gzipped CSVs and a manifest. The supplied digest records which backup was re
 manifest records the row counts, sizes and SHA-256 digests of the CSVs.
 
 Review the lookup changes and geography counts, then copy the eight JSON files and the three
-geography files into the corresponding paths under `packages/db-operations/data/`. Review any lookup
-rename against existing database references and upload labels before deploying the refreshed
-catalog.
+geography files into the corresponding paths under `packages/db-operations/data/`. The new manifest
+lists only the area files, so run the two refreshes below afterwards. The import skips the postcode
+file while the manifest has no entry for it. Review any lookup rename against existing database
+references and upload labels before deploying the refreshed catalog.
 
 ## Refresh peer groups and deprivation categories
 

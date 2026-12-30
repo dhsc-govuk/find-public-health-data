@@ -144,8 +144,8 @@ it('counts the indicators and their trends, and links to them in the same tier',
   expect(screen.getByRole('heading', { name: 'Cornwall has 14 indicators in total' })).toBeTruthy();
   const dataTab = '/geography/E06000052?tier=lower&tab-geography=data';
   const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
-  expect(href('View all indicators for Cornwall')).toBe(dataTab);
-  expect(href('2 are getting better')).toBe(`${dataTab}&sort=trend-better`);
+  expect(href('View all indicators for Cornwall')).toBe(`${dataTab}#geography-data`);
+  expect(href('2 are getting better')).toBe(`${dataTab}&sort=trend-better#geography-data`);
   expect(screen.queryByRole('link', { name: '0 are getting worse' })).toBeNull();
 });
 

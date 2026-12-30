@@ -22,7 +22,7 @@ export function Overview({
       ...(council === 'lower' ? { tier: 'lower' } : {}),
       'tab-geography': 'data',
       ...(sort ? { sort } : {}),
-    })}`;
+    })}#geography-data`;
   return (
     <>
       {trends === undefined ? (

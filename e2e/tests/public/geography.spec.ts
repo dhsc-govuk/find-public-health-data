@@ -61,12 +61,21 @@ test('sums up the indicators, what stands out and the statistical neighbours', a
   const neighbours = overview.locator('.fphd-neighbour-list').getByRole('link');
   await expect(neighbours).toHaveCount(15);
   await overview.getByRole('link', { name: /getting better$/ }).click();
-  await expect(page).toHaveURL(/tab-geography=data&sort=trend-better/);
+  await expect(page).toHaveURL(/tab-geography=data&sort=trend-better#geography-data$/);
   await expect(page.locator('#geography-data tbody tr').first()).toContainText('getting better');
   await page.goBack();
   await neighbours.first().click();
   await expect(page).toHaveURL(/\/geography\/E\d{8}$/);
   await expect(page.getByRole('heading', { level: 1 })).not.toContainText('Manchester');
+});
+
+test('takes a phone from the overview to the indicators', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(cornwall);
+  await expectHydrated(page);
+  await page.getByRole('link', { name: 'View all indicators for Cornwall' }).click();
+  await expect(page).toHaveURL(/tab-geography=data#geography-data$/);
+  await expect(page.locator('#geography-data').getByRole('heading').first()).toBeInViewport();
 });
 
 test('keeps the lower tier and selected geography on Data', async ({ page }, testInfo) => {

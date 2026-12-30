@@ -37,7 +37,9 @@ type GeographyIdTable = Exclude<GeographyTable, 'area_category'>;
 export type GeographyManifest = z.infer<typeof manifestSchema>;
 interface ImportResult {
   summary: UpsertSummary;
+  /** Rows the core file lacks: `orphaned` were left in place, `removed` were deleted. */
   orphaned: number;
+  removed: number;
 }
 export type GeographyCoreDataImport = Record<GeographyTable, ImportResult> & {
   postcode?: ImportResult;
@@ -185,7 +187,9 @@ async function upsertGeography(
     SELECT count(*)::int AS count FROM "${table}" existing
     WHERE NOT EXISTS (SELECT 1 FROM core_source_${table} source WHERE ${matching})
   `);
-  if (table === 'area_neighbour') {
+  const absent = orphaned?.count ?? 0;
+  const deletes = table === 'area_neighbour';
+  if (deletes) {
     await tx.unsafe(`
       DELETE FROM area_neighbour existing
       WHERE NOT EXISTS (SELECT 1 FROM core_source_area_neighbour source WHERE ${matching})
@@ -193,7 +197,8 @@ async function upsertGeography(
   }
   return {
     summary: { ...changed, unchanged: expected - changed.inserted - changed.updated },
-    orphaned: orphaned?.count ?? 0,
+    orphaned: deletes ? 0 : absent,
+    removed: deletes ? absent : 0,
   };
 }
 
@@ -229,7 +234,8 @@ async function importAreaCategories(
   `;
   return {
     summary: { inserted: inserted.length, updated: 0, unchanged: expected - inserted.length },
-    orphaned: removed.length,
+    orphaned: 0,
+    removed: removed.length,
   };
 }
 
@@ -304,7 +310,8 @@ async function importPostcodes(
   await tx`ANALYZE postcode_area`;
   return {
     summary: { ...changed, unchanged: expected - changed.inserted - changed.updated },
-    orphaned: removed.count,
+    orphaned: 0,
+    removed: removed.count,
   };
 }
 

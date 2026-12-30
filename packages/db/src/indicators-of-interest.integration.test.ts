@@ -25,6 +25,7 @@ import { apiLogin, createTestDb, type TestDb } from './testing.ts';
 
 const COUNCILS = Array.from({ length: 20 }, (_, index) => `E1000${String(index).padStart(4, '0')}`);
 const [FIRST = '', SECOND = '', THIRD = ''] = COUNCILS;
+const ABOLISHED = 'E10009999';
 const REGION = 'E12000001';
 const SUPPRESSED = 'E40000001';
 let database: TestDb;
@@ -36,18 +37,21 @@ let sexTypeId: string;
 beforeAll(async () => {
   database = await createTestDb();
   publicDb = database.connectDb({ login: apiLogin('public_api') });
-  const [type] = await database.db
+  const [type, obsolete] = await database.db
     .insert(areaType)
-    .values({ name: 'Any', hierarchyType: 'Administrative' })
+    .values([
+      { name: 'Any', hierarchyType: 'Administrative', displayGroup: 'Any' },
+      { name: 'County obsolete 2023', hierarchyType: 'Administrative' },
+    ])
     .returning();
-  if (!type) throw new Error('Area type fixture missing');
+  if (!type || !obsolete) throw new Error('Area type fixture missing');
   const areas = await database.db
     .insert(area)
     .values(
-      ['E92000001', REGION, SUPPRESSED, ...COUNCILS].map((code) => ({
+      ['E92000001', REGION, SUPPRESSED, ABOLISHED, ...COUNCILS].map((code) => ({
         code,
         name: code,
-        areaTypeId: type.id,
+        areaTypeId: code === ABOLISHED ? obsolete.id : type.id,
       })),
     )
     .returning();
@@ -189,6 +193,16 @@ it('ranks an area among its type, either way round, and dates a persistent stand
     rank: { best: 19, worst: 2, areas: 20 },
   });
   expect(await named(THIRD, 'Low is good')).toMatchObject({ rank: null, persistentSince: null });
+});
+
+it('leaves abolished councils out of the ranking', async () => {
+  await publish('Abolished', 'lower-is-better', inOrder({ [ABOLISHED]: [0, 0, 0, 0, 0] }));
+  expect(await named(FIRST, 'Abolished')).toMatchObject({
+    rank: { best: 1, worst: 20, areas: 20 },
+  });
+  expect(await listIndicatorsOfInterest(publicDb, publishedViews, FIRST)).toMatchObject({
+    rankedAreas: 20,
+  });
 });
 
 it('is not persistent after one period outside the tenth, or with fewer than five', async () => {

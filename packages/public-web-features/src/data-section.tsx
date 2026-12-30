@@ -1,9 +1,13 @@
 import { type ReactNode, Suspense, useEffect, useState } from 'react';
 import { Await, useLocation } from 'react-router';
 
+// Without the fragment, which the server never sees and which would stop the link reloading the page.
+const retryUrl = ({ pathname, search }: { pathname: string; search: string }) =>
+  `${pathname}${search}`;
+
 export function SectionError({ label, href }: { label: string; href?: string | undefined }) {
   const location = useLocation();
-  const url = href ?? `${location.pathname}${location.search}${location.hash}`;
+  const url = href ?? retryUrl(location);
   return (
     <p className="govuk-body" role="alert">
       {label} could not be loaded.{' '}
@@ -25,7 +29,7 @@ export function DataSection<T>({
   children: (data: T) => ReactNode;
 }) {
   const location = useLocation();
-  const url = `${location.pathname}${location.search}${location.hash}`;
+  const url = retryUrl(location);
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
   // Keep the same tree when document values become deferred navigation data, preserving controls.

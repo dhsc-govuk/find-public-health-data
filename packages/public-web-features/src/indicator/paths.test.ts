@@ -54,6 +54,16 @@ describe('indicatorSelectionUrl', () => {
     );
   });
 
+  it('forgets the tier of a council that is no longer picked', () => {
+    const search = '?as=E06000052&as=E06000047&tier-E06000052=lower&tier-E06000047=lower';
+    const next = new URL(
+      indicatorSelectionUrl({ pathname: '/indicator/example', search }, ['E06000047'], []),
+      'http://localhost',
+    );
+    expect(next.searchParams.has('tier-E06000052')).toBe(false);
+    expect(next.searchParams.get('tier-E06000047')).toBe('lower');
+  });
+
   it('does not check England when clearing geographies or change another indicator', () => {
     const location = { pathname: '/indicator/example', search: '?cmp-241=region' };
     expect(
