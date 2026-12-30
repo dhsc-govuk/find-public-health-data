@@ -4,7 +4,7 @@ import { tableSummary } from '@fphd/utils/observation-series';
 import { publicYearType } from '@fphd/utils/period-type';
 import type { ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { expect, it, vi } from 'vitest';
 import type { IndicatorObservation, SelectedIndicator } from '../indicator/loader.ts';
 import { observation, selected, sex } from '../indicator/view.testing.ts';
@@ -35,36 +35,43 @@ function card(
 ) {
   const entry = selected();
   const html = renderToStaticMarkup(
-    <MemoryRouter>
-      <TopicOverview
-        summary={description ? renderMarkdown(description) : null}
-        topic={{ slug: 'diabetes', title: 'Diabetes', description } as Props['topic']}
-        overview={{
-          search: EMPTY_SEARCH_STATE as Props['overview']['search'],
-          trends: TRENDS,
-          area: undefined,
-          unavailableArea: undefined,
-          highlights: topicOverviewModel(
-            topicTableSelection(
-              [
-                {
-                  ...entry,
-                  detail: { ...entry.detail, ...detail },
-                  ...tableSummary(
-                    [{ areaCode: 'E92000001', areaName: 'England', observations }],
-                    'sparkline',
-                    { ...entry.detail, ...detail },
+    <RouterProvider
+      router={createMemoryRouter([
+        {
+          path: '/',
+          element: (
+            <TopicOverview
+              summary={description ? renderMarkdown(description) : null}
+              topic={{ slug: 'diabetes', title: 'Diabetes', description } as Props['topic']}
+              overview={{
+                search: EMPTY_SEARCH_STATE as Props['overview']['search'],
+                trends: TRENDS,
+                area: undefined,
+                unavailableArea: undefined,
+                highlights: topicOverviewModel(
+                  topicTableSelection(
+                    [
+                      {
+                        ...entry,
+                        detail: { ...entry.detail, ...detail },
+                        ...tableSummary(
+                          [{ areaCode: 'E92000001', areaName: 'England', observations }],
+                          'sparkline',
+                          { ...entry.detail, ...detail },
+                        ),
+                      },
+                    ],
+                    5,
+                    8,
                   ),
-                },
-              ],
-              5,
-              8,
-            ),
+                ),
+                ...overview,
+              }}
+            />
           ),
-          ...overview,
-        }}
-      />
-    </MemoryRouter>,
+        },
+      ])}
+    />,
   );
   return new DOMParser().parseFromString(html, 'text/html');
 }

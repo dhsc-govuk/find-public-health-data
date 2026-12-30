@@ -1,4 +1,5 @@
 import { GridColumn, GridRow, InsetText, Tabs } from '@fphd/ui';
+import { searchSort } from '@fphd/utils/indicator-sort';
 import { useLocation } from 'react-router';
 import { matchingTopics, TopicResults } from '../topic/results.tsx';
 import { SearchFilterPane } from './filter-pane.tsx';
@@ -34,10 +35,15 @@ function stateFrom(data: SearchData): SearchState {
 export function SearchPage(data: SearchData) {
   const state = stateFrom(data);
   const topics = matchingTopics(data.topicResults, data.q);
-  const tab = new URLSearchParams(useLocation().search).get('tab-search');
+  const { search } = useLocation();
+  const tab = new URLSearchParams(search).get('tab-search');
   const tabParams: Record<string, string> =
     tab === 'topics' || tab === 'indicators' ? { 'tab-search': tab } : {};
-  const extraParams = data.sort === 'relevance' ? tabParams : { ...tabParams, sort: data.sort };
+  const paramsWithSort = (params: URLSearchParams): Record<string, string> => {
+    const sort = searchSort(params.get('sort'));
+    return sort === 'relevance' ? tabParams : { ...tabParams, sort };
+  };
+  const extraParams = paramsWithSort(new URLSearchParams(search));
 
   return (
     <div className="fphd-wide-layout">
@@ -67,7 +73,7 @@ export function SearchPage(data: SearchData) {
                   <SearchGeographies
                     search={data}
                     lookupUrl={data.geographyLookupUrl}
-                    extraParams={extraParams}
+                    extraParams={paramsWithSort}
                     choicesLabel="Geography choices"
                     replace
                   />
@@ -75,7 +81,7 @@ export function SearchPage(data: SearchData) {
                     includeDataPeriod
                     facets={data.facets}
                     state={state}
-                    extraParams={extraParams}
+                    extraParams={paramsWithSort}
                   />
                 </GridColumn>
                 <GridColumn width="two-thirds">

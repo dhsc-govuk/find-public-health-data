@@ -5,6 +5,7 @@ import { type BrowseScope, scopeAllowsSort, scopePath } from '../browse-scope.ts
 import { DownloadShareData } from '../download-share.tsx';
 import { geographyGroupLabel } from '../geography/groups.ts';
 import { Showing, toShowing } from '../indicator/showing.tsx';
+import { useChoices } from '../search/choices.ts';
 import { expandTopicTable } from './compact-table.ts';
 import {
   AREA_SUMMARY_SORTS,
@@ -44,11 +45,14 @@ export function TopicListing({
   const navigation = useNavigation();
   const path = `${scopePath(scope)}/${topic.slug}`;
   const tab = areas ? 'areas' : 'data';
-  const params = new URLSearchParams(
-    navigation.location?.pathname === location.pathname
-      ? navigation.location.search
-      : location.search,
-  );
+  const { choices, params } = useChoices(search);
+  // Area summaries keeps the type it shows when the address names none, unless an area still loading
+  // may belong to another.
+  const keepsType =
+    areas &&
+    !choices.geoLevels.length &&
+    choices.gaCodes.every((code) => search.gaCodes.includes(code));
+  const geoLevels = keepsType ? search.geoLevels : choices.geoLevels;
   params.set('tab-topic', tab);
   const columnKey = new URLSearchParams(
     [...params].filter(([key]) => key === 'columns-topic'),
@@ -121,8 +125,8 @@ export function TopicListing({
                 value={level}
                 removeLabel={level}
                 onRemove={geographyUrl(
-                  search.gaCodes,
-                  search.geoLevels.filter((entry) => entry !== level),
+                  choices.gaCodes,
+                  geoLevels.filter((entry) => entry !== level),
                 )}
               >
                 {level}
@@ -137,8 +141,8 @@ export function TopicListing({
                 value={code}
                 removeLabel={name}
                 onRemove={geographyUrl(
-                  search.gaCodes.filter((entry) => entry !== code),
-                  search.geoLevels,
+                  choices.gaCodes.filter((entry) => entry !== code),
+                  geoLevels,
                 )}
               >
                 {name}
@@ -150,7 +154,7 @@ export function TopicListing({
           <Link
             className="govuk-link govuk-body-s"
             preventScrollReset
-            to={geographyUrl([], areas ? search.geoLevels : [])}
+            to={geographyUrl([], areas ? geoLevels : [])}
           >
             Clear all
           </Link>

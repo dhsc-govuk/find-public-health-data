@@ -1,6 +1,7 @@
 import { CollapsibleFilterCard, FilterChip, FilterChips } from '@fphd/ui';
 import { useNavigate } from 'react-router';
 import { MAX_SELECTED_AREAS } from '../selection-limits.ts';
+import { type PageParams, useChoices } from './choices.ts';
 import { SearchGeographyPicker } from './geography-picker.tsx';
 import type { loadSearch } from './loader.ts';
 import { searchUrl } from './url.ts';
@@ -9,7 +10,7 @@ export function SearchGeographies({
   search,
   path = '/search',
   formAction = path,
-  extraParams = {},
+  extraParams: pageParams,
   choicesLabel,
   single = false,
   replace = false,
@@ -18,16 +19,20 @@ export function SearchGeographies({
   search: Awaited<ReturnType<typeof loadSearch>>;
   path?: string;
   formAction?: string;
-  extraParams?: Record<string, string>;
+  extraParams?: PageParams;
   choicesLabel: string;
   single?: boolean;
   replace?: boolean;
   lookupUrl?: string;
 }) {
   const navigate = useNavigate();
-  const picked = search.gaCodes.length > 0 || search.geoLevels.length > 0;
+  const { choices, extraParams } = useChoices(search, pageParams);
+  const state = single
+    ? { ...choices, gaCodes: choices.gaCodes.slice(0, 1), geoLevels: [] }
+    : choices;
+  const picked = state.gaCodes.length > 0 || state.geoLevels.length > 0;
   const urlFor = (gaCodes: string[], geoLevels: string[]) =>
-    searchUrl({ ...search, gaCodes, geoLevels }, path, extraParams);
+    searchUrl({ ...state, gaCodes, geoLevels }, path, extraParams);
   return (
     <div className="fphd-topic-geographies">
       <h2 className="govuk-heading-m">Geographies</h2>
@@ -43,7 +48,7 @@ export function SearchGeographies({
             action={formAction}
             choicesLabel={choicesLabel}
             extraParams={extraParams}
-            state={search}
+            state={state}
             displayGroups={search.displayGroups}
             geographyOptions={search.geographyOptions}
             onApply={({ gaCodes, geoLevels }) =>

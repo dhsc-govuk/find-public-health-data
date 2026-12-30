@@ -5,6 +5,7 @@ import { type BrowseScope, scopePath, scopeTitleInSentence } from '../browse-sco
 import { Sparkline } from '../indicator/charts/sparkline.tsx';
 import { formatCalculatedValue, unitParts } from '../indicator/data.ts';
 import { TrendTag } from '../indicator/trend-tag.tsx';
+import { useChoices } from '../search/choices.ts';
 import { EMPTY_SEARCH_STATE, searchUrl } from '../search/url.ts';
 import { TopicGeographies } from './geographies.tsx';
 import type { loadTopicPage } from './loader.ts';
@@ -43,6 +44,7 @@ export function TopicOverview({
   scope?: BrowseScope;
 }) {
   const { search, trends, area, unavailableArea, highlights } = overview;
+  const { choices } = useChoices(search);
   const geographies = (
     <GridColumn width="one-quarter">
       <TopicGeographies search={search} path={`${scopePath(scope)}/${topic.slug}`} tab="overview" />
@@ -122,7 +124,7 @@ export function TopicOverview({
           <Link
             className="govuk-link"
             to={searchUrl(
-              { ...EMPTY_SEARCH_STATE, gaCodes: search.gaCodes },
+              { ...EMPTY_SEARCH_STATE, gaCodes: choices.gaCodes.slice(0, 1) },
               `${scopePath(scope)}/${topic.slug}`,
               { 'tab-topic': 'data' },
             )}
