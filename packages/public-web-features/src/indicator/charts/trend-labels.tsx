@@ -44,6 +44,8 @@ export interface SeriesLabel {
   name: string;
   period: string;
   value: number;
+  /** Whether the series stops before the chart's last period. */
+  ended: boolean;
 }
 
 export function EndLabels({
@@ -73,7 +75,7 @@ export function EndLabels({
   const labelX = plot.x + plot.width + 10;
   return (
     <g>
-      {labels.map(({ index, name, pointX, pointY, y }) => (
+      {labels.map(({ index, name, ended, pointX, pointY, y }) => (
         // biome-ignore lint/a11y/noStaticElementInteractions: arrow keys expose the same series selection.
         <g key={index} onMouseEnter={() => onActive(index)} onMouseLeave={() => onActive(null)}>
           <title>{name}</title>
@@ -83,8 +85,16 @@ export function EndLabels({
               y1={pointY}
               x2={labelX - 3}
               y2={y}
-              stroke={active === null || active === index ? lineColour(index) : gridColour}
-              strokeWidth={1.5}
+              stroke={
+                active !== null && active !== index
+                  ? gridColour
+                  : ended
+                    ? axisColour
+                    : lineColour(index)
+              }
+              // Solid in the series' colour, a line across the missing periods would read as data.
+              strokeDasharray={ended ? '4 3' : undefined}
+              strokeWidth={ended ? 1 : 1.5}
             />
           ) : null}
           <rect

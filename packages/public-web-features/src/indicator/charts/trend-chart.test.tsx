@@ -1,10 +1,19 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { cloneElement, type ReactElement, type Ref } from 'react';
+import { getNiceTickValues } from 'recharts';
 import { afterEach, expect, it, vi } from 'vitest';
 import { indicatorDetail, observation } from '../view.testing.ts';
 import { alignedSeries } from './chart-data.ts';
-import { TrendChart, trendAxisFormat, trendAxisTicks, trendTitleLines } from './trend-chart.tsx';
+import { axisColour } from './chart-elements.tsx';
+import {
+  TrendChart,
+  trendAxisFormat,
+  trendAxisTicks,
+  trendAxisWidth,
+  trendTitleLines,
+} from './trend-chart.tsx';
+import { lineColour } from './trend-labels.tsx';
 
 vi.mock('./chart-elements.tsx', async (original) => ({
   ...(await original<typeof import('./chart-elements.tsx')>()),
@@ -134,12 +143,36 @@ it('centres a short y-axis title over the axis', () => {
 });
 
 it('shortens y-axis numbers only on an axis with a tick that would not fit', () => {
+  expect(trendAxisFormat([99_960, 100_030])(100_030)).toBe('100.03k');
   expect(trendAxisFormat([5, 6, 7, 8])(7.5)).toBe('7.5');
   expect(trendAxisFormat([26_000, 30_000, 36_000])(36_000)).toBe('36,000');
   const large = trendAxisFormat([56_500_000, 57_500_000, 57_750_000]);
   expect([57_750_000, 57_500_000, 56_500_000].map(large)).toEqual(['57.75m', '57.5m', '56.5m']);
   expect(trendAxisFormat([0, 50_000, 100_000])(120_000)).toBe('120k');
   expect(trendAxisFormat([-1_500_000, 0])(-1_500_000)).toBe('-1.5m');
+});
+
+it.each([
+  [2.5, 2.7],
+  [2.5, 2.55],
+  [0.001, 0.0012],
+  [-0.02, 0.03],
+  [1000, 1002.5],
+  [10_000.1, 10_000.3],
+  [100_000, 100_300],
+  [1_000_000, 1_000_100],
+  [57_600_000, 57_620_000],
+  [57_690_323, 57_690_323],
+])('labels every y-axis tick from %d to %d with its own exact value', (lowest, highest) => {
+  const ticks = getNiceTickValues([lowest, highest], 6);
+  const labels = ticks.map(trendAxisFormat(ticks));
+  const multipliers: Record<string, number> = { k: 1_000, m: 1_000_000 };
+  expect(new Set(labels).size).toBe(ticks.length);
+  labels.forEach((label, index) => {
+    const value =
+      Number.parseFloat(label.replaceAll(',', '')) * (multipliers[label.slice(-1)] ?? 1);
+    expect(value).toBeCloseTo(ticks[index] ?? Number.NaN, 6);
+  });
 });
 
 it("takes the axis's ticks from the values, intervals and policy goal it shows", () => {
@@ -172,6 +205,43 @@ it("takes the axis's ticks from the values, intervals and policy goal it shows",
   expect(Math.max(...trendAxisTicks(series([10]), '95', null))).toBeGreaterThanOrEqual(11);
 });
 
+it('widens the y-axis only for labels of more than six characters', () => {
+  expect(trendAxisWidth([2.475, 2.52, 2.565, 2.61, 2.655, 2.7])).toBe(56);
+  expect(trendAxisWidth([57_690_321, 57_690_322])).toBe(96);
+});
+
+it('joins an ended series to its label with a line that does not look like data', () => {
+  const area = (areaCode: string, areaName: string, values: number[]) => ({
+    areaCode,
+    areaName,
+    observations: values.map((value, index) => ({
+      ...observation(value),
+      fromDate: `${2018 + index}-01-01`,
+      toDate: `${2018 + index}-12-31`,
+    })),
+  });
+  const { container } = render(
+    <TrendChart
+      id="trend"
+      title="Trend"
+      indicator={indicatorDetail()}
+      areas={[
+        area('E10000006', 'Cumbria', [10, 10]),
+        area('E06000063', 'Cumberland', [10, 10, 10, 10]),
+        area('E92000001', 'England', [10, 10, 10, 10]),
+      ]}
+    />,
+  );
+  const connector = (name: string) =>
+    [...container.querySelectorAll('.fphd-line-chart g')]
+      .find((group) => group.querySelector(':scope > title')?.textContent === name)
+      ?.querySelector('line');
+  expect(connector('Cumbria')?.getAttribute('stroke')).toBe(axisColour);
+  expect(connector('Cumbria')?.getAttribute('stroke-dasharray')).toBe('4 3');
+  expect(connector('England')?.getAttribute('stroke')).toBe(lineColour(2));
+  expect(connector('England')?.hasAttribute('stroke-dasharray')).toBe(false);
+});
+
 it('shows long y-axis numbers shortened on the chart', () => {
   const { container } = render(
     <TrendChart
@@ -187,6 +257,9 @@ it('shows long y-axis numbers shortened on the chart', () => {
     (tick) => tick.textContent ?? '',
   );
   expect(ticks.some((tick) => /^\d+(\.\d+)?m$/.test(tick))).toBe(true);
+  const millions = ticks.filter((tick) => tick.endsWith('m'));
+  expect(millions).toHaveLength(6);
+  expect(new Set(millions).size).toBe(6);
   expect(ticks.every((tick) => tick.length <= 6 || !/^[\d,.]+$/.test(tick))).toBe(true);
 });
 
