@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { parse } from 'csv-parse/sync';
 import { expectNoAccessibilityViolations } from '../support/accessibility.ts';
 import { downloadFrom } from '../support/downloads.ts';
-import { openTopicPage } from '../support/topic-page.ts';
+import { expectSortKeptByColumnChange, openTopicPage } from '../support/topic-page.ts';
 
 const phof = '/frameworks-and-programmes/public-health-outcomes';
 const lof = '/frameworks-and-programmes/local-outcomes-health-and-wellbeing-domain';
@@ -67,6 +67,10 @@ test('filters and sorts framework data and downloads a CSV without subtopics', a
   ).toBeVisible();
   await expect(page).toHaveURL(/frameworks-and-programmes/);
   await expectNoAccessibilityViolations(page, testInfo);
+});
+
+test('keeps a sort when a column is hidden straight after it', async ({ page }) => {
+  await expectSortKeptByColumnChange(page, `${phof}?tab-topic=data`, 'mortality');
 });
 
 test('ignores a topic filter, which a framework page does not offer', async ({ page }) => {

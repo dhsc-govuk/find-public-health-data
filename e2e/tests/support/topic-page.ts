@@ -13,6 +13,28 @@ export async function openTopicPage(page: Page, path: string) {
   await expect(page.locator('.govuk-tabs')).not.toHaveClass(/fphd-tabs--ssr/);
 }
 
+export async function expectSortKeptByColumnChange(page: Page, path: string, keyword: string) {
+  await openTopicPage(page, path);
+  const panel = page.locator('#topic-data');
+  // Opened first, so that nothing separates the sort from the column change.
+  await panel.getByRole('button', { name: 'Table columns', exact: true }).click();
+  const search = panel.getByRole('searchbox', { name: / indicators$/ });
+  await search.fill(keyword);
+  await search.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`q=${keyword}`));
+  await panel.getByRole('combobox', { name: 'Sort by', exact: true }).selectOption('name-desc');
+  await expect(page).toHaveURL(/sort=name-desc/);
+  const updated = panel.getByRole('checkbox', { name: 'Data last updated', exact: true });
+  await updated.uncheck();
+  await expect(page).toHaveURL(/columns-topic=/);
+  await expect(page).toHaveURL(/sort=name-desc/);
+  await expect(page).toHaveURL(new RegExp(`q=${keyword}`));
+  await expect(updated).not.toBeChecked();
+  await expect(
+    panel.getByRole('columnheader', { name: 'Data last updated', exact: true }),
+  ).toHaveCount(0);
+}
+
 function expectAreaCsvColumns(csv: string, areas: string[]) {
   const [header] = parse(csv, { to_line: 1 }) as string[][];
   expect(header).toEqual([
@@ -663,6 +685,14 @@ export function topicPageTests() {
     expect(csv.text.split('\n')[0]).toContain('England count');
     expect(csv.text.split('\n')[0]?.split(',')).not.toContain('Last updated');
     await expectNoAccessibilityViolations(page, testInfo);
+  });
+
+  test('keeps a sort when a column is hidden straight after it', async ({ page }) => {
+    await expectSortKeptByColumnChange(
+      page,
+      '/topics/mortality-and-life-expectancy?tab-topic=data',
+      'mortality',
+    );
   });
 
   test('downloads every column in all data whichever columns the table shows', async ({ page }) => {
