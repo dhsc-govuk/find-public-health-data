@@ -87,6 +87,32 @@ test('keeps the lower tier and selected geography on Data', async ({ page }, tes
   await expect(page).toHaveURL(/tier=lower/);
 });
 
+for (const width of [375, 1280]) {
+  test(`keeps every Data choice made while the last one loads at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(width === 375 ? cornwall : `${cornwall}?tab-geography=data`);
+    await expectHydrated(page);
+    const panel = page.locator('#geography-data');
+    await panel.getByRole('button', { name: 'Topics and types', exact: true }).click();
+    await panel.getByRole('button', { name: 'Table columns', exact: true }).click();
+    await page.route(/\.data\?/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await route.continue().catch(() => {});
+    });
+    await panel.getByLabel('Sort by').selectOption('name-desc');
+    await panel.getByRole('checkbox', { name: 'Data last updated' }).click();
+    await panel.getByRole('searchbox').fill('a');
+    await panel.getByRole('searchbox').press('Enter');
+    await panel.getByRole('checkbox', { name: 'Diabetes', exact: true }).click();
+    await expect(page).toHaveURL(/t=diabetes/);
+    const params = new URL(page.url()).searchParams;
+    expect(params.get('sort')).toBe('name-desc');
+    expect(params.get('q')).toBe('a');
+    expect(params.get('columns-topic')).not.toContain('updated');
+    await expect(panel.getByRole('checkbox', { name: 'Diabetes', exact: true })).toBeChecked();
+  });
+}
+
 test('filters and sorts local indicators and downloads the displayed columns', async ({ page }) => {
   await page.goto(`${cornwall}?tier=lower&tab-geography=data`);
   await expectHydrated(page);
