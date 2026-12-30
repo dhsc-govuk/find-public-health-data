@@ -150,7 +150,7 @@ test('filters and sorts local indicators and downloads the displayed columns', a
   await panel.getByText('Download or share data', { exact: true }).click();
   const { text } = await downloadFrom(page, 'Download filtered data (CSV)', 'link');
   expect(text.split(/\r?\n/)[0]).toBe(
-    'Indicator,Unit,Most recent period,Cornwall trend (last 5 periods),Cornwall calculated value,Cornwall period,Cornwall comparison summary,England calculated value',
+    'Indicator,Topics,Unit,Most recent period,Cornwall trend (last 5 periods),Cornwall calculated value,Cornwall period,Cornwall comparison summary,England calculated value',
   );
 });
 
