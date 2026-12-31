@@ -1,5 +1,5 @@
 {
-  "id": "2acd0010-2269-4c74-8057-68b0d5eca5f3",
+  "id": "3553b8d6-5b12-4b4f-bb2b-ae3b17973a46",
   "prevId": "297a0ce6-39e2-4fc8-b347-7a21414863d3",
   "version": "7",
   "dialect": "postgresql",
@@ -2465,18 +2465,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "has_official_statistics": {
-          "name": "has_official_statistics",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "official_statistics_designation": {
-          "name": "official_statistics_designation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "has_research_link": {
           "name": "has_research_link",
           "type": "boolean",
@@ -2847,14 +2835,6 @@
         "indicator_version_ci_confidence_level_check": {
           "name": "indicator_version_ci_confidence_level_check",
           "value": "\"indicator_version\".\"ci_confidence_level\" IN ('95', '99.8', 'both')"
-        },
-        "indicator_version_official_statistics_designation_check": {
-          "name": "indicator_version_official_statistics_designation_check",
-          "value": "\"indicator_version\".\"official_statistics_designation\" IN ('official-statistics', 'accredited-official-statistics', 'official-statistics-in-development')"
-        },
-        "indicator_version_official_statistics_check": {
-          "name": "indicator_version_official_statistics_check",
-          "value": "(\"indicator_version\".\"has_official_statistics\" IS TRUE) = (\"indicator_version\".\"official_statistics_designation\" IS NOT NULL)"
         },
         "indicator_version_status_check": {
           "name": "indicator_version_status_check",
@@ -7469,15 +7449,9 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
-        },
-        "official_statistics_designation": {
-          "name": "official_statistics_designation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
-      "definition": "\nSELECT\n  i.id,\n  i.short_id,\n  i.data_updated_at,\n  i.created_at,\n  v.name,\n  v.slug,\n  v.value_type_id,\n  v.has_count,\n  v.count_measure,\n  v.count_measure_detail,\n  v.count_is_estimate,\n  v.rate_per,\n  v.rate_object,\n  v.rate_object_detail,\n  v.value_same_as_count,\n  v.value_measure,\n  v.value_measure_detail,\n  v.gap_object,\n  v.gap_object_detail,\n  v.ratio_format,\n  v.time_periods,\n  v.multiple_years_count,\n  v.multiple_years_year_type,\n  v.multiple_years_end_day,\n  v.multiple_years_end_month,\n  v.year_type,\n  v.year_end_day,\n  v.year_end_month,\n  v.date_range_start_day,\n  v.date_range_start_month,\n  v.date_range_end_day,\n  v.date_range_end_month,\n  v.periods_rolling,\n  v.rolling_frequency,\n  v.values_cumulative,\n  v.ci_method_id,\n  v.polarity,\n  v.update_frequency,\n  v.update_frequency_reason,\n  v.update_frequency_text,\n  v.update_frequency_years,\n  v.comparator_method_id,\n  v.has_goal_benchmark,\n  v.ci_confidence_level,\n  v.definition,\n  v.rationale,\n  v.standard_method_used,\n  v.methodology,\n  v.numerator_definition,\n  v.numerator_disclosure_control_detail,\n  v.denominator_definition,\n  v.denominator_disclosure_control_detail,\n  v.caveats_detail,\n  v.other_notes_detail,\n  v.data_source_id,\n  v.updated_at,\n  p.first_published_at,\n  p.last_published_at,\n  v.fingertips_formatting,\n  v.official_statistics_designation\nFROM indicator i\nJOIN current_published_version cpv ON cpv.indicator_id = i.id\nJOIN indicator_version v ON v.id = cpv.id\nCROSS JOIN LATERAL (\n  SELECT min(pv.published_at) AS first_published_at, max(pv.published_at) AS last_published_at\n  FROM indicator_version pv\n  WHERE pv.indicator_id = i.id\n) p\n      ",
+      "definition": "\nSELECT\n  i.id,\n  i.short_id,\n  i.data_updated_at,\n  i.created_at,\n  v.name,\n  v.slug,\n  v.value_type_id,\n  v.has_count,\n  v.count_measure,\n  v.count_measure_detail,\n  v.count_is_estimate,\n  v.rate_per,\n  v.rate_object,\n  v.rate_object_detail,\n  v.value_same_as_count,\n  v.value_measure,\n  v.value_measure_detail,\n  v.gap_object,\n  v.gap_object_detail,\n  v.ratio_format,\n  v.time_periods,\n  v.multiple_years_count,\n  v.multiple_years_year_type,\n  v.multiple_years_end_day,\n  v.multiple_years_end_month,\n  v.year_type,\n  v.year_end_day,\n  v.year_end_month,\n  v.date_range_start_day,\n  v.date_range_start_month,\n  v.date_range_end_day,\n  v.date_range_end_month,\n  v.periods_rolling,\n  v.rolling_frequency,\n  v.values_cumulative,\n  v.ci_method_id,\n  v.polarity,\n  v.update_frequency,\n  v.update_frequency_reason,\n  v.update_frequency_text,\n  v.update_frequency_years,\n  v.comparator_method_id,\n  v.has_goal_benchmark,\n  v.ci_confidence_level,\n  v.definition,\n  v.rationale,\n  v.standard_method_used,\n  v.methodology,\n  v.numerator_definition,\n  v.numerator_disclosure_control_detail,\n  v.denominator_definition,\n  v.denominator_disclosure_control_detail,\n  v.caveats_detail,\n  v.other_notes_detail,\n  v.data_source_id,\n  v.updated_at,\n  p.first_published_at,\n  p.last_published_at,\n  v.fingertips_formatting\nFROM indicator i\nJOIN current_published_version cpv ON cpv.indicator_id = i.id\nJOIN indicator_version v ON v.id = cpv.id\nCROSS JOIN LATERAL (\n  SELECT min(pv.published_at) AS first_published_at, max(pv.published_at) AS last_published_at\n  FROM indicator_version pv\n  WHERE pv.indicator_id = i.id\n) p\n      ",
       "name": "indicator",
       "schema": "published",
       "isExisting": false,
@@ -7962,7 +7936,7 @@
           "notNull": false
         }
       },
-      "definition": "SELECT o.id, o.indicator_id, o.area_id, o.from_date, o.to_date, o.value,\n        o.count, o.denominator, o.denominator_2, o.lower_ci_95, o.upper_ci_95,\n        o.lower_ci_998, o.upper_ci_998, o.created_at, o.numerator, o.dimension_key, o.period_type\n      FROM public.observation o\n      WHERE o.is_current_series AND o.from_date >= ((\n        SELECT jsonb_object_agg(v.upload_batch_id, COALESCE(v.published_from, '-infinity'::date))\n        FROM public.current_published_version cpv\n        JOIN public.indicator_version v ON v.id = cpv.id\n        WHERE v.upload_batch_id IS NOT NULL\n      ) ->> o.upload_batch_id::text)::date",
+      "definition": "SELECT o.id, o.indicator_id, o.area_id, o.from_date, o.to_date, o.value,\n        o.count, o.denominator, o.denominator_2, o.lower_ci_95, o.upper_ci_95,\n        o.lower_ci_998, o.upper_ci_998, o.created_at, o.numerator, o.dimension_key, o.period_type\n      FROM public.observation o\n      WHERE o.is_current_series\n        AND o.from_date >= ((\n        SELECT jsonb_object_agg(b.upload_batch_id, COALESCE(v.published_from, '-infinity'::date))\n        FROM public.current_published_version cpv\n        JOIN public.indicator_version v ON v.id = cpv.id\n        JOIN public.indicator_version_batch b ON b.indicator_version_id = cpv.id\n      ) ->> o.upload_batch_id::text)::date\n        AND NOT EXISTS (\n          SELECT 1 FROM public.observation_superseded s\n          WHERE s.observation_id = o.id AND (\n        SELECT jsonb_object_agg(b.upload_batch_id, COALESCE(v.published_from, '-infinity'::date))\n        FROM public.current_published_version cpv\n        JOIN public.indicator_version v ON v.id = cpv.id\n        JOIN public.indicator_version_batch b ON b.indicator_version_id = cpv.id\n      ) ? s.superseded_by::text\n        )",
       "name": "observation",
       "schema": "published",
       "isExisting": false,

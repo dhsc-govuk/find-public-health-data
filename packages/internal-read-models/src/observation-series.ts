@@ -67,6 +67,7 @@ async function insertSeries(
   tx: Executor,
   indicatorId: string,
   uploadBatchId: string,
+  batchIds: readonly string[],
   publishedFrom: string | null,
   periodFilter: SQL | undefined,
 ): Promise<void> {
@@ -102,7 +103,7 @@ async function insertSeries(
       .from(observation)
       .where(
         and(
-          visibleObservations(indicatorId, uploadBatchId, publishedFrom),
+          visibleObservations(indicatorId, batchIds, publishedFrom),
           eq(observation.isCurrentSeries, true),
           periodFilter,
         ),
@@ -402,7 +403,7 @@ async function insertSeries(
 async function englandTrend(
   tx: Executor,
   indicatorId: string,
-  uploadBatchId: string,
+  batchIds: readonly string[],
   publishedFrom: string | null,
   periodFilter: SQL | undefined,
 ): Promise<TrendSummary | null> {
@@ -427,7 +428,7 @@ async function englandTrend(
     .innerJoin(area, eq(area.id, observation.areaId))
     .where(
       and(
-        visibleObservations(indicatorId, uploadBatchId, publishedFrom),
+        visibleObservations(indicatorId, batchIds, publishedFrom),
         eq(observation.isCurrentSeries, true),
         eq(area.code, ENGLAND_AREA_CODE),
         periodFilter,
@@ -457,13 +458,13 @@ async function englandTrend(
 }
 
 /**
- * The latest period end of every published observation in the batch, whatever its value or series,
- * as the "Most recent data first" sort orders by. Null when the batch has no published observations.
+ * The latest period end of every published observation in the batches, whatever its value or series,
+ * as the "Most recent data first" sort orders by. Null when the batches have no published observations.
  */
 async function latestPeriod(
   tx: Executor,
   indicatorId: string,
-  uploadBatchId: string,
+  batchIds: readonly string[],
   publishedFrom: string | null,
 ): Promise<string | null> {
   const [row] = await tx
@@ -471,7 +472,7 @@ async function latestPeriod(
     .from(observation)
     .where(
       and(
-        visibleObservations(indicatorId, uploadBatchId, publishedFrom),
+        visibleObservations(indicatorId, batchIds, publishedFrom),
         eq(observation.isCurrentSeries, true),
       ),
     );
@@ -481,10 +482,12 @@ async function latestPeriod(
 export async function replaceObservationSeries(
   tx: Executor,
   indicatorId: string,
-  uploadBatchId: string | undefined,
+  batchIds: readonly string[],
   publishedFrom: string | null,
   onTiming?: (timing: ReadModelTiming) => void,
 ): Promise<void> {
+  // The read models are stored under the version's newest batch, the one it points at.
+  const uploadBatchId = batchIds.at(-1);
   let started = performance.now();
   await tx.delete(observationSeries).where(eq(observationSeries.indicatorId, indicatorId));
   await tx
@@ -506,7 +509,7 @@ export async function replaceObservationSeries(
     .from(observation)
     .where(
       and(
-        visibleObservations(indicatorId, uploadBatchId, publishedFrom),
+        visibleObservations(indicatorId, batchIds, publishedFrom),
         eq(observation.isCurrentSeries, true),
         sql`${observation.periodType} like 'cumulative-quarter-%'`,
       ),
@@ -530,7 +533,7 @@ export async function replaceObservationSeries(
         ),
       )
     : undefined;
-  await insertSeries(tx, indicatorId, uploadBatchId, publishedFrom, periodFilter);
+  await insertSeries(tx, indicatorId, uploadBatchId, batchIds, publishedFrom, periodFilter);
   onTiming?.({ table: 'observation_series', milliseconds: performance.now() - started });
 
   // The batch row's England trend is a query of its own, so it is timed apart from the series.
@@ -538,8 +541,8 @@ export async function replaceObservationSeries(
   await tx.insert(observationSeriesBatch).values({
     uploadBatchId,
     indicatorId,
-    trend: await englandTrend(tx, indicatorId, uploadBatchId, publishedFrom, periodFilter),
-    latestPeriod: await latestPeriod(tx, indicatorId, uploadBatchId, publishedFrom),
+    trend: await englandTrend(tx, indicatorId, batchIds, publishedFrom, periodFilter),
+    latestPeriod: await latestPeriod(tx, indicatorId, batchIds, publishedFrom),
     version: OBSERVATION_SERIES_VERSION,
   });
   onTiming?.({ table: 'observation_series_batch', milliseconds: performance.now() - started });

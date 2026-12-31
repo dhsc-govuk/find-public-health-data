@@ -16,7 +16,7 @@ import {
 } from './indicator-version-batches-repository.ts';
 import { draftUpdatedAt } from './indicator-workflow.testing.ts';
 
-const { indicatorVersion, uploadBatch } = schema;
+const { indicatorVersion, indicatorVersionBatch, uploadBatch } = schema;
 
 const testDb = await createTestDb({ template: 'core' });
 // The writes run as internal_api, so its grants are tested too; the rest runs as the owner.
@@ -134,6 +134,20 @@ describe("a version's list of batches", () => {
     });
   });
 
+  // A draft from before the lists, or from an app that didn't know about them, has none.
+  it('starts from the first upload to a draft that has a batch but no list', async () => {
+    const { indicatorId, versionId } = await newDraft(db, 'Uploaded before the lists');
+    await upload(indicatorId, VALID_CSV);
+    await db
+      .delete(indicatorVersionBatch)
+      .where(eq(indicatorVersionBatch.indicatorVersionId, versionId));
+
+    const second = await upload(indicatorId, VALID_CSV);
+
+    expect(await versionBatchIdsOf(db, versionId)).toEqual([second]);
+    expect(await batchIdsOf(indicatorId)).toEqual([second]);
+  });
+
   it('stays as it was after a refused upload', async () => {
     const { indicatorId, versionId } = await newDraft(db, 'Loaded, then refused');
     const loaded = await upload(indicatorId, VALID_CSV);
@@ -205,5 +219,22 @@ describe("a version's list of batches", () => {
     await upload(indicatorId, VALID_CSV);
 
     expect(await batchIdsOf(indicatorId)).toContain(listed);
+  });
+
+  it('stops an update being discarded with a batch another version lists', async () => {
+    const { indicatorId, publishedId, batchIds } = await publishedWithTwoBatches('Kept in a list');
+    const draftId = await openedDraft(indicatorId);
+    const listed = await insertBatch(indicatorId, draftId);
+    await db.transaction((tx) =>
+      replaceVersionBatches(tx, { id: publishedId, indicatorId }, [listed, ...batchIds]),
+    );
+
+    const shown = await draftUpdatedAt(db, draftId);
+    await expect(discardDraft(internalDb, indicatorId, shown, AS_ACTOR)).rejects.toMatchObject({
+      cause: { constraint_name: 'upload_batch_indicator_version_fk' },
+    });
+
+    expect(await batchIdsOf(indicatorId)).toContain(listed);
+    expect(await versionBatchIdsOf(db, publishedId)).toEqual([listed, ...batchIds]);
   });
 });

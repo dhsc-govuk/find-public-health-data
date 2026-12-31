@@ -109,7 +109,7 @@
   },
   "public-api /api/indicators/241/data?areaCode=E92000001&areaCode=E08000003&areaCode=E07000223&areaCode=E07000032&areaCode=E06000047": {
     "statements": 4,
-    "buffers": 164,
+    "buffers": 310,
     "rows": 71,
     "bytes": 23493
   },
@@ -175,7 +175,7 @@
   },
   "public-web /indicator/under-75-mortality-rate-from-all-causes/all-data.csv": {
     "statements": 9,
-    "buffers": 821,
+    "buffers": 4707,
     "rows": 1867,
     "bytes": 340604
   },
@@ -199,9 +199,9 @@
   },
   "public-web /topics/diabetes?ga=E10000032": {
     "statements": 46,
-    "buffers": 1285,
-    "rows": 1151,
-    "bytes": 176970
+    "buffers": 1691,
+    "rows": 1154,
+    "bytes": 176794
   },
   "public-web /topics/mortality-and-life-expectancy/table.csv?tab-topic=areas": {
     "statements": 25,
