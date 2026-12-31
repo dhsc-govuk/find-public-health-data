@@ -34,6 +34,7 @@ const db = testDb.db;
 afterAll(() => testDb.drop());
 
 const NOTE = 'Aggregated from values for merged CCGs';
+const SMALL_COUNT = 'Value suppressed for disclosure control due to small count';
 const HEADER = 'area_code,period_start,period_end,value,denominator,sex,value_note,change_type';
 
 /** A row of the full header for England in the year given. */
@@ -268,7 +269,6 @@ describe('an upload that changes part of the published data', () => {
     ]);
   });
 
-  const SMALL_COUNT = 'Value suppressed for disclosure control due to small count';
   const DENOMINATOR_WITHHELD =
     'Value presented but numerator and denominator suppressed to avoid disclosure by differencing';
 
@@ -872,6 +872,23 @@ describe('an upload that replaces all the published data', () => {
       (await rowsOf(id)).map(({ id: _id, ...figures }) => figures);
     expect(await withoutIds(batchId)).toEqual(await withoutIds(first));
     expect((await rowsOf(batchId))[0]).toMatchObject(details);
+  });
+
+  it('keeps the second denominator of a suppressed row in the same data', async () => {
+    const { indicatorId, versionId } = await newDraft(db, 'Keeps a suppressed row');
+    const content = file(row(2020, { note: SMALL_COUNT }));
+    const { batchId: first } = await upload(indicatorId, content, null);
+    await db
+      .update(observation)
+      .set({ denominator2: 2000 })
+      .where(eq(observation.uploadBatchId, first));
+    await publish(versionId);
+    await openUpdate(indicatorId);
+
+    const { batchId, result } = await upload(indicatorId, content, ['replace']);
+
+    expect(result).toMatchObject({ ok: true, rowCount: 1, counts: NO_COUNTS });
+    expect(await rowsOf(batchId)).toMatchObject([{ value: null, denominator2: 2000 }]);
   });
 
   const SAME = row(2020, { value: '20', denominator: '200' });
