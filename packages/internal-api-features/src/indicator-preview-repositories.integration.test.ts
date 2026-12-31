@@ -1,5 +1,5 @@
 import { createRepositories, type Repositories, schema } from '@fphd/db';
-import { apiLogin, createTestDb } from '@fphd/db/testing';
+import { apiLogin, createTestDb, giveVersionBatch } from '@fphd/db/testing';
 import { ENGLAND_AREA_CODE } from '@fphd/utils/observation-series';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ import { createDraftFromPublished } from './indicator-publish-repository.ts';
 import { ACTOR, AS_ACTOR, newDraft } from './indicator-repository.testing.ts';
 import { answerUpdate } from './indicator-workflow.testing.ts';
 
-const { indicatorVersion, uploadBatch } = schema;
+const { uploadBatch } = schema;
 
 // Seeded indicators with data at England level and read models for their published batch.
 const MORTALITY_UNDER_75 = 108;
@@ -222,10 +222,8 @@ describe('an update with data of its own, which has no read models yet', () => {
         status: 'processed',
       })
       .returning({ id: uploadBatch.id });
-    await testDb.db
-      .update(indicatorVersion)
-      .set({ uploadBatchId: batch?.id })
-      .where(eq(indicatorVersion.id, opened.versionId));
+    if (batch === undefined) throw new Error('inserted no batch');
+    await giveVersionBatch(testDb.db, opened.versionId, batch.id);
   });
 
   it('reads as missing its read models, and no read shows the published data', async () => {

@@ -39,7 +39,7 @@ import {
   uploadBatch,
   valueType,
 } from './schema/index.ts';
-import { apiLogin, createTestDb, type TestDb } from './testing.ts';
+import { apiLogin, createTestDb, giveVersionBatch, type TestDb } from './testing.ts';
 import { getTopicTrendSummary } from './topic-repository.ts';
 
 const WEST_SUSSEX = 'E10000032';
@@ -139,10 +139,7 @@ async function publishedIndicator(
     })
     .returning();
   if (!batch) throw new Error('Batch fixture missing');
-  await db
-    .update(indicatorVersion)
-    .set({ uploadBatchId: batch.id })
-    .where(eq(indicatorVersion.id, version.id));
+  await giveVersionBatch(db, version.id, batch.id);
   return { id: identity.id, versionId: version.id, batchId: batch.id, slug: version.slug };
 }
 

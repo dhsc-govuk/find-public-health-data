@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream';
 
 import { type Database, schema } from '@fphd/db';
-import { apiLogin, auditEntriesFor, createTestDb } from '@fphd/db/testing';
+import { apiLogin, auditEntriesFor, createTestDb, giveVersionBatch } from '@fphd/db/testing';
 import { request } from '@fphd/express/testing';
 import { and, asc, eq } from 'drizzle-orm';
 import { v7 as randomUuidV7 } from 'uuid';
@@ -737,7 +737,7 @@ describe('confirmDataTable', () => {
         INSERT INTO upload_batch
           (id, indicator_id, indicator_version_id, original_filename, uploaded_by, status)
         VALUES (${replacement}, ${indicatorId}, ${versionId}, 'data.csv', ${ACTOR}, 'processed')`;
-      await tx`UPDATE indicator_version SET upload_batch_id = ${replacement} WHERE id = ${versionId}`;
+      await giveVersionBatch(tx, versionId, replacement);
       const waiting = confirmDataTable(internalDb, indicatorId, shown, AS_ACTOR);
       await lockWaited(ownerDb);
       return { waiting };

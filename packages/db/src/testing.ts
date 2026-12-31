@@ -5,10 +5,21 @@ import type { TrendSettings } from '@fphd/utils/recent-trend';
 import { asc, eq, getTableColumns, inArray, type Table } from 'drizzle-orm';
 import type postgres from 'postgres';
 
-import { createDbFromClient, createPostgresClient, type Database } from './client.ts';
+import {
+  createDbFromClient,
+  createDbFromTransaction,
+  createPostgresClient,
+  type Database,
+  type Transaction,
+} from './client.ts';
 import { resolveDbTls } from './env.ts';
 import type { Repositories } from './repositories.ts';
-import { auditLog, publishedViews } from './schema/index.ts';
+import {
+  auditLog,
+  indicatorVersion,
+  indicatorVersionBatch,
+  publishedViews,
+} from './schema/index.ts';
 import { createOwnerClient } from './scripts/owner-client.ts';
 import { loadOwnerEnv } from './scripts/owner-env.ts';
 
@@ -283,6 +294,35 @@ export function nullColumns<T extends Table>(table: T): Record<keyof T['$inferSe
   return Object.fromEntries(
     Object.keys(getTableColumns(table)).map((column) => [column, null]),
   ) as Record<keyof T['$inferSelect'], null>;
+}
+
+/**
+ * Makes the batch the whole of the version's data: the version points at it, and the version's list
+ * of batches holds it alone. Unlike an upload, it doesn't clear `data_table_confirmed_at`. Takes a
+ * Drizzle database or transaction, or a raw client.
+ */
+export async function giveVersionBatch(
+  client: Database | Transaction | postgres.Sql | postgres.TransactionSql,
+  versionId: string,
+  batchId: string,
+): Promise<void> {
+  const db: Pick<Database, 'delete' | 'insert' | 'update'> =
+    'insert' in client ? client : createDbFromTransaction(client as postgres.TransactionSql);
+  const [version] = await db
+    .update(indicatorVersion)
+    .set({ uploadBatchId: batchId })
+    .where(eq(indicatorVersion.id, versionId))
+    .returning({ indicatorId: indicatorVersion.indicatorId });
+  if (version === undefined) throw new Error(`giveVersionBatch found no version ${versionId}`);
+  await db
+    .delete(indicatorVersionBatch)
+    .where(eq(indicatorVersionBatch.indicatorVersionId, versionId));
+  await db.insert(indicatorVersionBatch).values({
+    indicatorVersionId: versionId,
+    indicatorId: version.indicatorId,
+    position: 0,
+    uploadBatchId: batchId,
+  });
 }
 
 /** An entity's audit entries in the order they were recorded, without their ids and times. */

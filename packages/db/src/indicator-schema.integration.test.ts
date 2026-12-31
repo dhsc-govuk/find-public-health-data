@@ -838,6 +838,8 @@ describe("a version's child tables", () => {
 
     expect(keys.map(({ name }) => name)).toEqual([
       'indicator_version_age_range_version_fk',
+      'indicator_version_batch_upload_batch_fk',
+      'indicator_version_batch_version_fk',
       'indicator_version_classification_classification_fk',
       'indicator_version_classification_version_fk',
       'indicator_version_data_value_version_fk',
