@@ -43,7 +43,12 @@ const savesEach: Save = (_call, saved) => saved;
 function stored(key: IndicatorTaskKey, sent: unknown): FakeApiAnswer {
   const answers = sent as Record<string, unknown>;
   if (key === 'ages') return { ...answers, specificAge: null, specificAgeUnit: null };
-  return key === 'tagging' ? { ...answers, officialStatisticsDesignation: null } : answers;
+  if (key !== 'tagging') return answers;
+  const { hasOfficialStatistics, officialStatisticsDesignation: designation } = answers;
+  return {
+    ...answers,
+    officialStatisticsDesignation: hasOfficialStatistics === 'yes' ? designation || null : null,
+  };
 }
 
 /**

@@ -86,10 +86,17 @@ function isRedirectToTaskList(outcome: unknown) {
   );
 }
 
-/** Answers a save as the API does, which keeps a blank designation as null. */
+/** Answers a save as the API does, which keeps a designation beside a "yes" alone. */
 function savedTagging(call: FakeApiCall) {
-  const { answers } = call.body as { answers: object };
-  return { answers: { ...answers, officialStatisticsDesignation: null }, version: SAVED_VERSION };
+  const { answers } = call.body as { answers: Record<string, unknown> };
+  const { hasOfficialStatistics, officialStatisticsDesignation: designation } = answers;
+  return {
+    answers: {
+      ...answers,
+      officialStatisticsDesignation: hasOfficialStatistics === 'yes' ? designation || null : null,
+    },
+    version: SAVED_VERSION,
+  };
 }
 
 /** Whether the action saved nothing: it read the tags offered and sent no answers. */
