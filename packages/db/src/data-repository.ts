@@ -273,6 +273,9 @@ function run(
 
   // OFFSET 0 on the benchmark's value keeps Postgres looking it up by index for each row. Without
   // it, Postgres expects few rows and compares every row with every one of the benchmark's.
+  // Its end date is compared with IS NOT DISTINCT FROM, which can't use an index, to keep Postgres off
+  // the index on indicator and dates. That index ignores the area, so each lookup would read the rows
+  // of every area for the period.
   const statement = sql`
     WITH RECURSIVE
     ind AS (
@@ -382,7 +385,7 @@ function run(
       WHERE o.indicator_id = r.indicator_id
         AND o.area_id = bm.id
         AND o.from_date = r.from_date
-        AND o.to_date = r.to_date
+        AND o.to_date IS NOT DISTINCT FROM r.to_date
         AND o.period_type IS NOT DISTINCT FROM r.period_type
         AND o.dimension_key = r.dimension_key
       OFFSET 0
