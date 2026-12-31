@@ -268,6 +268,85 @@ describe('an upload that changes part of the published data', () => {
     ]);
   });
 
+  const SMALL_COUNT = 'Value suppressed for disclosure control due to small count';
+  const DENOMINATOR_WITHHELD =
+    'Value presented but numerator and denominator suppressed to avoid disclosure by differencing';
+
+  /** An indicator published with counts, and its row for 2020 after a revision by the file. */
+  async function revisedCounts(name: string, content: string) {
+    const { indicatorId, versionId } = await newDraft(db, name);
+    const first = await upload(
+      indicatorId,
+      [
+        'area_code,period_start,period_end,value,count,numerator,denominator',
+        'E92000001,2020-01-01,2020-12-31,20,3,3,15',
+      ].join('\n'),
+      null,
+    );
+    await db
+      .update(observation)
+      .set({ denominator2: 7, isCurrentSeries: false })
+      .where(eq(observation.uploadBatchId, first.batchId));
+    await publish(versionId);
+    await openUpdate(indicatorId);
+
+    const { batchId, result } = await upload(indicatorId, content, ['revise']);
+    expect(result).toMatchObject({ ok: true, counts: { revisedCount: 1 } });
+    const [revised] = await db
+      .select()
+      .from(observation)
+      .where(eq(observation.uploadBatchId, batchId));
+    return revised;
+  }
+
+  it.each([
+    ['a value emptied with a disclosure note', 'value,value_note', `,${SMALL_COUNT}`, null],
+    ['a value emptied with no note', 'value', '', null],
+    ['a disclosure note beside a value', 'value,value_note', `20,${DENOMINATOR_WITHHELD}`, 20],
+  ])('keeps no published figure of a row with %s', async (name, columns, cells, value) => {
+    const revised = await revisedCounts(
+      `Withholds ${name}`,
+      [
+        `area_code,period_start,period_end,${columns}`,
+        `E92000001,2020-01-01,2020-12-31,${cells}`,
+      ].join('\n'),
+    );
+
+    expect(revised).toMatchObject({
+      value,
+      count: null,
+      numerator: null,
+      denominator: null,
+      denominator2: null,
+      // Not a figure, so it is still kept.
+      isCurrentSeries: false,
+    });
+  });
+
+  it('takes the figures the file gives for a row with a disclosure note', async () => {
+    const revised = await revisedCounts(
+      'Withholds all but the file’s own',
+      [
+        'area_code,period_start,period_end,value,denominator,value_note',
+        `E92000001,2020-01-01,2020-12-31,,20,${SMALL_COUNT}`,
+      ].join('\n'),
+    );
+
+    expect(revised).toMatchObject({ value: null, count: null, numerator: null, denominator: 20 });
+  });
+
+  it('keeps the published figures of a row given a note that is not for disclosure', async () => {
+    const revised = await revisedCounts(
+      'Keeps figures beside another note',
+      [
+        'area_code,period_start,period_end,value,value_note',
+        `E92000001,2020-01-01,2020-12-31,20,${NOTE}`,
+      ].join('\n'),
+    );
+
+    expect(revised).toMatchObject({ value: 20, count: 3, numerator: 3, denominator: 15 });
+  });
+
   it('loads an empty batch when nothing changes', async () => {
     const { indicatorId, batchId: first, draftId } = await published('Nothing changes');
 

@@ -505,6 +505,10 @@ async function duplicateRows(tx: TransactionSql, signal: AbortSignal): Promise<D
  * Inserts the staged rows into the batch. With `keepsPublished`, a row that matches a published one
  * keeps what the file doesn't say: the period type, whether it is in the current series and the
  * second denominator, which no file has, and the columns this file leaves out.
+ *
+ * A changed row that the file gives no value, or a disclosure note, keeps none of the published
+ * figures. A publisher who suppresses a value may not have a column for its count, and keeping the
+ * count would leave the suppressed figure public.
  */
 async function loadStagedRows(
   tx: TransactionSql,
@@ -514,8 +518,12 @@ async function loadStagedRows(
   signal: AbortSignal,
 ): Promise<Pick<UploadTimings, 'observationMs' | 'dimensionMs' | 'noteMs'>> {
   const isKept = (column: DataTableColumn) => keepsPublished && !columns.includes(column);
+  // A row's own figure, or for a column the file leaves out, the published one unless it is withheld.
+  const publishedFigure = (column: string) => `CASE WHEN NOT w.is_withheld THEN o.${column} END`;
   const numbers = tx.unsafe(
-    NUMBER_COLUMNS.map((column) => `${isKept(column) ? 'o' : 'r'}.${column}`).join(', '),
+    NUMBER_COLUMNS.map((column) => (isKept(column) ? publishedFigure(column) : `r.${column}`)).join(
+      ', ',
+    ),
   );
 
   const observations = tx`
@@ -526,12 +534,18 @@ async function loadStagedRows(
     SELECT
       r.id, ${upload.indicatorId}, r.area_id, r.from_date, r.to_date, ${upload.batchId},
       r.dimension_key, ${numbers}
-      ${keepsPublished ? tx`, o.period_type, coalesce(o.is_current_series, true), o.denominator_2` : tx``}
+      ${keepsPublished ? tx`, o.period_type, coalesce(o.is_current_series, true), ${tx.unsafe(publishedFigure('denominator_2'))}` : tx``}
     FROM upload_row r
     ${
       keepsPublished
         ? tx`LEFT JOIN upload_match m ON m.row_id = r.id
-             LEFT JOIN observation o ON o.id = m.observation_id`
+             LEFT JOIN observation o ON o.id = m.observation_id
+             CROSS JOIN LATERAL (
+               SELECT coalesce(m.is_changed AND (
+                 r.value IS NULL
+                 OR r.note_type_id IN (SELECT id FROM note_type WHERE category = 'disclosure')
+               ), false) AS is_withheld
+             ) w`
         : tx``
     }`;
   const dimensions = tx`
