@@ -90,8 +90,8 @@ src/
   version's data, oldest first, and `indicator_version.upload_batch_id` is always the last of them.
   Whatever writes one writes the other: `replaceVersionBatches` and `copyVersionBatches` in
   `@fphd/internal-api-features`, `applyVersionBatchPointers` in `@fphd/db-operations`, and
-  `giveVersionBatch` in tests. Reads still use `upload_batch_id` alone. A batch in any version's
-  list is kept when a draft is discarded or its upload replaced.
+  `giveVersionBatch` in tests. A batch in any version's list is kept when a draft is discarded or
+  its upload replaced.
 - **Repository functions**: pure, `db` first argument, one file per aggregate.
 - **Audit log**: every write the internal API makes records an `audit_log` entry with `recordAudit`
   from `@fphd/db/audit-log`, in the transaction of the change, so both commit or neither. It records
@@ -132,22 +132,24 @@ published, ties broken by id. It selects only the version's `id` and `indicator_
 `indicator_version` column never changes it or the views built on it. The published views join it,
 and the internal reads join `currentPublishedVersion` for the same rule, each then joining
 `indicator_version` by `id` for the version's columns. Observations follow the current published
-version's batch: each version points at the upload batch holding its data
-(`indicator_version.upload_batch_id`, shared by a later version until it uploads its own), and
-`published.observation` shows the rows of the batch the current published version points at, with
-`published.observation_dimension` and `published.observation_note` following it. The version's
-nullable `published_from` date also hides observations whose `from_date` precedes it. A null date
-shows the whole batch. The cutoff lives beside `time_periods` and `year_type` on `indicator_version`
-so publishing switches the source metadata and its data visibility together. Publishing therefore
-switches an indicator's data over in one step, and a draft's rows never show. The read-model rebuild
-resolves the same published batch and cutoff once per indicator and applies the shared visibility
-condition to every derived model. `published.indicator` carries that version's `slug` as the
-indicator's canonical address, while `published.indicator_slug` lists every slug any published
-version carries, so an address a later publication replaced still resolves. The definitions are
-hand-written in the migration; `src/schema/published.ts` declares them with
-`pgSchema('published').view(...).existing()` so drizzle-kit gives the repositories typed columns
-without generating a second `CREATE VIEW`. Exports are prefixed (`publishedIndicator`) because the
-table names are taken. `@fphd/internal-api-features` reads the tables directly, every status.
+version's list of batches (`indicator_version_batch`), which a later version shares until it uploads
+its own data. `published.observation` shows the rows of every batch in the list, except those that
+another batch in the list replaced (`observation_superseded`). A draft's batch isn't in a published
+list, so neither its rows nor its replacements show. `published.observation_dimension` and
+`published.observation_note` show the rows of every batch in the list, replaced ones included, so
+read them by the ids in `published.observation`. The version's nullable `published_from` date also
+hides observations whose `from_date` precedes it. A null date hides none. The cutoff lives beside
+`time_periods` and `year_type` on `indicator_version` so publishing switches the source metadata and
+its data visibility together. Publishing therefore switches an indicator's data over in one step,
+and a draft's rows never show. The read-model rebuild resolves the same published batches and cutoff
+once per indicator and applies the shared visibility condition to every derived model.
+`published.indicator` carries that version's `slug` as the indicator's canonical address, while
+`published.indicator_slug` lists every slug any published version carries, so an address a later
+publication replaced still resolves. The definitions are hand-written in the migration;
+`src/schema/published.ts` declares them with `pgSchema('published').view(...).existing()` so
+drizzle-kit gives the repositories typed columns without generating a second `CREATE VIEW`. Exports
+are prefixed (`publishedIndicator`) because the table names are taken. `@fphd/internal-api-features`
+reads the tables directly, every status.
 
 A migration that only appends columns to a view uses `CREATE OR REPLACE VIEW`, which keeps the view
 and its grants. One that renames a column uses `ALTER VIEW ... RENAME COLUMN`; only one that removes
@@ -157,12 +159,12 @@ columns of each indicator view as it always has" case catches a view that change
 The `observation_series` read model stores the elected table and ranking series for each area, sex
 and period choice. Its latest point IDs and recent trend inputs avoid aggregating history during
 navigation. The selected points are fetched by primary key. The published views expose only the
-current upload batch. A batch marker confirms the rebuild completed, including batches with no
-observations. It also stores the recent England trend inputs used by topic totals and trend sorting.
-`indicator-series-repository.ts` uses these rows for tables and rankings and falls back to the
-canonical history query when a newly published batch awaits its rebuild. The fallback reads complete
-histories and applies the shared `tableSummary` and `rankingAreaSeries` utilities before returning
-table or ranking data.
+series built for the version's latest batch. A batch marker confirms the rebuild completed,
+including batches with no observations. It also stores the recent England trend inputs used by topic
+totals and trend sorting. `indicator-series-repository.ts` uses these rows for tables and rankings
+and falls back to the canonical history query when a newly published batch awaits its rebuild. The
+fallback reads complete histories and applies the shared `tableSummary` and `rankingAreaSeries`
+utilities before returning table or ranking data.
 
 `GET /api/indicator-data` accepts `observationHistory=recentPerSeries` (the default),
 `observationHistory=latestPerSeries` or `observationHistory=lastEightPeriodsPerSeries`. All return

@@ -88,3 +88,95 @@ export async function deleteDataTableDraft(sql: postgres.Sql): Promise<void> {
     await tx`delete from indicator where id = ${indicatorId}`;
   });
 }
+
+/** The seeded indicators whose data is split, each with the ids of the two batches added to it. */
+const SPLIT_INDICATORS = [
+  // Under 75 mortality rate from all causes.
+  {
+    shortId: 108,
+    earlier: ['01a00000-0000-7000-8000-0000000f4051', '01a00000-0000-7000-8000-0000000f4052'],
+  },
+  // Diabetes QOF prevalence.
+  {
+    shortId: 241,
+    earlier: ['01a00000-0000-7000-8000-0000000f4053', '01a00000-0000-7000-8000-0000000f4054'],
+  },
+] as const;
+
+/**
+ * Splits the published data of two seeded indicators over three batches, as two updates that each
+ * added and revised rows would leave it. The older half of the periods goes to the first batch and
+ * the rest, except the latest, to the second. The second also gets a copy of the latest period's
+ * rows, recorded as replaced by the published batch. The public data stays as it was, and so do the
+ * read models, because every published observation keeps its id.
+ */
+export async function splitPublishedData(sql: postgres.Sql): Promise<void> {
+  await restorePublishedData(sql);
+  for (const { shortId, earlier } of SPLIT_INDICATORS) {
+    const [first, second] = earlier;
+    await sql.begin(async (tx) => {
+      const [version] = await tx<{ id: string; indicatorId: string; batchId: string }[]>`
+        select v.id, v.indicator_id as "indicatorId", v.upload_batch_id as "batchId"
+        from indicator i
+        join current_published_version cpv on cpv.indicator_id = i.id
+        join indicator_version v on v.id = cpv.id
+        where i.short_id = ${shortId}`;
+      if (!version) throw new Error(`The seed has no published indicator ${shortId}`);
+      const { id, indicatorId, batchId } = version;
+
+      await tx`
+        insert into upload_batch
+          (id, indicator_id, indicator_version_id, original_filename, uploaded_by, status)
+        select unnest(${[first, second]}::uuid[]), ${indicatorId}, ${id}, 'data.csv', ${PUBLISHER},
+          'processed'`;
+      await tx`
+        update indicator_version_batch set position = 2 where indicator_version_id = ${id}`;
+      await tx`
+        insert into indicator_version_batch
+          (indicator_version_id, position, upload_batch_id, indicator_id)
+        values (${id}, 0, ${first}, ${indicatorId}), (${id}, 1, ${second}, ${indicatorId})`;
+      await tx`
+        with period as (
+          select to_date, percent_rank() over (order by to_date) as place
+          from (select distinct to_date from observation where upload_batch_id = ${batchId}) d
+        )
+        update observation o
+        set upload_batch_id = case when period.place < 0.5 then ${first}::uuid else ${second}::uuid end
+        from period
+        where o.upload_batch_id = ${batchId} and period.to_date = o.to_date and period.place < 1`;
+      const replaced = await tx`
+        with copied as (
+          insert into observation (indicator_id, area_id, from_date, to_date, value,
+            upload_batch_id, dimension_key, period_type, is_current_series)
+          select indicator_id, area_id, from_date, to_date, value + 1, ${second}, dimension_key,
+            period_type, is_current_series
+          from observation where upload_batch_id = ${batchId}
+          returning id
+        )
+        insert into observation_superseded (observation_id, superseded_by, change_type)
+        select id, ${batchId}, 'revised' from copied`;
+      if (replaced.count === 0) throw new Error(`Indicator ${shortId} has no rows to replace`);
+    });
+  }
+}
+
+/** Puts the split indicators' data back in one batch, so a local run leaves it as the seed did. */
+export async function restorePublishedData(sql: postgres.Sql): Promise<void> {
+  for (const { earlier } of SPLIT_INDICATORS) {
+    await sql.begin(async (tx) => {
+      await tx`
+        delete from observation o using observation_superseded s
+        where s.observation_id = o.id and o.upload_batch_id = any(${earlier}::uuid[])`;
+      await tx`
+        update observation o set upload_batch_id = v.upload_batch_id
+        from upload_batch b join indicator_version v on v.id = b.indicator_version_id
+        where b.id = any(${earlier}::uuid[]) and o.upload_batch_id = b.id`;
+      await tx`delete from indicator_version_batch where upload_batch_id = any(${earlier}::uuid[])`;
+      await tx`
+        update indicator_version_batch l set position = 0
+        from upload_batch b
+        where b.id = any(${earlier}::uuid[]) and l.indicator_version_id = b.indicator_version_id`;
+      await tx`delete from upload_batch where id = any(${earlier}::uuid[])`;
+    });
+  }
+}

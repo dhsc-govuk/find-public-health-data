@@ -22,10 +22,12 @@ rather than resuming from a saved cursor.
 
 Seeds and live-data migrations still use the transaction-aware whole rebuild, with its table lock,
 because their canonical changes and read models must commit together. Both paths resolve the current
-published batch and its version's nullable `published_from` date before reading observations. One
-shared condition includes only rows on or after that start date, or the whole batch when it is null.
-Availability, ranges, elected series and England trends all use it. Queries constrain the batch
-directly to keep per-indicator rebuilds efficient.
+version's list of batches and its nullable `published_from` date before reading observations. One
+shared condition includes only rows on or after that start date, or every row when it is null, and
+leaves out rows that another batch in the list replaced. Availability, ranges, elected series and
+England trends all use it. The batch ids are read first and passed to each query as values, and each
+replaced row is looked up by primary key, to keep per-indicator rebuilds efficient. A rebuild fails
+if a version's list doesn't end with the batch in its `upload_batch_id`.
 
 | Entry       | Purpose                                                                                                                                                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

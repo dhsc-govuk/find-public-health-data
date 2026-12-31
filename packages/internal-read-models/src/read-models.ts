@@ -6,7 +6,7 @@ import {
   schema,
   type Transaction,
 } from '@fphd/db';
-import { and, countDistinct, eq, isNotNull, isNull, max, or, sql } from 'drizzle-orm';
+import { and, asc, countDistinct, eq, isNotNull, isNull, max, or, sql } from 'drizzle-orm';
 
 import { replaceObservationSeries } from './observation-series.ts';
 import { visibleObservations } from './observation-visibility.ts';
@@ -36,6 +36,28 @@ export type ReadModelRebuildEvent =
   | { state: 'complete'; indicatorId: string; milliseconds: number };
 
 /**
+ * The batches that make up the version's data, oldest first. Throws if the last is not the batch the
+ * version points at, because a rebuild would otherwise leave the indicator with the wrong data, or
+ * none.
+ */
+async function batchIdsOf(
+  tx: Database | Transaction,
+  version: { id: string; uploadBatchId: string | null },
+): Promise<string[]> {
+  const { indicatorVersionBatch } = schema;
+  const rows = await tx
+    .select({ id: indicatorVersionBatch.uploadBatchId })
+    .from(indicatorVersionBatch)
+    .where(eq(indicatorVersionBatch.indicatorVersionId, version.id))
+    .orderBy(asc(indicatorVersionBatch.position));
+  const batchIds = rows.map(({ id }) => id);
+  if ((batchIds.at(-1) ?? null) !== version.uploadBatchId) {
+    throw new Error(`The list of batches of version ${version.id} does not end with its batch`);
+  }
+  return batchIds;
+}
+
+/**
  * Replaces one indicator's read-model rows without the indicator lock that
  * `refreshIndicatorReadModels` takes. Callers either hold a stronger lock already or, as the
  * diagnostics do, run it in a read-only transaction whose writes are only explained.
@@ -58,27 +80,27 @@ export async function replaceReadModelRows(
     publishedDimensionValue: dv,
   } = schema;
 
-  // Resolving the published batch and cutoff once avoids repeating the version lookup for each model.
+  // Resolving the published batches and cutoff once avoids repeating the version lookup for each model.
   const [published] = await tx
     .select({
+      id: indicatorVersion.id,
       uploadBatchId: indicatorVersion.uploadBatchId,
       publishedFrom: indicatorVersion.publishedFrom,
     })
     .from(currentPublishedVersion)
     .innerJoin(indicatorVersion, eq(indicatorVersion.id, currentPublishedVersion.id))
     .where(eq(currentPublishedVersion.indicatorId, indicatorId));
-  const uploadBatchId = published?.uploadBatchId;
+  const batchIds = published ? await batchIdsOf(tx, published) : [];
+  const hasData = batchIds.length > 0;
   const publishedFrom = published?.publishedFrom ?? null;
-  const visible = uploadBatchId
-    ? and(
-        visibleObservations(indicatorId, uploadBatchId, publishedFrom),
-        eq(o.isCurrentSeries, true),
-      )
-    : undefined;
+  const visible = and(
+    visibleObservations(indicatorId, batchIds, publishedFrom),
+    eq(o.isCurrentSeries, true),
+  );
 
   let started = performance.now();
   await tx.delete(availableData).where(eq(availableData.indicatorId, indicatorId));
-  if (uploadBatchId) {
+  if (hasData) {
     await tx.insert(availableData).select(
       tx
         .select({
@@ -98,7 +120,7 @@ export async function replaceReadModelRows(
 
   started = performance.now();
   await tx.delete(observationRange).where(eq(observationRange.indicatorId, indicatorId));
-  if (uploadBatchId) {
+  if (hasData) {
     const cumulativePeriods = cumulativePeriodsFor(tx, o, visible);
     // Keep aligned with the newest migration inserting into observation_range, which reads the
     // tables; a test runs both against a seed whose data is all published.
@@ -164,13 +186,7 @@ export async function replaceReadModelRows(
   }
   onTiming?.({ table: 'observation_range', milliseconds: performance.now() - started });
 
-  await replaceObservationSeries(
-    tx,
-    indicatorId,
-    uploadBatchId ?? undefined,
-    publishedFrom,
-    onTiming,
-  );
+  await replaceObservationSeries(tx, indicatorId, batchIds, publishedFrom, onTiming);
 }
 
 /**
