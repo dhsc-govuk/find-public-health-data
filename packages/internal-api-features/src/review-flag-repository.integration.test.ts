@@ -184,6 +184,7 @@ describe('the data table flag', () => {
         originalFilename: 'data.csv',
         byteSize: CSV.length,
         sha256: '0'.repeat(64),
+        updateKinds: null,
         actor: AS_ACTOR,
       },
       async () => Readable.from([CSV]),

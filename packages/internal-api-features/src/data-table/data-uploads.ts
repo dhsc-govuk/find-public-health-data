@@ -11,17 +11,19 @@ import {
   requireIndicatorAccess,
 } from '../indicator-access.ts';
 import type { InternalDataUploadRepository } from '../repositories.ts';
-import type {
-  DataUploadCreated,
-  DataUploadError,
-  DataUploadLatest,
+import type { UpdateKinds } from './data-upload-changes-repository.ts';
+import {
+  type DataUploadCreated,
+  type DataUploadError,
+  type DataUploadLatest,
+  dataUploadQuerySchema,
 } from './data-upload-contract.ts';
 import { drainRequest, receiveDataTable, UploadAbortedError } from './data-upload-receive.ts';
 import { elapsedMs, TimedUploadError, type UploadTimings } from './data-upload-timings.ts';
 
 /** An upload route's draft, or the answer to give when the address names none. */
 export type UploadDraftLookup =
-  | { ok: true; indicatorId: string; draftId: string }
+  | { ok: true; indicatorId: string; draftId: string; isUpdate: boolean }
   | { ok: false; status: 404; body: { error: 'not_found' | 'no_draft' } }
   | { ok: false; status: 409; body: { error: 'locked' } };
 
@@ -38,7 +40,20 @@ export async function findUploadDraft(
   if (draft === null) return { ok: false, status: 404, body: { error: 'no_draft' } };
   if (draft.isLocked) return { ok: false, status: 409, body: { error: 'locked' } };
 
-  return { ok: true, indicatorId, draftId: draft.id };
+  return { ok: true, indicatorId, draftId: draft.id, isUpdate: draft.isUpdate };
+}
+
+/**
+ * The kinds of update a query string asks for, or undefined when the draft can't take them. A draft
+ * of an indicator that has never been published has nothing to change, so its kinds are null. An
+ * update that names none replaces all the published data.
+ */
+function requestedKinds(query: unknown, isUpdate: boolean): UpdateKinds | undefined {
+  const parsed = dataUploadQuerySchema.safeParse(query);
+  if (!parsed.success) return undefined;
+  const { updateKind } = parsed.data;
+  if (isUpdate) return updateKind.length === 0 ? ['replace'] : updateKind;
+  return updateKind.every((kind) => kind === 'replace') ? null : undefined;
 }
 
 /** Answers once the request is read to its end, so the answer never races an upload body. */
@@ -69,7 +84,8 @@ async function refreshStatistics(
 
 /**
  * The data table upload: the file is streamed to storage as it arrives, then read back, checked
- * and loaded while the publisher waits. Uploading again replaces the draft's data.
+ * and loaded while the publisher waits. An update's upload is compared with the published data, and
+ * either changes part of it or replaces all of it. Uploading again replaces the draft's last upload.
  */
 export function dataUploadsRouter(
   dataUploads: InternalDataUploadRepository,
@@ -88,6 +104,14 @@ export function dataUploadsRouter(
       const draft = await findUploadDraft(dataUploads, guardedIndicator(response).id);
       if (!draft.ok) {
         await refuse(request, response, draft.status, draft.body);
+        return;
+      }
+
+      const updateKinds = requestedKinds(request.query, draft.isUpdate);
+      if (updateKinds === undefined) {
+        await refuse(request, response, 400, {
+          error: 'invalid_update_kind',
+        } satisfies DataUploadError);
         return;
       }
 
@@ -125,7 +149,7 @@ export function dataUploadsRouter(
 
         const { ok: _ok, ...file } = received;
         const result = await dataUploads.process(
-          { batchId, indicatorId, blobName, actor, ...file },
+          { batchId, indicatorId, blobName, actor, updateKinds, ...file },
           () => storage.get(blobName),
           abandoned.signal,
         );
@@ -140,7 +164,14 @@ export function dataUploadsRouter(
         const timings = timingsWith(result.timings);
         if (result.ok) {
           request.log.info(
-            { ...logFields, byteSize: file.byteSize, rowCount: result.rowCount, timings },
+            {
+              ...logFields,
+              byteSize: file.byteSize,
+              rowCount: result.rowCount,
+              updateKinds,
+              ...result.counts,
+              timings,
+            },
             'Data table uploaded',
           );
           response
@@ -151,6 +182,7 @@ export function dataUploadsRouter(
             {
               ...logFields,
               byteSize: file.byteSize,
+              updateKinds,
               problems: result.problems.map(({ code }) => code),
               timings,
             },

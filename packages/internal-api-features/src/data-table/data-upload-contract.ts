@@ -1,7 +1,23 @@
 import { z } from '@fphd/config/zod';
+import { DATA_UPDATE_KINDS } from '@fphd/utils/data-update';
 
 /** The largest data table accepted, in decimal megabytes as the platform's upload limit is set. */
 export const DATA_TABLE_MAX_BYTES = 100_000_000;
+
+/**
+ * The kinds of update chosen for a live indicator's data, in the query string because the request
+ * body is the file: `updateKind` once for each kind. `replace` can't be chosen with another. None is
+ * needed for an indicator that has never been published. An update sent without one replaces all of
+ * the published data.
+ */
+export const dataUploadQuerySchema = z.object({
+  updateKind: z
+    .union([z.string(), z.array(z.string())])
+    .default([])
+    .transform((kinds) => [...new Set([kinds].flat())])
+    .pipe(z.array(z.enum(DATA_UPDATE_KINDS)))
+    .refine((kinds) => !kinds.includes('replace') || kinds.length === 1),
+});
 
 /** The form field the data table is sent in. */
 export const dataUploadFieldSchema = z.enum(['dataTable']);
@@ -52,8 +68,16 @@ export const DATA_TABLE_PROBLEM_CODES = [
   'unmatched_categories',
   'unmatched_value_notes',
   'ambiguous_names',
+  'unrecognised_change_types',
   'invalid_numbers',
   'duplicate_rows',
+  'existing_rows',
+  'hidden_existing_rows',
+  'new_rows',
+  'added_cumulative_quarters',
+  'missing_change_types',
+  'change_types_not_chosen',
+  'unmatched_change_types',
 ] as const;
 
 export const dataTableProblemCodeSchema = z.enum(DATA_TABLE_PROBLEM_CODES);
@@ -63,7 +87,8 @@ export const DATA_TABLE_PROBLEM_ITEMS = 10;
 
 /**
  * One problem with the examples found: row numbers for the row problems, column headings for the
- * column problems, and the values themselves where they match no reference data.
+ * column problems, and the values themselves where they match no reference data. The rows that the
+ * indicator has or lacks are described instead: "E92000001, 2025, Persons, All ages".
  */
 export const dataTableProblemSchema = z.object({
   code: dataTableProblemCodeSchema,
@@ -80,10 +105,12 @@ export const dataUploadCreatedSchema = z.object({
 /**
  * The 400, 409 and 422 answers: a file the form refuses outright names the field, a file whose
  * content was refused names the batch keeping it and its problems, and a draft locked for review
- * takes no file.
+ * takes no file. `invalid_update_kind` answers kinds that can't be chosen together, or any but
+ * `replace` for an indicator that has never been published.
  */
 export const dataUploadErrorSchema = z.discriminatedUnion('error', [
   z.object({ error: z.literal('invalid_id') }),
+  z.object({ error: z.literal('invalid_update_kind') }),
   z.object({ error: z.literal('locked') }),
   z.object({
     error: z.literal('validation_failed'),

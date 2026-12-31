@@ -39,6 +39,7 @@ async function upload(indicatorId: string, content: string): Promise<string> {
       originalFilename: 'data.csv',
       byteSize: content.length,
       sha256: '0'.repeat(64),
+      updateKinds: null,
       actor: AS_ACTOR,
     },
     async () => Readable.from([content]),

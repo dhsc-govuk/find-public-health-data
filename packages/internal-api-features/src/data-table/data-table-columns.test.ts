@@ -13,6 +13,7 @@ describe('readHeader', () => {
 
   it('accepts every column in the format', () => {
     const header = [
+      'change_type',
       'value_note',
       'category',
       'category_type',
