@@ -142,6 +142,8 @@ const taggingUnanswered = {
   lifeStageIds: [],
   hasRiskFactor: '',
   riskFactorIds: [],
+  hasOfficialStatistics: '',
+  officialStatisticsDesignation: '',
   addTopic: '',
   addSubtopic: '',
   addFramework: '',

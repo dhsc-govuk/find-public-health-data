@@ -86,7 +86,37 @@ test('a draft whose data is not yet shown in the preview reads "[Data isn\'t sho
   // The sample answers make it a count of people, so its values are labelled with what they count.
   await expect(answerTo(page, 'Unit')).toHaveText('people');
   await expect(page.getByText('[Not entered yet]')).toHaveCount(0);
+  // The sample answers say it has no designation.
+  await expect(page.getByText('Designation', { exact: true })).toHaveCount(0);
   await expectNoAccessibilityViolations(page, testInfo);
+});
+
+test('the preview names the official statistics designation chosen on the Tagging page', async ({
+  page,
+}) => {
+  const id = await createDraft(page, uniqueIndicatorName('preview designation'));
+  await page.goto(`/publish/indicators/${id}/tagging`);
+  await page.getByLabel('Select a topic', { exact: true }).selectOption('Dental and oral health');
+  await page.getByRole('button', { name: 'Add topic', exact: true }).click();
+  await page.getByLabel('Select a measure type', { exact: true }).selectOption('Outcome');
+  for (const name of [
+    'Is this indicator part of a framework or programme?',
+    'Do you need to include the life stage the indicator relates to?',
+    'Does this indicator include a risk factor?',
+  ]) {
+    await page.getByRole('group', { name }).getByLabel('No', { exact: true }).check();
+  }
+  await page
+    .getByRole('group', { name: 'Does this indicator have an official statistics designation?' })
+    .getByLabel('Yes', { exact: true })
+    .check();
+  await page.getByLabel('Accredited official statistics', { exact: true }).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(`/publish/indicators/${id}/task-list`);
+
+  await openIndicatorPage(page, previewPath(id));
+
+  await expect(answerTo(page, 'Designation')).toHaveText('Accredited official statistics');
 });
 
 test('"View indicator preview" on the overview\'s Actions tab opens the preview, with "Back to indicator overview"', async ({

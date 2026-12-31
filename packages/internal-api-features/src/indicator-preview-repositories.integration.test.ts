@@ -1,8 +1,9 @@
 import { createRepositories, type Repositories, schema } from '@fphd/db';
 import { apiLogin, createTestDb, giveVersionBatch } from '@fphd/db/testing';
 import { ENGLAND_AREA_CODE } from '@fphd/utils/observation-series';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { getIndicatorDraftState } from './indicator-draft-repository.ts';
 import {
   createPreviewRepositories,
   findPreviewVersion,
@@ -12,7 +13,7 @@ import { createDraftFromPublished } from './indicator-publish-repository.ts';
 import { ACTOR, AS_ACTOR, newDraft } from './indicator-repository.testing.ts';
 import { answerUpdate } from './indicator-workflow.testing.ts';
 
-const { uploadBatch } = schema;
+const { indicatorVersion, uploadBatch } = schema;
 
 // Seeded indicators with data at England level and read models for their published batch.
 const MORTALITY_UNDER_75 = 108;
@@ -255,4 +256,70 @@ it('finds no version to preview for a published indicator with no draft', async 
   expect(
     await findPreviewVersion(internalDb, await publishedId(DIABETES_MORTALITY)),
   ).toBeUndefined();
+});
+
+describe('the official statistics designation', () => {
+  let indicatorId: string;
+  let versionId: string;
+
+  beforeAll(async () => {
+    indicatorId = await publishedId(DIABETES_MORTALITY);
+    const opened = await createDraftFromPublished(testDb.db, indicatorId, AS_ACTOR);
+    if (!opened.ok) throw new Error(`no draft: ${opened.reason}`);
+    versionId = opened.versionId;
+    await answerUpdate(
+      testDb.db,
+      { indicatorId, versionId },
+      {
+        hasOfficialStatistics: true,
+        officialStatisticsDesignation: 'accredited-official-statistics',
+      },
+    );
+  });
+
+  it('is stored on the draft and shown in the preview, and not yet on the public side', async () => {
+    const preview = await previewOf(indicatorId);
+
+    expect((await getIndicatorDraftState(testDb.db, indicatorId))?.draft).toMatchObject({
+      hasOfficialStatistics: true,
+      officialStatisticsDesignation: 'accredited-official-statistics',
+    });
+    expect(await preview.indicators.findDetailById(indicatorId)).toMatchObject({
+      officialStatisticsDesignation: 'accredited-official-statistics',
+    });
+    expect(await publicSite.indicators.findDetailById(indicatorId)).toMatchObject({
+      officialStatisticsDesignation: null,
+    });
+  });
+
+  it('shows on the public side once the published version has it', async () => {
+    await testDb.db
+      .update(indicatorVersion)
+      .set({
+        hasOfficialStatistics: true,
+        officialStatisticsDesignation: 'official-statistics-in-development',
+      })
+      .where(
+        and(eq(indicatorVersion.indicatorId, indicatorId), ne(indicatorVersion.id, versionId)),
+      );
+
+    expect(await publicSite.indicators.findDetailById(indicatorId)).toMatchObject({
+      officialStatisticsDesignation: 'official-statistics-in-development',
+    });
+  });
+
+  it.each([
+    ['a yes with no designation', true, null],
+    ['a designation beside a no', false, 'official-statistics'],
+    ['a designation beside no answer', null, 'official-statistics'],
+  ] as const)('refuses %s', async (_name, hasOfficialStatistics, officialStatisticsDesignation) => {
+    await expect(
+      testDb.db
+        .update(indicatorVersion)
+        .set({ hasOfficialStatistics, officialStatisticsDesignation })
+        .where(eq(indicatorVersion.id, versionId)),
+    ).rejects.toMatchObject({
+      cause: { constraint_name: 'indicator_version_official_statistics_check' },
+    });
+  });
 });

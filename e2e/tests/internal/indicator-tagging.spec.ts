@@ -20,6 +20,7 @@ const LIFE_STAGE_QUESTION = 'Do you need to include the life stage the indicator
 const RISK_FACTOR_QUESTION = 'Does this indicator include a risk factor?';
 const DESIGNATION_QUESTION = 'Does this indicator have an official statistics designation?';
 const DESIGNATION = 'Accredited official statistics';
+const DESIGNATION_CHOICE = 'Select a designation';
 const PHOF = 'Public Health Outcomes Framework (PHOF)';
 const PHOF_NUMBER = 'Enter PHOF indicator number';
 const CHILDREN = 'Children (0 to 15 years old)';
@@ -141,7 +142,7 @@ describeSectionPage(SECTION, {
   },
 });
 
-test('asks for topic, measure type, framework, life stage and risk factor, in that order', async ({
+test('asks for topic, measure type, framework, life stage, risk factor and designation, in that order', async ({
   page,
 }) => {
   await openSectionPage(page, SECTION);
@@ -214,10 +215,11 @@ test('asks the questions under Yes at the same size and weight', async ({ page }
   await answer(page, FRAMEWORK_QUESTION, 'Yes');
   await answer(page, LIFE_STAGE_QUESTION, 'Yes');
   await answer(page, RISK_FACTOR_QUESTION, 'Yes');
+  await answer(page, DESIGNATION_QUESTION, 'Yes');
 
   await expectQuestionStyles(
     page,
-    [LISTS.framework.label, LISTS.lifeStage.label, LISTS.riskFactor.label],
+    [LISTS.framework.label, LISTS.lifeStage.label, LISTS.riskFactor.label, DESIGNATION_CHOICE],
     SUB_QUESTION,
   );
   await expectQuestionStyles(
@@ -228,12 +230,13 @@ test('asks the questions under Yes at the same size and weight', async ({ page }
       FRAMEWORK_QUESTION,
       LIFE_STAGE_QUESTION,
       RISK_FACTOR_QUESTION,
+      DESIGNATION_QUESTION,
     ],
     QUESTION,
   );
 });
 
-test('reveals the frameworks, life stages and risk factors only while "Yes" is chosen', async ({
+test('reveals the frameworks, life stages, risk factors and designations only while "Yes" is chosen', async ({
   page,
 }) => {
   await openSectionPage(page, SECTION);
@@ -248,6 +251,31 @@ test('reveals the frameworks, life stages and risk factors only while "Yes" is c
 
   await answer(page, RISK_FACTOR_QUESTION, 'No');
   await expect(select(page, LISTS.riskFactor.label)).toBeHidden();
+
+  const designations = question(page, DESIGNATION_CHOICE);
+  await expect(designations).toBeHidden();
+  await answer(page, DESIGNATION_QUESTION, 'Yes');
+  await expect(designations.getByRole('radio')).toHaveCount(3);
+  await answer(page, DESIGNATION_QUESTION, 'No');
+  await expect(designations).toBeHidden();
+});
+
+test('asks for a designation beside "Yes"', async ({ page }) => {
+  await openSectionPage(page, SECTION);
+  await addTag(page, 'topic', 'Dental and oral health');
+  await choose(page, MEASURE_TYPE, 'Outcome');
+  await answer(page, FRAMEWORK_QUESTION, 'No');
+  await answer(page, LIFE_STAGE_QUESTION, 'No');
+  await answer(page, RISK_FACTOR_QUESTION, 'No');
+  await answer(page, DESIGNATION_QUESTION, 'Yes');
+
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  const link = page.getByRole('alert').getByRole('link');
+  await expect(link).toHaveText(['Select a designation']);
+  await expectErrorSummaryReady(page);
+  await link.click();
+  await expect(page.getByLabel('Official statistics', { exact: true })).toBeFocused();
 });
 
 test('asks "Select a subtopic for" a topic that has subtopics, and adds the two together', async ({
