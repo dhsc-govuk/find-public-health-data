@@ -95,6 +95,7 @@ const NAMED_SLUGS: ReadonlyMap<string, string> = new Map([
   ['Ethnic groups (w unknown)', 'census-2011-5-with-unknown'],
   ['Ethnic groups [155]', 'detailed-9'],
   ['Ethnic groups [228]', 'broad-4'],
+  ['Ethnic groups [249]', 'nhs-broad-8'],
   ['Religion - 8 categories', 'religion-8'],
   ['Religion - 9 categories', 'religion-9'],
   ['Religion', 'religion-13'],

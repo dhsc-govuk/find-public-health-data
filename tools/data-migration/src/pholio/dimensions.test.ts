@@ -98,15 +98,23 @@ describe('classificationScheme', () => {
 
   it('assigns ethnicity schemes by CategoryTypeID', () => {
     expect(classificationScheme({ CategoryTypeID: 17, Name: 'Ethnic groups [17]' })).toBe(
-      'ONS-17cat',
+      'ethnicity-nhs-2001-17',
     );
     expect(classificationScheme({ CategoryTypeID: 18, Name: 'Ethnic groups [18]' })).toBe(
-      'ONS-18cat',
+      'ethnicity-census-2011-18',
     );
     expect(classificationScheme({ CategoryTypeID: 152, Name: 'Ethnic groups [152]' })).toBe(
-      'ONS-19cat',
+      'ethnicity-census-2021-19',
     );
-    expect(classificationScheme({ CategoryTypeID: 15, Name: 'Ethnic groups [15]' })).toBe('binary');
+    expect(classificationScheme({ CategoryTypeID: 15, Name: 'Ethnic groups [15]' })).toBe(
+      'ethnicity-white-and-ethnic-minority',
+    );
+    expect(classificationScheme({ CategoryTypeID: 43, Name: 'Ethnic groups [43]' })).toBe(
+      'ethnicity-black-split-7',
+    );
+    expect(classificationScheme({ CategoryTypeID: 249, Name: 'Ethnic groups [249]' })).toBe(
+      'ethnicity-nhs-broad-8',
+    );
   });
 
   it('assigns name-pattern schemes', () => {

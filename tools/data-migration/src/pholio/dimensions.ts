@@ -42,37 +42,6 @@ interface DimTypeCorrection {
 }
 
 const DIM_TYPE_CORRECTIONS: ReadonlyMap<number, DimTypeCorrection> = new Map([
-  // Ethnicity classification_scheme fixes
-  [15, { classification_scheme: 'binary' }],
-  [4, { classification_scheme: 'ONS-7cat' }],
-  [16, { classification_scheme: 'ONS-6cat' }],
-  [17, { classification_scheme: 'ONS-17cat' }],
-  [18, { classification_scheme: 'ONS-18cat' }],
-  [33, { classification_scheme: 'ONS-5cat' }],
-  [43, { classification_scheme: 'ONS-3cat' }],
-  [49, { classification_scheme: 'ONS-12cat' }],
-  [51, { classification_scheme: 'ONS-9cat' }],
-  [110, { classification_scheme: 'NHS-5cat-excl' }],
-  [111, { classification_scheme: 'NHS-6cat-incl' }],
-  [129, { classification_scheme: 'ONS-4cat' }],
-  [140, { classification_scheme: 'ONS-5cat-alt' }],
-  [152, { classification_scheme: 'ONS-19cat' }],
-  [154, { classification_scheme: 'ONS-16cat-incl' }],
-  [29, { classification_scheme: 'ONS-5cat-excl' }],
-  [155, { classification_scheme: 'ONS-11cat' }],
-  [228, { classification_scheme: 'ONS-2021-6cat' }],
-  // Disability
-  [27, { classification_scheme: 'disability-2cat' }],
-  [95, { classification_scheme: 'disability-alt' }],
-  // Sexuality
-  [24, { classification_scheme: 'sexuality-default' }],
-  [58, { classification_scheme: 'sexuality-2cat' }],
-  [7, { classification_scheme: 'sexuality-4cat' }],
-  [142, { classification_scheme: 'sexuality-3cat' }],
-  // Religion
-  [112, { classification_scheme: 'religion-default' }],
-  [19, { classification_scheme: 'religion-8cat' }],
-  [20, { classification_scheme: 'religion-9cat' }],
   // Deprivation gaps
   [91, { classification_scheme: 'IDACI' }],
   [71, { classification_scheme: 'IMD-trend' }],
@@ -217,6 +186,44 @@ export function dimensionClass(name: string): string {
   return 'demographic';
 }
 
+// Schemes for category types whose names do not say which classification they use, keyed by
+// CategoryTypeID. Each ethnicity label is "ethnicity-" and the scheme's public slug in
+// public-dimensions.ts, so a scheme has one name. The number in a label is its category count.
+const SCHEME_BY_CATEGORY_TYPE: ReadonlyMap<number, string> = new Map([
+  // Ethnicity
+  [15, 'ethnicity-white-and-ethnic-minority'],
+  [4, 'ethnicity-broad-7'],
+  [16, 'ethnicity-black-and-south-asian-6'],
+  [17, 'ethnicity-nhs-2001-17'],
+  [18, 'ethnicity-census-2011-18'],
+  [33, 'ethnicity-census-2011-5'],
+  [43, 'ethnicity-black-split-7'],
+  [49, 'ethnicity-south-asian-split-6'],
+  [51, 'ethnicity-white-split-7'],
+  [110, 'ethnicity-bame-and-white'],
+  [111, 'ethnicity-broad-8'],
+  [129, 'ethnicity-white-split-6'],
+  [140, 'ethnicity-broad-3'],
+  [152, 'ethnicity-census-2021-19'],
+  [154, 'ethnicity-census-2011-5-with-unknown'],
+  [29, 'ethnicity-broad-6'],
+  [155, 'ethnicity-detailed-9'],
+  [228, 'ethnicity-broad-4'],
+  [249, 'ethnicity-nhs-broad-8'],
+  // Disability
+  [27, 'disability-2cat'],
+  [95, 'disability-alt'],
+  // Sexuality
+  [24, 'sexuality-default'],
+  [58, 'sexuality-2cat'],
+  [7, 'sexuality-4cat'],
+  [142, 'sexuality-3cat'],
+  // Religion
+  [112, 'religion-default'],
+  [19, 'religion-8cat'],
+  [20, 'religion-9cat'],
+]);
+
 export function classificationScheme(ct: { CategoryTypeID: number; Name: string }): string {
   const n = ct.Name;
   const id = ct.CategoryTypeID;
@@ -226,33 +233,8 @@ export function classificationScheme(ct: { CategoryTypeID: number; Name: string 
   if (/IMD2025/.test(n)) return 'IMD2025';
   if (/IDACI/.test(n)) return 'IDACI';
   if (/IMD.*trend|trend.*IMD/i.test(n)) return 'IMD-trend';
-  if (id === 15) return 'binary';
-  if (id === 4) return 'ONS-7cat';
-  if (id === 16) return 'ONS-6cat';
-  if (id === 17) return 'ONS-17cat';
-  if (id === 18) return 'ONS-18cat';
-  if (id === 33) return 'ONS-5cat';
-  if (id === 43) return 'ONS-3cat';
-  if (id === 49) return 'ONS-12cat';
-  if (id === 51) return 'ONS-9cat';
-  if (id === 110) return 'NHS-5cat-excl';
-  if (id === 111) return 'NHS-6cat-incl';
-  if (id === 129) return 'ONS-4cat';
-  if (id === 140) return 'ONS-5cat-alt';
-  if (id === 152) return 'ONS-19cat';
-  if (id === 154) return 'ONS-16cat-incl';
-  if (id === 29) return 'ONS-5cat-excl';
-  if (id === 155) return 'ONS-11cat';
-  if (id === 228) return 'ONS-2021-6cat';
-  if (id === 27) return 'disability-2cat';
-  if (id === 95) return 'disability-alt';
-  if (id === 24) return 'sexuality-default';
-  if (id === 58) return 'sexuality-2cat';
-  if (id === 7) return 'sexuality-4cat';
-  if (id === 142) return 'sexuality-3cat';
-  if (id === 112) return 'religion-default';
-  if (id === 19) return 'religion-8cat';
-  if (id === 20) return 'religion-9cat';
+  const byCategoryType = SCHEME_BY_CATEGORY_TYPE.get(id);
+  if (byCategoryType !== undefined) return byCategoryType;
   if (/decile boundar/i.test(n)) return 'decile-boundaries';
   if (/Age of mother/i.test(n)) return 'age-of-mother';
   if (/Better care/i.test(n)) return 'bcf-areas';
