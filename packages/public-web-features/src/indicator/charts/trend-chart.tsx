@@ -17,7 +17,6 @@ import { formatConfidenceLimit } from '../confidence-interval.ts';
 import {
   type ConfidenceLevel,
   formatCalculatedValue,
-  formatValue,
   segmentLabel,
   unitNote,
   withUnit,
@@ -40,10 +39,12 @@ import { TrendPoints, type TrendSelection } from './trend-points.tsx';
 
 const shapes = ['circle', 'triangle', 'square', 'diamond', 'triangle'] as const;
 
-const compactFormat = new Intl.NumberFormat('en-GB', {
+const tickFormat = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 10 });
+const compactTickFormat = new Intl.NumberFormat('en-GB', {
   notation: 'compact',
-  maximumFractionDigits: 2,
+  maximumFractionDigits: 10,
 });
+const longestLabel = (labels: string[]) => Math.max(...labels.map((label) => label.length));
 
 /**
  * The y-axis's ticks: the round numbers Recharts would choose for the plotted values, any interval
@@ -61,13 +62,21 @@ export function trendAxisTicks(
 }
 
 /**
- * The y-axis's number format. The axis is 56 pixels wide, which fits six characters, so an axis
- * with a tick that needs more shows all its numbers shortened ('57.75m', '120k').
+ * The y-axis's number format. Ticks can be closer together than the one decimal place values are
+ * shown to, so each is written in full rather than rounded to the same label as its neighbour. An
+ * axis with a tick of more than six characters shows all its numbers shortened ('57.75m', '120k')
+ * unless that is longer.
  */
 export function trendAxisFormat(ticks: number[]) {
-  return ticks.some((tick) => formatValue(tick).length > 6)
-    ? (value: number) => compactFormat.format(value)
-    : formatValue;
+  const longest = longestLabel(ticks.map(tickFormat.format));
+  return longest > 6 && longestLabel(ticks.map(compactTickFormat.format)) <= longest
+    ? compactTickFormat.format
+    : tickFormat.format;
+}
+
+/** The y-axis's width: 56 pixels fits six characters, and longer labels need 10 more for each. */
+export function trendAxisWidth(ticks: number[]) {
+  return 56 + Math.max(0, longestLabel(ticks.map(trendAxisFormat(ticks))) - 6) * 10;
 }
 
 /** Lines of at most half the chart's width, so a long title still reads as the axis's. */
@@ -163,7 +172,9 @@ function TrendPlot({
   const endLabels = series.flatMap(({ name, observations }, index) => {
     const period = periods.findLast(({ key }) => observations.get(key)?.value != null)?.key;
     const value = period ? observations.get(period)?.value : null;
-    return period && value != null ? [{ index, name, period, value }] : [];
+    return period && value != null
+      ? [{ index, name, period, value, ended: period !== periods.at(-1)?.key }]
+      : [];
   });
   const segment = primary.observations.values().next().value;
   const first = periods.find(({ key }) => primary.observations.get(key)?.value != null);
@@ -301,7 +312,7 @@ function TrendPlot({
             <YAxis
               domain={[yTicks[0] ?? 0, yTicks.at(-1) ?? 0]}
               ticks={yTicks}
-              width={56}
+              width={trendAxisWidth(yTicks)}
               axisLine={{ stroke: axisColour }}
               tickLine={{ stroke: axisColour }}
               tickFormatter={trendAxisFormat(yTicks)}
