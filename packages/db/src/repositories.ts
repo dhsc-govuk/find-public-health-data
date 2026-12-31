@@ -14,6 +14,7 @@ import {
   type AreaParent,
   type AreaSummary,
   type AreaWithParent,
+  findPostcodeAreas,
   type IndicatorAreaFilters,
   listAreaNeighbours,
   listAreaParents,
@@ -67,9 +68,10 @@ import {
 } from './indicator-repository.ts';
 import { getPublishedIndicatorScatterData } from './indicator-scatter-repository.ts';
 import { getIndicatorRankingData, getIndicatorTableData } from './indicator-table-repository.ts';
+import { type IndicatorsOfInterest, listIndicatorsOfInterest } from './indicators-of-interest.ts';
 import { type GroupRows, getDataVersion, listGroups } from './reference-repository.ts';
 import { publishedViews, type ViewSet } from './schema/index.ts';
-import { getScopeTrendSummary } from './scope-trends.ts';
+import { getAreaTrendSummary, getScopeTrendSummary } from './scope-trends.ts';
 import {
   getTopicBySlug,
   getTopicContent,
@@ -124,7 +126,11 @@ export interface IndicatorRepository {
     parentCode?: string,
   ): Promise<ObservationRangePeriod[]>;
   searchWithFilters(filters: IndicatorSearchFilters): Promise<IndicatorSearchResult>;
-  listFacets(topicSlugs?: string[], frameworkSlugs?: string[]): Promise<IndicatorFacets>;
+  listFacets(
+    topicSlugs?: string[],
+    frameworkSlugs?: string[],
+    areaCode?: string,
+  ): Promise<IndicatorFacets>;
   /** Published indicators with everything the public API's catalogue gives them. */
   listCatalogue(selection?: CatalogueSelection): Promise<CatalogueEntry[]>;
   /** Published indicators' metadata, without what the catalogue works out from their data. */
@@ -134,6 +140,7 @@ export interface IndicatorRepository {
 }
 
 export interface AreaRepository {
+  findPostcodeAreas(postcode: string): Promise<AreaLookup[]>;
   listByType(areaTypeName: string): Promise<AreaSummary[]>;
   listDisplayGroups(): Promise<string[]>;
   listByGroup(displayGroup: string, limit?: number): Promise<AreaSummary[]>;
@@ -145,6 +152,9 @@ export interface AreaRepository {
   search(query: string, limit: number): Promise<AreaLookup[]>;
   listParents(childCodes: string[], parentTypeName: string): Promise<AreaParent[]>;
   listNeighbours(codes: string[]): Promise<AreaNeighbours[]>;
+  /** Trend counts across every published indicator with a value for the area. */
+  trendSummary(code: string): Promise<TopicTrendSummary>;
+  listIndicatorsOfInterest(code: string, tier?: 'upper' | 'lower'): Promise<IndicatorsOfInterest>;
   /** The area levels published data covers, for the public API. */
   listLevels(): Promise<AreaLevelRow[]>;
   find(filters: AreaFilters): Promise<AreaRow[]>;
@@ -216,6 +226,7 @@ export function createRepositoriesOn(
 ): Repositories {
   return {
     areas: {
+      findPostcodeAreas: (postcode) => run((db) => findPostcodeAreas(db, views, postcode)),
       listByType: (areaTypeName) => run((db) => listAreasByType(db, views, areaTypeName)),
       listDisplayGroups: () => run((db) => listDisplayGroups(db, views)),
       listByGroup: (displayGroup, limit) =>
@@ -228,6 +239,9 @@ export function createRepositoriesOn(
       listParents: (childCodes, parentTypeName) =>
         run((db) => listAreaParents(db, views, childCodes, parentTypeName)),
       listNeighbours: (codes) => run((db) => listAreaNeighbours(db, views, codes)),
+      trendSummary: (code) => run((db) => getAreaTrendSummary(db, views, code)),
+      listIndicatorsOfInterest: (code, tier) =>
+        run((db) => listIndicatorsOfInterest(db, views, code, tier)),
       listLevels: () => run((db) => listAreaLevels(db)),
       find: (filters) => run((db) => findAreas(db, filters)),
       findLatestBoundaries: (level, shortIds) =>
@@ -259,8 +273,8 @@ export function createRepositoriesOn(
       findObservationRangeByTier: (indicatorId, tier, parentCode) =>
         run((db) => getObservationRangeByTier(db, views, indicatorId, tier, parentCode)),
       searchWithFilters: (filters) => run((db) => searchIndicators(db, views, filters)),
-      listFacets: (topicSlugs, frameworkSlugs) =>
-        run((db) => listIndicatorFacets(db, views, topicSlugs, frameworkSlugs)),
+      listFacets: (topicSlugs, frameworkSlugs, areaCode) =>
+        run((db) => listIndicatorFacets(db, views, topicSlugs, frameworkSlugs, areaCode)),
       listCatalogue: (selection) => run((db) => listCatalogue(db, selection)),
       listCatalogueSummaries: (selection) => run((db) => listCatalogueSummaries(db, selection)),
       findCatalogueShortIds: (selection) => run((db) => findCatalogueShortIds(db, selection)),

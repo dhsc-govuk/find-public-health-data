@@ -79,7 +79,10 @@ function readJson(file: string): unknown {
  * Idempotent upserts report rows absent from the files and record nothing in the audit log.
  * Future core reference or content data joins this function.
  */
-export async function importCoreData(sql: postgres.Sql): Promise<CoreDataImport> {
+export async function importCoreData(
+  sql: postgres.Sql,
+  { postcodes = true }: { postcodes?: boolean } = {},
+): Promise<CoreDataImport> {
   // Every file is read first, so a bad one fails before anything is written.
   const topicRecords = parseTopicsFile(readJson(topicsFile));
   const subtopicRecords = parseSubtopicsFile(readJson(subtopicsFile));
@@ -99,6 +102,7 @@ export async function importCoreData(sql: postgres.Sql): Promise<CoreDataImport>
   );
   const referenceRecords = readReferenceData();
   const geographyManifest = readGeographyManifest();
+  if (!postcodes) delete geographyManifest.files.postcode;
   const db = createDbFromClient(sql);
   // The geography manifest holds each file's SHA-256, so the digest covers the geography too.
   const digest = createHash('sha256')

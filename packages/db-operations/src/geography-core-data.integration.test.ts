@@ -5,6 +5,8 @@ import { importGeographyCoreData, readGeographyManifest } from './geography-core
 
 let database: TestDb;
 const manifest = readGeographyManifest();
+// postcode.integration.test.ts covers postcodes, and loading all 1.5 million takes most of a minute.
+delete manifest.files.postcode;
 beforeAll(async () => {
   database = await createTestDb({ template: 'core' });
 });
@@ -29,7 +31,7 @@ it('updates rankings, deletes removed positions and schemes, and leaves a repeat
     WHERE area_id = ${anchor.area_id} AND scheme = ${anchor.scheme} AND position = 1
   `;
   const result = await importGeographyCoreData(sql, manifest);
-  expect(result.area_neighbour.orphaned).toBe(2);
+  expect(result.area_neighbour.removed).toBe(2);
   expect(result.area_neighbour.summary).toEqual({
     inserted: 0,
     updated: 1,
@@ -45,6 +47,7 @@ it('updates rankings, deletes removed positions and schemes, and leaves a repeat
   expect(repeated.area_neighbour).toEqual({
     summary: { inserted: 0, updated: 0, unchanged: manifest.files.area_neighbour.rows },
     orphaned: 0,
+    removed: 0,
   });
 });
 
@@ -90,7 +93,8 @@ it('replaces changed deciles, removes obsolete memberships and preserves a repea
   const result = await importGeographyCoreData(sql, manifest);
   expect(result.area_category).toEqual({
     summary: { inserted: 1, updated: 0, unchanged: manifest.files.area_category.rows - 1 },
-    orphaned: 1,
+    orphaned: 0,
+    removed: 1,
   });
   expect(
     await sql`
@@ -101,6 +105,7 @@ it('replaces changed deciles, removes obsolete memberships and preserves a repea
   expect((await importGeographyCoreData(sql, manifest)).area_category).toEqual({
     summary: { inserted: 0, updated: 0, unchanged: manifest.files.area_category.rows },
     orphaned: 0,
+    removed: 0,
   });
 });
 

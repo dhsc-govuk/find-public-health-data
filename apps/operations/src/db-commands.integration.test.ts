@@ -68,7 +68,8 @@ describe('db import-core-data (integration)', () => {
     await importCoreData(context);
     const after = await emptySql`SELECT id, updated_at::text AS updated_at FROM topic ORDER BY id`;
     expect([...after]).toEqual([...before]);
-  });
+    // Both imports load all 1.5 million postcodes.
+  }, 180_000);
 });
 
 describe('db seed-dummy-data (integration)', () => {

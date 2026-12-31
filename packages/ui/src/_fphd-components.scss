@@ -141,6 +141,40 @@
   min-width: 0;
 }
 
+.fphd-population {
+  max-width: 760px;
+
+  th[scope="row"] {
+    white-space: nowrap;
+  }
+
+  .fphd-chart-key {
+    @include govuk-font-size($size: 16);
+
+    justify-content: center;
+  }
+
+  &__legend {
+    @include govuk-font($size: 16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 4px;
+  }
+
+  &__legend > span {
+    width: 50%;
+    text-align: center;
+
+    span {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      margin-right: 6px;
+    }
+  }
+}
+
 .fphd-chart-canvas {
   position: relative;
   min-width: 0;
@@ -455,12 +489,41 @@
   }
 }
 
+.fphd-filter-card__note {
+  @include govuk-font($size: 16);
+
+  display: block;
+  margin-top: govuk-spacing(1);
+  color: $govuk-secondary-text-colour;
+}
+
+.fphd-interest-group {
+  max-width: 760px;
+  margin-bottom: govuk-spacing(8);
+
+  .fphd-filter-card {
+    margin-bottom: 0;
+  }
+
+  .fphd-filter-card__toggle.fphd-filter-card__toggle {
+    align-items: flex-start;
+  }
+}
+
+.fphd-interest-table {
+  min-width: 600px;
+
+  th[scope="row"] {
+    width: 45%;
+  }
+}
+
 // Show all collapsible bodies when JavaScript has not run, so every filter is reachable.
 body:not(.govuk-frontend-supported) .fphd-collapsible-body[hidden] {
   display: block;
 }
 
-body:not(.govuk-frontend-supported) .fphd-geo-alt__toggle {
+body:not(.govuk-frontend-supported) button.fphd-geo-alt__toggle {
   display: none;
 }
 
@@ -488,6 +551,10 @@ body:has(.fphd-single-indicator-page, .fphd-topic-page, .fphd-topics-page)
     max-width: 290px;
   }
 
+  #geography-data .fphd-topic-keyword {
+    max-width: 480px;
+  }
+
   .fphd-topic-geographies > .govuk-heading-m,
   .govuk-grid-column-one-quarter > .govuk-heading-m {
     border-bottom: 1px solid $govuk-border-colour;
@@ -498,6 +565,7 @@ body:has(.fphd-single-indicator-page, .fphd-topic-page, .fphd-topics-page)
   @media (min-width: 40.0625em) {
     > .govuk-tabs:has(
         #topic-data.fphd-tabs__panel--open,
+        #geography-data.fphd-tabs__panel--open,
         #topic-area-summaries.fphd-tabs__panel--open
       ) {
       position: relative;
@@ -507,7 +575,7 @@ body:has(.fphd-single-indicator-page, .fphd-topic-page, .fphd-topics-page)
       min-width: 100%;
       max-width: calc(100vw - 60px);
 
-      &:has(#topic-data.fphd-tabs__panel--open) {
+      &:has(#topic-data.fphd-tabs__panel--open, #geography-data.fphd-tabs__panel--open) {
         width: calc(100vw - 60px);
       }
 
@@ -1264,6 +1332,20 @@ body.govuk-frontend-supported .fphd-filter-card {
   transition: transform 0.1s ease;
 }
 
+fieldset.fphd-geo-alt__tree {
+  min-width: 0;
+  margin-inline: 0;
+}
+
+.fphd-geo-alt__group--single summary.fphd-geo-alt__toggle.fphd-geo-alt__toggle {
+  @include govuk-font($size: 19);
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+}
+
+details[open] > summary.fphd-geo-alt__toggle .fphd-geo-alt__chevron,
 .fphd-geo-alt__toggle--open .fphd-geo-alt__chevron {
   transform: rotate(90deg);
 }

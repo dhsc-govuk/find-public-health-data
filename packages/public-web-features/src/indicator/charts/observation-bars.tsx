@@ -37,6 +37,7 @@ import {
 import { bounds, errorOffsets } from './chart-data.ts';
 import {
   axisColour,
+  CategoryAxisTitle,
   ChartCanvas,
   chartValue,
   gridColour,
@@ -292,20 +293,7 @@ export function ObservationBars({
               axisLine={{ stroke: axisColour }}
               tickLine={false}
             >
-              <Label
-                content={({ viewBox }) =>
-                  viewBox && 'x' in viewBox && 'width' in viewBox && 'y' in viewBox ? (
-                    <text
-                      className="recharts-text fphd-bar-axis-title"
-                      x={Number(viewBox.x) + Number(viewBox.width)}
-                      y={Number(viewBox.y) - 20}
-                      textAnchor="middle"
-                    >
-                      {group}
-                    </text>
-                  ) : null
-                }
-              />
+              <CategoryAxisTitle>{group}</CategoryAxisTitle>
             </YAxis>
             <XAxis
               type="number"

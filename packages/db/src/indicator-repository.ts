@@ -32,6 +32,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  max,
   min,
   or,
   type SQL,
@@ -67,6 +68,8 @@ export interface IndicatorSearchFilters {
   limit: number;
   page?: number | undefined;
   sort?: IndicatorSort | undefined;
+  /** The area whose trends and periods a sort goes by, instead of England's and any area's. */
+  sortAreaCode?: string | undefined;
   dataFromYear?: number | undefined;
   dataToYear?: number | undefined;
   updatedWithinMonths?: number | undefined;
@@ -1046,37 +1049,25 @@ export async function searchIndicators(
       sql`${indicator.dataUpdatedAt} >= current_timestamp - (${filters.updatedWithinMonths} * interval '1 month')`,
     );
   }
-  if (filters.dataFromYear) {
-    conditions.push(
-      exists(
-        db
-          .select({ one: sql`1` })
-          .from(observation)
-          .where(
-            and(
-              eq(observation.indicatorId, indicator.id),
-              sql`${observation.fromDate} <= ${`${filters.dataFromYear}-12-31`}::date`,
-              sql`${observation.toDate} >= ${`${filters.dataFromYear}-01-01`}::date`,
-            ),
-          ),
-      ),
+  for (const year of [filters.dataFromYear, filters.dataToYear]) {
+    if (!year) continue;
+    const covered = and(
+      eq(observation.indicatorId, indicator.id),
+      sql`${observation.fromDate} <= ${`${year}-12-31`}::date`,
+      sql`${observation.toDate} >= ${`${year}-01-01`}::date`,
     );
-  }
-  if (filters.dataToYear) {
-    conditions.push(
-      exists(
-        db
-          .select({ one: sql`1` })
-          .from(observation)
-          .where(
-            and(
-              eq(observation.indicatorId, indicator.id),
-              sql`${observation.toDate} >= ${`${filters.dataToYear}-01-01`}::date`,
-              sql`${observation.fromDate} <= ${`${filters.dataToYear}-12-31`}::date`,
-            ),
-          ),
-      ),
-    );
+    if (filters.areaCodes.length === 0)
+      conditions.push(exists(db.select({ one: sql`1` }).from(observation).where(covered)));
+    for (const code of filters.areaCodes)
+      conditions.push(
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(observation)
+            .innerJoin(area, eq(observation.areaId, area.id))
+            .where(and(covered, eq(area.code, code), isNotNull(observation.value))),
+        ),
+      );
   }
   const where = and(...conditions);
 
@@ -1105,10 +1096,29 @@ export async function searchIndicators(
     .from(indicator)
     .where(where);
   // Worked out at publication and kept on the batch row.
-  const latestPeriod = db
-    .select({ date: observationSeriesBatch.latestPeriod })
-    .from(observationSeriesBatch)
-    .where(eq(observationSeriesBatch.indicatorId, indicator.id));
+  const latestPeriod = filters.sortAreaCode
+    ? db
+        .select({ date: max(observation.toDate) })
+        .from(observationSeries)
+        .innerJoin(area, eq(observationSeries.areaId, area.id))
+        .innerJoin(
+          observation,
+          sql`${observation.id} = ${observationSeries.recentObservationIds}[1]`,
+        )
+        .where(
+          and(
+            eq(observationSeries.indicatorId, indicator.id),
+            eq(area.code, filters.sortAreaCode),
+            // Only the rows the table shows: a breakdown can have newer figures than its total.
+            sql`exists (select 1 from jsonb_array_elements(${observationSeries.variants}) v
+              where v ->> 'sex' = ${observationSeries.sex}
+                and v ->> 'periodType' = ${observationSeries.periodType})`,
+          ),
+        )
+    : db
+        .select({ date: observationSeriesBatch.latestPeriod })
+        .from(observationSeriesBatch)
+        .where(eq(observationSeriesBatch.indicatorId, indicator.id));
   const order =
     filters.sort === 'name-desc'
       ? [desc(indicator.name), asc(indicator.shortId)]
@@ -1207,6 +1217,7 @@ export async function searchIndicators(
       db,
       views,
       matches.map(({ id }) => id),
+      filters.sortAreaCode,
     );
     const rank = (row: (typeof matches)[number]) => {
       const direction = directions.get(row.id);
@@ -1359,21 +1370,24 @@ async function listPublishedYearTypeLabels(
 }
 
 /**
- * The filter values published indicators carry. Given topic or framework slugs, only their
- * indicators count, so each page offers just the values its own indicators have.
+ * The filter values published indicators carry. Given topic or framework slugs, or an area with
+ * figures, only their indicators count, so each page offers just the values its own have.
  */
 export async function listIndicatorFacets(
   db: DatabaseReader,
   views: ViewSet,
   topicSlugs: string[] = [],
   frameworkSlugs: string[] = [],
+  areaCode?: string,
 ): Promise<IndicatorFacets> {
   const {
+    area,
     classification,
     dataSource,
     indicator,
     indicatorClassification,
     indicatorTopic,
+    observation,
     topic,
     valueType,
   } = views;
@@ -1405,6 +1419,21 @@ export async function listIndicatorFacets(
                 eq(indicatorClassification.indicatorId, indicator.id),
                 eq(classification.dimension, 'framework'),
                 inArray(classification.slug, frameworkSlugs),
+              ),
+            ),
+        )
+      : undefined,
+    areaCode
+      ? exists(
+          db
+            .select({ one: sql`1` })
+            .from(observation)
+            .innerJoin(area, eq(observation.areaId, area.id))
+            .where(
+              and(
+                eq(observation.indicatorId, indicator.id),
+                eq(area.code, areaCode),
+                isNotNull(observation.value),
               ),
             ),
         )

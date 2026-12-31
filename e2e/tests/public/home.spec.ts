@@ -19,6 +19,13 @@ test('serves the home page and renders core-data topics', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Cancer', exact: true })).toBeVisible();
 });
 
+test('links the first card to geography search', async ({ page }) => {
+  const card = page.getByRole('main').getByRole('listitem').first();
+  await expect(card).toContainText('Browse data grouped by geographies');
+  await card.getByRole('link', { name: 'Find data for a geography' }).click();
+  await expect(page).toHaveURL(/\/geography$/);
+});
+
 test('moves focus to the new page heading when following a link', async ({ page }) => {
   await expectHydrated(page);
 
@@ -48,18 +55,21 @@ test('puts the ways to find data side by side on desktop and one under the other
     );
 
   await page.setViewportSize({ width: 1280, height: 900 });
-  const [desktopTopic, desktopFramework, desktopAll] = await measureCards();
-  if (!desktopTopic || !desktopFramework || !desktopAll)
-    throw new Error('three cards must be visible on desktop');
-  expect(desktopFramework.x).toBeGreaterThan(desktopTopic.x + desktopTopic.width);
-  expect(desktopFramework.y).toBeCloseTo(desktopTopic.y, 0);
+  const [desktopGeo, desktopTopic, desktopFramework, desktopAll] = await measureCards();
+  if (!desktopGeo || !desktopTopic || !desktopFramework || !desktopAll)
+    throw new Error('four cards must be visible on desktop');
+  expect(desktopTopic.x).toBeGreaterThan(desktopGeo.x + desktopGeo.width);
+  expect(desktopTopic.y).toBeCloseTo(desktopGeo.y, 0);
+  expect(desktopFramework.x).toBeCloseTo(desktopGeo.x, 0);
+  expect(desktopFramework.y).toBeGreaterThanOrEqual(desktopGeo.y + desktopGeo.height);
   expect(desktopAll.x).toBeCloseTo(desktopTopic.x, 0);
-  expect(desktopAll.y).toBeGreaterThanOrEqual(desktopTopic.y + desktopTopic.height);
+  expect(desktopAll.y).toBeCloseTo(desktopFramework.y, 0);
 
   await page.setViewportSize({ width: 375, height: 800 });
-  const [mobileTopic, mobileFramework, mobileAll] = await measureCards();
-  if (!mobileTopic || !mobileFramework || !mobileAll)
-    throw new Error('three cards must be visible on mobile');
+  const [mobileGeo, mobileTopic, mobileFramework, mobileAll] = await measureCards();
+  if (!mobileGeo || !mobileTopic || !mobileFramework || !mobileAll)
+    throw new Error('four cards must be visible on mobile');
+  expect(mobileTopic.y).toBeGreaterThanOrEqual(mobileGeo.y + mobileGeo.height);
   expect(mobileFramework.x).toBeCloseTo(mobileTopic.x, 0);
   expect(mobileFramework.y).toBeGreaterThanOrEqual(mobileTopic.y + mobileTopic.height);
   expect(mobileAll.y).toBeGreaterThanOrEqual(mobileFramework.y + mobileFramework.height);

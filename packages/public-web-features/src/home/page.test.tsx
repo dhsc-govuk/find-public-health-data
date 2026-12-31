@@ -42,6 +42,7 @@ describe('PublicHomePage', () => {
       'Search for data',
       'For example, diabetes or mental health',
       'Ways to find data',
+      'Find data for a geography',
       'Browse by topic',
       'Browse by framework or programme',
       'Browse all data',
@@ -50,7 +51,7 @@ describe('PublicHomePage', () => {
     ]);
   });
 
-  it('offers topic, framework and all-data cards', () => {
+  it('puts geography before the topic, framework and all-data cards', () => {
     renderPage();
 
     const cards = screen
@@ -58,11 +59,13 @@ describe('PublicHomePage', () => {
       .flatMap((item) => within(item).queryAllByRole('link'));
 
     expect(cards.map((card) => card.textContent)).toEqual([
+      'Find data for a geography',
       'Browse by topic',
       'Browse by framework or programme',
       'Browse all data',
     ]);
     expect(cards.map((card) => card.getAttribute('href'))).toEqual([
+      '/geography',
       '/topics',
       '/frameworks-and-programmes',
       '/search',

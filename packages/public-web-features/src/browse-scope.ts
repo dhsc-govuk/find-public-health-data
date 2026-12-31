@@ -1,4 +1,5 @@
 export type BrowseScope = 'topic' | 'framework';
+export type ListingScope = BrowseScope | 'geography';
 export interface PinnedScope {
   type: BrowseScope;
   filterSlug: string;
@@ -21,12 +22,12 @@ export function scopeTitleInSentence(scope: BrowseScope, title: string) {
   return scope === 'topic' ? title.toLowerCase() : title;
 }
 
-/** Frameworks have no subtopics, so a framework page neither offers nor accepts subtopic sorts. */
-export function scopeAllowsSort(scope: BrowseScope, sort: string) {
+/** Only a single topic has a defined subtopic order. */
+export function scopeAllowsSort(scope: ListingScope, sort: string) {
   return scope === 'topic' || !sort.startsWith('subtopic-');
 }
 
-export function defaultSort(scope: BrowseScope) {
+export function defaultSort(scope: ListingScope) {
   return scope === 'topic' ? 'subtopic-asc' : 'name-asc';
 }
 

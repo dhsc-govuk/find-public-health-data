@@ -733,6 +733,31 @@ describe('search ordering and workload bounds', () => {
     expect(response.status).toBe(400);
     expect(searchWithFilters).not.toHaveBeenCalled();
   });
+  it.each([
+    'sortArea=E06000052',
+    'areaCode=E06000001&sortArea=E06000052',
+    'areaCode=E06000001&areaCode=E06000052&sortArea=E06000052',
+    'areaCode=E06000052&sortArea=%25',
+    'areaCode=E06000052&sortArea=E06000052&sortArea=E06000001',
+  ])('refuses to sort by anything but the one area searched: "%s"', async (areas) => {
+    const searchWithFilters = vi.fn();
+    const response = await request(createTestApp({ searchWithFilters })).get(
+      `/api/indicators/search?${areas}&sort=period-desc`,
+    );
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: 'sort_area_must_be_the_only_area' });
+    expect(searchWithFilters).not.toHaveBeenCalled();
+  });
+  it("sorts by one area's trends without a topic", async () => {
+    const searchWithFilters = vi.fn().mockResolvedValue({ total: 0, limit: 200, indicators: [] });
+    const response = await request(createTestApp({ searchWithFilters })).get(
+      '/api/indicators/search?areaCode=E06000052&sortArea=E06000052&sort=trend-better',
+    );
+    expect(response.status).toBe(200);
+    expect(searchWithFilters).toHaveBeenCalledWith(
+      expect.objectContaining({ sortAreaCode: 'E06000052', sort: 'trend-better' }),
+    );
+  });
   it.each(['fw=framework-example', 't=diabetes&fw=framework-example'])(
     'accepts a single framework scope with %s for trend sorting',
     async (scope) => {
@@ -769,10 +794,10 @@ describe('search ordering and workload bounds', () => {
       yearTypes: [],
     });
     const response = await request(createTestApp({ listFacets })).get(
-      '/api/indicators/facets?fw=framework-example',
+      '/api/indicators/facets?fw=framework-example&areaCode=E06000052',
     );
     expect(response.status).toBe(200);
-    expect(listFacets).toHaveBeenCalledWith([], ['framework-example']);
+    expect(listFacets).toHaveBeenCalledWith([], ['framework-example'], 'E06000052');
   });
   it('bounds explicit paged requests for complete topic loading', async () => {
     const searchWithFilters = vi.fn().mockResolvedValue({ total: 0, limit: 200, indicators: [] });

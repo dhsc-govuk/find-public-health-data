@@ -1,5 +1,5 @@
 import { INDICATOR_SORTS, type IndicatorSort } from '@fphd/utils/indicator-sort';
-import { type BrowseScope, defaultSort, scopeAllowsSort } from '../browse-scope.ts';
+import { defaultSort, type ListingScope, scopeAllowsSort } from '../browse-scope.ts';
 import { DIMENSIONS, PERIOD_PARAMS, type SearchState } from '../search/url.ts';
 
 // The topic Data tab doesn't offer the search page's "Recently updated" order.
@@ -9,7 +9,7 @@ export const TOPIC_SORT_VALUES = INDICATOR_SORTS.filter(
   (sort): sort is TopicSort => sort !== 'recently-updated',
 );
 
-export function topicSort(value: unknown, scope: BrowseScope = 'topic'): TopicSort | undefined {
+export function topicSort(value: unknown, scope: ListingScope = 'topic'): TopicSort | undefined {
   return TOPIC_SORT_VALUES.find((sort) => sort === value && scopeAllowsSort(scope, sort));
 }
 
@@ -46,13 +46,20 @@ export function topicGeographyParams(
   return next;
 }
 
+export function fixedGeographyParams(params: URLSearchParams) {
+  for (const key of ['ga', 'geo', 'geo-level', 'geo-q', 'areaCode', 'subtopic', '_routes'])
+    params.delete(key);
+  params.set('tab-geography', 'data');
+}
+
 export function topicDataKey(
   url: { pathname: string; search: string },
-  scope: BrowseScope = 'topic',
+  scope: ListingScope = 'topic',
 ) {
   const params = new URLSearchParams(url.search);
+  if (scope === 'geography') fixedGeographyParams(params);
   params.delete('columns-topic');
-  params.delete('tab-topic');
+  params.delete(scope === 'geography' ? 'tab-geography' : 'tab-topic');
   // React Router adds _routes to a data request that loads only some routes. The loader sees it in
   // the request URL, but the browser's URL never has it, so the two keys would never match.
   params.delete('_routes');

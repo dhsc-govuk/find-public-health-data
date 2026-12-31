@@ -2,6 +2,7 @@ import { formatDate, TableScrollRegion, TableSize } from '@fphd/ui';
 import { indicatorPath } from '@fphd/utils/indicator-path';
 import { memo, type ReactNode, useId } from 'react';
 import { Link } from 'react-router';
+import { geographyIndicatorHref, type IndicatorArea } from '../../geography/links.ts';
 import { SpineChart, SpineChartKey } from '../../indicator/charts/spine-chart.tsx';
 import {
   formatCalculatedValue,
@@ -131,11 +132,13 @@ function ComparisonChart({ areaName, cell, row }: { areaName: string; cell: Cell
 export const TopicDataTable = memo(function TopicDataTable({
   model,
   title,
+  area,
   columns = DEFAULT_TOPIC_COLUMNS,
   id,
 }: {
   model: TopicDataTableModel;
   title: string;
+  area?: IndicatorArea;
   columns?: TopicColumn[];
   id?: string;
 }) {
@@ -211,9 +214,13 @@ export const TopicDataTable = memo(function TopicDataTable({
           className="govuk-table fphd-compare-table fphd-topic-data-table"
         >
           <caption className="govuk-table__caption govuk-table__caption--s">
-            {compared
-              ? `${title} indicators: ${areaList} compared with England`
-              : `${title} indicators for England`}
+            {area
+              ? compared
+                ? `${title} indicators compared with England`
+                : 'Indicators for England'
+              : compared
+                ? `${title} indicators: ${areaList} compared with England`
+                : `${title} indicators for England`}
             <TableSize rows={rows.length} columns={columnCount} />
             {model.mixedGeographyLevels &&
             (columns.includes('minmax') || columns.includes('percentiles')) ? (
@@ -303,7 +310,10 @@ export const TopicDataTable = memo(function TopicDataTable({
               return (
                 <tr className="govuk-table__row" key={row.key}>
                   <th id={rowId} scope="row" className="govuk-table__header fphd-table__frozen">
-                    <Link className="govuk-link" to={indicatorPath(row.slug)}>
+                    <Link
+                      className="govuk-link"
+                      to={area ? geographyIndicatorHref(row.slug, area) : indicatorPath(row.slug)}
+                    >
                       {row.name}
                     </Link>
                     {row.suffix ? ` ${row.suffix}` : ''}

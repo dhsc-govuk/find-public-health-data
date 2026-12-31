@@ -1,8 +1,15 @@
 import { Button, Checkboxes, CollapsibleFilterCard, SearchField, UntilHydrated } from '@fphd/ui';
 import { Form, Link, useLocation, useNavigate, useNavigation } from 'react-router';
 import { TOPIC_AREA_COLUMNS, TOPIC_COLUMNS, topicColumns } from './data.ts';
+import { fixedGeographyParams } from './filters.ts';
 
-export function TopicKeywordSearch({ title }: { title: string }) {
+export function TopicKeywordSearch({
+  title,
+  geography = false,
+}: {
+  title: string;
+  geography?: boolean;
+}) {
   const location = useLocation();
   const navigation = useNavigation();
   const params = new URLSearchParams(
@@ -10,12 +17,14 @@ export function TopicKeywordSearch({ title }: { title: string }) {
       ? navigation.location.search
       : location.search,
   );
+  if (geography) fixedGeographyParams(params);
   const cleared = new URLSearchParams(params);
+  if (geography) cleared.delete('page');
   cleared.delete('q');
   return (
     <Form
       method="get"
-      action={`${location.pathname}#topic-data`}
+      action={`${location.pathname}#${geography ? 'geography-data' : 'topic-data'}`}
       preventScrollReset
       className="fphd-topic-keyword govuk-!-margin-bottom-6"
     >
@@ -38,14 +47,14 @@ export function TopicKeywordSearch({ title }: { title: string }) {
             Clear search
           </Link>
         }
-        label={`Search ${title} indicators`}
+        label={geography ? `Search indicators for ${title}` : `Search ${title} indicators`}
         defaultValue={params.get('q') ?? ''}
       />
     </Form>
   );
 }
 
-export function TopicTableColumns() {
+export function TopicTableColumns({ areaCode }: { areaCode?: string }) {
   const location = useLocation();
   const navigate = useNavigate();
   const navigation = useNavigation();
@@ -54,10 +63,12 @@ export function TopicTableColumns() {
       ? navigation.location.search
       : location.search,
   );
+  if (areaCode) fixedGeographyParams(params);
   const columns = topicColumns(params);
-  const hasAreas =
-    params.getAll('ga').some((code) => code && code !== 'E92000001') ||
-    params.getAll('geo').some(Boolean);
+  const hasAreas = areaCode
+    ? areaCode !== 'E92000001'
+    : params.getAll('ga').some((code) => code && code !== 'E92000001') ||
+      params.getAll('geo').some(Boolean);
   const offered = TOPIC_COLUMNS.filter(
     ({ value }) => hasAreas || !TOPIC_AREA_COLUMNS.includes(value),
   );
@@ -65,7 +76,11 @@ export function TopicTableColumns() {
     <>
       <h2 className="govuk-heading-m">Display options</h2>
       <CollapsibleFilterCard active={false} headingLevel={3} title="Table columns">
-        <Form method="get" action={`${location.pathname}#topic-data`} preventScrollReset>
+        <Form
+          method="get"
+          action={`${location.pathname}#${areaCode ? 'geography-data' : 'topic-data'}`}
+          preventScrollReset
+        >
           {[...params]
             .filter(([key]) => key !== 'columns-topic')
             .map(([name, value], index) => (
@@ -80,7 +95,7 @@ export function TopicTableColumns() {
                 ))
             : null}
           <Checkboxes
-            id="topic-columns"
+            id={areaCode ? 'geography-columns' : 'topic-columns'}
             name="columns-topic"
             classModifiers="small"
             label={<span className="govuk-visually-hidden">Table columns</span>}

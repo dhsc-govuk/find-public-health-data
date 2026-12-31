@@ -19,7 +19,7 @@ import type { TopicSort } from './filters.ts';
 
 export function topicDataTableModel(
   selected: SelectedIndicator[],
-  topicSlug: string,
+  topicSlug: string | null,
   geography: BenchmarkGeography = { regionByCode: {}, levelByCode: {} },
   sort?: TopicSort,
   scope: BrowseScope = 'topic',
@@ -89,7 +89,12 @@ export function topicDataTableModel(
           period: rowPeriod,
           unit: entry.detail.unit,
           updatedAt: entry.detail.dataUpdatedAt,
-          subtopics: scope === 'topic' ? topicSubtopics(entry, topicSlug) : [],
+          subtopics:
+            topicSlug === null
+              ? entry.detail.topics.map(({ title }) => title)
+              : scope === 'topic'
+                ? topicSubtopics(entry, topicSlug)
+                : [],
           england: compared
             ? {
                 value: england?.value ?? null,

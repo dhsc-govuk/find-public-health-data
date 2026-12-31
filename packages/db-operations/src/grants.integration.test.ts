@@ -278,6 +278,7 @@ describe('the public role', () => {
     'observation_series',
     'observation_series_batch',
     'area_category',
+    'postcode_area',
     'topic_content',
     'indicator_version_batch',
     'observation_superseded',
@@ -329,6 +330,7 @@ describe('the internal role', () => {
     'public.current_published_version',
     'published.indicator',
     'published.area_category',
+    'published.postcode_area',
     'published.indicator_topic',
     'published.indicator_classification',
     'published.indicator_source',
@@ -347,6 +349,13 @@ describe('the internal role', () => {
 
     expect(row?.readable).toBe(true);
   });
+  it('cannot read the postcode table directly', async () => {
+    const [row] = await owner<{ readable: boolean }[]>`
+      SELECT has_table_privilege(${API_ROLES.internalApi}, 'public.postcode_area', 'SELECT') AS readable
+    `;
+    expect(row?.readable).toBe(false);
+  });
+
   it('holds no privilege on the data migration ledger', async () => {
     const [row] = await owner<{ held: boolean }[]>`
       SELECT has_table_privilege(${API_ROLES.internalApi}, 'public.data_migration', 'SELECT')

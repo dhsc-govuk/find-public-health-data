@@ -285,8 +285,9 @@ export async function loadIndicatorData(
       selectedAreas.flatMap(({ code, level }) => {
         const tier = publicCouncilTier(
           code,
-          requestedLevels.includes('Lower-tier local authorities') &&
-            !requestedLevels.includes('Upper-tier local authorities')
+          url.searchParams.get(`tier-${code}`) === 'lower' ||
+            (requestedLevels.includes('Lower-tier local authorities') &&
+              !requestedLevels.includes('Upper-tier local authorities'))
             ? 'Lower-tier local authorities'
             : level,
         );

@@ -204,9 +204,10 @@ two gzipped CSVs and a manifest. The supplied digest records which backup was re
 manifest records the row counts, sizes and SHA-256 digests of the CSVs.
 
 Review the lookup changes and geography counts, then copy the eight JSON files and the three
-geography files into the corresponding paths under `packages/db-operations/data/`. Review any lookup
-rename against existing database references and upload labels before deploying the refreshed
-catalog.
+geography files into the corresponding paths under `packages/db-operations/data/`. The new manifest
+lists only the area files, so run the two refreshes below afterwards. The import skips the postcode
+file while the manifest has no entry for it. Review any lookup rename against existing database
+references and upload labels before deploying the refreshed catalog.
 
 ## Refresh peer groups and deprivation categories
 
@@ -216,6 +217,29 @@ catalog.
 `export-core-reference-data`, they read a restored backup and name it in the manifest. See the
 [db-operations README](../../packages/db-operations/README.md#upload-reference-data) for when to run
 them.
+
+## Refresh postcodes
+
+Run from the repository root with the full, uncompressed ONS Postcode Directory CSV.
+
+```sh
+pnpm --filter @fphd/data-migration data-migration export-postcodes \
+  --csv /path/to/ONSPD.csv --release "February 2026"
+```
+
+The exporter keeps live English postcodes, removes spaces and sorts by postcode. It writes
+`postcode.csv.gz` and updates the manifest in `packages/db-operations/data/geography/`, recording
+the release and source SHA-256. Live postcodes that ONS gives no areas are left out and counted. Use
+`--data-dir` to target a staged data directory with its own `geography/manifest.json`.
+
+Choose the release by its integrated care board codes, not its date, because the core import stops
+on any code the catalogue lacks. February 2026 is the newest release that fits. The exporter maps
+its codes for Surrey Heartlands and Sussex to the ones the catalogue holds. Releases from May 2026
+use the boards' 2026 codes, so the catalogue needs those boards first.
+
+The [ONS licence](https://www.ons.gov.uk/methodology/geography/licences) requires the credits shown
+under the postcode results. When the release year changes, update `POSTCODE_DATA_YEAR` in
+`packages/public-web-features/src/geography/find-page.tsx`.
 
 ## Confidence interval display
 

@@ -1,6 +1,6 @@
 import { ENGLAND_AREA_CODE, observationPeriodType } from '@fphd/utils/observation-series';
 import { periodLabel } from '@fphd/utils/period-label';
-import { type BrowseScope, defaultSort, scopeAllowsSort } from '../browse-scope.ts';
+import { defaultSort, type ListingScope, scopeAllowsSort } from '../browse-scope.ts';
 import {
   availablePeriodTypes,
   type BenchmarkJudgement,
@@ -37,7 +37,7 @@ export const AREA_SUMMARY_SORTS = [
   { value: 'recently-updated', label: 'Recently updated' },
 ] as const;
 
-export function topicAreaRowSort(params: URLSearchParams, scope: BrowseScope = 'topic') {
+export function topicAreaRowSort(params: URLSearchParams, scope: ListingScope = 'topic') {
   const sort = params.get('areaRowSort') ?? params.get('sort');
   return (
     AREA_SUMMARY_SORTS.find(({ value }) => value === sort && scopeAllowsSort(scope, value))
@@ -109,15 +109,15 @@ export function topicColumns(params: URLSearchParams): TopicColumn[] {
   return TOPIC_COLUMNS.map(({ value }) => value).filter((value) => selected.includes(value));
 }
 
-/**
- * The query for the "Download all data" CSV: every topic indicator for England, with every
- * column the Display options offer, whichever columns the table is showing.
- */
-export function topicAllDataSearch(): string {
+export function topicAllDataSearch(areaCode?: string, tier?: string | null): string {
   return new URLSearchParams({
-    'tab-topic': 'data',
+    [areaCode ? 'tab-geography' : 'tab-topic']: 'data',
+    ...(tier === 'lower' ? { tier } : {}),
     'columns-topic': TOPIC_COLUMNS.map(({ value }) => value)
-      .filter((value) => !TOPIC_AREA_COLUMNS.includes(value))
+      .filter(
+        (value) =>
+          (areaCode && areaCode !== ENGLAND_AREA_CODE) || !TOPIC_AREA_COLUMNS.includes(value),
+      )
       .join(','),
   }).toString();
 }

@@ -28,6 +28,16 @@ describe('CollapsibleFilterCard', () => {
     },
   );
 
+  it('names the card by its title and note, under a level 4 heading', () => {
+    render(
+      <CollapsibleFilterCard active={false} headingLevel={4} note="3 indicators" title="Best 10%">
+        Table
+      </CollapsibleFilterCard>,
+    );
+    expect(screen.getByRole('heading', { level: 4, name: 'Best 10% 3 indicators' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Best 10% 3 indicators' })).toBeTruthy();
+  });
+
   it('server renders the title and enhanced toggle', () => {
     const html = renderToString(
       <CollapsibleFilterCard active={false} title="Topics and types">

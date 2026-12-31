@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { ResponsiveContainer } from 'recharts';
+import { Label, ResponsiveContainer } from 'recharts';
 import { formatCalculatedValue, withUnit } from '../data.ts';
 import type { IndicatorPageDetail } from '../loader.ts';
 import { sourceLink } from '../metadata.tsx';
@@ -23,6 +23,25 @@ export const seriesColours = [
   '#3d3d3d',
   '#a285d1',
 ] as const;
+
+export function CategoryAxisTitle({ children }: { children: string }) {
+  return (
+    <Label
+      content={({ viewBox }) =>
+        viewBox && 'x' in viewBox && 'width' in viewBox && 'y' in viewBox ? (
+          <text
+            className="recharts-text fphd-bar-axis-title"
+            x={Number(viewBox.x) + Number(viewBox.width)}
+            y={Number(viewBox.y) - 20}
+            textAnchor="middle"
+          >
+            {children}
+          </text>
+        ) : null
+      }
+    />
+  );
+}
 
 export function ChartTooltip({
   title,
@@ -125,7 +144,9 @@ export function useChartSelection<T>() {
       if (
         event.target instanceof Element &&
         (!ref.current?.contains(event.target) ||
-          !event.target.closest('.fphd-chart-point, .recharts-bar-rectangle, .fphd-chart-tooltip'))
+          !event.target.closest(
+            '.fphd-chart-point, .fphd-chart-rows, .recharts-bar-rectangle, .fphd-chart-tooltip',
+          ))
       ) {
         setPinned(false);
         setActive(null);

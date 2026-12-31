@@ -1,4 +1,4 @@
-import { GridColumn, GridRow, Markdown, type MarkdownHtml, SummaryList, Tag } from '@fphd/ui';
+import { GridColumn, GridRow, Markdown, type MarkdownHtml, SummaryList } from '@fphd/ui';
 import { indicatorPath } from '@fphd/utils/indicator-path';
 import { Link } from 'react-router';
 import { type BrowseScope, scopePath, scopeTitleInSentence } from '../browse-scope.ts';
@@ -8,6 +8,7 @@ import { TrendTag } from '../indicator/trend-tag.tsx';
 import { EMPTY_SEARCH_STATE, searchUrl } from '../search/url.ts';
 import { TopicGeographies } from './geographies.tsx';
 import type { loadTopicPage } from './loader.ts';
+import { TrendCounts } from './trend-counts.tsx';
 
 type TopicData = Awaited<ReturnType<typeof loadTopicPage>>;
 type Overview = NonNullable<Awaited<TopicData['overview']>>;
@@ -75,49 +76,7 @@ export function TopicOverview({
         <p className="govuk-body">
           In {area?.name ?? 'England'}, the trend over the last 5 data points is:
         </p>
-        <GridRow className="fphd-topic-trend-counts">
-          <GridColumn width="one-half">
-            <ul className="govuk-list">
-              <li>
-                <Tag className="fphd-trend-tag" classModifiers="green">
-                  {trends.better} {trends.better === 1 ? 'is' : 'are'} getting better
-                </Tag>
-              </li>
-              <li>
-                <Tag className="fphd-trend-tag" classModifiers="red">
-                  {trends.worse} {trends.worse === 1 ? 'is' : 'are'} getting worse
-                </Tag>
-              </li>
-              <li>
-                <Tag className="fphd-trend-tag" classModifiers="yellow">
-                  {trends.unchanged} {trends.unchanged === 1 ? 'shows' : 'show'} no significant
-                  change
-                </Tag>
-              </li>
-            </ul>
-          </GridColumn>
-          <GridColumn width="one-half">
-            <ul className="govuk-list">
-              <li>
-                <Tag className="fphd-trend-tag" classModifiers="grey">
-                  {trends.increasing} {trends.increasing === 1 ? 'is' : 'are'} going up (higher is
-                  neither better nor worse)
-                </Tag>
-              </li>
-              <li>
-                <Tag className="fphd-trend-tag" classModifiers="grey">
-                  {trends.decreasing} {trends.decreasing === 1 ? 'is' : 'are'} going down (higher is
-                  neither better nor worse)
-                </Tag>
-              </li>
-              <li>
-                <Tag className="fphd-trend-tag" classModifiers="grey">
-                  {trends.unavailable} cannot have a trend calculated
-                </Tag>
-              </li>
-            </ul>
-          </GridColumn>
-        </GridRow>
+        <TrendCounts trends={trends} />
         <p className="govuk-body">
           <Link
             className="govuk-link"

@@ -70,7 +70,7 @@ describe('the V2 taxonomy import', () => {
     expect((await sql`SELECT id FROM published.topic`).length).toBe(27);
     expect((await sql`SELECT id FROM topic`).length).toBe(27);
     expect((await sql`SELECT id FROM published.subtopic`).length).toBe(96);
-    const imported = await importCoreData(sql);
+    const imported = await importCoreData(sql, { postcodes: false });
     expect(imported.subtopics).toEqual({
       summary: { inserted: 0, updated: 0, unchanged: 96 },
       orphaned: [],
@@ -86,7 +86,7 @@ describe('the V2 taxonomy import', () => {
     >`SELECT id, slug, title FROM subtopic WHERE slug = 'dementia'`;
     await sql`UPDATE subtopic SET slug = 'dementias', title = 'Dementias' WHERE id = ${child?.id ?? ''}`;
 
-    const imported = await importCoreData(sql);
+    const imported = await importCoreData(sql, { postcodes: false });
 
     expect(imported.subtopics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 96 });
     expect(imported.subtopics.kept).toEqual([
@@ -111,7 +111,7 @@ describe('the V2 taxonomy import', () => {
       { id: string }[]
     >`INSERT INTO subtopic (topic_id, slug, title) VALUES (${child?.topic_id ?? ''}, ${child?.slug ?? ''}, ${child?.title ?? ''}) RETURNING id`;
 
-    const imported = await importCoreData(sql);
+    const imported = await importCoreData(sql, { postcodes: false });
 
     expect(imported.subtopics.summary).toEqual({ inserted: 0, updated: 0, unchanged: 95 });
     expect(imported.subtopics.skipped).toEqual([
@@ -128,7 +128,7 @@ describe('the V2 taxonomy import', () => {
     const [extra] = await sql<
       { id: string }[]
     >`INSERT INTO subtopic (topic_id, slug, title) VALUES (${parent?.id ?? ''}, 'unlisted-subtopic', 'Unlisted subtopic') RETURNING id`;
-    const imported = await importCoreData(sql);
+    const imported = await importCoreData(sql, { postcodes: false });
     expect(imported.subtopics.orphaned).toEqual([
       { id: extra?.id, topicId: parent?.id, slug: 'unlisted-subtopic', title: 'Unlisted subtopic' },
     ]);

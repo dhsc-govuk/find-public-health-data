@@ -12,6 +12,7 @@ export function CollapsibleFilterCard({
   defaultOpenOnDesktop = false,
   onClear,
   title,
+  note,
   headingLevel = 3,
 }: {
   children?: ReactNode;
@@ -21,14 +22,22 @@ export function CollapsibleFilterCard({
   defaultOpenOnDesktop?: boolean;
   onClear?: string | undefined;
   title: string;
+  /** What the card holds, such as a count, under its title. */
+  note?: string | undefined;
   /**
    * The level of the heading the title is. `null` makes the title plain text, for a card whose
    * group heading just above already has the same name, so the name isn't a heading twice.
    */
-  headingLevel?: 2 | 3 | null;
+  headingLevel?: 2 | 3 | 4 | null;
 }) {
   const bodyId = useId();
-  const Header = headingLevel === null ? 'div' : headingLevel === 3 ? 'h3' : 'h2';
+  const Header = headingLevel === null ? 'div' : (`h${headingLevel}` as const);
+  const name = note ? `${title} ${note}` : title;
+  const heading = note ? (
+    <span>
+      {title} <span className="fphd-filter-card__note">{note}</span>
+    </span>
+  ) : null;
   const [open, setOpen] = useState(active);
   useEffect(() => {
     if (defaultOpenOnDesktop && (window.matchMedia?.('(min-width: 40.0625em)').matches ?? true)) {
@@ -42,14 +51,14 @@ export function CollapsibleFilterCard({
   return (
     <div className="fphd-filter-card">
       <Header
-        aria-label={headingLevel === null ? undefined : title}
+        aria-label={headingLevel === null ? undefined : name}
         className="fphd-filter-card__header govuk-body govuk-!-font-weight-bold govuk-!-margin-bottom-0"
       >
-        <span>{title}</span>
+        {heading ?? <span>{title}</span>}
         <button
           aria-controls={bodyId}
           aria-expanded={open}
-          aria-label={title}
+          aria-label={note ? undefined : title}
           className="fphd-filter-card__toggle"
           onClick={() => setOpen((v) => !v)}
           type="button"
@@ -62,7 +71,7 @@ export function CollapsibleFilterCard({
           >
             <path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" strokeWidth="2.5" />
           </svg>
-          {title}
+          {heading ?? title}
         </button>
       </Header>
       {/* Always in the HTML: CSS reveals it without JavaScript, JS toggles hidden. */}

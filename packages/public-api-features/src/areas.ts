@@ -20,6 +20,22 @@ export function areasRouter(areas: Repositories['areas']): Router {
     response.status(200).json(await areas.listDisplayGroups());
   });
 
+  router.get('/api/areas/postcode', async (request, response) => {
+    const value = request.query.postcode;
+    const typed = typeof value === 'string' ? value.trim().toUpperCase() : '';
+    if (!/^[A-Z]{1,2}[0-9][A-Z0-9]? *[0-9][A-Z]{2}$/.test(typed)) {
+      response.status(400).json({ error: 'postcode_required' });
+      return;
+    }
+    const postcode = typed.replaceAll(' ', '');
+    const matches = await areas.findPostcodeAreas(postcode);
+    if (!matches.length) {
+      response.status(404).json({ error: 'postcode_not_found' });
+      return;
+    }
+    response.json({ postcode: `${postcode.slice(0, -3)} ${postcode.slice(-3)}`, areas: matches });
+  });
+
   router.get('/api/areas/lookup', async (request, response) => {
     const codes = pickAreaCodes(request.query.areaCode);
 
@@ -75,6 +91,29 @@ export function areasRouter(areas: Repositories['areas']): Router {
 
     // Areas without statistical neighbours are simply absent from the answer.
     response.status(200).json(await areas.listNeighbours(codes));
+  });
+
+  router.get('/api/areas/trends', async (request, response) => {
+    const [code] = pickAreaCodes(request.query.areaCode, 1);
+    if (!code) {
+      response.status(400).json({ error: 'area_code_required' });
+      return;
+    }
+    response.status(200).json(await areas.trendSummary(code));
+  });
+
+  router.get('/api/areas/indicators-of-interest', async (request, response) => {
+    const [code] = pickAreaCodes(request.query.areaCode, 1);
+    const { tier } = request.query;
+    if (!code) {
+      response.status(400).json({ error: 'area_code_required' });
+      return;
+    }
+    if (tier !== undefined && tier !== 'upper' && tier !== 'lower') {
+      response.status(400).json({ error: 'invalid_tier' });
+      return;
+    }
+    response.status(200).json(await areas.listIndicatorsOfInterest(code, tier));
   });
 
   router.get('/api/areas', async (request, response) => {

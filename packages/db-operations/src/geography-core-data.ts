@@ -14,7 +14,7 @@ import { GEOGRAPHY_CORE_TABLES } from './seed-tables.ts';
 import { readCsvHeader } from './seeding.ts';
 import type { UpsertSummary } from './topic-import.ts';
 
-const directory = fileURLToPath(new URL('../data/geography/', import.meta.url));
+const defaultDirectory = fileURLToPath(new URL('../data/geography/', import.meta.url));
 const fileSchema = z.object({
   file: z.string(),
   rows: z.int().nonnegative(),
@@ -27,26 +27,31 @@ const manifestSchema = z.object({
     area_relationship: fileSchema,
     area_neighbour: fileSchema,
     area_category: fileSchema,
+    // The import deletes postcodes the file lacks, so an empty one would clear them all.
+    postcode: fileSchema.extend({ rows: z.int().positive() }).optional(),
   }),
 });
 const GEOGRAPHY_FILES = GEOGRAPHY_CORE_TABLES;
 type GeographyTable = (typeof GEOGRAPHY_FILES)[number];
 type GeographyIdTable = Exclude<GeographyTable, 'area_category'>;
 export type GeographyManifest = z.infer<typeof manifestSchema>;
-export type GeographyCoreDataImport = Record<
-  GeographyTable,
-  {
-    summary: UpsertSummary;
-    orphaned: number;
-  }
->;
+interface ImportResult {
+  summary: UpsertSummary;
+  /** Rows the core file lacks: `orphaned` were left in place, `removed` were deleted. */
+  orphaned: number;
+  removed: number;
+}
+export type GeographyCoreDataImport = Record<GeographyTable, ImportResult> & {
+  postcode?: ImportResult;
+};
 
-export function readGeographyManifest(): GeographyManifest {
+export function readGeographyManifest(directory = defaultDirectory): GeographyManifest {
   const manifest = manifestSchema.parse(
     JSON.parse(readFileSync(`${directory}/manifest.json`, 'utf8')),
   );
-  for (const table of GEOGRAPHY_FILES) {
+  for (const table of [...GEOGRAPHY_FILES, 'postcode'] as const) {
     const file = manifest.files[table];
+    if (!file) continue;
     if (file.file !== `${table}.csv.gz`)
       throw new Error(`Unexpected core geography file for ${table}`);
     const bytes = readFileSync(`${directory}/${file.file}`);
@@ -63,6 +68,7 @@ export function readGeographyManifest(): GeographyManifest {
 async function stageGeography(
   tx: postgres.TransactionSql,
   manifest: GeographyManifest,
+  directory = defaultDirectory,
 ): Promise<void> {
   for (const table of GEOGRAPHY_FILES) {
     const file = manifest.files[table];
@@ -181,7 +187,9 @@ async function upsertGeography(
     SELECT count(*)::int AS count FROM "${table}" existing
     WHERE NOT EXISTS (SELECT 1 FROM core_source_${table} source WHERE ${matching})
   `);
-  if (table === 'area_neighbour') {
+  const absent = orphaned?.count ?? 0;
+  const deletes = table === 'area_neighbour';
+  if (deletes) {
     await tx.unsafe(`
       DELETE FROM area_neighbour existing
       WHERE NOT EXISTS (SELECT 1 FROM core_source_area_neighbour source WHERE ${matching})
@@ -189,7 +197,8 @@ async function upsertGeography(
   }
   return {
     summary: { ...changed, unchanged: expected - changed.inserted - changed.updated },
-    orphaned: orphaned?.count ?? 0,
+    orphaned: deletes ? 0 : absent,
+    removed: deletes ? absent : 0,
   };
 }
 
@@ -225,17 +234,95 @@ async function importAreaCategories(
   `;
   return {
     summary: { inserted: inserted.length, updated: 0, unchanged: expected - inserted.length },
-    orphaned: removed.length,
+    orphaned: 0,
+    removed: removed.length,
+  };
+}
+
+async function importPostcodes(
+  tx: postgres.TransactionSql,
+  path: string,
+  expected: number,
+): Promise<ImportResult> {
+  const columns = await readCsvHeader(path);
+  if (columns.join(',') !== 'postcode,msoa_code,icb_code')
+    throw new Error('Unexpected core postcode CSV columns');
+  await tx`CREATE TEMP TABLE core_source_postcode (
+    postcode text PRIMARY KEY, msoa_code text NOT NULL, icb_code text NOT NULL
+  ) ON COMMIT DROP`;
+  await copyInto(
+    tx,
+    'core_source_postcode',
+    columns,
+    path,
+    'staging core postcode',
+    { table: 'postcode', phase: 'upsert' },
+    () => {},
+  );
+  const [loaded] = await tx<
+    { count: number }[]
+  >`SELECT count(*)::int AS count FROM core_source_postcode`;
+  if (loaded?.count !== expected) throw new Error('Core geography row count failed for postcode');
+  await tx`ANALYZE core_source_postcode`;
+
+  // Resolve distinct codes before expanding the mapping across the whole directory.
+  await tx`CREATE TEMP TABLE core_postcode_codes ON COMMIT DROP AS
+    WITH codes AS (
+      SELECT DISTINCT msoa_code AS code, 'MSOA' AS kind FROM core_source_postcode
+      UNION ALL
+      SELECT DISTINCT icb_code, 'ICBs' FROM core_source_postcode
+    )
+    SELECT codes.code, codes.kind,
+      CASE WHEN count(a.id) = 1 AND bool_and(t.name = codes.kind) THEN (array_agg(a.id))[1] END AS id
+    FROM codes
+    LEFT JOIN area a ON a.code = codes.code AND a.is_current
+    LEFT JOIN area_type t ON t.id = a.area_type_id
+    GROUP BY codes.code, codes.kind`;
+  const invalid = await tx<{ code: string }[]>`
+    SELECT DISTINCT code FROM core_postcode_codes WHERE id IS NULL ORDER BY code
+  `;
+  if (invalid.length)
+    throw new Error(
+      `Postcode codes without exactly one current area of the expected type: ${invalid.map(({ code }) => code || '(blank)').join(', ')}`,
+    );
+  await tx`ANALYZE core_postcode_codes`;
+  const [changed] = await tx<{ inserted: number; updated: number }[]>`
+    WITH changed AS (
+      INSERT INTO postcode_area (postcode, msoa_area_id, icb_area_id)
+      SELECT source.postcode, msoa.id, icb.id FROM core_source_postcode source
+      JOIN core_postcode_codes msoa ON msoa.code = source.msoa_code AND msoa.kind = 'MSOA'
+      JOIN core_postcode_codes icb ON icb.code = source.icb_code AND icb.kind = 'ICBs'
+      LEFT JOIN postcode_area existing ON existing.postcode = source.postcode
+      WHERE (existing.msoa_area_id, existing.icb_area_id) IS DISTINCT FROM (msoa.id, icb.id)
+      ON CONFLICT (postcode) DO UPDATE SET
+        msoa_area_id = excluded.msoa_area_id, icb_area_id = excluded.icb_area_id
+      RETURNING OLD.postcode IS NULL AS was_insert
+    )
+    SELECT count(*) FILTER (WHERE was_insert)::int AS inserted,
+      count(*) FILTER (WHERE NOT was_insert)::int AS updated FROM changed
+  `;
+  if (!changed) throw new Error('No core geography result for postcode');
+  const removed = await tx`
+    DELETE FROM postcode_area existing WHERE NOT EXISTS (
+      SELECT 1 FROM core_source_postcode source WHERE source.postcode = existing.postcode
+    )
+  `;
+  await tx`ANALYZE postcode_area`;
+  return {
+    summary: { ...changed, unchanged: expected - changed.inserted - changed.updated },
+    orphaned: 0,
+    removed: removed.count,
   };
 }
 
 export async function importGeographyCoreData(
   sql: postgres.Sql,
   manifest: GeographyManifest,
+  directory = defaultDirectory,
 ): Promise<GeographyCoreDataImport> {
   return sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtext('fphd-data-migration'))`;
-    await stageGeography(tx, manifest);
+    await stageGeography(tx, manifest, directory);
     const area = await upsertGeography(tx, 'area', manifest.files.area.rows);
     await tx`
       CREATE TEMP TABLE core_area_map ON COMMIT DROP AS
@@ -287,12 +374,17 @@ export async function importGeographyCoreData(
       manifest.files.area_neighbour.rows,
     );
     const areaCategory = await importAreaCategories(tx, manifest.files.area_category.rows);
+    const postcode = manifest.files.postcode;
+    const postcodes = postcode
+      ? await importPostcodes(tx, `${directory}/${postcode.file}`, postcode.rows)
+      : undefined;
     await tx`ANALYZE area, area_relationship, area_neighbour, area_category`;
     return {
       area,
       area_relationship: areaRelationship,
       area_neighbour: areaNeighbour,
       area_category: areaCategory,
+      ...(postcodes && { postcode: postcodes }),
     };
   });
 }

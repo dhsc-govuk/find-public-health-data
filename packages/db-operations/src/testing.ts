@@ -50,7 +50,8 @@ async function buildTemplate(
   const template = createOwnerClient(name);
   try {
     if (stage === 'schema') await migrateToLatest(template);
-    if (stage === 'core') await importCoreData(template);
+    // Every test file copies a template, and 1.5 million postcodes make those copies too slow.
+    if (stage === 'core') await importCoreData(template, { postcodes: false });
     if (stage === 'seeded') {
       await template.begin((tx) => seedDummyTables(tx));
       await rebuildReadModels(template);
