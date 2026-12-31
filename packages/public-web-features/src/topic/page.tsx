@@ -1,14 +1,15 @@
 import { GridColumn, GridRow, Markdown, Tabs } from '@fphd/ui';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
 import {
   type BrowseScope,
+  defaultSort,
   SCOPE_WORDING,
   scopePath,
   scopeTitleInSentence,
 } from '../browse-scope.ts';
 import { DataSection, useDataReady } from '../data-section.tsx';
 import { SearchFilterPane } from '../search/filter-pane.tsx';
-import { topicDisplayParams } from './filters.ts';
+import { topicDisplayParams, topicSort } from './filters.ts';
 import { TopicGeographies } from './geographies.tsx';
 import { TopicListing } from './listing.tsx';
 import type { loadTopicPage } from './loader.ts';
@@ -22,9 +23,12 @@ type TopicData = Awaited<ReturnType<typeof loadTopicPage>>;
 export function TopicPage(data: TopicData & { scope?: BrowseScope }) {
   const { topic, pageContent, content, overview, areas, scope = 'topic' } = data;
   const contentReady = useDataReady([overview, content, areas]);
-  const location = useLocation();
   const path = `${scopePath(scope)}/${topic.slug}`;
-  const displayParams = topicDisplayParams(new URLSearchParams(location.search));
+  const filterParams = (tab: 'data' | 'areas') => (params: URLSearchParams) => ({
+    ...topicDisplayParams(params),
+    'tab-topic': tab,
+    sort: topicSort(params.get('sort'), scope) ?? defaultSort(scope),
+  });
   return (
     <div className="fphd-wide-layout fphd-topic-page">
       <nav aria-label="Breadcrumb" className="govuk-breadcrumbs">
@@ -86,11 +90,7 @@ export function TopicPage(data: TopicData & { scope?: BrowseScope }) {
                         <SearchFilterPane
                           action={path}
                           formAction={`${path}#topic-data`}
-                          extraParams={{
-                            ...displayParams,
-                            'tab-topic': 'data',
-                            sort: content.listing.sort,
-                          }}
+                          extraParams={filterParams('data')}
                           includeFrameworks={scope === 'topic'}
                           includeTopics={false}
                           includeDataPeriod
@@ -132,11 +132,7 @@ export function TopicPage(data: TopicData & { scope?: BrowseScope }) {
                         <SearchFilterPane
                           action={path}
                           formAction={`${path}#topic-area-summaries`}
-                          extraParams={{
-                            ...displayParams,
-                            'tab-topic': 'areas',
-                            sort: areas.listing.sort,
-                          }}
+                          extraParams={filterParams('areas')}
                           includeFrameworks={scope === 'topic'}
                           includeTopics={false}
                           compact

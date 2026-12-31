@@ -1,6 +1,7 @@
 import { type AutocompleteOption, CollapsibleFilterCard } from '@fphd/ui';
 import { type ReactNode, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { type PageParams, useChoices } from './choices.ts';
 import { FilterDimensionChoices } from './filter-fields.tsx';
 import type { IndicatorFacets } from './loader.ts';
 import { SearchPeriodFilter } from './period-filter.tsx';
@@ -9,7 +10,7 @@ import { DIMENSIONS, EMPTY_SEARCH_STATE, type SearchState, searchUrl } from './u
 interface SearchFilterPaneProps {
   action?: string;
   formAction?: string;
-  extraParams?: Record<string, string>;
+  extraParams?: PageParams;
   includeTopics?: boolean;
   includeFrameworks?: boolean;
   includeDataPeriod?: boolean;
@@ -22,15 +23,16 @@ interface SearchFilterPaneProps {
 export function SearchFilterPane({
   action = '/search',
   formAction = action,
-  extraParams = {},
+  extraParams: pageParams,
   includeTopics = true,
   includeFrameworks = true,
   includeDataPeriod = false,
   compact = false,
   subtopicFilter,
-  state,
+  state: loaded,
   facets,
 }: SearchFilterPaneProps) {
+  const { choices: state, extraParams } = useChoices(loaded, pageParams);
   const urlFor = (next: SearchState) => searchUrl(next, action, extraParams);
   const navigate = useNavigate();
   const pendingState = useRef(state);
@@ -153,8 +155,9 @@ export function SearchFilterPane({
             />
           ) : null}
           {includeDataPeriod ? (
+            // Leaving a year field sends it. A new form there and then would lose the click that left it.
             <SearchPeriodFilter
-              key={JSON.stringify([state.fromYear, state.toYear, state.updatedWithin])}
+              key={JSON.stringify([loaded.fromYear, loaded.toYear, loaded.updatedWithin])}
               action={action}
               formAction={formAction}
               extraParams={extraParams}

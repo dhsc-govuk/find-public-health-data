@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { expectNoAccessibilityViolations } from '../support/accessibility.ts';
 import { MORTALITY_PATH, MORTALITY_SLUG } from '../support/indicator-page.ts';
+import { holdPageData } from '../support/topic-page.ts';
 
 const card = (page: Page, title: string) =>
   page
@@ -846,3 +847,28 @@ test.describe('without JavaScript', () => {
     await expect(page).toHaveURL(/ga=E06000052/);
   });
 });
+
+for (const width of [375, 1280]) {
+  test(`keeps a sort and filters when another is ticked while they load at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await ready(page, '/search?q=a&tab-search=indicators');
+    await page.getByRole('button', { name: 'Topics and types', exact: true }).click();
+    await page.getByRole('button', { name: 'About the data', exact: true }).click();
+    await holdPageData(page);
+    await sortBy(page).selectOption('recently-updated');
+    await page.getByRole('checkbox', { name: 'Outcome', exact: true }).click();
+    await page
+      .getByRole('checkbox', { name: 'All NHS regions (as one group)', exact: true })
+      .click();
+    await page.getByRole('checkbox', { name: 'Calendar', exact: true }).click();
+    await expect(page).toHaveURL(/per=Calendar/);
+    const params = new URL(page.url()).searchParams;
+    expect(params.get('sort')).toBe('recently-updated');
+    expect(params.get('q')).toBe('a');
+    expect(params.getAll('it')).toEqual(['indicator-type-outcome']);
+    expect(params.getAll('geo')).toEqual(['NHS regions']);
+    expect(params.get('tab-search')).toBe('indicators');
+  });
+}

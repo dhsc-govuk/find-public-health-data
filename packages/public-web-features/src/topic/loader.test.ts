@@ -248,7 +248,7 @@ describe('loadTopic', () => {
       },
     };
     const args = loaderArgs(delayed, { slug: 'topic-a' });
-    args.request = new Request('http://localhost/topics/topic-a.data');
+    args.request = new Request('http://localhost/topics/topic-a.data?_routes=shell');
     const page = await loadTopicPage(args);
     try {
       expect(page.topic.title).toBe('Topic A');
@@ -264,6 +264,20 @@ describe('loadTopic', () => {
     expect(content?.search.searchResult.total).toBe(1);
     expect(areas?.search.searchResult.total).toBe(1);
   });
+
+  it.each(['tab-topic=data&sort=name-desc', 'q=indicator&sort=name-desc'])(
+    'returns a choice made on the page whole, so the next one builds on it: %s',
+    async (search) => {
+      const args = loaderArgs(topicApi([{ shortId: 1, name: 'Indicator', slug: 'indicator' }]), {
+        slug: 'topic-a',
+      });
+      args.request = new Request(`http://localhost/topics/topic-a.data?${search}`);
+      const page = await loadTopicPage(args);
+      expect(page.overview).toMatchObject({ highlights: expect.any(Array) });
+      expect(page.content).toMatchObject({ listing: { sort: 'name-desc' } });
+      expect(page.areas).toMatchObject({ search: { searchResult: { total: 1 } } });
+    },
+  );
 
   it('settles every section for a document request without a rendering parameter', async () => {
     const page = await loadTopicPage(loaderArgs(topicApi(), { slug: 'topic-a' }));

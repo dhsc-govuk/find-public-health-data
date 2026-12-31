@@ -13,6 +13,124 @@ export async function openTopicPage(page: Page, path: string) {
   await expect(page.locator('.govuk-tabs')).not.toHaveClass(/fphd-tabs--ssr/);
 }
 
+export async function expectSortKeptByColumnChange(page: Page, path: string, keyword: string) {
+  await openTopicPage(page, path);
+  const panel = page.locator('#topic-data');
+  // Opened first, so that nothing separates the sort from the column change.
+  await panel.getByRole('button', { name: 'Table columns', exact: true }).click();
+  const search = panel.getByRole('searchbox', { name: / indicators$/ });
+  await search.fill(keyword);
+  await search.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`q=${keyword}`));
+  await panel.getByRole('combobox', { name: 'Sort by', exact: true }).selectOption('name-desc');
+  await expect(page).toHaveURL(/sort=name-desc/);
+  const updated = panel.getByRole('checkbox', { name: 'Data last updated', exact: true });
+  await updated.uncheck();
+  await expect(page).toHaveURL(/columns-topic=/);
+  await expect(page).toHaveURL(/sort=name-desc/);
+  await expect(page).toHaveURL(new RegExp(`q=${keyword}`));
+  await expect(updated).not.toBeChecked();
+  await expect(
+    panel.getByRole('columnheader', { name: 'Data last updated', exact: true }),
+  ).toHaveCount(0);
+}
+
+export async function holdPageData(page: Page) {
+  await page.route(/\.data(\?|$)/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue().catch(() => {});
+  });
+}
+
+async function openDataWhileLoadsAreHeld(page: Page, path: string, width: number, query = '') {
+  await page.setViewportSize({ width, height: 900 });
+  // The narrow page shows every section together, and its address names no tab.
+  const search = new URLSearchParams(query);
+  if (width >= 641) search.set('tab-topic', 'data');
+  await openTopicPage(page, `${path}?${search}`);
+  const panel = page.locator('#topic-data');
+  await panel.getByRole('button', { name: 'Table columns', exact: true }).click();
+  await panel.getByRole('button', { name: /^(Subtopics and types|Types)$/ }).click();
+  await panel.getByRole('button', { name: 'About the data', exact: true }).click();
+  await holdPageData(page);
+  await panel.getByRole('combobox', { name: 'Sort by', exact: true }).selectOption('name-desc');
+  await panel.getByRole('checkbox', { name: 'Data last updated', exact: true }).click();
+  const keyword = panel.getByRole('searchbox', { name: / indicators$/ });
+  await keyword.fill('a');
+  await keyword.press('Enter');
+  return panel;
+}
+
+async function expectDataChoices(page: Page, last: RegExp, choices: Record<string, string[]>) {
+  await expect(page).toHaveURL(last);
+  const params = new URL(page.url()).searchParams;
+  expect(params.get('columns-topic')).not.toContain('updated');
+  const expected = { sort: ['name-desc'], q: ['a'], ...choices };
+  expect(Object.fromEntries(Object.keys(expected).map((key) => [key, params.getAll(key)]))).toEqual(
+    expected,
+  );
+}
+
+export async function expectChoicesKeptWhileLoading(
+  page: Page,
+  path: string,
+  width: number,
+  subtopic?: { label: string; slug: string },
+) {
+  const panel = await openDataWhileLoadsAreHeld(page, path, width);
+  const names = ['All NHS regions (as one group)', 'Outcome', 'Calendar'];
+  if (subtopic) names.unshift(subtopic.label);
+  for (const name of names) await panel.getByRole('checkbox', { name, exact: true }).click();
+  await expectDataChoices(page, /per=Calendar/, {
+    subtopic: subtopic ? [subtopic.slug] : [],
+    geo: ['NHS regions'],
+    it: ['indicator-type-outcome'],
+    per: ['Calendar'],
+  });
+  for (const name of names)
+    await expect(panel.getByRole('checkbox', { name, exact: true })).toBeChecked();
+}
+
+export async function expectChoicesKeptByGeographies(page: Page, path: string, width: number) {
+  const panel = await openDataWhileLoadsAreHeld(page, path, width, 'geo=NHS regions');
+  await panel.getByRole('checkbox', { name: 'Outcome', exact: true }).click();
+  await panel
+    .getByRole('checkbox', { name: 'All Statistical regions (as one group)', exact: true })
+    .click();
+  await panel.getByRole('link', { name: 'Remove NHS regions filter', exact: true }).click();
+  await expectDataChoices(page, /geo=Statistical\+regions/, {
+    geo: ['Statistical regions'],
+    it: ['indicator-type-outcome'],
+  });
+}
+
+export async function expectAreaSummaryChoicesKept(page: Page, path: string) {
+  await openTopicPage(page, `${path}?tab-topic=areas`);
+  const panel = page.locator('#topic-area-summaries');
+  await panel.getByRole('button', { name: /^(Subtopics and types|Types)$/ }).click();
+  await holdPageData(page);
+  const group = panel.getByRole('radio', { name: 'NHS regions', exact: true });
+  await group.click();
+  await panel.getByRole('checkbox', { name: 'Outcome', exact: true }).click();
+  await expect(page).toHaveURL(/it=indicator-type-outcome/);
+  expect(new URL(page.url()).searchParams.getAll('geo')).toEqual(['NHS regions']);
+  await expect(group).toBeChecked();
+}
+
+export async function expectSortKeptByClearedFilter(page: Page, path: string) {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await openTopicPage(page, `${path}?it=indicator-type-outcome`);
+  const panel = page.locator('#topic-data');
+  const outcome = panel.getByRole('checkbox', { name: 'Outcome', exact: true });
+  await expect(outcome).toBeChecked();
+  await holdPageData(page);
+  await panel.getByRole('combobox', { name: 'Sort by', exact: true }).selectOption('name-desc');
+  await outcome.click();
+  await expect(page).not.toHaveURL(/it=/);
+  await expect(page).toHaveURL(/sort=name-desc/);
+  await expect(outcome).not.toBeChecked();
+}
+
 function expectAreaCsvColumns(csv: string, areas: string[]) {
   const [header] = parse(csv, { to_line: 1 }) as string[][];
   expect(header).toEqual([
@@ -663,6 +781,104 @@ export function topicPageTests() {
     expect(csv.text.split('\n')[0]).toContain('England count');
     expect(csv.text.split('\n')[0]?.split(',')).not.toContain('Last updated');
     await expectNoAccessibilityViolations(page, testInfo);
+  });
+
+  for (const width of [375, 1280]) {
+    test(`keeps every Data choice made while the last one loads at ${width}px`, async ({
+      page,
+    }) => {
+      await expectChoicesKeptWhileLoading(page, TOPIC_PATH, width, {
+        label: 'Mortality by cause',
+        slug: 'mortality-by-cause',
+      });
+    });
+
+    test(`keeps every Data choice when geographies change while they load at ${width}px`, async ({
+      page,
+    }) => {
+      await expectChoicesKeptByGeographies(page, TOPIC_PATH, width);
+    });
+  }
+
+  test('keeps years typed just before other controls are used while a sort loads', async ({
+    page,
+  }) => {
+    await openTopicPage(page, `${TOPIC_PATH}?tab-topic=data`);
+    const panel = page.locator('#topic-data');
+    await panel.getByRole('button', { name: 'Years the data covers', exact: true }).click();
+    await panel.getByRole('button', { name: 'About the data', exact: true }).click();
+    await holdPageData(page);
+    await panel.getByRole('combobox', { name: 'Sort by', exact: true }).selectOption('name-desc');
+    await panel.getByRole('textbox', { name: 'From', exact: true }).fill('2015');
+    // Pressing the button leaves the year field, which sends the year before the button is released.
+    await panel.getByRole('button', { name: 'Last updated', exact: true }).click({ delay: 60 });
+    await expect(panel.locator('#topic-updated-within')).toBeVisible();
+    await panel.getByRole('checkbox', { name: 'Calendar', exact: true }).click();
+    await expect(page).toHaveURL(/per=Calendar/);
+    const params = new URL(page.url()).searchParams;
+    expect(params.get('sort')).toBe('name-desc');
+    expect(params.get('fromYear')).toBe('2015');
+  });
+
+  test('keeps Data choices when an Overview area is chosen while they load', async ({ page }) => {
+    await openDataWhileLoadsAreHeld(page, TOPIC_PATH, 1280);
+    await page.getByRole('tab', { name: 'Overview', exact: true }).click();
+    const overview = page.locator('#topic-overview');
+    await overview
+      .getByRole('button', { name: 'Upper-tier local authorities', exact: true })
+      .click();
+    const manchester = overview.getByRole('radio', { name: 'Manchester', exact: true });
+    await manchester.click();
+    await expectDataChoices(page, /ga=E08000003/, { ga: ['E08000003'] });
+    await expect(manchester).toBeChecked();
+  });
+
+  test('opens every indicator with an Overview area that is still loading', async ({ page }) => {
+    await openTopicPage(page, `${TOPIC_PATH}?tab-topic=overview`);
+    const overview = page.locator('#topic-overview');
+    await overview
+      .getByRole('button', { name: 'Upper-tier local authorities', exact: true })
+      .click();
+    await holdPageData(page);
+    await overview.getByRole('radio', { name: 'Manchester', exact: true }).click();
+    await overview.getByRole('link', { name: /^View all .* indicators$/ }).click();
+    await expect(page).toHaveURL(/tab-topic=data/);
+    expect(new URL(page.url()).searchParams.getAll('ga')).toEqual(['E08000003']);
+  });
+
+  test('keeps an area of another type when an Area summaries chip is removed while it loads', async ({
+    page,
+  }) => {
+    await openTopicPage(page, `${TOPIC_PATH}?tab-topic=data&ga=E10000032&ga=E12000007`);
+    await holdPageData(page);
+    const remove = { name: 'Remove West Sussex filter', exact: true };
+    const areas = page.locator('#topic-area-summaries');
+    await page.locator('#topic-data').getByRole('link', remove).click();
+    await page.getByRole('tab', { name: 'Area summaries', exact: true }).click();
+    await areas.getByRole('link', remove).click();
+    await expect(page).toHaveURL(/tab-topic=areas/);
+    expect(new URL(page.url()).searchParams.getAll('ga')).toEqual(['E12000007']);
+    await expect(
+      areas.getByRole('link', { name: 'Remove London filter', exact: true }),
+    ).toBeVisible();
+  });
+
+  test('keeps an Area summaries geography type when a filter is ticked while it loads', async ({
+    page,
+  }) => {
+    await expectAreaSummaryChoicesKept(page, TOPIC_PATH);
+  });
+
+  test('keeps a sort when the only filter is cleared while it loads', async ({ page }) => {
+    await expectSortKeptByClearedFilter(page, TOPIC_PATH);
+  });
+
+  test('keeps a sort when a column is hidden straight after it', async ({ page }) => {
+    await expectSortKeptByColumnChange(
+      page,
+      '/topics/mortality-and-life-expectancy?tab-topic=data',
+      'mortality',
+    );
   });
 
   test('downloads every column in all data whichever columns the table shows', async ({ page }) => {

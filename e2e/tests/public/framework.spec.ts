@@ -2,7 +2,14 @@ import { expect, test } from '@playwright/test';
 import { parse } from 'csv-parse/sync';
 import { expectNoAccessibilityViolations } from '../support/accessibility.ts';
 import { downloadFrom } from '../support/downloads.ts';
-import { openTopicPage } from '../support/topic-page.ts';
+import {
+  expectAreaSummaryChoicesKept,
+  expectChoicesKeptByGeographies,
+  expectChoicesKeptWhileLoading,
+  expectSortKeptByClearedFilter,
+  expectSortKeptByColumnChange,
+  openTopicPage,
+} from '../support/topic-page.ts';
 
 const phof = '/frameworks-and-programmes/public-health-outcomes';
 const lof = '/frameworks-and-programmes/local-outcomes-health-and-wellbeing-domain';
@@ -67,6 +74,32 @@ test('filters and sorts framework data and downloads a CSV without subtopics', a
   ).toBeVisible();
   await expect(page).toHaveURL(/frameworks-and-programmes/);
   await expectNoAccessibilityViolations(page, testInfo);
+});
+
+test('keeps a sort when a column is hidden straight after it', async ({ page }) => {
+  await expectSortKeptByColumnChange(page, `${phof}?tab-topic=data`, 'mortality');
+});
+
+for (const width of [375, 1280]) {
+  test(`keeps every Data choice made while the last one loads at ${width}px`, async ({ page }) => {
+    await expectChoicesKeptWhileLoading(page, phof, width);
+  });
+
+  test(`keeps every Data choice when geographies change while they load at ${width}px`, async ({
+    page,
+  }) => {
+    await expectChoicesKeptByGeographies(page, phof, width);
+  });
+}
+
+test('keeps an Area summaries geography type when a filter is ticked while it loads', async ({
+  page,
+}) => {
+  await expectAreaSummaryChoicesKept(page, phof);
+});
+
+test('keeps a sort when the only filter is cleared while it loads', async ({ page }) => {
+  await expectSortKeptByClearedFilter(page, phof);
 });
 
 test('ignores a topic filter, which a framework page does not offer', async ({ page }) => {

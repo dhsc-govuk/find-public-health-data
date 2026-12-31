@@ -162,10 +162,11 @@ export async function loadTopicPage(args: LoaderFunctionArgs, scope: BrowseScope
         }
       : null,
   );
-  // Settle document data before React Router starts its deferred-data timeout.
-  const completed = url.pathname.endsWith('.data')
-    ? undefined
-    : await Promise.allSettled([overview, content, areas]);
+  // Settle document data before React Router starts its deferred-data timeout. React keeps the old
+  // page, and the address its controls build on, until streamed data arrives. A choice made in that
+  // time would undo the one before it, so an address that holds choices gets its data whole.
+  const streams = url.pathname.endsWith('.data') && pageSearch(url) === '';
+  const completed = streams ? undefined : await Promise.allSettled([overview, content, areas]);
   return {
     topic,
     pageContent: topicPageContent(topic),
