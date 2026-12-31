@@ -119,7 +119,8 @@ it('accepts an upload after core-data setup with no seed or live-data package', 
   } finally {
     await fresh.drop();
   }
-});
+  // The command loads all 1.5 million postcodes.
+}, 180_000);
 
 async function upload(indicatorId: string, content: string, filename = 'data.csv') {
   return request(app)

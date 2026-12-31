@@ -5,6 +5,8 @@ import { importGeographyCoreData, readGeographyManifest } from './geography-core
 
 let database: TestDb;
 const manifest = readGeographyManifest();
+// postcode.integration.test.ts covers postcodes, and loading all 1.5 million takes most of a minute.
+delete manifest.files.postcode;
 beforeAll(async () => {
   database = await createTestDb({ template: 'core' });
 });

@@ -22,7 +22,7 @@ describe('fresh core-data setup', () => {
   });
 
   it('loads the complete upload catalog on a fresh database', async () => {
-    const first = await importCoreData(database.sql);
+    const first = await importCoreData(database.sql, { postcodes: false });
     for (const key of Object.keys(records) as (keyof typeof records)[]) {
       expect(first.references[key].summary).toEqual({
         inserted: records[key].length,
@@ -44,7 +44,7 @@ describe('fresh core-data setup', () => {
 
   it('records a digest of the core data, unchanged by a repeat import', async () => {
     const [first] = await database.sql`SELECT digest, imported_at FROM core_data_version`;
-    await importCoreData(database.sql);
+    await importCoreData(database.sql, { postcodes: false });
     const versions = await database.sql`SELECT digest, imported_at FROM published.core_data_version
       JOIN core_data_version USING (digest)`;
 
@@ -53,7 +53,7 @@ describe('fresh core-data setup', () => {
   });
 
   it('leaves reference rows unchanged on a repeat import', async () => {
-    const again = await importCoreData(database.sql);
+    const again = await importCoreData(database.sql, { postcodes: false });
     for (const key of Object.keys(records) as (keyof typeof records)[]) {
       expect(again.references[key].summary).toEqual({
         inserted: 0,
@@ -183,7 +183,7 @@ it('rekeys existing references, publisher bridges, parent values, dimension keys
     // every indicator to have a team, so the draft joins Fingertips before migrating the rest.
     await sql`UPDATE indicator SET team_id = ${schema.IMPORTED_INDICATOR_TEAM_ID}`;
     await migrateToLatest(sql);
-    await importCoreData(sql);
+    await importCoreData(sql, { postcodes: false });
     expect(await sql`SELECT id FROM observation`).toEqual([{ id: observation.id }]);
   } finally {
     await database.drop();

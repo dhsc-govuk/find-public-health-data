@@ -67,7 +67,8 @@ it('imports both hierarchies, skips unchanged rows and replaces obsolete mapping
   expect(await areas.findPostcodeAreas('TR113PX')).toContainEqual(
     expect.objectContaining({ code: 'E54000053' }),
   );
-});
+  // Each of the three imports reloads every area, relationship and neighbour too.
+}, 180_000);
 
 it('lists unresolved codes and rejects a row count mismatch', async () => {
   const manifest = await fixture(['TR113PX,E02099999,E54099999']);
