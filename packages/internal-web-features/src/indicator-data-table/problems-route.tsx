@@ -9,14 +9,12 @@ export const loader = loadDataTableProblems;
 
 export const meta = createDocumentMeta(PROBLEMS_HEADING);
 
-export const handle = backLinkHandle<Awaited<ReturnType<typeof loader>>>(({ id }) =>
-  indicatorDataTablePath(id),
+export const handle = backLinkHandle<Awaited<ReturnType<typeof loader>>>(({ id, updateKinds }) =>
+  indicatorDataTablePath(id, updateKinds),
 );
 
 export function DataTableProblemsRoute() {
-  const { id, problems } = useLoaderData<typeof loader>();
-
-  return <DataTableProblemsPage id={id} problems={problems} />;
+  return <DataTableProblemsPage {...useLoaderData<typeof loader>()} />;
 }
 
 export default DataTableProblemsRoute;

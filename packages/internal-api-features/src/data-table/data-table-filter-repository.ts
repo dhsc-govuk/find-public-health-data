@@ -1,4 +1,5 @@
 import { type Database, schema } from '@fphd/db';
+import { observationsOfBatches } from '@fphd/internal-read-models';
 import { type Period, periodLabel } from '@fphd/utils/period-label';
 import type { PublicYearType } from '@fphd/utils/period-type';
 import {
@@ -31,9 +32,10 @@ import { ALL_AGES_NAME, ALL_SEXES_NAME } from './data-table-rows.ts';
 
 const { area, dimensionType, dimensionValue, noteType, observation, observationNote } = schema;
 
-/** The details of a batch that its values are read and labelled from. */
+/** The details of a data table that its values are read and labelled from. */
 export interface FilterableDataTable {
-  batchId: string;
+  /** The batches that make up the table. */
+  batchIds: readonly string[];
   columns: DataTableColumn[];
   yearType: PublicYearType | null;
 }
@@ -190,17 +192,17 @@ function isCategory(type: string): boolean {
   return !isSex(type) && !isAge(type);
 }
 
-/** Reads each column's values from a batch. The dimension values are read once for every column. */
+/** Reads a data table's values by column. The dimension values are read once for every column. */
 function columnReaders(
   db: Database,
-  { batchId, yearType }: FilterableDataTable,
+  { batchIds, yearType }: FilterableDataTable,
 ): Record<CheckColumnKey, ColumnReader> {
-  const inBatch = eq(observation.uploadBatchId, batchId);
+  const inTable = observationsOfBatches(batchIds);
   const ifAnyRow = async (condition: SQL) => {
     const found = await db
       .select({ one: sql`1` })
       .from(observation)
-      .where(and(inBatch, condition))
+      .where(and(inTable, condition))
       .limit(1);
     return found.length > 0 ? condition : undefined;
   };
@@ -215,7 +217,7 @@ function columnReaders(
           .select({ value: column, hash: hashOf(text) })
           .from(observation)
           .where(
-            and(inBatch, isNotNull(column), matchesWanted(text, wanted, shownNumber(column, text))),
+            and(inTable, isNotNull(column), matchesWanted(text, wanted, shownNumber(column, text))),
           )
           .groupBy(column)
           .orderBy(desc(column))
@@ -240,7 +242,7 @@ function columnReaders(
           ),
         })
         .from(observation)
-        .where(inBatch)
+        .where(inTable)
         .groupBy(observation.fromDate, observation.toDate)
         .orderBy(desc(observation.toDate), desc(observation.fromDate));
       return wantedValues(
@@ -269,7 +271,7 @@ function columnReaders(
           and(
             inArray(
               area.id,
-              db.select({ id: observation.areaId }).from(observation).where(inBatch),
+              db.select({ id: observation.areaId }).from(observation).where(inTable),
             ),
             matchesWanted(area.code, wanted),
           ),
@@ -287,7 +289,7 @@ function columnReaders(
     const keys = await db
       .selectDistinct({ key: observation.dimensionKey })
       .from(observation)
-      .where(inBatch);
+      .where(inTable);
     const idsOf = ({ key }: { key: string }) => (key === '' ? [] : key.split(','));
     const values = await db
       .select({
@@ -377,7 +379,7 @@ function columnReaders(
               .select({ id: observationNote.noteTypeId })
               .from(observationNote)
               .innerJoin(observation, eq(observation.id, observationNote.observationId))
-              .where(inBatch),
+              .where(inTable),
           ),
         );
       return wantedNames(

@@ -1,4 +1,4 @@
-import { A, WarningText } from '@fphd/ui';
+import { A } from '@fphd/ui';
 import type { IndicatorStatus } from '@fphd/utils/indicator-status';
 import {
   hasUpdateFrequencyReason,
@@ -132,10 +132,6 @@ export function UpdatesReview() {
   return (
     <>
       <WorkflowDiagram indicatorStatus="live" />
-      <WarningText>
-        In private beta, update uploads currently replace the indicator’s whole data table. To add
-        new data or revise some values, you need to upload the complete correct file.
-      </WarningText>
       <p className="govuk-body">An update can include any of the following:</p>
       <ul className="govuk-list govuk-list--bullet">
         <li>adding new data - most likely for the most recent time period</li>
@@ -163,11 +159,12 @@ export function UpdatesReview() {
         <li>numerator</li>
         <li>denominator</li>
         <li>CI values</li>
+        <li>value note</li>
       </ul>
       <p className="govuk-body">
         But all other dimensional values must be the same, such as time period, sex or geographic
         area. If any of these other dimensional values are different the system will treat this as a
-        new fact in the indicator.
+        new fact, and will only accept it if you also choose to add new data.
       </p>
       <p className="govuk-body">
         For any update, an update summary will be automatically generated based on what you’re

@@ -162,6 +162,18 @@ describe('fillInSampleAnswers', () => {
     expect(saves(updateClient).map(({ path }) => path)).toContain(summaryPath);
   });
 
+  it("replaces all of an update's data with the sample data table", async () => {
+    const replacement = `${UPLOAD}?updateKind=replace` as const;
+    const client = api({ ...taskList, isUpdate: true }, savesEach, {
+      ...tableAccepted,
+      [replacement]: { id: batchId, rowCount: 4 },
+    });
+
+    await fillIn(client);
+
+    expect(uploads(client).map(({ path }) => `POST ${path}`)).toEqual([replacement]);
+  });
+
   it('leaves a confirmed data table alone', async () => {
     const list: IndicatorTaskList = {
       ...taskList,

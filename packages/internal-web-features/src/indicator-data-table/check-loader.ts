@@ -16,6 +16,7 @@ import { lockedDraftRedirect, unlessDraftLocked } from '../locked-draft.ts';
 import {
   indicatorDataTableCheckPath,
   indicatorDataTablePath,
+  indicatorDataTableUpdatePath,
   indicatorTaskListPath,
 } from '../paths.ts';
 import { queryObject } from '../query-object.ts';
@@ -31,8 +32,10 @@ export interface DataTableCheckRefusal {
 
 /**
  * Loads a page of the draft's uploaded data table. If no file has been uploaded yet, sends the
- * publisher to the upload page. A page after the last redirects to the last page; an invalid
- * query is a 404.
+ * publisher to the upload page, or on an update to choose what to change first. An update's page
+ * opens on the live indicator's data when a reviewer has asked for revisions to the data table, as
+ * the publisher answers that by confirming it, with or without another upload. A page after the
+ * last redirects to the last page; an invalid query is a 404.
  */
 export async function loadDataTableCheck({ context, params, request }: LoaderFunctionArgs) {
   const id = requireIndicatorId(params);
@@ -58,6 +61,8 @@ export async function loadDataTableCheck({ context, params, request }: LoaderFun
   );
 
   if (dataTable === null) throw redirect(indicatorDataTablePath(id));
+  if (dataTable.isPublishedData && !dataTable.isFlagged)
+    throw redirect(indicatorDataTableUpdatePath(id));
 
   const totalPages = Math.max(1, Math.ceil(dataTable.matchingRowCount / rowsPerPage));
 

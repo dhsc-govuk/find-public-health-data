@@ -1,3 +1,4 @@
+export { observationsOfBatches } from './observation-visibility.ts';
 export {
   READ_MODEL_TABLES,
   type ReadModelRebuildEvent,

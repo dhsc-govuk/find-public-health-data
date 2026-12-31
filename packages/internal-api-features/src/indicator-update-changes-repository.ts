@@ -5,7 +5,12 @@ import { eq, inArray } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
 
 import { draftListsOf, getPublishedAnswers } from './indicator-draft-repository.ts';
-import { type ReferenceNames, referencedIds, updateChanges } from './indicator-update-changes.ts';
+import {
+  type ReferenceNames,
+  referencedIds,
+  type UploadCounts,
+  updateChanges,
+} from './indicator-update-changes.ts';
 
 const {
   ciMethod,
@@ -59,14 +64,24 @@ async function referenceNamesOf(tx: Transaction, ids: readonly string[]): Promis
   return new Map(rows.map(({ id, name }) => [id, name]));
 }
 
-/** How many data values the data table holds, as its check page counts them. */
-async function dataValueCountOf(tx: Transaction, batchId: string | null): Promise<number> {
-  if (batchId === null) return 0;
+/** How many data values the upload holds and changed, as its check page counts them. */
+async function uploadCountsOf(
+  tx: Transaction,
+  batchId: string | null,
+): Promise<UploadCounts | undefined> {
+  if (batchId === null) return undefined;
   const [batch] = await tx
-    .select({ rowCount: uploadBatch.rowCount })
+    .select({
+      rowCount: uploadBatch.rowCount,
+      addedCount: uploadBatch.addedCount,
+      revisedCount: uploadBatch.revisedCount,
+      correctedCount: uploadBatch.correctedCount,
+      replacedCount: uploadBatch.replacedCount,
+      removedCount: uploadBatch.removedCount,
+    })
     .from(uploadBatch)
     .where(eq(uploadBatch.id, batchId));
-  return batch?.rowCount ?? 0;
+  return batch;
 }
 
 /**
@@ -79,11 +94,11 @@ export const recordUpdateChanges: IndicatorStepWrite = async (tx, submission, dr
   if (published === undefined) return {};
 
   const submitted = { ...draft, ...(await draftListsOf(tx, draft.id)) };
-  const [names, replacedValues] = await Promise.all([
+  const [names, upload] = await Promise.all([
     referenceNamesOf(tx, [...referencedIds(published), ...referencedIds(submitted)]),
-    dataValueCountOf(tx, submitted.uploadBatchId),
+    uploadCountsOf(tx, submitted.uploadBatchId),
   ]);
-  const changes = updateChanges({ published, submitted, names, replacedValues });
+  const changes = updateChanges({ published, submitted, names, upload });
 
   await tx
     .update(indicatorVersionSubmission)

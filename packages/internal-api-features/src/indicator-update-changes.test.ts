@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { completeTaskListDraft, ons } from './indicator-task-list.testing.ts';
 import type { IndicatorTaskAnswers } from './indicator-task-list.ts';
 import { KNOWN_UPDATE_CHANGES, STALE_UPDATE_CHANGES } from './indicator-update-changes.testing.ts';
-import { referencedIds, storedUpdateChanges, updateChanges } from './indicator-update-changes.ts';
+import {
+  referencedIds,
+  storedUpdateChanges,
+  type UploadCounts,
+  updateChanges,
+} from './indicator-update-changes.ts';
 
 const published: IndicatorTaskAnswers = { ...completeTaskListDraft, updateSummary: null };
 const names = new Map([
@@ -12,12 +17,24 @@ const names = new Map([
   ['019fa38f-073f-764e-9ac6-1c4d03b10004', 'Smoking'],
 ]);
 
-function changesTo(submitted: Partial<IndicatorTaskAnswers>, replacedValues = 0) {
+/** An upload loaded before its changes were counted, which holds `rowCount` data values. */
+function uncounted(rowCount: number): UploadCounts {
+  return {
+    rowCount,
+    addedCount: null,
+    revisedCount: null,
+    correctedCount: null,
+    replacedCount: null,
+    removedCount: null,
+  };
+}
+
+function changesTo(submitted: Partial<IndicatorTaskAnswers>, upload?: UploadCounts) {
   return updateChanges({
     published,
     submitted: { ...published, updateSummary: 'Revised.', ...submitted },
     names,
-    replacedValues,
+    upload,
   });
 }
 
@@ -62,7 +79,7 @@ describe('updateChanges', () => {
       published: { ...published, updateFrequency: 'other', updateFrequencyText },
       submitted: published,
       names,
-      replacedValues: 0,
+      upload: undefined,
     });
     expect(cleared).toEqual({
       task: 'update-frequency',
@@ -83,7 +100,7 @@ describe('updateChanges', () => {
         updateSummary: 'Revised.',
       },
       names,
-      replacedValues: 0,
+      upload: undefined,
     });
     expect(change).toEqual({
       task: 'update-frequency',
@@ -138,7 +155,7 @@ describe('updateChanges', () => {
       published,
       submitted: { ...published, numeratorSources: [births, ons] },
       names: new Map([...names, [births.sourceId, 'Live births']]),
-      replacedValues: 0,
+      upload: undefined,
     });
 
     expect(change).toEqual({
@@ -183,7 +200,7 @@ describe('updateChanges', () => {
         ],
       },
       names,
-      replacedValues: 0,
+      upload: undefined,
     });
 
     expect(change?.parts).toContainEqual({
@@ -195,8 +212,32 @@ describe('updateChanges', () => {
     });
   });
 
-  it('counts the data values of a data table of its own as replacing the live ones', () => {
-    const [change] = changesTo({ uploadBatchId: '019fa38f-073f-764e-9ac6-1c4d03b1cb94' }, 2094);
+  it('counts what the upload of an update did to the data values, leaving out what it did not', () => {
+    const counts = { ...uncounted(2094), addedCount: 12, correctedCount: 0, removedCount: 3 };
+    const uploadBatchId = '019fa38f-073f-764e-9ac6-1c4d03b1cb94';
+    const [part] = changesTo({ uploadBatchId }, { ...counts, revisedCount: 7, replacedCount: 0 });
+    const [replacement] = changesTo(
+      { uploadBatchId },
+      { ...counts, revisedCount: 0, replacedCount: 40 },
+    );
+
+    expect(part?.parts).toEqual([
+      { kind: 'data_values_added', count: 12 },
+      { kind: 'data_values_revised', count: 7 },
+      { kind: 'data_values_removed', count: 3 },
+    ]);
+    expect(replacement?.parts).toEqual([
+      { kind: 'data_values_replaced', count: 40 },
+      { kind: 'data_values_added', count: 12 },
+      { kind: 'data_values_removed', count: 3 },
+    ]);
+  });
+
+  it('counts every data value of an upload loaded without counts as replacing the live ones', () => {
+    const [change] = changesTo(
+      { uploadBatchId: '019fa38f-073f-764e-9ac6-1c4d03b1cb94' },
+      uncounted(2094),
+    );
 
     expect(change).toEqual({
       task: 'data-table',
@@ -268,7 +309,7 @@ describe('updateChanges', () => {
         researchLinks: [january, { ...october, ...added }, march],
       },
       names,
-      replacedValues: 0,
+      upload: undefined,
     });
 
     expect(change).toEqual({
@@ -297,6 +338,13 @@ describe('updateChanges', () => {
 describe('storedUpdateChanges', () => {
   it('keeps the changes whose tasks and fields the update journey still asks', () => {
     expect(storedUpdateChanges(KNOWN_UPDATE_CHANGES)).toEqual(KNOWN_UPDATE_CHANGES);
+  });
+
+  it('keeps the counts of data values under the data table task alone', () => {
+    const parts = [{ kind: 'data_values_added', count: 12 }];
+    const dataTable = { task: 'data-table', parts };
+
+    expect(storedUpdateChanges([dataTable, { task: 'polarity', parts }])).toEqual([dataTable]);
   });
 
   it('leaves out a change to a removed task, to a renamed field, or not a change at all', () => {

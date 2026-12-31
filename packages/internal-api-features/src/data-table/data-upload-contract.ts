@@ -6,9 +6,8 @@ export const DATA_TABLE_MAX_BYTES = 100_000_000;
 
 /**
  * The kinds of update chosen for a live indicator's data, in the query string because the request
- * body is the file: `updateKind` once for each kind. `replace` can't be chosen with another. None is
- * needed for an indicator that has never been published. An update sent without one replaces all of
- * the published data.
+ * body is the file: `updateKind` once for each kind. `replace` can't be chosen with another. An
+ * update needs at least one, and an indicator that has never been published needs none.
  */
 export const dataUploadQuerySchema = z.object({
   updateKind: z
@@ -105,8 +104,8 @@ export const dataUploadCreatedSchema = z.object({
 /**
  * The 400, 409 and 422 answers: a file the form refuses outright names the field, a file whose
  * content was refused names the batch keeping it and its problems, and a draft locked for review
- * takes no file. `invalid_update_kind` answers kinds that can't be chosen together, or any but
- * `replace` for an indicator that has never been published.
+ * takes no file. `invalid_update_kind` answers an update sent without a kind, kinds that can't be
+ * chosen together, and any but `replace` for an indicator that has never been published.
  */
 export const dataUploadErrorSchema = z.discriminatedUnion('error', [
   z.object({ error: z.literal('invalid_id') }),
@@ -131,6 +130,8 @@ export const dataUploadLatestSchema = z.object({
       status: z.enum(['processed', 'failed']),
       originalFilename: z.string(),
       uploadedAt: z.iso.datetime(),
+      /** The kinds of update chosen for it, null for an indicator never published. */
+      updateKinds: z.array(z.enum(DATA_UPDATE_KINDS)).nullable(),
       problems: z.array(dataTableProblemSchema),
     })
     .nullable(),

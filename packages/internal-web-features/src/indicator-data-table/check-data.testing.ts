@@ -1,4 +1,5 @@
 import type {
+  DataTableChanges,
   DataTableCheck,
   DataTableFilter,
   DataTableRow,
@@ -43,10 +44,24 @@ export const DATA_TABLE: NonNullable<DataTableCheck['dataTable']> = {
   filters: [],
   matchingRowCount: 52_365,
   yearType: null,
+  isPublishedData: false,
+  isFlagged: false,
   replacesPublished: false,
+  changes: null,
   page: 1,
   rowsPerPage: 10,
   rows: [ROW],
+};
+
+/** What an update's upload that adds and revises data values does, as the API answers it. */
+export const CHANGES: DataTableChanges = {
+  kinds: ['add', 'revise'],
+  added: 1_234,
+  revised: 5,
+  corrected: 0,
+  replaced: 0,
+  removed: 0,
+  hidden: 0,
 };
 
 /** Filters as the API answers them, on two values of one column and one of another. */
