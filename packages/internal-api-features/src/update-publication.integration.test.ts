@@ -1,5 +1,5 @@
 import { createRepositories, schema } from '@fphd/db';
-import { apiLogin, auditEntriesFor, createTestDb } from '@fphd/db/testing';
+import { apiLogin, auditEntriesFor, createTestDb, giveVersionBatch } from '@fphd/db/testing';
 import { refreshIndicatorReadModels } from '@fphd/internal-read-models';
 import { publishDueVersions, publishNextDueVersion } from '@fphd/internal-workflow';
 import { createCapturingLogger } from '@fphd/logger/testing';
@@ -360,10 +360,7 @@ describe('publishing a scheduled update', () => {
       .returning({ id: uploadBatch.id });
     if (batch === undefined) throw new Error('inserted no batch');
     await addObservation(indicatorId, batch.id, 2);
-    await db
-      .update(indicatorVersion)
-      .set({ uploadBatchId: batch.id })
-      .where(eq(indicatorVersion.id, versionId));
+    await giveVersionBatch(db, versionId, batch.id);
     expect(await publicValuesOf(indicatorId)).toEqual([1]);
 
     const result = await publishNext();

@@ -20,6 +20,7 @@ const VERSION_CHILD_TABLES = [
   'indicator_version_source',
   'indicator_version_data_value',
   'indicator_version_goal',
+  'indicator_version_batch',
 ] as const;
 
 /** The version child tables only publishers write, with what their rows are called. */

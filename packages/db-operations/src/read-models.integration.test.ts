@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { schema } from '@fphd/db';
-import { createTestDb, type TestDb } from '@fphd/db/testing';
+import { createTestDb, giveVersionBatch, type TestDb } from '@fphd/db/testing';
 import { READ_MODEL_TABLES } from '@fphd/internal-read-models';
 import { createLightTestDb } from '@fphd/internal-read-models/testing';
 import { OBSERVATION_SERIES_VERSION } from '@fphd/utils/observation-series';
@@ -297,7 +297,7 @@ describe('the read-model rebuild', () => {
       VALUES (${published.indicatorId}, ${draft?.id ?? ''}, 'draft.csv', ${ACTOR})
       RETURNING id
     `;
-    await draftSql`UPDATE indicator_version SET upload_batch_id = ${batch?.id ?? ''} WHERE id = ${draft?.id ?? ''}`;
+    await giveVersionBatch(draftSql, draft?.id ?? '', batch?.id ?? '');
     // A row for every area type, in a year no published row reaches.
     await draftSql`
       INSERT INTO observation

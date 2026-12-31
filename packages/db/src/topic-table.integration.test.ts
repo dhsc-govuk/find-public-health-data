@@ -18,7 +18,7 @@ import {
   publishedViews,
   uploadBatch,
 } from './schema/index.ts';
-import { createTestDb, type TestDb } from './testing.ts';
+import { createTestDb, giveVersionBatch, type TestDb } from './testing.ts';
 import { listTopicSubtopics } from './topic-repository.ts';
 
 const {
@@ -380,10 +380,7 @@ it('follows the series with the newest period, even when its values are suppress
     })
     .returning();
   if (!batch) throw new Error('Trend fixture batch missing');
-  await db
-    .update(indicatorVersion)
-    .set({ uploadBatchId: batch.id })
-    .where(eq(indicatorVersion.id, version.id));
+  await giveVersionBatch(db, version.id, batch.id);
   for (const [name, values] of [
     ['Female', [1, 2, 3, 4, 5]],
     ['Male', [null, null, null, null, null, null]],

@@ -1,4 +1,5 @@
 import { type Database, schema } from '@fphd/db';
+import { giveVersionBatch } from '@fphd/db/testing';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { describe, expect, vi } from 'vitest';
 
@@ -78,10 +79,7 @@ describe('createDraftFromPublished', () => {
         ])
         .returning({ id: schema.uploadBatch.id });
       if (!original || !replacement) throw new Error('Missing refresh batches');
-      await db
-        .update(indicatorVersion)
-        .set({ uploadBatchId: original.id })
-        .where(eq(indicatorVersion.id, currentId));
+      await giveVersionBatch(db, currentId, original.id);
       await db.insert(indicatorVersionTopic).values({
         indicatorVersionId: currentId,
         topicId: before.id,
@@ -101,8 +99,9 @@ describe('createDraftFromPublished', () => {
           });
           await tx
             .update(indicatorVersion)
-            .set({ name: 'Refreshed publication', uploadBatchId: replacement.id })
+            .set({ name: 'Refreshed publication' })
             .where(eq(indicatorVersion.id, currentId));
+          await giveVersionBatch(tx, currentId, replacement.id);
           await tx
             .delete(indicatorVersionTopic)
             .where(eq(indicatorVersionTopic.indicatorVersionId, currentId));

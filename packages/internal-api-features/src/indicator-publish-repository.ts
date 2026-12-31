@@ -4,6 +4,7 @@ import { hasSqlState, UNIQUE_VIOLATION } from '@fphd/internal-workflow';
 import { CLASSIFICATION_DIMENSIONS } from '@fphd/utils/classification-dimension';
 import { eq, getTableColumns, sql } from 'drizzle-orm';
 
+import { copyVersionBatches } from './indicator-version-batches-repository.ts';
 import {
   ageRangesOf,
   classificationsOf,
@@ -107,6 +108,7 @@ export async function createDraftFromPublished(
           ...sources,
         });
         const placements = await copyTaxonomyPlacements(tx, publishedId, draft.id);
+        const uploadBatchIds = await copyVersionBatches(tx, publishedId, draft);
 
         await recordAudit(tx, actor, [
           {
@@ -115,7 +117,7 @@ export async function createDraftFromPublished(
             changes: {
               ...changesBetween(null, draft),
               ...listChanges({}, copied.after),
-              ...listChanges({}, { taxonomyPlacements: placements }),
+              ...listChanges({}, { taxonomyPlacements: placements, uploadBatchIds }),
             },
           },
         ]);

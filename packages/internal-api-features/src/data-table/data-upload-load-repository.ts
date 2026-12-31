@@ -1,17 +1,26 @@
 import { type Readable, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-import { type Database, dimensionKey, schema, type Transaction } from '@fphd/db';
+import {
+  createDbFromTransaction,
+  type Database,
+  dimensionKey,
+  schema,
+  type Transaction,
+} from '@fphd/db';
 import {
   type Actor,
+  type AuditChanges,
   type AuditEntry,
   changesBetween,
+  listChanges,
   recordAudit,
   rowOf,
 } from '@fphd/db/audit-log';
 import { sql } from 'drizzle-orm';
 import type { PendingQuery, TransactionSql } from 'postgres';
 
+import { replaceVersionBatches } from '../indicator-version-batches-repository.ts';
 import { type DataTableEvent, readDataTable } from './data-table.ts';
 import { createProblemTally } from './data-table-problems.ts';
 import type { DataTableReferences, DataTableRow } from './data-table-rows.ts';
@@ -261,18 +270,32 @@ async function loadInTransaction(
       SET status = 'processed', row_count = ${staged.rowCount}, column_names = ${staged.columnNames}
       WHERE id = ${upload.batchId}
       RETURNING to_jsonb(new) AS row`;
-    const pointed = await tx`
+    const updated = await tx`
       UPDATE indicator_version
-      SET upload_batch_id = ${upload.batchId}, data_table_confirmed_at = NULL,
-        fingertips_formatting = NULL,
+      SET fingertips_formatting = NULL,
         updated_at = now(), updated_by = ${upload.actor.userId}
       WHERE id = ${draft.id} AND status IN (${tx.unsafe(UNPUBLISHED_STATUS_LITERALS)}) AND NOT is_locked`;
-    if (pointed.count === 0) throw await draftGone(tx, draft.id);
+    if (updated.count === 0) throw await draftGone(tx, draft.id);
+    const uploadBatchIds = [upload.batchId];
+    const replacedBatchIds = await replaceVersionBatches(
+      createDbFromTransaction(tx),
+      { id: draft.id, indicatorId: upload.indicatorId },
+      uploadBatchIds,
+    );
 
     const deleted = await time('deleteEarlierMs', () =>
       deleteEarlierBatches(tx, draft.id, upload.batchId, 'all', signal),
     );
-    await recordAudit(tx, upload.actor, batchEntries('upload_batch.loaded', loaded, deleted));
+    await recordAudit(
+      tx,
+      upload.actor,
+      batchEntries(
+        'upload_batch.loaded',
+        loaded,
+        deleted,
+        listChanges({ uploadBatchIds: replacedBatchIds }, { uploadBatchIds }),
+      ),
+    );
     // Abandoned after its last statement, the upload still rolls back rather than commit.
     signal.throwIfAborted();
 
@@ -455,12 +478,14 @@ type BatchRow = { row: Record<string, unknown> };
 
 /**
  * The entries for an upload: its own batch, every column after, and each batch it replaced,
- * every column before. The batch names its indicator and version, so their histories find it.
+ * every column before. The batch names its indicator and version, so their histories find it. A
+ * loaded batch's entry also has the change to its version's list of batches.
  */
 function batchEntries(
   action: 'upload_batch.loaded' | 'upload_batch.refused',
   batch: BatchRow | undefined,
   deleted: readonly BatchRow[],
+  versionChanges: AuditChanges = {},
 ): AuditEntry[] {
   if (batch === undefined) throw new Error(`${action} wrote no batch`);
 
@@ -468,7 +493,7 @@ function batchEntries(
     {
       action,
       entityId: String(batch.row.id),
-      changes: changesBetween(null, rowOf(uploadBatch, batch.row)),
+      changes: { ...changesBetween(null, rowOf(uploadBatch, batch.row)), ...versionChanges },
     },
     ...deleted.map(({ row }) => ({
       action: 'upload_batch.deleted' as const,
@@ -484,9 +509,9 @@ function blobNames(deleted: readonly BatchRow[]): string[] {
 
 /**
  * Deletes the draft's earlier uploads, with their rows, now a newer one replaces them: every one
- * after a load, the failed ones after a failure. A batch uploaded to another version, or one any
- * version points at, such as the published batch an update draft started from, is kept. Answers
- * the deleted batches, whose blobs are deleted after commit.
+ * after a load, the failed ones after a failure. A batch uploaded to another version is kept, such
+ * as the published batches an update draft started from. So is one that any version points at or
+ * has in its list. Answers the deleted batches, whose blobs are deleted after commit.
  */
 async function deleteEarlierBatches(
   tx: TransactionSql,
@@ -501,7 +526,8 @@ async function deleteEarlierBatches(
     WHERE b.indicator_version_id = ${draftId}
       AND b.id <> ${newBatchId}
       ${which === 'failed' ? tx`AND b.status = 'failed'` : tx``}
-      AND NOT EXISTS (SELECT 1 FROM indicator_version v WHERE v.upload_batch_id = b.id)`;
+      AND NOT EXISTS (SELECT 1 FROM indicator_version v WHERE v.upload_batch_id = b.id)
+      AND NOT EXISTS (SELECT 1 FROM indicator_version_batch l WHERE l.upload_batch_id = b.id)`;
 
   if (earlier.length === 0) return [];
 

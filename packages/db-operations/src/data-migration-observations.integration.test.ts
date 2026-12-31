@@ -1,4 +1,5 @@
 import { schema } from '@fphd/db';
+import { giveVersionBatch } from '@fphd/db/testing';
 import { describe, expect, it } from 'vitest';
 
 import { INDICATOR_ID, VERSION_ID } from './data-migration.testing.ts';
@@ -16,6 +17,18 @@ const { IMPORTED_INDICATOR_TEAM_ID } = schema;
 
 const db = dataMigrationTestDb();
 const { apply, baseline, assertRolledBack } = db;
+
+/** Every version's list of batches, in order. */
+async function versionLists() {
+  return db.sql`
+    SELECT indicator_version_id, position, upload_batch_id
+    FROM indicator_version_batch ORDER BY indicator_version_id, position`;
+}
+
+/** The fixture version's list when the batch is all of its data. */
+function onlyBatch(batchId: string) {
+  return { indicator_version_id: VERSION_ID, position: 0, upload_batch_id: batchId };
+}
 
 describe('applyDataMigration', () => {
   it('connects mutually referencing versions and batches and switches published observations', async () => {
@@ -71,6 +84,7 @@ describe('applyDataMigration', () => {
       v.data_table_confirmed_at IS NOT NULL AS confirmed
       FROM indicator_version v JOIN upload_batch b ON b.id = v.upload_batch_id`,
     ).toEqual([{ upload_batch_id: firstBatch, indicator_version_id: VERSION_ID, confirmed: true }]);
+    expect(await versionLists()).toEqual([onlyBatch(firstBatch)]);
     await apply({
       upserts: {
         indicator_version: versionWithBatch(secondBatch, confirmedAt),
@@ -83,6 +97,7 @@ describe('applyDataMigration', () => {
     expect(await db.sql`SELECT upload_batch_id FROM indicator_version`).toEqual([
       { upload_batch_id: secondBatch },
     ]);
+    expect(await versionLists()).toEqual([onlyBatch(secondBatch)]);
     expect(await db.sql`SELECT id FROM upload_batch`).toEqual([{ id: secondBatch }]);
     await apply({
       migrationId: 'increment-3',
@@ -93,6 +108,7 @@ describe('applyDataMigration', () => {
     expect(
       await db.sql`SELECT upload_batch_id, data_table_confirmed_at IS NOT NULL AS confirmed FROM indicator_version`,
     ).toEqual([{ upload_batch_id: secondBatch, confirmed: true }]);
+    expect(await versionLists()).toEqual([onlyBatch(secondBatch)]);
     await apply({
       migrationId: 'increment-4',
       predecessor: 'increment-3',
@@ -103,6 +119,7 @@ describe('applyDataMigration', () => {
     expect(
       await db.sql`SELECT upload_batch_id, data_table_confirmed_at FROM indicator_version`,
     ).toEqual([{ upload_batch_id: null, data_table_confirmed_at: null }]);
+    expect(await versionLists()).toEqual([]);
     expect(await db.sql`SELECT id FROM published.observation`).toEqual([]);
   });
   it('upserts and deletes bridge rows by their observation and core dimension or note type', async () => {
@@ -459,6 +476,7 @@ describe('applyDataMigration', () => {
     `;
     if (!upload) throw new Error('Missing publisher upload');
     await db.sql`UPDATE indicator_version SET upload_batch_id = ${upload.id}, data_table_confirmed_at = '2026-01-01' WHERE id = ${publication.id}`;
+    await giveVersionBatch(db.sql, publication.id, upload.id);
     const [areaType] = await db.sql<
       { id: string }[]
     >`SELECT id FROM area_type WHERE name = 'England'`;

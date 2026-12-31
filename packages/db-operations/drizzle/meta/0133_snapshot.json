@@ -1,5 +1,5 @@
 {
-  "id": "d5e27eea-1bd8-4411-888b-3e61e75a0c8e",
+  "id": "297a0ce6-39e2-4fc8-b347-7a21414863d3",
   "prevId": "cbdb5414-da56-413f-8b22-357808614cdf",
   "version": "7",
   "dialect": "postgresql",
@@ -2465,18 +2465,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "has_official_statistics": {
-          "name": "has_official_statistics",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "official_statistics_designation": {
-          "name": "official_statistics_designation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "has_research_link": {
           "name": "has_research_link",
           "type": "boolean",
@@ -2847,14 +2835,6 @@
         "indicator_version_ci_confidence_level_check": {
           "name": "indicator_version_ci_confidence_level_check",
           "value": "\"indicator_version\".\"ci_confidence_level\" IN ('95', '99.8', 'both')"
-        },
-        "indicator_version_official_statistics_designation_check": {
-          "name": "indicator_version_official_statistics_designation_check",
-          "value": "\"indicator_version\".\"official_statistics_designation\" IN ('official-statistics', 'accredited-official-statistics', 'official-statistics-in-development')"
-        },
-        "indicator_version_official_statistics_check": {
-          "name": "indicator_version_official_statistics_check",
-          "value": "(\"indicator_version\".\"has_official_statistics\" IS TRUE) = (\"indicator_version\".\"official_statistics_designation\" IS NOT NULL)"
         },
         "indicator_version_status_check": {
           "name": "indicator_version_status_check",
@@ -4645,6 +4625,77 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.observation_superseded": {
+      "name": "observation_superseded",
+      "schema": "",
+      "columns": {
+        "observation_id": {
+          "name": "observation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "superseded_by": {
+          "name": "superseded_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "change_type": {
+          "name": "change_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "observation_superseded_observation_fk": {
+          "name": "observation_superseded_observation_fk",
+          "tableFrom": "observation_superseded",
+          "tableTo": "observation",
+          "columnsFrom": [
+            "observation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "observation_superseded_superseded_by_fk": {
+          "name": "observation_superseded_superseded_by_fk",
+          "tableFrom": "observation_superseded",
+          "tableTo": "upload_batch",
+          "columnsFrom": [
+            "superseded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "observation_superseded_observation_id_superseded_by_pk": {
+          "name": "observation_superseded_observation_id_superseded_by_pk",
+          "columns": [
+            "observation_id",
+            "superseded_by"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "observation_superseded_change_type_check": {
+          "name": "observation_superseded_change_type_check",
+          "value": "\"observation_superseded\".\"change_type\" IN ('revised', 'corrected')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.indicator_version_review_note": {
       "name": "indicator_version_review_note",
       "schema": "",
@@ -5937,6 +5988,96 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.indicator_version_batch": {
+      "name": "indicator_version_batch",
+      "schema": "",
+      "columns": {
+        "indicator_version_id": {
+          "name": "indicator_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "upload_batch_id": {
+          "name": "upload_batch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "indicator_id": {
+          "name": "indicator_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "indicator_version_batch_version_fk": {
+          "name": "indicator_version_batch_version_fk",
+          "tableFrom": "indicator_version_batch",
+          "tableTo": "indicator_version",
+          "columnsFrom": [
+            "indicator_version_id",
+            "indicator_id"
+          ],
+          "columnsTo": [
+            "id",
+            "indicator_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "indicator_version_batch_upload_batch_fk": {
+          "name": "indicator_version_batch_upload_batch_fk",
+          "tableFrom": "indicator_version_batch",
+          "tableTo": "upload_batch",
+          "columnsFrom": [
+            "upload_batch_id",
+            "indicator_id"
+          ],
+          "columnsTo": [
+            "id",
+            "indicator_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "indicator_version_batch_indicator_version_id_position_pk": {
+          "name": "indicator_version_batch_indicator_version_id_position_pk",
+          "columns": [
+            "indicator_version_id",
+            "position"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "indicator_version_batch_upload_batch_version_unique": {
+          "name": "indicator_version_batch_upload_batch_version_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "upload_batch_id",
+            "indicator_version_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "indicator_version_batch_position_check": {
+          "name": "indicator_version_batch_position_check",
+          "value": "\"indicator_version_batch\".\"position\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.upload_batch": {
       "name": "upload_batch",
       "schema": "",
@@ -6021,6 +6162,42 @@
           "type": "text[]",
           "primaryKey": false,
           "notNull": false
+        },
+        "update_kinds": {
+          "name": "update_kinds",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "added_count": {
+          "name": "added_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revised_count": {
+          "name": "revised_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "corrected_count": {
+          "name": "corrected_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "replaced_count": {
+          "name": "replaced_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removed_count": {
+          "name": "removed_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -6103,6 +6280,10 @@
         "upload_batch_sha256_check": {
           "name": "upload_batch_sha256_check",
           "value": "\"upload_batch\".\"sha256\" ~ '^[0-9a-f]{64}$'"
+        },
+        "upload_batch_update_kinds_check": {
+          "name": "upload_batch_update_kinds_check",
+          "value": "\"upload_batch\".\"update_kinds\" = ARRAY['replace']::text[] OR (cardinality(\"upload_batch\".\"update_kinds\") > 0 AND \"upload_batch\".\"update_kinds\" <@ ARRAY['add', 'revise', 'correct']::text[])"
         }
       },
       "isRLSEnabled": false
@@ -7268,15 +7449,9 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
-        },
-        "official_statistics_designation": {
-          "name": "official_statistics_designation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
-      "definition": "\nSELECT\n  i.id,\n  i.short_id,\n  i.data_updated_at,\n  i.created_at,\n  v.name,\n  v.slug,\n  v.value_type_id,\n  v.has_count,\n  v.count_measure,\n  v.count_measure_detail,\n  v.count_is_estimate,\n  v.rate_per,\n  v.rate_object,\n  v.rate_object_detail,\n  v.value_same_as_count,\n  v.value_measure,\n  v.value_measure_detail,\n  v.gap_object,\n  v.gap_object_detail,\n  v.ratio_format,\n  v.time_periods,\n  v.multiple_years_count,\n  v.multiple_years_year_type,\n  v.multiple_years_end_day,\n  v.multiple_years_end_month,\n  v.year_type,\n  v.year_end_day,\n  v.year_end_month,\n  v.date_range_start_day,\n  v.date_range_start_month,\n  v.date_range_end_day,\n  v.date_range_end_month,\n  v.periods_rolling,\n  v.rolling_frequency,\n  v.values_cumulative,\n  v.ci_method_id,\n  v.polarity,\n  v.update_frequency,\n  v.update_frequency_reason,\n  v.update_frequency_text,\n  v.update_frequency_years,\n  v.comparator_method_id,\n  v.has_goal_benchmark,\n  v.ci_confidence_level,\n  v.definition,\n  v.rationale,\n  v.standard_method_used,\n  v.methodology,\n  v.numerator_definition,\n  v.numerator_disclosure_control_detail,\n  v.denominator_definition,\n  v.denominator_disclosure_control_detail,\n  v.caveats_detail,\n  v.other_notes_detail,\n  v.data_source_id,\n  v.updated_at,\n  p.first_published_at,\n  p.last_published_at,\n  v.fingertips_formatting,\n  v.official_statistics_designation\nFROM indicator i\nJOIN current_published_version cpv ON cpv.indicator_id = i.id\nJOIN indicator_version v ON v.id = cpv.id\nCROSS JOIN LATERAL (\n  SELECT min(pv.published_at) AS first_published_at, max(pv.published_at) AS last_published_at\n  FROM indicator_version pv\n  WHERE pv.indicator_id = i.id\n) p\n      ",
+      "definition": "\nSELECT\n  i.id,\n  i.short_id,\n  i.data_updated_at,\n  i.created_at,\n  v.name,\n  v.slug,\n  v.value_type_id,\n  v.has_count,\n  v.count_measure,\n  v.count_measure_detail,\n  v.count_is_estimate,\n  v.rate_per,\n  v.rate_object,\n  v.rate_object_detail,\n  v.value_same_as_count,\n  v.value_measure,\n  v.value_measure_detail,\n  v.gap_object,\n  v.gap_object_detail,\n  v.ratio_format,\n  v.time_periods,\n  v.multiple_years_count,\n  v.multiple_years_year_type,\n  v.multiple_years_end_day,\n  v.multiple_years_end_month,\n  v.year_type,\n  v.year_end_day,\n  v.year_end_month,\n  v.date_range_start_day,\n  v.date_range_start_month,\n  v.date_range_end_day,\n  v.date_range_end_month,\n  v.periods_rolling,\n  v.rolling_frequency,\n  v.values_cumulative,\n  v.ci_method_id,\n  v.polarity,\n  v.update_frequency,\n  v.update_frequency_reason,\n  v.update_frequency_text,\n  v.update_frequency_years,\n  v.comparator_method_id,\n  v.has_goal_benchmark,\n  v.ci_confidence_level,\n  v.definition,\n  v.rationale,\n  v.standard_method_used,\n  v.methodology,\n  v.numerator_definition,\n  v.numerator_disclosure_control_detail,\n  v.denominator_definition,\n  v.denominator_disclosure_control_detail,\n  v.caveats_detail,\n  v.other_notes_detail,\n  v.data_source_id,\n  v.updated_at,\n  p.first_published_at,\n  p.last_published_at,\n  v.fingertips_formatting\nFROM indicator i\nJOIN current_published_version cpv ON cpv.indicator_id = i.id\nJOIN indicator_version v ON v.id = cpv.id\nCROSS JOIN LATERAL (\n  SELECT min(pv.published_at) AS first_published_at, max(pv.published_at) AS last_published_at\n  FROM indicator_version pv\n  WHERE pv.indicator_id = i.id\n) p\n      ",
       "name": "indicator",
       "schema": "published",
       "isExisting": false,
