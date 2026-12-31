@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+
 import { INDICATOR_CALCULATED_BY_LABELS } from '@fphd/utils/calculated-by';
 import {
   GAP_OBJECT_LABELS,

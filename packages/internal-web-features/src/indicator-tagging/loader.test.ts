@@ -86,13 +86,13 @@ function isRedirectToTaskList(outcome: unknown) {
   );
 }
 
-/** Whether the action saved nothing: it read the tags offered and sent no answers. */
 /** Answers a save as the API does, which keeps a blank designation as null. */
 function savedTagging(call: FakeApiCall) {
   const { answers } = call.body as { answers: object };
   return { answers: { ...answers, officialStatisticsDesignation: null }, version: SAVED_VERSION };
 }
 
+/** Whether the action saved nothing: it read the tags offered and sent no answers. */
 function savedNothing(api: FakeApiClient) {
   return api.calls.every(({ method }) => method === 'GET');
 }

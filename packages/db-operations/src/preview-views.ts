@@ -66,7 +66,7 @@ WHERE cpv.indicator_id IS DISTINCT FROM (
  * `current_published_version`. Each must have the columns of its published view, in the same
  * order, and `replacePreviewViews` checks that it does.
  */
-const HAND_WRITTEN_VIEWS: Record<string, string> = {
+const HAND_WRITTEN_VIEWS: Record<string, string | ((columns: ReadonlySet<string>) => string)> = {
   indicator_grouping: `SELECT g.* FROM public.indicator_grouping g
     WHERE g.indicator_id IN (SELECT indicator_id FROM preview.current_published_version)`,
 
@@ -82,8 +82,10 @@ WHERE EXISTS (SELECT 1 FROM preview.observation o WHERE o.id = onote.observation
 
   // The published view, on the preview's versions. The previewed version's publication dates
   // and data date are those it would have if it were published now. Its data date changes only
-  // when its batch differs from the published version's, as publication does.
-  indicator: `
+  // when its batch differs from the published version's, as publication does. A column a pending
+  // migration adds is selected only once the published view has it, so the view can still be
+  // recreated if that migration fails.
+  indicator: (columns) => `
 SELECT i.id,
   i.short_id,
   CASE
@@ -147,8 +149,9 @@ SELECT i.id,
   v.updated_at,
   p.first_published_at,
   p.last_published_at,
-  v.fingertips_formatting,
-  v.official_statistics_designation
+  v.fingertips_formatting${
+    columns.has('official_statistics_designation') ? ',\n  v.official_statistics_designation' : ''
+  }
 FROM public.indicator i
 JOIN preview.current_published_version cv ON cv.indicator_id = i.id
 JOIN public.indicator_version v ON v.id = cv.id
@@ -387,6 +390,16 @@ async function readPublishedViews(tx: postgres.TransactionSql): Promise<Publishe
   `;
 }
 
+async function publishedColumns(tx: postgres.TransactionSql, name: string): Promise<Set<string>> {
+  const columns = await tx<{ name: string }[]>`
+    SELECT a.attname AS name
+    FROM pg_catalog.pg_attribute a
+    WHERE a.attrelid = ${`published.${quoted(name)}`}::pg_catalog.regclass
+      AND a.attnum > 0 AND NOT a.attisdropped
+  `;
+  return new Set(columns.map((column) => column.name));
+}
+
 /**
  * Fails if a preview view's columns differ from its published view's in name, type or order.
  * The preview runs the public queries on these views, so a column a migration adds to a published
@@ -448,7 +461,9 @@ export async function replacePreviewViews(
       await tx.unsafe(`CREATE VIEW preview.${quoted(name)} AS ${definition}`);
     }
     for (const name of plan.handWritten) {
-      await tx.unsafe(`CREATE VIEW preview.${quoted(name)} AS ${HAND_WRITTEN_VIEWS[name]}`);
+      const view = HAND_WRITTEN_VIEWS[name];
+      const definition = typeof view === 'function' ? view(await publishedColumns(tx, name)) : view;
+      await tx.unsafe(`CREATE VIEW preview.${quoted(name)} AS ${definition}`);
     }
     await assertColumnsMatch(tx, [...plan.generated, ...plan.handWritten]);
     await tx`GRANT SELECT ON ALL TABLES IN SCHEMA preview TO internal_api`;
