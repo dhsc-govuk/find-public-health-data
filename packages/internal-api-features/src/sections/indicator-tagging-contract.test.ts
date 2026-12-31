@@ -27,6 +27,8 @@ const answered: TaggingFormValues = {
   lifeStageIds: [lifeStage],
   hasRiskFactor: 'yes',
   riskFactorIds: [riskFactor],
+  hasOfficialStatistics: 'yes',
+  officialStatisticsDesignation: 'accredited-official-statistics',
 };
 
 const unanswered: TaggingFormValues = {
@@ -40,6 +42,8 @@ const unanswered: TaggingFormValues = {
   lifeStageIds: [],
   hasRiskFactor: '',
   riskFactorIds: [],
+  hasOfficialStatistics: '',
+  officialStatisticsDesignation: '',
 };
 
 describe('taggingSection', () => {
@@ -66,7 +70,27 @@ describe('taggingSection', () => {
       hasFramework: 'Select whether this indicator is part of a framework or programme',
       hasLifeStage: 'Select whether you need to include the life stage the indicator relates to',
       hasRiskFactor: 'Select whether this indicator includes a risk factor',
+      hasOfficialStatistics: 'Select whether this indicator has an official statistics designation',
     });
+  });
+
+  it.each(['', 'national-statistics'])(
+    'asks for a designation beside "Yes" when %o is sent',
+    (officialStatisticsDesignation) => {
+      expect(sectionFieldErrors(section, { ...answered, officialStatisticsDesignation })).toEqual({
+        officialStatisticsDesignation: 'Select a designation',
+      });
+    },
+  );
+
+  it('asks for no designation beside "No"', () => {
+    expect(
+      sectionFieldErrors(section, {
+        ...answered,
+        hasOfficialStatistics: 'no',
+        officialStatisticsDesignation: '',
+      }),
+    ).toBeUndefined();
   });
 
   it('asks for a tag beside each "Yes", along with the other refusals', () => {
@@ -76,8 +100,10 @@ describe('taggingSection', () => {
         hasFramework: 'yes',
         hasLifeStage: 'yes',
         hasRiskFactor: 'yes',
+        hasOfficialStatistics: 'yes',
       }),
     ).toEqual({
+      officialStatisticsDesignation: 'Select a designation',
       topicIds: 'Select at least one topic',
       indicatorTypeIds: 'Select a measure type',
       frameworkIds: 'Select at least one framework or programme',
@@ -152,6 +178,8 @@ describe('taggingSection.formValues', () => {
         lifeStageIds: [],
         hasRiskFactor: null,
         riskFactorIds: [],
+        hasOfficialStatistics: null,
+        officialStatisticsDesignation: null,
       }),
     ).toEqual({
       topicIds: [topic],
@@ -164,6 +192,8 @@ describe('taggingSection.formValues', () => {
       lifeStageIds: [],
       hasRiskFactor: '',
       riskFactorIds: [],
+      hasOfficialStatistics: '',
+      officialStatisticsDesignation: '',
     });
   });
 });

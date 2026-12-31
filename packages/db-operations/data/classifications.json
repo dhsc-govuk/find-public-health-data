@@ -42,6 +42,12 @@
     "name": "Wider determinant"
   },
   {
+    "id": "01a2cbc6-a8f7-73b0-8829-4ed2a7ffb897",
+    "dimension": "framework",
+    "slug": "framework-cvd-modern-service-framework",
+    "name": "CVD modern service framework"
+  },
+  {
     "id": "01a1e2b1-9d78-75f5-9f74-4ebab866c3f7",
     "dimension": "framework",
     "slug": "framework-local-outcomes-framework-health-and-wellbeing-domain",
@@ -52,6 +58,12 @@
     "dimension": "framework",
     "slug": "framework-public-health-outcomes-framework",
     "name": "Public Health Outcomes Framework (PHOF)"
+  },
+  {
+    "id": "01a2cbc6-a8f7-732c-b0ba-ca544c42b3da",
+    "dimension": "framework",
+    "slug": "framework-womens-health-strategy",
+    "name": "Women’s Health Strategy"
   },
   {
     "id": "01a15bd8-dac5-72b7-b12c-f64cca3f38d8",
@@ -76,6 +88,12 @@
     "dimension": "life_stage",
     "slug": "life-stage-working-age-adults",
     "name": "Working-age adults (16 to 64 years old)"
+  },
+  {
+    "id": "01a2cbc6-a8f7-7d10-ab33-96a0a1364c7b",
+    "dimension": "life_stage",
+    "slug": "life-stage-middle-age",
+    "name": "Middle age (40 to 64 years old)"
   },
   {
     "id": "01a15bd8-dac5-72b7-b12c-f650d47a109e",

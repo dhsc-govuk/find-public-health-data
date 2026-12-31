@@ -230,7 +230,8 @@ export async function applyRelationships(
     await tx`DELETE FROM indicator_version_classification WHERE indicator_version_id IN ${tx(versionIds)}`;
     await tx`
       UPDATE indicator_version
-      SET has_framework = false, has_life_stage = false, has_risk_factor = false
+      SET has_framework = false, has_life_stage = false, has_risk_factor = false,
+        has_official_statistics = false, official_statistics_designation = NULL
       WHERE id IN ${tx(versionIds)}
     `;
   }

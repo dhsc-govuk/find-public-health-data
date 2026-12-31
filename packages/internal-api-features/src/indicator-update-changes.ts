@@ -1,5 +1,4 @@
 import { isDeepStrictEqual } from 'node:util';
-
 import { INDICATOR_CALCULATED_BY_LABELS } from '@fphd/utils/calculated-by';
 import {
   GAP_OBJECT_LABELS,
@@ -9,6 +8,7 @@ import {
   RATIO_FORMAT_LABELS,
 } from '@fphd/utils/counts-and-values';
 import { INDICATOR_DISCLOSURE_CONTROL_LABELS } from '@fphd/utils/disclosure-control';
+import { OFFICIAL_STATISTICS_DESIGNATION_LABELS } from '@fphd/utils/official-statistics';
 import {
   monthName,
   ROLLING_FREQUENCY_LABELS,
@@ -383,6 +383,8 @@ const CHANGED_SECTIONS: Readonly<
     lifeStageIds: namedList,
     hasRiskFactor: yesNo,
     riskFactorIds: namedList,
+    hasOfficialStatistics: yesNo,
+    officialStatisticsDesignation: option(OFFICIAL_STATISTICS_DESIGNATION_LABELS),
   }),
 };
 

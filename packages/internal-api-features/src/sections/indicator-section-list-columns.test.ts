@@ -263,6 +263,8 @@ describe('taggingColumns', () => {
         hasFramework: false,
         hasLifeStage: true,
         hasRiskFactor: true,
+        hasOfficialStatistics: true,
+        officialStatisticsDesignation: 'official-statistics',
         topicIds: [TAGS.topic],
         classifications: [
           { id: TAGS.framework, dimension: 'framework' },
@@ -283,6 +285,8 @@ describe('taggingColumns', () => {
       lifeStageIds: [TAGS.lifeStage],
       hasRiskFactor: 'yes',
       riskFactorIds: [TAGS.riskFactor],
+      hasOfficialStatistics: 'yes',
+      officialStatisticsDesignation: 'official-statistics',
     });
   });
 
@@ -292,6 +296,8 @@ describe('taggingColumns', () => {
       phofIndicatorNumber: null,
       hasLifeStage: true,
       hasRiskFactor: false,
+      hasOfficialStatistics: false,
+      officialStatisticsDesignation: null,
     });
     expect(taggingColumns.toLists?.(tagging)).toEqual({
       topicIds: [TAGS.otherTopic, TAGS.topic],
@@ -303,6 +309,19 @@ describe('taggingColumns', () => {
         risk_factor: [],
       },
     });
+  });
+
+  it.each([
+    ['yes', 'official-statistics-in-development'],
+    ['no', null],
+  ] as const)('writes the designation chosen beside "%s" as %o', (answer, stored) => {
+    expect(
+      taggingColumns.toAttributes({
+        ...tagging,
+        hasOfficialStatistics: answer,
+        officialStatisticsDesignation: 'official-statistics-in-development',
+      }),
+    ).toMatchObject({ officialStatisticsDesignation: stored });
   });
 
   it('drops the tags beside a "No", whatever the form sent', () => {

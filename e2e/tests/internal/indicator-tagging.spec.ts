@@ -13,10 +13,13 @@ import { expectQuestionStyles, QUESTION, SUB_QUESTION } from '../support/typogra
 
 const SECTION: Section = { key: 'tagging', taskName: 'Tagging' };
 const TITLE = 'Add tags for this indicator';
-const INTRO = 'You can select as many tags as are relevant to this indicator.';
+const INTRO =
+  'Tags and topics should only be applied where the indicator is explicitly about the subject.';
 const FRAMEWORK_QUESTION = 'Is this indicator part of a framework or programme?';
 const LIFE_STAGE_QUESTION = 'Do you need to include the life stage the indicator relates to?';
 const RISK_FACTOR_QUESTION = 'Does this indicator include a risk factor?';
+const DESIGNATION_QUESTION = 'Does this indicator have an official statistics designation?';
+const DESIGNATION = 'Accredited official statistics';
 const PHOF = 'Public Health Outcomes Framework (PHOF)';
 const PHOF_NUMBER = 'Enter PHOF indicator number';
 const CHILDREN = 'Children (0 to 15 years old)';
@@ -113,6 +116,8 @@ async function tagEverything(page: Page) {
   await addTag(page, 'lifeStage', CHILDREN);
   await answer(page, RISK_FACTOR_QUESTION, 'Yes');
   await addTag(page, 'riskFactor', 'Alcohol');
+  await answer(page, DESIGNATION_QUESTION, 'Yes');
+  await page.getByLabel(DESIGNATION, { exact: true }).check();
 }
 
 test.use({ storageState: PUBLISHER.storageState });
@@ -130,6 +135,7 @@ describeSectionPage(SECTION, {
       'Select whether this indicator is part of a framework or programme',
       'Select whether you need to include the life stage the indicator relates to',
       'Select whether this indicator includes a risk factor',
+      'Select whether this indicator has an official statistics designation',
     ],
     focuses: (page) => select(page, LISTS.topic.label),
   },
@@ -147,6 +153,7 @@ test('asks for topic, measure type, framework, life stage and risk factor, in th
     FRAMEWORK_QUESTION,
     LIFE_STAGE_QUESTION,
     RISK_FACTOR_QUESTION,
+    DESIGNATION_QUESTION,
   ]);
   await expect(
     page.getByText('Does this indicator provide population or area context?'),
@@ -173,14 +180,17 @@ test("offers the topics, measure types, frameworks, life stages and risk factors
     'Wider determinant',
   ]);
   expect(await optionsOf(page, 'addFramework')).toEqual([
+    'CVD modern service framework',
     'Local Outcomes Framework (LOF): Health and wellbeing domain',
     PHOF,
+    'Women’s Health Strategy',
   ]);
   expect(await optionsOf(page, 'addLifeStage')).toEqual([
     'Pregnancy and babies',
     CHILDREN,
     'Young people (16 to 24 years old)',
     'Working-age adults (16 to 64 years old)',
+    'Middle age (40 to 64 years old)',
     'Older people (65 years old and over)',
   ]);
   expect(await optionsOf(page, 'addRiskFactor')).toEqual([
@@ -424,6 +434,7 @@ test('asks for a framework, a life stage and a risk factor beside "Yes"', async 
   await answer(page, FRAMEWORK_QUESTION, 'Yes');
   await answer(page, LIFE_STAGE_QUESTION, 'Yes');
   await answer(page, RISK_FACTOR_QUESTION, 'Yes');
+  await answer(page, DESIGNATION_QUESTION, 'No');
 
   await page.getByRole('button', { name: 'Continue' }).click();
 
@@ -467,6 +478,8 @@ test('saves the tags on Continue and shows the task as completed', async ({ page
   await expect(removeButtons(page, 'life stage')).toHaveText([`Remove life stage ${CHILDREN}`]);
   await expect(question(page, RISK_FACTOR_QUESTION).getByLabel('Yes')).toBeChecked();
   await expect(removeButtons(page, 'risk factor')).toHaveText(['Remove risk factor Alcohol']);
+  await expect(question(page, DESIGNATION_QUESTION).getByLabel('Yes')).toBeChecked();
+  await expect(page.getByLabel(DESIGNATION, { exact: true })).toBeChecked();
 });
 
 test('saves "No" and forgets any risk factors saved before', async ({ page }) => {
@@ -523,6 +536,7 @@ test.describe('without JavaScript', () => {
     await addTag(page, 'riskFactor', 'Smoking and tobacco', true);
     await press(page, 'Remove risk factor Smoking and tobacco', true);
     await answer(page, RISK_FACTOR_QUESTION, 'No');
+    await answer(page, DESIGNATION_QUESTION, 'No');
     await expect(page.getByLabel(PHOF_NUMBER)).toHaveValue('2.12');
     await page.getByRole('button', { name: 'Continue' }).click();
 

@@ -55,6 +55,8 @@ export const TASK_AUDIT_FIELDS: Readonly<Record<SavedTaskKey, readonly string[]>
     'phofIndicatorNumber',
     'hasLifeStage',
     'hasRiskFactor',
+    'hasOfficialStatistics',
+    'officialStatisticsDesignation',
   ],
   'research-and-statistics-links': ['hasResearchLink', 'researchLinks'],
   'update-summary': updateSummarySection.fields.options,

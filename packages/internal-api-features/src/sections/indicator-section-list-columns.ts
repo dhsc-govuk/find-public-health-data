@@ -235,6 +235,8 @@ export const taggingColumns: IndicatorSectionColumns<TaggingField, Tagging, Tagg
     phofIndicatorNumber,
     hasLifeStage,
     hasRiskFactor,
+    hasOfficialStatistics,
+    officialStatisticsDesignation,
   }) => ({
     topicIds,
     subtopicIds,
@@ -246,6 +248,8 @@ export const taggingColumns: IndicatorSectionColumns<TaggingField, Tagging, Tagg
     lifeStageIds: idsIn(classifications, 'life_stage'),
     hasRiskFactor: yesNoAnswer(hasRiskFactor),
     riskFactorIds: idsIn(classifications, 'risk_factor'),
+    hasOfficialStatistics: yesNoAnswer(hasOfficialStatistics),
+    officialStatisticsDesignation,
   }),
   // The PHOF indicator number is kept only while the Public Health Outcomes Framework is chosen.
   toAttributes: (answers) => ({
@@ -258,6 +262,11 @@ export const taggingColumns: IndicatorSectionColumns<TaggingField, Tagging, Tagg
         : null,
     hasLifeStage: answers.hasLifeStage === 'yes',
     hasRiskFactor: answers.hasRiskFactor === 'yes',
+    hasOfficialStatistics: answers.hasOfficialStatistics === 'yes',
+    officialStatisticsDesignation:
+      answers.hasOfficialStatistics === 'yes' && answers.officialStatisticsDesignation !== ''
+        ? answers.officialStatisticsDesignation
+        : null,
   }),
   toLists: (answers) => {
     const kept = (list: TagList) => (isTagListAsked(answers, list) ? answers[list] : []);

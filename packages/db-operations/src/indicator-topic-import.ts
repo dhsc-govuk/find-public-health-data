@@ -129,7 +129,13 @@ export async function applyIndicatorTopics(
   if (explicitlyCovered.length) {
     await db
       .update(indicatorVersion)
-      .set({ hasFramework: false, hasLifeStage: false, hasRiskFactor: false })
+      .set({
+        hasFramework: false,
+        hasLifeStage: false,
+        hasRiskFactor: false,
+        hasOfficialStatistics: false,
+        officialStatisticsDesignation: null,
+      })
       .where(inArray(indicatorVersion.id, explicitlyCovered));
   }
 

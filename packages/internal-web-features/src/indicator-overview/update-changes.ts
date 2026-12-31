@@ -188,6 +188,8 @@ const PART_LABELS: { readonly [Task in keyof SectionFields]: Record<SectionField
       lifeStageIds: 'Life stages',
       hasRiskFactor: 'Risk factor',
       riskFactorIds: 'Risk factors',
+      hasOfficialStatistics: 'Official statistics designation',
+      officialStatisticsDesignation: 'Designation',
     },
     'research-and-statistics-links': {
       researchLinksAdded: 'Links added',
