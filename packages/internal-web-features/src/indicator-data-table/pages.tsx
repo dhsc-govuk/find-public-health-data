@@ -72,7 +72,10 @@ function useBrowserRefusal(): [
   ];
 }
 
-/** Says which kinds of update were chosen, as they decide which files are accepted. */
+/**
+ * Says which kinds of update were chosen, as they decide which files are accepted, and that a second
+ * file does not add to the first.
+ */
 function ChosenUpdate({ id, kinds }: { id: string; kinds: readonly DataUpdateKind[] }) {
   return (
     <>
@@ -84,6 +87,10 @@ function ChosenUpdate({ id, kinds }: { id: string; kinds: readonly DataUpdateKin
       </ul>
       <p className="govuk-body">
         <A href={indicatorDataTableUpdatePath(id, kinds)}>Change the type of data table update</A>
+      </p>
+      <p className="govuk-body">
+        Put all your changes in one file. It will replace any file you have already uploaded for
+        this update.
       </p>
     </>
   );

@@ -465,9 +465,14 @@ export function DataTableLimits() {
   return (
     <BulletList>
       <li>
+        <strong>One file for each update:</strong> uploading another file to the same update
+        replaces the one before it, so put all your changes in one file - for example, to add data
+        for 2 years, include both years
+      </li>
+      <li>
         <strong>No removal of single rows:</strong> an update that adds, revises or corrects data
-        keeps every row your file leaves out - to remove rows, choose ‘Replace all existing data’
-        and upload the complete correct file
+        keeps every row of the live indicator’s data that your file leaves out - to remove rows,
+        choose ‘Replace all existing data’ and upload the complete correct file
       </li>
       <li>
         <strong>No cross-checks:</strong> the service does not currently check the data against the

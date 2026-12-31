@@ -90,10 +90,21 @@ describe('UploadDataTablePage', () => {
     ).toBe(`/publish/indicators/${ID}/data-table/update?updateKinds=add.revise`);
   });
 
+  it('says that an update keeps only the last file uploaded', () => {
+    renderUpload({ updateKinds: ['add'] });
+
+    expect(
+      screen.getByText(
+        'Put all your changes in one file. It will replace any file you have already uploaded for this update.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('says nothing about an update for a new indicator', () => {
     renderUpload();
 
     expect(screen.queryByText('You chose to:')).toBeNull();
+    expect(screen.queryByText(/^Put all your changes in one file/)).toBeNull();
     expect(screen.queryByRole('link', { name: /^Change the type/ })).toBeNull();
   });
 
