@@ -262,6 +262,7 @@ const COMPARED = [
   'data_source',
   'indicator',
   'indicator_version',
+  'indicator_version_batch',
   'indicator_version_topic',
   'indicator_version_subtopic',
   'indicator_version_classification',

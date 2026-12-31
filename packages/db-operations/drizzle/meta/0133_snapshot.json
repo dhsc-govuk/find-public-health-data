@@ -1,5 +1,5 @@
 {
-  "id": "0fb57dc5-1ccb-4bac-8ac7-b480d015a7f9",
+  "id": "297a0ce6-39e2-4fc8-b347-7a21414863d3",
   "prevId": "cbdb5414-da56-413f-8b22-357808614cdf",
   "version": "7",
   "dialect": "postgresql",
@@ -1888,69 +1888,6 @@
         "area_type_hierarchy_type_check": {
           "name": "area_type_hierarchy_type_check",
           "value": "\"area_type\".\"hierarchy_type\" IN ('NHS', 'Administrative')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.postcode_area": {
-      "name": "postcode_area",
-      "schema": "",
-      "columns": {
-        "postcode": {
-          "name": "postcode",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "msoa_area_id": {
-          "name": "msoa_area_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "icb_area_id": {
-          "name": "icb_area_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "postcode_area_msoa_area_id_area_id_fk": {
-          "name": "postcode_area_msoa_area_id_area_id_fk",
-          "tableFrom": "postcode_area",
-          "tableTo": "area",
-          "columnsFrom": [
-            "msoa_area_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "postcode_area_icb_area_id_area_id_fk": {
-          "name": "postcode_area_icb_area_id_area_id_fk",
-          "tableFrom": "postcode_area",
-          "tableTo": "area",
-          "columnsFrom": [
-            "icb_area_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "postcode_area_format_check": {
-          "name": "postcode_area_format_check",
-          "value": "\"postcode_area\".\"postcode\" ~ '^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][A-Z]{2}$'"
         }
       },
       "isRLSEnabled": false
@@ -4688,6 +4625,77 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.observation_superseded": {
+      "name": "observation_superseded",
+      "schema": "",
+      "columns": {
+        "observation_id": {
+          "name": "observation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "superseded_by": {
+          "name": "superseded_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "change_type": {
+          "name": "change_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "observation_superseded_observation_fk": {
+          "name": "observation_superseded_observation_fk",
+          "tableFrom": "observation_superseded",
+          "tableTo": "observation",
+          "columnsFrom": [
+            "observation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "observation_superseded_superseded_by_fk": {
+          "name": "observation_superseded_superseded_by_fk",
+          "tableFrom": "observation_superseded",
+          "tableTo": "upload_batch",
+          "columnsFrom": [
+            "superseded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "observation_superseded_observation_id_superseded_by_pk": {
+          "name": "observation_superseded_observation_id_superseded_by_pk",
+          "columns": [
+            "observation_id",
+            "superseded_by"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "observation_superseded_change_type_check": {
+          "name": "observation_superseded_change_type_check",
+          "value": "\"observation_superseded\".\"change_type\" IN ('revised', 'corrected')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.indicator_version_review_note": {
       "name": "indicator_version_review_note",
       "schema": "",
@@ -5980,6 +5988,96 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.indicator_version_batch": {
+      "name": "indicator_version_batch",
+      "schema": "",
+      "columns": {
+        "indicator_version_id": {
+          "name": "indicator_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "upload_batch_id": {
+          "name": "upload_batch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "indicator_id": {
+          "name": "indicator_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "indicator_version_batch_version_fk": {
+          "name": "indicator_version_batch_version_fk",
+          "tableFrom": "indicator_version_batch",
+          "tableTo": "indicator_version",
+          "columnsFrom": [
+            "indicator_version_id",
+            "indicator_id"
+          ],
+          "columnsTo": [
+            "id",
+            "indicator_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "indicator_version_batch_upload_batch_fk": {
+          "name": "indicator_version_batch_upload_batch_fk",
+          "tableFrom": "indicator_version_batch",
+          "tableTo": "upload_batch",
+          "columnsFrom": [
+            "upload_batch_id",
+            "indicator_id"
+          ],
+          "columnsTo": [
+            "id",
+            "indicator_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "indicator_version_batch_indicator_version_id_position_pk": {
+          "name": "indicator_version_batch_indicator_version_id_position_pk",
+          "columns": [
+            "indicator_version_id",
+            "position"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "indicator_version_batch_upload_batch_version_unique": {
+          "name": "indicator_version_batch_upload_batch_version_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "upload_batch_id",
+            "indicator_version_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "indicator_version_batch_position_check": {
+          "name": "indicator_version_batch_position_check",
+          "value": "\"indicator_version_batch\".\"position\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.upload_batch": {
       "name": "upload_batch",
       "schema": "",
@@ -6064,6 +6162,42 @@
           "type": "text[]",
           "primaryKey": false,
           "notNull": false
+        },
+        "update_kinds": {
+          "name": "update_kinds",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "added_count": {
+          "name": "added_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revised_count": {
+          "name": "revised_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "corrected_count": {
+          "name": "corrected_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "replaced_count": {
+          "name": "replaced_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removed_count": {
+          "name": "removed_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -6146,6 +6280,10 @@
         "upload_batch_sha256_check": {
           "name": "upload_batch_sha256_check",
           "value": "\"upload_batch\".\"sha256\" ~ '^[0-9a-f]{64}$'"
+        },
+        "upload_batch_update_kinds_check": {
+          "name": "upload_batch_update_kinds_check",
+          "value": "\"upload_batch\".\"update_kinds\" = ARRAY['replace']::text[] OR (cardinality(\"upload_batch\".\"update_kinds\") > 0 AND \"upload_batch\".\"update_kinds\" <@ ARRAY['add', 'revise', 'correct']::text[])"
         }
       },
       "isRLSEnabled": false
@@ -8020,32 +8158,6 @@
         }
       },
       "name": "observation_series_batch",
-      "schema": "published",
-      "isExisting": true,
-      "materialized": false
-    },
-    "published.postcode_area": {
-      "columns": {
-        "postcode": {
-          "name": "postcode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "msoa_area_id": {
-          "name": "msoa_area_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "icb_area_id": {
-          "name": "icb_area_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "name": "postcode_area",
       "schema": "published",
       "isExisting": true,
       "materialized": false

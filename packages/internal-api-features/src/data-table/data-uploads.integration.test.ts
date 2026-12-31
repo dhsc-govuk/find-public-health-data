@@ -26,7 +26,6 @@ import {
 } from '../testing.ts';
 import type { DataTableEvent } from './data-table.ts';
 import {
-  analyzeObservations,
   cancellable,
   type DataUpload,
   processDataUpload,
@@ -55,14 +54,18 @@ const ownerDb = testDb.db;
 const testStorage = await createTestBlobStorage();
 const { storage } = testStorage;
 
-const app = createRouterTestApp(
-  dataUploadsRouter(
-    createInternalRepositories(internalDb).dataUploads,
-    createInternalRepositories(internalDb).indicators,
-    storage,
-    testAuthenticator,
-  ),
+const { dataUploads, indicators } = createInternalRepositories(internalDb);
+
+// The uploads here skip the analyze that follows a real one. Only one analyze of observation runs
+// at a time, and each waiting one keeps a connection from the pool. These tests can upload faster
+// than a slow server analyzes, so the analyzes would queue until they reached their lock timeout.
+const uploadsRouter = dataUploadsRouter(
+  { ...dataUploads, analyzeObservations: async () => 0 },
+  indicators,
+  storage,
+  testAuthenticator,
 );
+const app = createRouterTestApp(uploadsRouter);
 
 afterAll(async () => {
   await testDb.drop();
@@ -322,15 +325,7 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
   it('logs how long each stage of the upload took, in whole milliseconds', async () => {
     const { indicatorId } = await newDraft(internalDb, 'Upload logs its timings');
     const { logger, lines } = createCapturingLogger('internal-api');
-    const logged = createRouterTestApp(
-      dataUploadsRouter(
-        createInternalRepositories(internalDb).dataUploads,
-        createInternalRepositories(internalDb).indicators,
-        storage,
-        testAuthenticator,
-      ),
-      logger,
-    );
+    const logged = createRouterTestApp(uploadsRouter, logger);
 
     const response = await request(logged)
       .post(`/api/internal/indicators/${indicatorId}/data-uploads`)
@@ -708,10 +703,10 @@ describe('analyzeObservations', () => {
   it('analyzes observation as internal_api', async () => {
     const before = await observationAnalyzeCount();
 
-    const ms = await analyzeObservations(internalDb);
+    const ms = await dataUploads.analyzeObservations();
 
     expect(Number.isInteger(ms)).toBe(true);
-    expect(await observationAnalyzeCount()).toBeGreaterThan(before);
+    expect(await observationAnalyzeCount()).toBe(before + 1);
   });
 });
 

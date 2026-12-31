@@ -1,5 +1,4 @@
 import { VALUE_TYPE_IDS } from '@fphd/utils/value-type-and-unit';
-import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from './client.ts';
 import { getFrameworkBySlug, listFrameworks } from './framework-repository.ts';
@@ -21,7 +20,7 @@ import {
   topic,
   uploadBatch,
 } from './schema/index.ts';
-import { apiLogin, createTestDb, type TestDb } from './testing.ts';
+import { apiLogin, createTestDb, giveVersionBatch, type TestDb } from './testing.ts';
 
 let testDb: TestDb;
 let db: Database;
@@ -114,10 +113,7 @@ beforeAll(async () => {
       })
       .returning();
     if (!batch) throw new Error('Batch fixture missing');
-    await owner
-      .update(indicatorVersion)
-      .set({ uploadBatchId: batch.id })
-      .where(eq(indicatorVersion.id, version.id));
+    await giveVersionBatch(owner, version.id, batch.id);
     await owner.insert(observation).values(
       areas.flatMap(({ id: areaId }) =>
         [10, 12, 14, 16, 18].map((value, year) => ({
