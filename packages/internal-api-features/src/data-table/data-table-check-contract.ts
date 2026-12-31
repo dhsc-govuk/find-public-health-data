@@ -60,8 +60,8 @@ export const dataTableRowSchema = z.object({
  * of rows that match them, and the matching rows on this page. A filter whose value isn't in the
  * table is left out. Confirming the table sends back `batchId`. `yearType` is the draft's as the
  * public reads it, rolling where its time periods roll, and is used to label the periods.
- * `replacesPublished` is true on an update whose draft has a data table of its own, which replaces
- * all of the live indicator's data values.
+ * `replacesPublished` is true on an update whose draft has a data table of its own that changes the
+ * live indicator's data values.
  */
 export const dataTableCheckSchema = z.object({
   dataTable: z

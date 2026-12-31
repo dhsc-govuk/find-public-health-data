@@ -26,8 +26,9 @@ import { dataUploadsRouter, findUploadDraft } from './data-uploads.ts';
 const INDICATOR = '00000000-0000-7000-8000-000000000001';
 const DRAFT = '00000000-0000-7000-8000-000000000002';
 const FRESH_DRAFT = '00000000-0000-7000-8000-000000000004';
-const EDITABLE = { id: DRAFT, isLocked: false };
-const LOCKED = { id: DRAFT, isLocked: true };
+const EDITABLE = { id: DRAFT, isLocked: false, isUpdate: false };
+const UPDATE = { ...EDITABLE, isUpdate: true };
+const LOCKED = { ...EDITABLE, isLocked: true };
 const UPLOADS = `/api/internal/indicators/${INDICATOR}/data-uploads`;
 const CSV = 'area_code,period_start,period_end,value\nE92000001,2019-04-01,2020-03-31,83.8\n';
 
@@ -78,7 +79,12 @@ describe('findUploadDraft', () => {
   }
 
   it('finds the draft of the indicator the id names', async () => {
-    expect(await lookUp(EDITABLE)).toEqual({ ok: true, indicatorId: INDICATOR, draftId: DRAFT });
+    expect(await lookUp(UPDATE)).toEqual({
+      ok: true,
+      indicatorId: INDICATOR,
+      draftId: DRAFT,
+      isUpdate: true,
+    });
   });
 
   it.each([
@@ -155,8 +161,68 @@ describe('POST /api/internal/indicators/:id/data-uploads', () => {
       byteSize: Buffer.byteLength(CSV),
       sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
       actor: testActor(response),
+      updateKinds: null,
     });
     expect(content).toBe(CSV);
+  });
+
+  async function uploadWith(query: string, draft: UploadDraftRow, logger?: Logger) {
+    const process = vi.fn().mockResolvedValue({
+      ok: true,
+      rowCount: 1,
+      counts: { addedCount: 1, revisedCount: 0, correctedCount: 0 },
+      deletedBlobNames: [],
+    });
+    const app = createTestApp({ findDraft: async () => draft, process }, undefined, logger);
+    const response = await request(app)
+      .post(`${UPLOADS}${query}`)
+      .set('Authorization', await publisherAuthorization())
+      .attach('dataTable', Buffer.from(CSV), 'data.csv');
+    return { response, process };
+  }
+
+  it.each([
+    ['one kind', '?updateKind=add', ['add']],
+    ['a mix of kinds', '?updateKind=revise&updateKind=correct', ['revise', 'correct']],
+    ['a replacement', '?updateKind=replace', ['replace']],
+    ['no kind, as a replacement', '', ['replace']],
+  ])('loads an update that asks for %s', async (_case, query, updateKinds) => {
+    const { response, process } = await uploadWith(query, UPDATE);
+
+    expect(response.status).toBe(201);
+    expect((await processedUpload(process)).upload.updateKinds).toEqual(updateKinds);
+  });
+
+  it('loads the first upload of an indicator without a kind, even if it asks to replace', async () => {
+    const { process } = await uploadWith('?updateKind=replace', EDITABLE);
+
+    expect((await processedUpload(process)).upload.updateKinds).toBeNull();
+  });
+
+  it.each([
+    ['a kind it does not know', '?updateKind=remove', UPDATE],
+    ['a replacement with another kind', '?updateKind=replace&updateKind=add', UPDATE],
+    ['a change to an indicator with nothing published', '?updateKind=add', EDITABLE],
+  ])('answers 400 to %s, storing nothing', async (_case, query, draft) => {
+    const { response, process } = await uploadWith(query, draft);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: 'invalid_update_kind' });
+    expect(process).not.toHaveBeenCalled();
+  });
+
+  it('logs the kinds of update and what the rows changed', async () => {
+    const { logger, lines } = createCapturingLogger('internal-api');
+    await uploadWith('?updateKind=add', UPDATE, logger);
+
+    expect(await handlerLogLines(lines)).toContainEqual(
+      expect.objectContaining({
+        msg: 'Data table uploaded',
+        updateKinds: ['add'],
+        addedCount: 1,
+        revisedCount: 0,
+      }),
+    );
   });
 
   it('deletes the blobs of the uploads it replaced, and logs the upload', async () => {

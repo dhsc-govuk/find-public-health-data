@@ -1,3 +1,4 @@
+import { DATA_UPDATE_KINDS, type DataUpdateKind } from '@fphd/utils/data-update';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -24,14 +25,6 @@ import { actorId } from './user.ts';
 export const UPLOAD_BATCH_STATUSES = ['received', 'processed', 'failed'] as const;
 
 export type UploadBatchStatus = (typeof UPLOAD_BATCH_STATUSES)[number];
-
-/**
- * What an upload to a live indicator does to its published data. `replace` replaces all of it. The
- * others change part of it, and an upload may do any mix of them.
- */
-export const DATA_UPDATE_KINDS = ['add', 'revise', 'correct', 'replace'] as const;
-
-export type DataUpdateKind = (typeof DATA_UPDATE_KINDS)[number];
 
 const PARTIAL_UPDATE_KINDS = DATA_UPDATE_KINDS.filter((kind) => kind !== 'replace');
 
@@ -85,6 +78,18 @@ export const uploadBatch = pgTable(
     index('idx_upload_batch_indicator_version').on(t.indicatorVersionId),
   ],
 );
+
+/**
+ * SQL that is true when an `upload_batch` row changes the published data it was compared with: it
+ * adds, changes or leaves out at least one row. An upload with no counts was never compared, so it
+ * counts as a change.
+ *
+ * It decides whether an update has new data for its task list and its data date. The read models are
+ * rebuilt whenever a version's batch changes, even for the same data, because the public views show
+ * only the published batch's series.
+ */
+export const UPLOAD_CHANGES_DATA =
+  'coalesce(added_count + revised_count + corrected_count + replaced_count + removed_count, 1) > 0';
 
 /**
  * The upload batches that make up a version's data, oldest first. A version whose data was uploaded

@@ -1,3 +1,4 @@
+import { OBSERVATION_CHANGE_TYPES } from '@fphd/utils/data-update';
 import type { ObservationPeriodType } from '@fphd/utils/observation-series';
 import { sql } from 'drizzle-orm';
 import {
@@ -120,11 +121,6 @@ export const observation = pgTable(
       .where(sql`${t.periodType} LIKE 'cumulative-quarter-%'`),
   ],
 );
-
-/** Why an update replaced a published row: the figure was updated, or it was wrong. */
-export const OBSERVATION_CHANGE_TYPES = ['revised', 'corrected'] as const;
-
-export type ObservationChangeType = (typeof OBSERVATION_CHANGE_TYPES)[number];
 
 /**
  * The rows an upload replaced with rows of its own. A replaced row stays part of any version whose

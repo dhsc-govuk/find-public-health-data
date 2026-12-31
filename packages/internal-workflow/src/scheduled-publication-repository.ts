@@ -10,7 +10,14 @@ import type { IndicatorDraftVersion } from './indicator-version-repository.ts';
 import { slugOfRename, slugOnPublication } from './publication-slug-repository.ts';
 import { lockSlugs } from './slug-lock.ts';
 
-const { indicator, indicatorVersion, isScheduled, SYSTEM_USER_IDS } = schema;
+const {
+  indicator,
+  indicatorVersion,
+  isScheduled,
+  SYSTEM_USER_IDS,
+  UPLOAD_CHANGES_DATA,
+  uploadBatch,
+} = schema;
 
 /**
  * The actor that scheduled publication records on its audit entries. It is the Scheduled
@@ -60,6 +67,16 @@ export type PublicationResult =
  */
 function isPublicationBlocked(error: unknown): boolean {
   return hasSqlState(error, LOCK_NOT_AVAILABLE) || hasSqlState(error, QUERY_CANCELED);
+}
+
+/** Whether the batch changes the published data, which a batch holding the same data does not. */
+async function uploadChangesData(tx: Transaction, batchId: string | null): Promise<boolean> {
+  if (batchId === null) return false;
+  const [batch] = await tx
+    .select({ changes: sql<boolean>`${sql.raw(UPLOAD_CHANGES_DATA)}` })
+    .from(uploadBatch)
+    .where(eq(uploadBatch.id, batchId));
+  return batch?.changes === true;
 }
 
 /**
@@ -120,9 +137,9 @@ async function moveToSlugOfName(
  * in `skip`. The version is a new indicator's first, or an update that replaces the indicator's
  * published version. One transaction sets the version's status and publication time, moves a
  * renamed update to the slug of its new name, and records the audit entry as Scheduled
- * publication. When the version brings a new upload batch, the same transaction sets the
- * indicator's data date. Read models refresh when the batch or cutoff changes so they match the
- * new publication window.
+ * publication. When the version brings an upload that changes the published data, the same
+ * transaction sets the indicator's data date. Read models refresh when the batch or cutoff changes
+ * so they match the new publication window.
  *
  * A version whose row another transaction has locked, such as another sweep publishing it, is
  * passed over. A lock timeout, or any error before a version is chosen, is thrown. Any other error
@@ -222,7 +239,7 @@ export async function publishNextDueVersion(
               return slugMove.changes;
 
             const dataChanges =
-              batchChanged && draft.uploadBatchId !== null
+              batchChanged && (await uploadChangesData(stepTx, draft.uploadBatchId))
                 ? await markDataUpdated(stepTx, due.indicatorId, draft.id)
                 : {};
             await refreshIndicatorReadModels(stepTx, due.indicatorId);
