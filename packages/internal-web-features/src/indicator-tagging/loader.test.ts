@@ -1,11 +1,16 @@
 import type { TagOptions } from '@fphd/internal-api-features/contract';
 import { apiContext } from '@fphd/web-server/api-context';
-import { createFakeApiClient, type FakeApiClient, refused } from '@fphd/web-server/testing';
+import {
+  createFakeApiClient,
+  type FakeApiCall,
+  type FakeApiClient,
+  refused,
+} from '@fphd/web-server/testing';
 import { RouterContextProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import { addIntent, removeIntent } from '../form/list-form.ts';
-import { SHOWN_VERSION, savedSection } from '../testing.ts';
+import { SAVED_VERSION, SHOWN_VERSION } from '../testing.ts';
 import { loadTagging, submitTagging } from './loader.ts';
 
 const id = '00000000-0000-7000-8000-000000000001';
@@ -81,6 +86,19 @@ function isRedirectToTaskList(outcome: unknown) {
   );
 }
 
+/** Answers a save as the API does, which keeps a designation beside a "yes" alone. */
+function savedTagging(call: FakeApiCall) {
+  const { answers } = call.body as { answers: Record<string, unknown> };
+  const { hasOfficialStatistics, officialStatisticsDesignation: designation } = answers;
+  return {
+    answers: {
+      ...answers,
+      officialStatisticsDesignation: hasOfficialStatistics === 'yes' ? designation || null : null,
+    },
+    version: SAVED_VERSION,
+  };
+}
+
 /** Whether the action saved nothing: it read the tags offered and sent no answers. */
 function savedNothing(api: FakeApiClient) {
   return api.calls.every(({ method }) => method === 'GET');
@@ -92,6 +110,7 @@ const answered: [string, string][] = [
   ['hasFramework', 'no'],
   ['hasLifeStage', 'no'],
   ['hasRiskFactor', 'no'],
+  ['hasOfficialStatistics', 'no'],
 ];
 
 describe('loadTagging', () => {
@@ -109,6 +128,8 @@ describe('loadTagging', () => {
           lifeStageIds: [lifeStage],
           hasRiskFactor: 'no',
           riskFactorIds: [],
+          hasOfficialStatistics: 'yes',
+          officialStatisticsDesignation: 'official-statistics',
         },
         version: SHOWN_VERSION,
       },
@@ -131,6 +152,8 @@ describe('loadTagging', () => {
         lifeStageIds: [lifeStage],
         hasRiskFactor: 'no',
         riskFactorIds: [],
+        hasOfficialStatistics: 'yes',
+        officialStatisticsDesignation: 'official-statistics',
         ...nothingChosen,
       },
       version: SHOWN_VERSION,
@@ -342,7 +365,7 @@ describe('submitTagging', () => {
   });
 
   it('saves the answers on Continue, taking in a tag chosen but not added', async () => {
-    const api = apiWith({ [`PUT ${sectionPath}`]: savedSection });
+    const api = apiWith({ [`PUT ${sectionPath}`]: savedTagging });
 
     const outcome = await submit(
       [...answered, ['addTopic', cancer], ['addSubtopic', allCancers]],
@@ -361,6 +384,8 @@ describe('submitTagging', () => {
         lifeStageIds: [],
         hasRiskFactor: 'no',
         riskFactorIds: [],
+        hasOfficialStatistics: 'no',
+        officialStatisticsDesignation: '',
       },
       version: SHOWN_VERSION,
     });
@@ -368,7 +393,7 @@ describe('submitTagging', () => {
   });
 
   it('takes in on Continue a topic chosen with "No sub-topic", with no subtopic', async () => {
-    const api = apiWith({ [`PUT ${sectionPath}`]: savedSection });
+    const api = apiWith({ [`PUT ${sectionPath}`]: savedTagging });
 
     await submit([...answered, ['addTopic', cancer], ['addSubtopic', `none:${cancer}`]], api);
 
@@ -439,7 +464,7 @@ describe('submitTagging', () => {
   });
 
   it('leaves out a risk factor chosen beside "No"', async () => {
-    const api = apiWith({ [`PUT ${sectionPath}`]: savedSection });
+    const api = apiWith({ [`PUT ${sectionPath}`]: savedTagging });
 
     await submit([...answered, ['addRiskFactor', riskFactor]], api);
 
@@ -465,6 +490,8 @@ describe('submitTagging', () => {
         lifeStageIds: [],
         hasRiskFactor: '',
         riskFactorIds: [],
+        hasOfficialStatistics: '',
+        officialStatisticsDesignation: '',
         ...nothingChosen,
       },
       fieldErrors: {
@@ -473,6 +500,8 @@ describe('submitTagging', () => {
         hasFramework: 'Select whether this indicator is part of a framework or programme',
         lifeStageIds: 'Select at least one life stage',
         hasRiskFactor: 'Select whether this indicator includes a risk factor',
+        hasOfficialStatistics:
+          'Select whether this indicator has an official statistics designation',
       },
       version: SHOWN_VERSION,
     });

@@ -203,6 +203,7 @@ const PUBLISHED_INDICATOR_COLUMNS = [
   'indicator.first_published_at timestamp with time zone',
   'indicator.last_published_at timestamp with time zone',
   'indicator.fingertips_formatting jsonb',
+  'indicator.official_statistics_designation text',
   'indicator_classification.indicator_id uuid',
   'indicator_classification.classification_id uuid',
   'indicator_data_value.indicator_id uuid',

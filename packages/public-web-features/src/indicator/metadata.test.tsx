@@ -28,6 +28,7 @@ const indicator: IndicatorDetail = {
   ciMethod: null,
   ciConfidenceLevel: null,
   comparatorMethod: null,
+  officialStatisticsDesignation: null,
   dataUpdatedAt: null,
   firstPublishedAt: '2026-04-20T00:00:00.000Z',
   lastPublishedAt: '2026-04-20T00:00:00.000Z',
@@ -171,6 +172,23 @@ describe('IndicatorSummary', () => {
     expect(summaryRow('Definition')).toBeUndefined();
     expect(screen.queryByText('Deaths under 75 per 100,000 people.')).toBeNull();
   });
+});
+
+it('names the official statistics designation in the summary', () => {
+  render(
+    <MemoryRouter>
+      <IndicatorSummary
+        observations={[]}
+        indicator={{
+          ...indicator,
+          officialStatisticsDesignation: 'accredited-official-statistics',
+        }}
+      />
+    </MemoryRouter>,
+  );
+
+  expect(screen.getByText('Designation')).toBeTruthy();
+  expect(screen.getByText('Accredited official statistics')).toBeTruthy();
 });
 
 describe('IndicatorDefinition', () => {

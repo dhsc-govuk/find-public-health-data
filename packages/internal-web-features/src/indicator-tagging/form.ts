@@ -88,6 +88,8 @@ export function readTaggingForm(formData: FormData): {
         'phofIndicatorNumber',
         'hasLifeStage',
         'hasRiskFactor',
+        'hasOfficialStatistics',
+        'officialStatisticsDesignation',
         ...Object.values(ADD_TAG_FIELDS),
       ]),
       topicIds: ids('topicIds'),

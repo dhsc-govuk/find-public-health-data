@@ -209,6 +209,8 @@ export function sampleAnswers(options: SampleAnswerOptions, now: Date): SampleAn
         lifeStageIds: [],
         hasRiskFactor: 'no',
         riskFactorIds: [],
+        hasOfficialStatistics: 'no',
+        officialStatisticsDesignation: '',
       },
       taggingAnswersSchema,
     ),

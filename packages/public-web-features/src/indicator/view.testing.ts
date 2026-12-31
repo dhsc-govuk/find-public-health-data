@@ -28,6 +28,7 @@ export function indicatorDetail(
     ciMethod: null,
     ciConfidenceLevel: '95',
     comparatorMethod: 'Confidence intervals overlapping reference value',
+    officialStatisticsDesignation: null,
     dataUpdatedAt: null,
     firstPublishedAt: '2026-01-02T00:00:00.000Z',
     lastPublishedAt: '2026-01-02T00:00:00.000Z',
@@ -97,6 +98,7 @@ export function selected(shortId = 108): SelectedIndicator {
       yearType: null,
       polarity: 'higher-is-better',
       comparatorMethod: 'Confidence intervals overlapping reference value',
+      officialStatisticsDesignation: null,
       dataValues: [] as IndicatorDetail['dataValues'],
     } as IndicatorDetail,
     areaData: [

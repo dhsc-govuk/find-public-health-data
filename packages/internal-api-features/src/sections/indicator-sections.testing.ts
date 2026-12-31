@@ -58,6 +58,8 @@ export const tagging: Tagging = {
   lifeStageIds: [TAGS.lifeStage],
   hasRiskFactor: 'no',
   riskFactorIds: [],
+  hasOfficialStatistics: 'no',
+  officialStatisticsDesignation: '',
 };
 
 export const publishingDate = {

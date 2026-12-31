@@ -1,4 +1,5 @@
 import { z } from '@fphd/config/zod';
+import { OFFICIAL_STATISTICS_DESIGNATIONS } from '@fphd/utils/official-statistics';
 import { shortText } from '../text-contract.ts';
 import { type IndicatorSection, yesNoSchema } from './indicator-section-contract.ts';
 
@@ -97,6 +98,8 @@ const fields = z.enum([
   'lifeStageIds',
   'hasRiskFactor',
   'riskFactorIds',
+  'hasOfficialStatistics',
+  'officialStatisticsDesignation',
 ]);
 
 export type TaggingField = z.infer<typeof fields>;
@@ -113,6 +116,8 @@ export interface TaggingFormValues {
   lifeStageIds: string[];
   hasRiskFactor: string;
   riskFactorIds: string[];
+  hasOfficialStatistics: string;
+  officialStatisticsDesignation: string;
 }
 
 /** A list's ids, each once in the order added; at least one where `required` says so. */
@@ -132,6 +137,8 @@ const LISTS_ASKED_BY_YES = [
   ['hasRiskFactor', 'riskFactorIds', 'Select at least one risk factor'],
 ] as const satisfies readonly (readonly [TagQuestion, TagList, string])[];
 
+const DESIGNATION_REQUIRED = 'Select a designation';
+
 const schema = z
   .object({
     topicIds: tagIds('topicIds', 'Select at least one topic'),
@@ -148,7 +155,25 @@ const schema = z
     lifeStageIds: tagIds('lifeStageIds'),
     hasRiskFactor: yesNoSchema('Select whether this indicator includes a risk factor'),
     riskFactorIds: tagIds('riskFactorIds'),
+    hasOfficialStatistics: yesNoSchema(
+      'Select whether this indicator has an official statistics designation',
+    ),
+    officialStatisticsDesignation: z.enum(['', ...OFFICIAL_STATISTICS_DESIGNATIONS], {
+      error: DESIGNATION_REQUIRED,
+    }),
   })
+  .superRefine(
+    (answers, ctx) => {
+      if (answers.hasOfficialStatistics === 'yes' && answers.officialStatisticsDesignation === '')
+        ctx.addIssue({
+          code: 'custom',
+          path: ['officialStatisticsDesignation'],
+          message: DESIGNATION_REQUIRED,
+        });
+    },
+    // Also beside other refusals, so every refusal shows at once.
+    { when: ({ value }) => typeof value === 'object' && value !== null },
+  )
   .superRefine(
     (answers, ctx) => {
       for (const [question, list, message] of LISTS_ASKED_BY_YES) {
@@ -179,6 +204,8 @@ export const taggingAnswersSchema = z.object({
   lifeStageIds: z.array(z.string()),
   hasRiskFactor: z.enum(['yes', 'no']).nullable(),
   riskFactorIds: z.array(z.string()),
+  hasOfficialStatistics: z.enum(['yes', 'no']).nullable(),
+  officialStatisticsDesignation: z.enum(OFFICIAL_STATISTICS_DESIGNATIONS).nullable(),
 });
 
 export type TaggingAnswers = z.infer<typeof taggingAnswersSchema>;
@@ -199,5 +226,7 @@ export const taggingSection: IndicatorSection<
     phofIndicatorNumber: answers.phofIndicatorNumber ?? '',
     hasLifeStage: answers.hasLifeStage ?? '',
     hasRiskFactor: answers.hasRiskFactor ?? '',
+    hasOfficialStatistics: answers.hasOfficialStatistics ?? '',
+    officialStatisticsDesignation: answers.officialStatisticsDesignation ?? '',
   }),
 };

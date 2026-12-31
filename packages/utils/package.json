@@ -107,6 +107,12 @@
       "types": "./src/is-one-of.ts",
       "default": "./dist/is-one-of.js"
     },
+    "./official-statistics": {
+      "browser": "./src/official-statistics.ts",
+      "development": "./src/official-statistics.ts",
+      "types": "./src/official-statistics.ts",
+      "default": "./dist/official-statistics.js"
+    },
     "./period-label": {
       "browser": "./src/period-label.ts",
       "development": "./src/period-label.ts",

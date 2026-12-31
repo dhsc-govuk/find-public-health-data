@@ -3,6 +3,7 @@ import { type Measure, valuesUnit } from '@fphd/utils/counts-and-values';
 import { INDICATOR_QUESTIONS, type IndicatorQuestion } from '@fphd/utils/indicator-page';
 import type { IndicatorSort } from '@fphd/utils/indicator-sort';
 import { ENGLAND_AREA_CODE, type PublishedGrouping } from '@fphd/utils/observation-series';
+import type { OfficialStatisticsDesignation } from '@fphd/utils/official-statistics';
 import type { Period } from '@fphd/utils/period-label';
 import {
   type PublicYearType,
@@ -242,6 +243,8 @@ export interface IndicatorDetail {
   ciMethod: string | null;
   ciConfidenceLevel: CiConfidenceLevel | null;
   fingertipsFormatting?: FingertipsFormatting | null;
+  /** Null for an indicator with no designation. */
+  officialStatisticsDesignation: OfficialStatisticsDesignation | null;
   comparatorMethod: string | null;
   dataUpdatedAt: string | null;
   /** When the first published version went live. */
@@ -415,6 +418,7 @@ export async function getIndicatorDetailsByIds(
       ciMethod: ciMethod.name,
       ciConfidenceLevel: indicator.ciConfidenceLevel,
       fingertipsFormatting: indicator.fingertipsFormatting,
+      officialStatisticsDesignation: indicator.officialStatisticsDesignation,
       comparatorMethod: comparatorMethod.name,
       dataUpdatedAt: indicator.dataUpdatedAt,
       firstPublishedAt: indicator.firstPublishedAt,
@@ -560,6 +564,7 @@ export async function getIndicatorDetailsByIds(
           ciMethod: row.ciMethod,
           ciConfidenceLevel: row.ciConfidenceLevel,
           fingertipsFormatting: row.fingertipsFormatting,
+          officialStatisticsDesignation: row.officialStatisticsDesignation,
           comparatorMethod: row.comparatorMethod,
           dataUpdatedAt: row.dataUpdatedAt?.toISOString() ?? null,
           firstPublishedAt: row.firstPublishedAt.toISOString(),

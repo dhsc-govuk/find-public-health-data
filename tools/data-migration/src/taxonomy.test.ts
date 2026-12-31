@@ -36,7 +36,7 @@ describe('the V2 workbook assignments', () => {
     expect(file.areaContextIndicators).toHaveLength(15);
     expect(topics).toHaveLength(27);
     expect(subtopics).toHaveLength(96);
-    expect(classifications).toHaveLength(24);
+    expect(classifications).toHaveLength(27);
   });
 
   it('keeps two mortality subtopics for indicator 108 under one topic', () => {

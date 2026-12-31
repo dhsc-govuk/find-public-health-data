@@ -1,5 +1,6 @@
 import { A, formatDate, GridColumn, GridRow, SectionBreak, SummaryList } from '@fphd/ui';
 import { CI_CONFIDENCE_LEVEL_LABELS } from '@fphd/utils/ci-confidence-level';
+import { OFFICIAL_STATISTICS_DESIGNATION_LABELS } from '@fphd/utils/official-statistics';
 import { POLARITY_LABELS } from '@fphd/utils/polarity';
 import { type PublicUpdateFrequency, publicUpdateFrequency } from '@fphd/utils/update-frequency';
 import { dimensionValues, NO_ENGLAND_TREND, periodCovered, recentTrend } from './data.ts';
@@ -202,6 +203,24 @@ export function IndicatorSummary({
                             {entry.name}
                           </li>
                         ))}
+                      </ul>
+                    ),
+                  },
+                ]
+              : []),
+            ...(indicator.officialStatisticsDesignation
+              ? [
+                  {
+                    name: 'Designation',
+                    children: (
+                      <ul className="govuk-list fphd-tag-list">
+                        <li className="fphd-tag">
+                          {
+                            OFFICIAL_STATISTICS_DESIGNATION_LABELS[
+                              indicator.officialStatisticsDesignation
+                            ]
+                          }
+                        </li>
                       </ul>
                     ),
                   },

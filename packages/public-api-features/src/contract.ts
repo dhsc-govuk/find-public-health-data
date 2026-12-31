@@ -8,6 +8,7 @@ import {
   isObservationPeriodType,
   type ObservationPeriodType,
 } from '@fphd/utils/observation-series';
+import { OFFICIAL_STATISTICS_DESIGNATIONS } from '@fphd/utils/official-statistics';
 import { PUBLIC_YEAR_TYPES, ROLLING_FREQUENCIES } from '@fphd/utils/period-type';
 import { GOAL_POLARITIES, POLARITIES } from '@fphd/utils/polarity';
 import { GOAL_LOWER_COMPARISONS, GOAL_UPPER_COMPARISONS } from '@fphd/utils/policy-goal';
@@ -256,6 +257,7 @@ export const indicatorDetailSchema = z.object({
     .nullable()
     .optional(),
   comparatorMethod: z.string().nullable(),
+  officialStatisticsDesignation: z.enum(OFFICIAL_STATISTICS_DESIGNATIONS).nullable(),
   dataUpdatedAt: z.iso.datetime().nullable(),
   firstPublishedAt: z.iso.datetime(),
   lastPublishedAt: z.iso.datetime(),

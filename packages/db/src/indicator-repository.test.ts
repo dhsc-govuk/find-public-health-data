@@ -27,6 +27,7 @@ const found: FoundIndicatorDetail = {
   ciMethod: null,
   ciConfidenceLevel: null,
   comparatorMethod: null,
+  officialStatisticsDesignation: null,
   dataUpdatedAt: null,
   firstPublishedAt: '2026-04-20T16:25:18.000Z',
   lastPublishedAt: '2026-04-20T16:25:18.000Z',

@@ -7,6 +7,10 @@ import {
 } from '@fphd/internal-api-features/contract';
 import { Button, fieldInputId, firstRadioId, Radios, Select, TextInput } from '@fphd/ui';
 import { CLASSIFICATION_IDS } from '@fphd/utils/classification-dimension';
+import {
+  OFFICIAL_STATISTICS_DESIGNATION_LABELS,
+  OFFICIAL_STATISTICS_DESIGNATIONS,
+} from '@fphd/utils/official-statistics';
 import type { ElementType, ReactNode } from 'react';
 
 import { addIntent, focusesPicker, type ListFocus, removeIntent } from '../form/list-form.ts';
@@ -28,6 +32,7 @@ type PickerList = Exclude<AddedTagList, 'topicIds' | 'subtopicIds'>;
 const FRAMEWORK_QUESTION = 'Is this indicator part of a framework or programme?';
 const LIFE_STAGE_QUESTION = 'Do you need to include the life stage the indicator relates to?';
 const RISK_FACTOR_QUESTION = 'Does this indicator include a risk factor?';
+const OFFICIAL_STATISTICS_QUESTION = 'Does this indicator have an official statistics designation?';
 
 // The order the error summary lists them in, which is the order the page asks.
 const FIELDS: readonly TaggingPageField[] = [
@@ -46,6 +51,8 @@ const FIELDS: readonly TaggingPageField[] = [
   'hasRiskFactor',
   'riskFactorIds',
   'addRiskFactor',
+  'hasOfficialStatistics',
+  'officialStatisticsDesignation',
 ];
 
 /** A tag added so far, with the button that removes it from its list. */
@@ -259,7 +266,7 @@ export function TaggingPage({ options, ...form }: TaggingPageProps) {
     />
   );
   const yesNo = (
-    name: 'hasFramework' | 'hasLifeStage' | 'hasRiskFactor',
+    name: 'hasFramework' | 'hasLifeStage' | 'hasRiskFactor' | 'hasOfficialStatistics',
     label: string,
     // Shown without JavaScript; with it, only while "Yes" is chosen.
     whenYes: ReactNode,
@@ -289,11 +296,17 @@ export function TaggingPage({ options, ...form }: TaggingPageProps) {
         lifeStageIds: fieldInputId('addLifeStage'),
         hasRiskFactor: firstRadioId('hasRiskFactor'),
         riskFactorIds: fieldInputId('addRiskFactor'),
+        hasOfficialStatistics: firstRadioId('hasOfficialStatistics'),
+        officialStatisticsDesignation: firstRadioId('officialStatisticsDesignation'),
       }}
       fields={FIELDS}
       form={form}
+      guidance="tagging"
       intro={
-        <p className="govuk-body">You can select as many tags as are relevant to this indicator.</p>
+        <p className="govuk-body">
+          Tags and topics should only be applied where the indicator is explicitly about the
+          subject.
+        </p>
       }
       title="Add tags for this indicator"
     >
@@ -325,6 +338,21 @@ export function TaggingPage({ options, ...form }: TaggingPageProps) {
       )}
       {yesNo('hasLifeStage', LIFE_STAGE_QUESTION, picker('lifeStageIds', 'h3'))}
       {yesNo('hasRiskFactor', RISK_FACTOR_QUESTION, picker('riskFactorIds', 'h3'))}
+      {yesNo(
+        'hasOfficialStatistics',
+        OFFICIAL_STATISTICS_QUESTION,
+        <Radios
+          defaultValue={values.officialStatisticsDesignation}
+          error={fieldErrors.officialStatisticsDesignation}
+          label="Select a designation"
+          labelHeading="h3"
+          name="officialStatisticsDesignation"
+          options={OFFICIAL_STATISTICS_DESIGNATIONS.map((value) => ({
+            label: OFFICIAL_STATISTICS_DESIGNATION_LABELS[value],
+            value,
+          }))}
+        />,
+      )}
     </QuestionForm>
   );
 }

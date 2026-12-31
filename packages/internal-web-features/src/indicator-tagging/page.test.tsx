@@ -54,6 +54,8 @@ const empty: TaggingPageValues = {
   lifeStageIds: [],
   hasRiskFactor: '',
   riskFactorIds: [],
+  hasOfficialStatistics: '',
+  officialStatisticsDesignation: '',
   addTopic: '',
   addSubtopic: '',
   addFramework: '',
@@ -90,14 +92,19 @@ function addButtons() {
 }
 
 describe('TaggingPage', () => {
-  it('heads the page, says tags may be many, and asks the questions in order', () => {
+  it('heads the page, says when to tag, links the guidance and asks the questions in order', () => {
     renderPage();
 
     expect(screen.getByRole('heading', { level: 1, name: TITLE })).toBeTruthy();
     expect(document.title).toBe(`${TITLE} - ${serviceName} - GOV.UK`);
     expect(
-      screen.getByText('You can select as many tags as are relevant to this indicator.'),
+      screen.getByText(
+        'Tags and topics should only be applied where the indicator is explicitly about the subject.',
+      ),
     ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /Related guidance for this section/ }).getAttribute('href'),
+    ).toContain('#tagging');
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
     ).toEqual([
@@ -106,6 +113,7 @@ describe('TaggingPage', () => {
       'Is this indicator part of a framework or programme?',
       'Do you need to include the life stage the indicator relates to?',
       'Does this indicator include a risk factor?',
+      'Does this indicator have an official statistics designation?',
     ]);
   });
 
@@ -114,7 +122,15 @@ describe('TaggingPage', () => {
 
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(['Select a framework or programme', 'Select a life stage', 'Select a risk factor']);
+    ).toEqual([
+      'Select a framework or programme',
+      'Select a life stage',
+      'Select a risk factor',
+      'Select a designation',
+    ]);
+    expect(screen.getByRole('group', { name: 'Select a designation' }).textContent).toContain(
+      'Accredited official statistics',
+    );
   });
 
   it('asks neither for an area context answer nor for a primary topic', () => {

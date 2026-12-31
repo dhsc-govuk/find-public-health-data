@@ -20,6 +20,7 @@ import {
   INDICATOR_VERSION_STATUSES,
   type IndicatorVersionStatus,
 } from '@fphd/utils/indicator-version-status';
+import { OFFICIAL_STATISTICS_DESIGNATIONS } from '@fphd/utils/official-statistics';
 import {
   ROLLING_FREQUENCIES,
   TIME_PERIODS,
@@ -345,6 +346,9 @@ export const indicatorVersion = pgTable(
     // Asked only beside the Public Health Outcomes Framework, and never published.
     phofIndicatorNumber: text(),
     hasLifeStage: boolean(),
+    // The designation is kept beside a yes alone.
+    hasOfficialStatistics: boolean(),
+    officialStatisticsDesignation: text({ enum: OFFICIAL_STATISTICS_DESIGNATIONS }),
     // GOV.UK research and statistics links
     // Whether this version adds a link, which is a row of indicator_version_research_link: null
     // until asked, so a draft opened from a published version starts unanswered.
@@ -390,6 +394,14 @@ export const indicatorVersion = pgTable(
     check(
       'indicator_version_ci_confidence_level_check',
       sql`${t.ciConfidenceLevel} IN (${literals(CI_CONFIDENCE_LEVELS)})`,
+    ),
+    check(
+      'indicator_version_official_statistics_designation_check',
+      sql`${t.officialStatisticsDesignation} IN (${literals(OFFICIAL_STATISTICS_DESIGNATIONS)})`,
+    ),
+    check(
+      'indicator_version_official_statistics_check',
+      detailBesideYes(t.hasOfficialStatistics, t.officialStatisticsDesignation),
     ),
     check(
       'indicator_version_status_check',

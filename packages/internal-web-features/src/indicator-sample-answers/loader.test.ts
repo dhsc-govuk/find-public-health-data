@@ -38,11 +38,17 @@ const savesEach: Save = (_call, saved) => saved;
 
 /**
  * A section's sample answers as the API keeps and returns them, which is as they were sent,
- * except that the API keeps an unanswered age as null rather than blank.
+ * except that the API keeps an unanswered age or designation as null rather than blank.
  */
 function stored(key: IndicatorTaskKey, sent: unknown): FakeApiAnswer {
   const answers = sent as Record<string, unknown>;
-  return key === 'ages' ? { ...answers, specificAge: null, specificAgeUnit: null } : answers;
+  if (key === 'ages') return { ...answers, specificAge: null, specificAgeUnit: null };
+  if (key !== 'tagging') return answers;
+  const { hasOfficialStatistics, officialStatisticsDesignation: designation } = answers;
+  return {
+    ...answers,
+    officialStatisticsDesignation: hasOfficialStatistics === 'yes' ? designation || null : null,
+  };
 }
 
 /**

@@ -8,6 +8,7 @@ import {
   type RatePer,
 } from '@fphd/utils/counts-and-values';
 import type { ObservationPeriodType, SeriesPeriodType } from '@fphd/utils/observation-series';
+import { OFFICIAL_STATISTICS_DESIGNATIONS } from '@fphd/utils/official-statistics';
 import { ROLLING_FREQUENCIES, TIME_PERIODS, YEAR_TYPES } from '@fphd/utils/period-type';
 import { GOAL_POLARITIES, POLARITIES } from '@fphd/utils/polarity';
 import { GOAL_LOWER_COMPARISONS, GOAL_UPPER_COMPARISONS } from '@fphd/utils/policy-goal';
@@ -418,6 +419,9 @@ export function createVersionedViews(schema: PgSchema<string>) {
         firstPublishedAt: timestamp('first_published_at', { withTimezone: true }).notNull(),
         lastPublishedAt: timestamp('last_published_at', { withTimezone: true }).notNull(),
         fingertipsFormatting: jsonb('fingertips_formatting').$type<FingertipsFormatting>(),
+        officialStatisticsDesignation: text('official_statistics_designation', {
+          enum: OFFICIAL_STATISTICS_DESIGNATIONS,
+        }),
       })
       .as(sql`
 SELECT
@@ -479,7 +483,8 @@ SELECT
   v.updated_at,
   p.first_published_at,
   p.last_published_at,
-  v.fingertips_formatting
+  v.fingertips_formatting,
+  v.official_statistics_designation
 FROM indicator i
 JOIN current_published_version cpv ON cpv.indicator_id = i.id
 JOIN indicator_version v ON v.id = cpv.id

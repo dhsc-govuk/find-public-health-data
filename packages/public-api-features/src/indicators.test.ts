@@ -29,6 +29,7 @@ const indicatorDetail = {
   ciMethod: "Dobson & Byar's methods",
   ciConfidenceLevel: '95' as const,
   comparatorMethod: null,
+  officialStatisticsDesignation: null,
   dataUpdatedAt: '2026-04-20T16:25:18.000Z',
   firstPublishedAt: '2026-04-20T16:25:18.000Z',
   lastPublishedAt: '2026-04-20T16:25:18.000Z',

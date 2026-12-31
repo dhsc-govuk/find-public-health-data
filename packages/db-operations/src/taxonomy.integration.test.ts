@@ -196,8 +196,19 @@ describe('the V2 taxonomy import', () => {
       { dimension: 'life_stage', name: 'Older people (65 years old and over)' },
     ]);
     const [flags] = await sql<
-      { has_life_stage: boolean; has_framework: boolean; has_risk_factor: boolean }[]
-    >`SELECT has_life_stage, has_framework, has_risk_factor FROM indicator_version WHERE indicator_id = ${identity?.id ?? ''}`;
-    expect(flags).toEqual({ has_life_stage: true, has_framework: false, has_risk_factor: false });
+      {
+        has_life_stage: boolean;
+        has_framework: boolean;
+        has_risk_factor: boolean;
+        has_official_statistics: boolean | null;
+      }[]
+    >`SELECT has_life_stage, has_framework, has_risk_factor, has_official_statistics FROM indicator_version WHERE indicator_id = ${identity?.id ?? ''}`;
+    expect(flags).toEqual({
+      has_life_stage: true,
+      has_framework: false,
+      has_risk_factor: false,
+      // The import has no source for this answer, so the first update asks for it.
+      has_official_statistics: null,
+    });
   });
 });
