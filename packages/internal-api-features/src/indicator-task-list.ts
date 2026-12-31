@@ -175,8 +175,8 @@ function taskStatuses(draft: IndicatorTaskListDraft, isUpdate: boolean): Indicat
 /**
  * The tasks an update compares with the published version, and the answers each compares. Every
  * update answers the publishing date, the update summary and the QA check afresh, so none of them
- * is compared. The data table is changed once the draft has a table of its own in place of the
- * published one.
+ * is compared. The data table is changed once the draft has an upload of its own that changes the
+ * published data.
  */
 const COMPARED_ANSWERS: Readonly<
   Record<
@@ -213,9 +213,13 @@ export function changedTasks(
   published: IndicatorTaskAnswers | null,
 ): IndicatorTaskKey[] {
   if (published === null) return [];
+  // An upload of the same data leaves the draft with the published data, though in its own batch.
+  const compared = draft.uploadChangesData
+    ? draft
+    : { ...draft, uploadBatchId: published.uploadBatchId };
 
   return Object.entries(COMPARED_ANSWERS)
-    .filter(([, answersOf]) => !isDeepStrictEqual(answersOf(draft), answersOf(published)))
+    .filter(([, answersOf]) => !isDeepStrictEqual(answersOf(compared), answersOf(published)))
     .map(([key]) => key as IndicatorTaskKey);
 }
 

@@ -279,6 +279,31 @@ describe('the preview views on the seeded database', () => {
     expect(row?.data).toEqual(row?.now);
   });
 
+  it('keeps the data date of an update whose new batch holds the same data', async () => {
+    const dated = new Date('2026-01-01T00:00:00Z');
+    await sql`UPDATE indicator SET data_updated_at = ${dated} WHERE id = ${newBatch.indicatorId}`;
+    await sql`
+      UPDATE upload_batch SET update_kinds = '{replace}', added_count = 0, revised_count = 0,
+        corrected_count = 0, replaced_count = 0, removed_count = 0
+      WHERE indicator_version_id = ${newBatch.id}
+    `;
+    try {
+      const [row] = await inPreview(
+        newBatch.id,
+        (tx) => tx<{ data: Date }[]>`
+          SELECT data_updated_at AS data FROM preview.indicator WHERE id = ${newBatch.indicatorId}
+        `,
+      );
+      expect(row?.data).toEqual(dated);
+    } finally {
+      await sql`
+        UPDATE upload_batch SET update_kinds = NULL, added_count = NULL, revised_count = NULL,
+          corrected_count = NULL, replaced_count = NULL, removed_count = NULL
+        WHERE indicator_version_id = ${newBatch.id}
+      `;
+    }
+  });
+
   it('shows a draft of an indicator never published, first published now', async () => {
     const [published] =
       await sql`SELECT id FROM published.indicator WHERE id = ${newIndicator.indicatorId}`;
